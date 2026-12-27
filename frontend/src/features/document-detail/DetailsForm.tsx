@@ -3,12 +3,14 @@ import TextField from "@mui/material/TextField";
 import { useTranslation } from "react-i18next";
 import EntityPicker from "@/components/EntityPicker";
 import TagPicker from "@/components/TagPicker";
+import { useAuth } from "@/hooks/useAuth";
 import { useIsPhone } from "@/hooks/useViewport";
 import type { DocumentForm } from "./useDocumentForm";
 
 /** The editable part of the details. Enter in a field saves. */
 export default function DetailsForm({ form }: { form: DocumentForm }) {
   const { t } = useTranslation("detail");
+  const { can } = useAuth();
   const { values, errors, saving, set } = form;
   // Fingers get the taller fields.
   const size = useIsPhone() ? "medium" : "small";
@@ -59,6 +61,18 @@ export default function DetailsForm({ form }: { form: DocumentForm }) {
         error={Boolean(errors.document_type)}
         helperText={errors.document_type}
       />
+      {can("view_storagepath") && (
+        <EntityPicker
+          size={size}
+          kind="storagePaths"
+          label={t("form.storagePath")}
+          value={values.storage_path}
+          onChange={(id) => set("storage_path", id)}
+          disabled={saving}
+          error={Boolean(errors.storage_path)}
+          helperText={errors.storage_path ?? t("form.storagePathHint")}
+        />
+      )}
       <TagPicker
         size={size}
         label={t("form.tags")}

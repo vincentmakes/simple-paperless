@@ -138,4 +138,6 @@ export const layout = {
   gridRowHeight: 44,
   gridRowHeightPhone: 76,
   gridGroupHeaderHeight: 40,
+  /** How far each level of a tree is moved in; levels below `max` stay where that one is. */
+  treeIndent: { phone: 12, desktop: 20, max: 4 },
 } as const;

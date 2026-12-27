@@ -45,6 +45,33 @@ grid; `frontend/src/components/grid/useRowGrouping.tsx` connects it to AG Grid.
 
 Enforced by `rowGrouping.test.ts` and `useRowGrouping.test.tsx` in `frontend/src/components/grid/`.
 
+## Nested groups
+
+An axis with `nested: true` may give an entry of its vocabulary a `parent`. The grid parts know nothing about
+storage paths; `useGroupAxes.ts` makes the entries from `frontend/src/lib/storagePathTree.ts`.
+
+- **It is still one flat list**, in the order of a walk through the tree: header, the group's own rows, then its
+  sub-groups. Own rows first, because a row after a sub-group would read as belonging to it.
+- **`index` numbers the groups in that order.** `glueGroups` sorts by it and by nothing else, which is why a sort
+  cannot tear a tree apart. A parent has to have a smaller index than its children.
+- `count` and `selectableIds` of a folder cover everything below it, each document once. They do not change
+  when it is collapsed.
+- **Collapsing hides the whole subtree**, and leaves the state of the folders in it alone. "Collapse all" needs
+  `allGroupKeys()`: the groups that are displayed are not all there are.
+- `ancestors` exists on nested axes only, also for groups at the top (`[]`). Its absence is what keeps flat
+  headers as they are.
+- A folder's key is its path with a leading slash (`/finance/bank`), so that it cannot be an id. Flat and
+  nested keys share the stored list of collapsed groups.
+- `GroupHeaderRow` writes `aria-level` and `aria-expanded` on the grid's row, and `StickyGroupBars` makes the
+  grid a `treegrid` while it is nested, since levels mean nothing in a `grid`. AG Grid does neither for
+  rows of our own.
+- A pinned bar is a breadcrumb only after it has left its header. Before that it lies on the header and has to
+  look the same.
+- **Ids the user may not see share one group at the end**, `HIDDEN_PATHS_KEY`. They are not "No storage path".
+
+Enforced by `nestedGrouping.test.ts` and `nestedGrid.test.tsx` in `frontend/src/components/grid/`,
+`storagePathTree.test.ts` and `frontend/e2e/storage-paths.spec.ts`.
+
 ## Activating a row
 
 - `onActivate(row, how)` says `click`, `doubleClick` or `enter`. **A double click comes after its two clicks**,
@@ -123,7 +150,8 @@ Enforced by `selection.test.ts` and `useRowGrouping.test.tsx`.
 - `Title` cannot be hidden: it is the way into the document.
 - A new column needs an entry in `COLUMN_IDS` in `frontend/src/features/documents/prefs.ts`, a
   definition in `frontend/src/features/documents/useColumns.tsx` and a text under `columns` in
-  `documents.json`. A stored order that lacks it puts it beside its neighbour by itself.
+  `documents.json`. A stored order that lacks it puts it beside its neighbour by itself, and a column that is
+  hidden by default stays hidden then (`prefs.test.ts`).
 
 ## Texts of the grid itself
 
@@ -144,12 +172,14 @@ A new filter goes into `frontend/src/features/documents/filters.ts` (URL name, p
 `matchesFilters` rule), the filter panel and `frontend/src/features/documents/ActiveFilters.tsx`.
 The URL uses the gateway's parameter names.
 
+A folder of storage paths is never a filter of its own: `storage_paths` holds the ids below it.
+
 ## Where state lives
 
 | State | Place | Why |
 | --- | --- | --- |
 | Search and filters | URL | Can be shared, bookmarked, and undone with Back |
-| Group, sort, columns, widths, collapsed groups, open sections | `usePrefs("documents")` | A habit of this person on this device |
+| Group, folders, sort, columns, widths, collapsed groups, open sections | `usePrefs("documents")` | A habit of this person on this device |
 | Sort chosen during a search | Component state | A search starts by relevance; it must not overwrite the usual sort |
 | Selection | Selection store | Ends with the visit |
 

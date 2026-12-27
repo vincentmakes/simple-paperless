@@ -1,25 +1,40 @@
+import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Divider from "@mui/material/Divider";
 import IconButton from "@mui/material/IconButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
+import Switch from "@mui/material/Switch";
 import Tooltip from "@mui/material/Tooltip";
-import { useState, type MouseEvent } from "react";
+import Typography from "@mui/material/Typography";
+import { useId, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import MaterialSymbol from "@/components/MaterialSymbol";
 import { iconSize } from "@/theme";
+
+/** A choice that belongs to one axis: whether its groups are nested. */
+export interface AxisNesting {
+  axis: string;
+  label: string;
+  hint: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
 
 export interface GroupByMenuProps {
   axes: readonly { key: string; label: string }[];
   value: string | null;
   onChange: (axis: string | null) => void;
+  /** A switch under the axis it is for. */
+  nesting?: AxisNesting;
   /** Icon only. */
   compact?: boolean;
 }
 
-export default function GroupByMenu({ axes, value, onChange, compact = false }: GroupByMenuProps) {
+export default function GroupByMenu({ axes, value, onChange, nesting, compact = false }: GroupByMenuProps) {
   const { t } = useTranslation("documents");
+  const hintId = useId();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const active = axes.find((axis) => axis.key === value);
   const label = active ? t("grid.groupedBy", { axis: active.label }) : t("grid.groupBy");
@@ -52,6 +67,33 @@ export default function GroupByMenu({ axes, value, onChange, compact = false }: 
     </MenuItem>
   );
 
+  // The menu stays open: the effect shows in the list behind it.
+  const nestingItem = (nesting: AxisNesting) => (
+    <MenuItem
+      key="nesting"
+      role="menuitemcheckbox"
+      aria-label={nesting.label}
+      aria-describedby={hintId}
+      aria-checked={nesting.checked}
+      onClick={() => nesting.onChange(!nesting.checked)}
+      sx={{ alignItems: "flex-start", gap: 2, whiteSpace: "normal", maxWidth: 340 }}
+    >
+      <ListItemIcon />
+      <Box sx={{ flex: 1, minWidth: 0, ml: -2 }}>
+        {nesting.label}
+        <Typography id={hintId} variant="caption" component="p" color="text.secondary">
+          {nesting.hint}
+        </Typography>
+      </Box>
+      <Switch
+        size="small"
+        checked={nesting.checked}
+        slotProps={{ input: { "aria-hidden": true, tabIndex: -1 } }}
+        sx={{ pointerEvents: "none" }}
+      />
+    </MenuItem>
+  );
+
   return (
     <>
       {compact ? (
@@ -78,7 +120,11 @@ export default function GroupByMenu({ axes, value, onChange, compact = false }: 
       >
         {option(null, t("grid.noGrouping"))}
         <Divider />
-        {axes.map((axis) => option(axis.key, axis.label))}
+        {/* An array: the menu's own keyboard handling does not look inside a fragment. */}
+        {axes.flatMap((axis) => [
+          option(axis.key, axis.label),
+          ...(nesting?.axis === axis.key ? [nestingItem(nesting)] : []),
+        ])}
       </Menu>
     </>
   );

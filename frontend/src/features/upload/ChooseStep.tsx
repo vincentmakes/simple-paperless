@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import EntityPicker from "@/components/EntityPicker";
 import MaterialSymbol from "@/components/MaterialSymbol";
 import TagPicker from "@/components/TagPicker";
+import { useAuth } from "@/hooks/useAuth";
 import { formatBytes } from "@/lib/formatBytes";
 import { iconSize } from "@/theme";
 import FileChooser from "./FileChooser";
@@ -35,6 +36,7 @@ export default function ChooseStep({
   onDetails,
 }: Props) {
   const { t } = useTranslation("upload");
+  const { can } = useAuth();
   const size = formatBytes(maxBytes);
   return (
     <Stack spacing={2}>
@@ -110,6 +112,14 @@ export default function ChooseStep({
             <Box className="wide">
               <TagPicker value={details.tags} onChange={(tags) => onDetails({ tags })} />
             </Box>
+            {can("view_storagepath") && (
+              <EntityPicker
+                kind="storagePaths"
+                value={details.storagePath}
+                onChange={(storagePath) => onDetails({ storagePath })}
+                helperText={t("details.storagePathHint")}
+              />
+            )}
             <TextField
               label={t("details.created")}
               type="date"

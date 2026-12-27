@@ -19,7 +19,7 @@ export interface EntityPickerProps {
   onChange: (id: number | null) => void;
   /** Default: the name of the kind. */
   label?: string;
-  /** Offer "Create …" to users who may add entries. Default true. */
+  /** Offer "Create …" to users who may add entries. Default true; never for storage paths. */
   allowCreate?: boolean;
   size?: "small" | "medium";
   disabled?: boolean;
@@ -31,9 +31,10 @@ export interface EntityPickerProps {
 const KIND_ICON: Record<EntityKind, IconName> = {
   correspondents: "person",
   documentTypes: "description",
+  storagePaths: "folder",
 };
 
-/** One correspondent or one document type, or none. */
+/** One correspondent, document type or storage path, or none. */
 export default function EntityPicker({
   kind,
   value,
@@ -61,6 +62,10 @@ export default function EntityPicker({
       label: t("picker.documentTypes.label"),
       noOptions: t("picker.documentTypes.noOptions"),
     },
+    storagePaths: {
+      label: t("picker.storagePaths.label"),
+      noOptions: t("picker.storagePaths.noOptions"),
+    },
   }[kind];
   const noneLabel = t("picker.none");
 
@@ -76,8 +81,12 @@ export default function EntityPicker({
     ],
     [items, noneLabel],
   );
+  // An id that is not in the list *yet* is not unknown.
+  const waiting = lists.loading && value !== null && !lists.byId[kind].has(value);
   const selected: PickerOption | null =
-    value === null ? null : { kind: "item", id: value, name: nameOf(kind, value) ?? "" };
+    value === null
+      ? null
+      : { kind: "item", id: value, name: waiting ? t("states.loading") : (nameOf(kind, value) ?? "") };
 
   const handleChange = async (option: PickerOption | null) => {
     if (option?.kind !== "create") {

@@ -305,15 +305,24 @@ background, as it does when the template changes.
 | --- | --- |
 | `/documents` | Document list |
 | `/documents/{id}` | A document, over the list; keeps the list's query string |
-| `/manage/tags`, `/manage/correspondents`, `/manage/document-types` | Manage |
+| `/manage/tags`, `/manage/correspondents`, `/manage/document-types`, `/manage/storage-paths` | Manage |
 | `/settings` | Settings |
 | `/login?next=…` | Sign-in; `next` accepts a path inside the app only |
 
 The document list keeps its search and filters in the query string, under the names of the gateway's
 parameters: `query`, `tags_all`, `tags_any`, `tags_none`, `untagged`, `correspondents`,
-`document_types`, `no_correspondent`, `no_document_type`, `created_from`, `created_to`, `added_from`,
-`added_to`, `inbox`. A value that is not valid is ignored. Grouping, sorting and columns are not in the
-address; they are preferences, stored in the browser under `simplepaperless.documents`.
+`document_types`, `storage_paths`, `no_correspondent`, `no_document_type`, `no_storage_path`,
+`created_from`, `created_to`, `added_from`, `added_to`, `inbox`. A value that is not valid is ignored. The
+gateway's `storage_paths_none` has no control in the client, so the address does not take it. Grouping,
+sorting and columns are not in the address; they are preferences, stored in the browser under
+`simplepaperless.documents`.
+
+### Storage paths as folders
+
+The preference `nestStoragePaths` (off by default) shows storage paths as a tree, in the grouping and in the
+filter. The tree is made in the client from the names, split at `/` (`frontend/src/lib/storagePathTree.ts`).
+It does not exist in the API: a folder ticked in the filter is the ids of all storage paths below it, in the
+same `storage_paths=` list, and an address with such a list means the same with the preference on or off.
 
 ### Assets of pdf.js
 

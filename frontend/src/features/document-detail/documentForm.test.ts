@@ -6,6 +6,7 @@ const row = {
   title: "Bill",
   correspondent: 7,
   document_type: null,
+  storage_path: 11,
   tags: [1, 5],
   created: "2026-03-04",
   archive_serial_number: 12,
@@ -20,6 +21,7 @@ it("sees no change in the same values, however written", () => {
 it("names only what changed", () => {
   expect(changed({ title: "New" })).toEqual({ title: "New" });
   expect(changed({ correspondent: null, tags: [1] })).toEqual({ correspondent: null, tags: [1] });
+  expect(changed({ storage_path: null })).toEqual({ storage_path: null });
   expect(changed({ archive_serial_number: "" })).toEqual({ archive_serial_number: null });
   expect(changed({ archive_serial_number: "13", document_type: 2 })).toEqual({
     archive_serial_number: 13,

@@ -10,20 +10,21 @@ import {
   type ReferenceDataValue,
 } from "./useReferenceData";
 
-const KINDS: readonly ReferenceKind[] = ["tags", "correspondents", "documentTypes"];
+const KINDS: readonly ReferenceKind[] = ["tags", "correspondents", "documentTypes", "storagePaths"];
 
 type Errors = Partial<Record<ReferenceKind, Error>>;
 
 const indexById = <T extends { id: number }>(items: T[]): ReadonlyMap<number, T> =>
   new Map(items.map((item) => [item.id, item]));
 
-/** Tags, correspondents and document types, loaded once per sign-in. */
+/** Tags, correspondents, document types and storage paths, loaded once per sign-in. */
 export default function ReferenceDataProvider({ children }: { children: ReactNode }) {
   const { can } = useAuth();
   const [lists, setLists] = useState<ReferenceLists>({
     tags: [],
     correspondents: [],
     documentTypes: [],
+    storagePaths: [],
   });
   const [errors, setErrors] = useState<Errors>({});
   const [loading, setLoading] = useState(true);
@@ -31,6 +32,7 @@ export default function ReferenceDataProvider({ children }: { children: ReactNod
     tags: 0,
     correspondents: 0,
     documentTypes: 0,
+    storagePaths: 0,
   });
 
   const loadKind = useCallback(
@@ -78,10 +80,11 @@ export default function ReferenceDataProvider({ children }: { children: ReactNod
       tags: indexById(lists.tags),
       correspondents: indexById(lists.correspondents),
       documentTypes: indexById(lists.documentTypes),
+      storagePaths: indexById(lists.storagePaths),
     }),
     [lists],
   );
-  const error = errors.tags ?? errors.correspondents ?? errors.documentTypes ?? null;
+  const error = KINDS.map((kind) => errors[kind]).find(Boolean) ?? null;
 
   const value = useMemo<ReferenceDataValue>(
     () => ({ ...lists, byId, loading, error, refresh }),

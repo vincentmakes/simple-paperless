@@ -51,6 +51,8 @@ export default function StickyGroupBars({ api, groups }: { api: GridApi; groups:
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [ranges, setRanges] = useState<Range[]>([]);
   const [step, setStep] = useState(0);
+  const [pinnedKey, setPinnedKey] = useState<string | null>(null);
+  const nested = groups.some((group) => group.ancestors);
 
   useEffect(() => {
     const layer = probe.current?.parentElement?.querySelector(".ag-full-width-container");
@@ -82,6 +84,32 @@ export default function StickyGroupBars({ api, groups }: { api: GridApi; groups:
       api.removeEventListener("bodyScroll", onScroll);
     };
   }, [api, groups]);
+
+  // Which bar has left its header. Only its text depends on this, so a frame
+  // of delay does not show; the position is still the browser's work.
+  useEffect(() => {
+    if (!nested) return;
+    const update = () => {
+      if (api.isDestroyed()) return;
+      const { top } = api.getVerticalPixelRange();
+      const current = ranges.find((r) => r.top < top && top < r.top + r.span);
+      setPinnedKey(current?.info.key ?? null);
+    };
+    update();
+    api.addEventListener("bodyScroll", update);
+    return () => {
+      if (!api.isDestroyed()) api.removeEventListener("bodyScroll", update);
+    };
+  }, [api, ranges, nested]);
+
+  // Levels mean something in a treegrid only, and the grid calls itself one just
+  // for the grouping of its paid edition.
+  useEffect(() => {
+    if (!nested) return;
+    const root = probe.current?.parentElement?.querySelector('[role="grid"]');
+    root?.setAttribute("role", "treegrid");
+    return () => root?.setAttribute("role", "grid");
+  }, [api, nested]);
 
   // Collapsing the group you are inside removes rows above you. Bringing its
   // real header to the top first keeps the bar where it is.
@@ -121,7 +149,7 @@ export default function StickyGroupBars({ api, groups }: { api: GridApi; groups:
                   // On a layer of its own, or Safari repositions it a frame late.
                   sx={{ position: "sticky", top: 0, transform: "translateZ(0)", pointerEvents: "auto" }}
                 >
-                  <GroupHeader info={r.info} pinned />
+                  <GroupHeader info={r.info} pinned breadcrumb={nested && r.info.key === pinnedKey} />
                 </Box>
               </div>
             ))}

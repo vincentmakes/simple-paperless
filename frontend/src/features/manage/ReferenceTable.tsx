@@ -17,7 +17,7 @@ import { Link as RouterLink } from "react-router";
 import MaterialSymbol from "@/components/MaterialSymbol";
 import TagChip from "@/components/TagChip";
 import { formatDate } from "@/lib/dates";
-import { iconSize } from "@/theme";
+import { iconSize, typography } from "@/theme";
 import type { ReferenceKind } from "@/types";
 import { documentsWith } from "./kinds";
 import {
@@ -43,14 +43,28 @@ interface Props extends RowActions {
   linkDocuments: boolean;
 }
 
-/** How an entry is named everywhere on this page: a tag by its chip. */
+/** How an entry is named everywhere on this page: a tag by its chip, a storage path with its template. */
 export function ItemName({ item }: { item: ReferenceItem }) {
   const { t } = useTranslation("manage");
   if (!("color" in item)) {
-    return (
+    const name = (
       <Typography variant="body2" component="span" noWrap title={item.name} sx={{ fontWeight: 500 }}>
         {item.name}
       </Typography>
+    );
+    if (!("path" in item)) return name;
+    return (
+      <Box sx={{ display: "grid", minWidth: 0 }}>
+        {name}
+        <Typography
+          component="span"
+          noWrap
+          title={item.path}
+          sx={{ fontFamily: typography.fontFamilyMono, fontSize: 12, color: "text.secondary" }}
+        >
+          {item.path}
+        </Typography>
+      </Box>
     );
   }
   return (

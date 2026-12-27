@@ -6,11 +6,24 @@ import { parseDate, toIsoDate } from "@/lib/dates";
 import type { DocumentQuery, DocumentRow } from "@/types";
 
 export type DocumentFilters = Required<
-  Omit<DocumentQuery, "page" | "page_size" | "ordering" | DateParam>
+  Omit<DocumentQuery, "page" | "page_size" | "ordering" | "storage_paths_none" | DateParam>
 > & { [K in DateParam]: string | null };
 
-const ID_LISTS = ["tags_all", "tags_any", "tags_none", "correspondents", "document_types"] as const;
-const FLAGS = ["untagged", "no_correspondent", "no_document_type", "inbox"] as const;
+const ID_LISTS = [
+  "tags_all",
+  "tags_any",
+  "tags_none",
+  "correspondents",
+  "document_types",
+  "storage_paths",
+] as const;
+const FLAGS = [
+  "untagged",
+  "no_correspondent",
+  "no_document_type",
+  "no_storage_path",
+  "inbox",
+] as const;
 const DATES = ["created_from", "created_to", "added_from", "added_to"] as const;
 type DateParam = (typeof DATES)[number];
 
@@ -22,8 +35,10 @@ export const NO_FILTERS: DocumentFilters = {
   untagged: false,
   correspondents: [],
   document_types: [],
+  storage_paths: [],
   no_correspondent: false,
   no_document_type: false,
+  no_storage_path: false,
   created_from: null,
   created_to: null,
   added_from: null,
@@ -78,6 +93,7 @@ export const FILTER_SECTIONS = {
   tags: ["tags_any", "tags_all", "tags_none", "untagged"],
   correspondent: ["correspondents", "no_correspondent"],
   documentType: ["document_types", "no_document_type"],
+  storagePath: ["storage_paths", "no_storage_path"],
   created: ["created_from", "created_to"],
   added: ["added_from", "added_to"],
 } as const satisfies Record<string, readonly (keyof DocumentFilters)[]>;
@@ -149,6 +165,8 @@ export function matchesFilters(
     (!f.no_correspondent || row.correspondent === null) &&
     (f.document_types.length === 0 || f.document_types.includes(row.document_type ?? 0)) &&
     (!f.no_document_type || row.document_type === null) &&
+    (f.storage_paths.length === 0 || f.storage_paths.includes(row.storage_path ?? 0)) &&
+    (!f.no_storage_path || row.storage_path === null) &&
     within(row.created, f.created_from, f.created_to) &&
     (!added || within(toIsoDate(added), f.added_from, f.added_to))
   );

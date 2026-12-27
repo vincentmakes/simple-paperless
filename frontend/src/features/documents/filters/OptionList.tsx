@@ -1,17 +1,9 @@
-import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Checkbox from "@mui/material/Checkbox";
-import IconButton from "@mui/material/IconButton";
-import InputAdornment from "@mui/material/InputAdornment";
-import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import CheckboxIcon from "@/components/grid/CheckboxIcon";
-import MaterialSymbol from "@/components/MaterialSymbol";
-import { useIsPhone } from "@/hooks/useViewport";
-import { iconSize, layout } from "@/theme";
-import ColorDot from "../ColorDot";
+import OptionRow from "./OptionRow";
+import OptionSearch from "./OptionSearch";
 
 export interface FilterOption {
   id: number;
@@ -30,7 +22,7 @@ export interface OptionListProps {
 }
 
 /** A list longer than this is cut short and gets a search box. */
-const SHORT = 8;
+export const SHORT = 8;
 
 /** Checkboxes with the document count of each entry. */
 export default function OptionList({ options, selected, onChange, searchLabel, notSet }: OptionListProps) {
@@ -51,37 +43,7 @@ export default function OptionList({ options, selected, onChange, searchLabel, n
   return (
     <>
       {long && (
-        <TextField
-          size="small"
-          fullWidth
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder={searchLabel}
-          slotProps={{
-            htmlInput: { "aria-label": searchLabel },
-            input: {
-              sx: { fontSize: { xs: 16, sm: 13.5 } },
-              startAdornment: (
-                <InputAdornment position="start">
-                  <MaterialSymbol icon="search" size={iconSize.sm} />
-                </InputAdornment>
-              ),
-              endAdornment: search && (
-                <InputAdornment position="end">
-                  <IconButton
-                    size="small"
-                    edge="end"
-                    aria-label={t("search.clear")}
-                    onClick={() => setSearch("")}
-                  >
-                    <MaterialSymbol icon="close" size={iconSize.xs} />
-                  </IconButton>
-                </InputAdornment>
-              ),
-            },
-          }}
-          sx={{ mb: 0.75 }}
-        />
+        <OptionSearch label={searchLabel} value={search} onChange={setSearch} />
       )}
       {notSet && !wanted && (
         <OptionRow label={notSet.label} checked={notSet.checked} onChange={notSet.onChange} muted />
@@ -107,75 +69,5 @@ export default function OptionList({ options, selected, onChange, searchLabel, n
         </Button>
       )}
     </>
-  );
-}
-
-interface OptionRowProps {
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  count?: number;
-  color?: string;
-  muted?: boolean;
-}
-
-function OptionRow({ label, checked, onChange, count, color, muted = false }: OptionRowProps) {
-  const { t } = useTranslation();
-  const boxSize = useIsPhone() ? 20 : 16;
-  return (
-    <Box
-      component="label"
-      sx={{
-        display: "flex",
-        alignItems: "center",
-        gap: 1,
-        mx: -1,
-        px: 1,
-        minHeight: { xs: layout.touchTarget, sm: 32 },
-        borderRadius: 1,
-        cursor: "pointer",
-        "&:hover": { bgcolor: "action.hover" },
-      }}
-    >
-      <Checkbox
-        size="small"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        slotProps={{
-          input: {
-            "aria-label":
-              count === undefined
-                ? label
-                : `${label}, ${t("picker.documentCount", { count })}`,
-          },
-        }}
-        icon={<CheckboxIcon size={boxSize} />}
-        checkedIcon={<CheckboxIcon size={boxSize} icon="check" />}
-        sx={{ p: 0.25, ml: -0.25 }}
-      />
-      {color !== undefined && <ColorDot color={color} />}
-      <Typography
-        component="span"
-        noWrap
-        title={label}
-        sx={{
-          flex: 1,
-          minWidth: 0,
-          fontSize: { xs: 15, sm: 13.5 },
-          fontWeight: checked ? 600 : 400,
-          ...(muted && { fontStyle: "italic", color: "text.secondary" }),
-        }}
-      >
-        {label}
-      </Typography>
-      {count !== undefined && (
-        <Typography
-          component="span"
-          sx={{ fontSize: 12, color: "text.secondary", fontVariantNumeric: "tabular-nums" }}
-        >
-          {count}
-        </Typography>
-      )}
-    </Box>
   );
 }

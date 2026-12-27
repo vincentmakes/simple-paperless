@@ -10,6 +10,7 @@ import { useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import CheckboxIcon from "@/components/grid/CheckboxIcon";
 import MaterialSymbol from "@/components/MaterialSymbol";
+import { useAuth } from "@/hooks/useAuth";
 import { iconSize } from "@/theme";
 import type { ColumnId } from "./prefs";
 import { useColumnLabels } from "./useColumnText";
@@ -25,7 +26,9 @@ export interface ColumnsMenuProps {
 
 export default function ColumnsMenu({ order, hidden, onHiddenChange, onReset, compact }: ColumnsMenuProps) {
   const { t } = useTranslation("documents");
+  const { can } = useAuth();
   const labels = useColumnLabels();
+  const offered = order.filter((id) => id !== "storage_path" || can("view_storagepath"));
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const label = t("columnsMenu.open");
   const trigger = {
@@ -60,7 +63,7 @@ export default function ColumnsMenu({ order, hidden, onHiddenChange, onReset, co
         onClose={() => setAnchor(null)}
         slotProps={{ paper: { sx: { minWidth: 220 } } }}
       >
-        {order.map((id) => {
+        {offered.map((id) => {
           const shown = !hidden.includes(id);
           return (
             <MenuItem

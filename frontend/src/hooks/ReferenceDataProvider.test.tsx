@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { api, ApiError } from "@/api/client";
 import { appEvents } from "@/lib/appEvents";
-import { makeBootstrap, makeCorrespondent, makeDocumentType, makeTag } from "@/test/fixtures";
+import { makeBootstrap, makeCorrespondent, makeDocumentType, makeStoragePath, makeTag } from "@/test/fixtures";
 import { makeAuth } from "@/test/render";
 import type { Permission } from "@/types";
 import ReferenceDataProvider from "./ReferenceDataProvider";
@@ -20,6 +20,7 @@ beforeEach(() => {
     "/tags": [makeTag(1, "Invoice")],
     "/correspondents": [makeCorrespondent(7, "City Power")],
     "/document-types": [makeDocumentType(2, "Bill")],
+    "/storage-paths": [makeStoragePath(11, "Finance/Bank")],
   };
   get.mockReset();
   get.mockImplementation(async (path) => {
@@ -46,18 +47,25 @@ it("loads each list once and resolves ids", async () => {
   const { result } = mount();
   expect(result.current.data.loading).toBe(true);
   await waitFor(() => expect(result.current.data.loading).toBe(false));
-  expect(get).toHaveBeenCalledTimes(3);
+  expect(get).toHaveBeenCalledTimes(4);
   expect(result.current.data.byId.documentTypes.get(2)?.name).toBe("Bill");
   expect(result.current.nameOf("correspondents", 7)).toBe("City Power");
   expect(result.current.nameOf("correspondents", null)).toBeNull();
   expect(result.current.nameOf("correspondents", 99)).toBe("Unknown (#99)");
+  expect(result.current.nameOf("storagePaths", 11)).toBe("Finance/Bank");
+  expect(result.current.nameOf("storagePaths", null)).toBeNull();
+  expect(result.current.nameOf("storagePaths", 99)).toBe("Not visible to you");
 });
 
 it("does not ask for what the user may not see", async () => {
   const { result } = mount(["view_tag"]);
   await waitFor(() => expect(result.current.data.loading).toBe(false));
   expect(get.mock.calls.map(([path]) => path)).toEqual(["/tags"]);
-  expect(result.current.data).toMatchObject({ correspondents: [], error: null });
+  expect(result.current.data).toMatchObject({
+    correspondents: [],
+    storagePaths: [],
+    error: null,
+  });
 });
 
 it("keeps what it has when a refresh fails, and recovers", async () => {

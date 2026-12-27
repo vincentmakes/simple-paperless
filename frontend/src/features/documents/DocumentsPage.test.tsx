@@ -3,7 +3,7 @@ import type { ComponentType, MouseEvent, ReactNode } from "react";
 import { api, ApiError } from "@/api/client";
 import { UploadProvider } from "@/features/upload/UploadProvider";
 import { appEvents } from "@/lib/appEvents";
-import { READ_ONLY } from "@/test/fixtures";
+import { ALL_PERMISSIONS, READ_ONLY } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
 import { renderWithProviders, type RenderOptions } from "@/test/render";
 import type { DocumentRow } from "@/types";
@@ -109,7 +109,7 @@ const lastListCall = () =>
 
 beforeEach(() => {
   get.mockReset().mockResolvedValue(makePage(ROWS));
-  post.mockReset().mockResolvedValue(undefined);
+  post.mockReset().mockResolvedValue({ task_id: null });
 });
 
 const setup = (options: RenderOptions = {}) =>
@@ -564,5 +564,126 @@ describe("on a phone", () => {
     fireEvent.click(title);
     expect(router.state.location.pathname).toBe("/documents");
     expect(screen.getByRole("toolbar", { name: "1 selected" })).toBeInTheDocument();
+  });
+});
+
+describe("storage paths", () => {
+  const PLACED = [
+    makeRow(1, { title: "Statement", storage_path: 11 }),
+    makeRow(2, { title: "Lease", storage_path: 14 }),
+    makeRow(3, { title: "Keys", storage_path: 13 }),
+    makeRow(4, { title: "Loose" }),
+    makeRow(5, { title: "Blood test", storage_path: 98 }),
+    makeRow(6, { title: "X-ray", storage_path: 99 }),
+  ];
+  const store = (prefs: object) => localStorage.setItem("simplepaperless.documents", JSON.stringify(prefs));
+  const headers = () => screen.getAllByTestId("group").map((g) => g.textContent);
+  beforeEach(() => {
+    get.mockResolvedValue(makePage(PLACED));
+  });
+
+  it("groups by full name, with the hidden ones together at the end", async () => {
+    store({ groupBy: "storage_path" });
+    setup();
+    await screen.findByText("Statement");
+    expect(headers()).toEqual([
+      "No storage path1", "Finance/Bank1", "Home1", "Home/Contracts1", "Not visible to you2",
+    ]);
+  });
+
+  it("turns the groups and the filter into folders with one switch, and remembers it", async () => {
+    store({ groupBy: "storage_path", openSections: ["storagePath"] });
+    const { user, unmount } = setup();
+    await screen.findByText("Statement");
+    await user.click(screen.getByRole("button", { name: "Group by: Storage path" }));
+    const item = await screen.findByRole("menuitemcheckbox", { name: "Show as folders" });
+    expect(item).toHaveAccessibleDescription(/Files stay where they are/);
+    await user.click(item);
+    expect(item).toBeChecked();
+    await waitFor(() =>
+      expect(headers()).toEqual([
+        "No storage path1", "Finance1", "Bank1", "Home2", "Contracts1", "Not visible to you2",
+      ]),
+    );
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    expect(screen.getByRole("checkbox", { name: "Finance, 8 documents" })).toBeInTheDocument();
+    unmount();
+
+    setup();
+    await screen.findByText("Statement");
+    expect(headers()).toContain("Contracts1");
+    await user.click(screen.getByRole("button", { name: "Show as folders" }));
+    await waitFor(() => expect(headers()).toContain("Home/Contracts1"));
+  });
+
+  it("collapses a folder with everything in it, also at once for all", async () => {
+    store({ groupBy: "storage_path", nestStoragePaths: true });
+    const { user } = setup();
+    await user.click(await screen.findByRole("button", { name: "Collapse Home" }));
+    await waitFor(() => expect(screen.queryByText("Lease")).not.toBeInTheDocument());
+    expect(headers()).toContain("Home2");
+    await user.click(screen.getByRole("button", { name: "Collapse all" }));
+    await waitFor(() =>
+      expect(headers()).toEqual(["No storage path1", "Finance1", "Home2", "Not visible to you2"]),
+    );
+    await user.click(screen.getByRole("button", { name: "Expand Home" }));
+    // What is inside was collapsed as well.
+    expect(await screen.findByText("Keys")).toBeInTheDocument();
+    expect(screen.queryByText("Lease")).not.toBeInTheDocument();
+  });
+
+  it("has a column that is hidden at first, for old preferences too", async () => {
+    const columnOrder = ["title", "correspondent", "document_type", "tags", "created", "added"];
+    store({ columnOrder, hiddenColumns: ["added"] });
+    const { user } = setup();
+    await screen.findByText("Statement");
+    expect(screen.getByTestId("headings")).not.toHaveTextContent("Storage path");
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: "Storage path" }));
+    await waitFor(() => expect(screen.getByTestId("headings")).toHaveTextContent("Type|Storage path|Tags"));
+    expect(rowTexts()[0]).toContain("Finance/Bank");
+    expect(rowTexts()[4]).toContain("Not visible to you");
+  });
+
+  it("sets it for many documents, or takes it away", async () => {
+    get.mockImplementation(async (path) => (path.startsWith("/documents?") ? makePage(PLACED) : PLACED[0]));
+    const { user } = setup();
+    const choose = async () => {
+      await user.click(await screen.findByRole("button", { name: "tick 1" }));
+      const bar = within(await screen.findByRole("toolbar", { name: "1 selected" }));
+      await user.click(bar.getByRole("button", { name: "Storage path" }));
+      return within(await screen.findByRole("dialog", { name: "Set storage path of 1 document" }));
+    };
+    let dialog = await choose();
+    expect(dialog.getByText(/moves the files when the storage path changes/)).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Remove storage path" }));
+    await waitFor(() =>
+      expect(post.mock.calls.at(-1)?.[1]).toEqual({ documents: [1], action: "set_storage_path", storage_path: null }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    dialog = await choose();
+    await user.click(dialog.getByRole("combobox", { name: "Storage path" }));
+    await user.click(await screen.findByRole("option", { name: /Finance\/Taxes/ }));
+    await user.click(dialog.getByRole("button", { name: "Apply" }));
+    await waitFor(() =>
+      expect(post.mock.calls.at(-1)?.[1]).toEqual({ documents: [1], action: "set_storage_path", storage_path: 12 }),
+    );
+  });
+
+  it("is absent everywhere without the permission", async () => {
+    store({ groupBy: "storage_path", nestStoragePaths: true, hiddenColumns: [] });
+    const { user } = setup({
+      bootstrap: { permissions: ALL_PERMISSIONS.filter((p) => p !== "view_storagepath") },
+    });
+    await screen.findByText("Statement");
+    expect(screen.queryAllByTestId("group")).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "tick 1" }));
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Group by" }));
+    expect(await screen.findByRole("menuitemradio", { name: "Tags" })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/storage path|Show as folders/i);
   });
 });

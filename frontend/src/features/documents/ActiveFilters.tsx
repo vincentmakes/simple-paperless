@@ -7,6 +7,7 @@ import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
 import { useIsPhone } from "@/hooks/useViewport";
 import { useReferenceData } from "@/hooks/useReferenceData";
 import { formatDate } from "@/lib/dates";
+import { buildStoragePathTree, summarizeSelection } from "@/lib/storagePathTree";
 import { iconSize, layout, radius } from "@/theme";
 import ColorDot from "./ColorDot";
 import { clearFilters, countFilters, TAG_MODES, type DocumentFilters } from "./filters";
@@ -15,6 +16,8 @@ import { useCellNames } from "./useColumnText";
 export interface ActiveFiltersProps {
   filters: DocumentFilters;
   onChange: (filters: DocumentFilters) => void;
+  /** Name a folder of storage paths that is selected as a whole by its own name. */
+  nestStoragePaths?: boolean;
 }
 
 interface Item {
@@ -26,9 +29,13 @@ interface Item {
 }
 
 /** Each active filter as a chip that can be taken away. Nothing without filters. */
-export default function ActiveFilters({ filters, onChange }: ActiveFiltersProps) {
+export default function ActiveFilters({
+  filters,
+  onChange,
+  nestStoragePaths = false,
+}: ActiveFiltersProps) {
   const { t } = useTranslation("documents");
-  const { byId } = useReferenceData();
+  const { byId, storagePaths } = useReferenceData();
   const { name } = useCellNames();
   const isPhone = useIsPhone();
   if (countFilters(filters) === 0) return null;
@@ -43,6 +50,20 @@ export default function ActiveFilters({ filters, onChange }: ActiveFiltersProps)
     return from ? t("chips.from", { date: formatDate(from) }) : t("chips.until", { date: formatDate(to) });
   };
   const without = (ids: readonly number[], id: number) => ids.filter((other) => other !== id);
+
+  const pathChip = (key: string, label: string, ids: readonly number[]): Item => ({
+    key: `path-${key}`,
+    label,
+    icon: "folder",
+    change: { storage_paths: filters.storage_paths.filter((id) => !ids.includes(id)) },
+  });
+  const folders = nestStoragePaths ? buildStoragePathTree(storagePaths) : [];
+  const inFolders = summarizeSelection(folders, new Set(filters.storage_paths)).flatMap((choice) =>
+    choice.kind === "folder" ? [choice.node] : [],
+  );
+  const foldered = new Set(inFolders.flatMap((node) => node.ids));
+  // All that this user may not see would read the same: one chip for them.
+  const unseen = filters.storage_paths.filter((id) => !byId.storagePaths.has(id));
 
   const items: Item[] = [
     ...(filters.inbox
@@ -76,6 +97,16 @@ export default function ActiveFilters({ filters, onChange }: ActiveFiltersProps)
     })),
     ...(filters.no_document_type
       ? [{ key: "no-t", label: t("axes.noDocumentType"), icon: "description" as const, change: { no_document_type: false } }]
+      : []),
+    ...inFolders.map((node) => pathChip(node.key, node.fullName, node.ids)),
+    ...filters.storage_paths
+      .filter((id) => byId.storagePaths.has(id) && !foldered.has(id))
+      .map((id) => pathChip(String(id), name("storagePaths", id), [id])),
+    ...(unseen.length > 0
+      ? [pathChip("unseen", name("storagePaths", unseen[0]) || t("common:states.loading"), unseen)]
+      : []),
+    ...(filters.no_storage_path
+      ? [{ key: "no-p", label: t("axes.noStoragePath"), icon: "folder" as const, change: { no_storage_path: false } }]
       : []),
     ...(filters.created_from || filters.created_to
       ? [{

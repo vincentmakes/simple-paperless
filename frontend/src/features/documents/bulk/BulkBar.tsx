@@ -17,7 +17,7 @@ import type { Permission } from "@/types";
 import { BulkEntityDialog, BulkTagsDialog } from "./BulkDialogs";
 import type { BulkAction, BulkEdit } from "./useBulkEdit";
 
-type DialogName = "tags" | "correspondent" | "documentType" | "delete";
+type DialogName = "tags" | "correspondent" | "documentType" | "storagePath" | "delete";
 
 export interface BulkBarProps {
   ids: readonly number[];
@@ -47,6 +47,7 @@ export default function BulkBar({ ids, bulk, onClear, insetEnd = 0 }: BulkBarPro
     { name: "tags", icon: "sell", label: t("bulk.tags"), needs: "view_tag" },
     { name: "correspondent", icon: "person", label: t("bulk.correspondent"), needs: "view_correspondent" },
     { name: "documentType", icon: "description", label: t("bulk.documentType"), needs: "view_documenttype" },
+    { name: "storagePath", icon: "folder", label: t("bulk.storagePath"), needs: "view_storagepath" },
   ];
   const actions = [
     ...(can("change_document") ? change.filter(({ needs }) => can(needs)) : []),
@@ -68,6 +69,7 @@ export default function BulkBar({ ids, bulk, onClear, insetEnd = 0 }: BulkBarPro
       {dialog === "tags" && <BulkTagsDialog {...dialogProps} />}
       {dialog === "correspondent" && <BulkEntityDialog kind="correspondents" {...dialogProps} />}
       {dialog === "documentType" && <BulkEntityDialog kind="documentTypes" {...dialogProps} />}
+      {dialog === "storagePath" && <BulkEntityDialog kind="storagePaths" {...dialogProps} />}
       <ConfirmDialog
         open={dialog === "delete"}
         destructive
@@ -129,7 +131,7 @@ function DesktopBar({ title, clearLabel, onClear, insetEnd, actions }: BarProps)
               whiteSpace: "nowrap",
               px: 1.25,
               // Beside an open filter panel there is no room for the words.
-              "@container (max-width: 580px)": {
+              "@container (max-width: 700px)": {
                 minWidth: 40,
                 "& .MuiButton-startIcon": { mx: 0 },
                 "& [data-label]": { display: "none" },

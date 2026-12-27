@@ -13,6 +13,7 @@ export function useColumnLabels(): Record<ColumnId, string> {
       title: t("columns.title"),
       correspondent: t("columns.correspondent"),
       document_type: t("columns.documentType"),
+      storage_path: t("columns.storagePath"),
       tags: t("columns.tags"),
       created: t("columns.created"),
       added: t("columns.added"),

@@ -13,8 +13,8 @@
   <a href="https://codespaces.new/vincentmakes/simple-paperless"><img src="https://github.com/codespaces/badge.svg" alt="Open in GitHub Codespaces"></a>
 </p>
 
-It shows the archive as one fast list that you can search, filter and group by tag, correspondent, type
-or date, and it works as well on a phone as on a desktop. It runs beside Paperless-ngx, uses its accounts
+It shows the archive as one fast list that you can search, filter and group by tag, correspondent, type,
+storage path or date, and it works as well on a phone as on a desktop. It runs beside Paperless-ngx, uses its accounts
 and permissions, and stores no documents of its own.
 
 **Status**: 0.2.0, an early version. It has been tested against the simulated Paperless-ngx server in
@@ -23,6 +23,8 @@ this repository, not yet against a real one.
 ![Document list grouped by tag, with the filter sidebar on the left](docs/screenshots/documents-by-tag.png)
 
 ![Preview of an invoice in a panel over the right part of the document list](docs/screenshots/quick-preview.png)
+
+![Documents grouped by storage path, shown as folders inside each other, with the same folders in the filter sidebar](docs/screenshots/storage-paths.png)
 
 | Phone: documents | Phone: filters |
 | --- | --- |
@@ -54,8 +56,8 @@ install or to configure; you need a GitHub account, and the time counts towards 
 
 | User | Password | May |
 | --- | --- | --- |
-| `demo` | `demo` | Everything on documents, tags, correspondents and document types |
-| `reader` | `reader` | Only look |
+| `demo` | `demo` | Everything on documents, tags, correspondents, document types and storage paths |
+| `reader` | `reader` | Only look, and not at the storage path "Health" |
 | `mfa` | `mfa`, then the code `123456` | Everything; shows the sign-in with a second factor |
 
 Try anything: every restart of the codespace brings the original archive back and signs you out. Do not
@@ -68,17 +70,37 @@ The codespace is also a complete [development environment](#in-a-codespace).
 ## Features
 
 - **Document list** with sortable, movable and hideable columns
-- **Grouping** by tag, correspondent, document type, year or month; a document with several tags is in
+- **Grouping** by tag, correspondent, document type, storage path, year or month; a document with several tags is in
   each of their groups
+- **Storage paths as folders**, if you like, in the list and in the filter, see [below](#storage-paths-as-folders)
 - **Search and filters** that are part of the address, so you can bookmark them
 - **Quick preview** beside the list, which follows as you click or move through the rows with the arrow keys
 - **Preview** of PDFs and images, with the extracted text beside it
 - **Editing** of one document, or of many at once
 - **Upload** by button, drag and drop, or phone camera
-- **Management** of tags, correspondents and document types
+- **Management** of tags, correspondents, document types and storage paths
 - **Installable** on phones and computers, with a light and a dark theme
 
 The interface is in English. It is prepared for other languages.
+
+### Storage paths as folders
+
+In Paperless-ngx, storage paths are a plain list: each has a name, and a template that decides where the
+files are kept. This app can show them as folders inside each other. The folders come from the **names**:
+
+| Storage path | Shown as |
+| --- | --- |
+| `Finance/Bank`, `Finance/Taxes` | *Bank* and *Taxes* in *Finance* |
+| `Home`, `Home/Utilities` | *Utilities* in *Home*, next to the documents that are directly in *Home* |
+| `Car` | *Car*, at the top |
+
+So name your storage paths with a `/` wherever you want a folder. Then choose *Group by → Storage path* and
+turn on *Show as folders*, or use the button in the header of the storage path filter. Ticking a folder in
+the filter selects everything in it.
+
+The folders are a view of this app. They say nothing about the folders on the disk of your server, which
+follow the template, and turning them on moves no file. Paperless-ngx does move files when you give a
+document another storage path, or change the template.
 
 ## Requirements
 

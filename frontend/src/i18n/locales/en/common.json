@@ -59,12 +59,17 @@
       "label": "Document type",
       "noOptions": "No matching document types"
     },
+    "storagePaths": {
+      "label": "Storage path",
+      "noOptions": "No matching storage paths"
+    },
     "none": "None",
     "clear": "Clear",
     "open": "Show options",
     "create": "Create “{{name}}”",
     "created": "“{{name}}” created",
     "unknown": "Unknown (#{{id}})",
+    "notVisible": "Not visible to you",
     "documentCount_one": "{{count}} document",
     "documentCount_other": "{{count}} documents"
   },

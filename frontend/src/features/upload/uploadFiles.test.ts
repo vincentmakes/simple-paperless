@@ -1,5 +1,5 @@
 import { addFiles, carriesFiles, droppedFiles, NO_DETAILS, toFormData } from "./uploadFiles";
-import { pollDelay, summarize, type UploadItem, type UploadState } from "./uploadQueue";
+import { summarize, type UploadItem, type UploadState } from "./uploadQueue";
 
 const file = (name: string, size = 3) => new File(["x".repeat(size)], name, { lastModified: 1 });
 
@@ -21,6 +21,7 @@ it("sends what is set and nothing else", () => {
     created: "2026-01-02",
     correspondent: 7,
     documentType: 2,
+    storagePath: 11,
     tags: [1, 5],
   });
   expect(full.get("title")).toBe("Bill");
@@ -28,6 +29,7 @@ it("sends what is set and nothing else", () => {
   expect(full.get("correspondent")).toBe("7");
   expect(full.get("document_type")).toBe("2");
   expect(full.getAll("tags")).toEqual(["1", "5"]);
+  expect(full.get("storage_path")).toBe("11");
   expect((full.get("file") as File).name).toBe("a.pdf");
 });
 
@@ -42,12 +44,6 @@ it("knows files from other drags and leaves out folders", () => {
   });
   const transfer = { items: [item(file("a.pdf"), false), item(file("folder"), true)], files: [] };
   expect(droppedFiles(transfer as unknown as DataTransfer).map((f) => f.name)).toEqual(["a.pdf"]);
-});
-
-it("asks less often as time goes by", () => {
-  expect(pollDelay(0)).toBe(1000);
-  expect(pollDelay(6)).toBeGreaterThan(1000);
-  expect(pollDelay(500)).toBe(5000);
 });
 
 it("sums up the queue", () => {

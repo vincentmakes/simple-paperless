@@ -39,6 +39,7 @@ const ICONS: Record<ReferenceKind, IconName> = {
   tags: "sell",
   correspondents: "person",
   documentTypes: "description",
+  storagePaths: "folder",
 };
 
 /** More entries than this are drawn on request: a list is read, not scrolled for ever. */
@@ -110,6 +111,13 @@ export default function ReferenceSection({ kind }: { kind: ReferenceKind }) {
       emptyTitle: t("documentTypes.emptyTitle"),
       emptyHint: t("documentTypes.emptyHint"),
       affected: (count: number) => t("delete.documentTypes", { count }),
+    },
+    storagePaths: {
+      add: t("storagePaths.new"),
+      search: t("search.storagePaths"),
+      emptyTitle: t("storagePaths.emptyTitle"),
+      emptyHint: t("storagePaths.emptyHint"),
+      affected: (count: number) => t("delete.storagePaths", { count }),
     },
   }[kind];
 

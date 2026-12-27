@@ -1,8 +1,8 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { api, ApiError } from "@/api/client";
-import { makeCorrespondent, makeTag, READ_ONLY } from "@/test/fixtures";
-import { renderWithProviders, type RenderOptions } from "@/test/render";
+import { makeCorrespondent, makeStoragePath, makeTag, READ_ONLY } from "@/test/fixtures";
+import { makeReferenceData, renderWithProviders, type RenderOptions } from "@/test/render";
 import EntityPicker from "./EntityPicker";
 import TagPicker from "./TagPicker";
 
@@ -151,5 +151,46 @@ describe("EntityPicker", () => {
     const { user } = setup(null, readOnly);
     await user.type(field(), "Dentist");
     expect(await screen.findByText("No matching correspondents")).toBeInTheDocument();
+  });
+});
+
+describe("EntityPicker for storage paths", () => {
+  const storagePaths = [makeStoragePath(11, "Finance/Bank"), makeStoragePath(13, "Home")];
+  function setup(value: number | null, options: RenderOptions = {}) {
+    const onChange = vi.fn();
+    const ui = <EntityPicker kind="storagePaths" value={value} onChange={onChange} />;
+    return { onChange, ...renderWithProviders(ui, { reference: { storagePaths }, ...options }) };
+  }
+  const field = () => screen.getByRole("combobox", { name: "Storage path" });
+
+  it("offers them by full name, and none", async () => {
+    const { user, onChange } = setup(11);
+    expect(field()).toHaveValue("Finance/Bank");
+    await user.click(field());
+    const options = await screen.findAllByRole("option");
+    expect(options.map((o) => o.textContent)).toEqual(["None", "Finance/Bank3", "Home3"]);
+    await user.click(options[0]);
+    expect(onChange).toHaveBeenCalledWith(null);
+  });
+
+  it("creates none: a name is not enough for one", async () => {
+    const { user } = setup(null);
+    await user.type(field(), "Garden");
+    expect(await screen.findByText("No matching storage paths")).toBeInTheDocument();
+  });
+
+  it("says that the current one is hidden, and leaves it alone", async () => {
+    const { user, onChange } = setup(99);
+    expect(field()).toHaveValue("Not visible to you");
+    await user.click(field());
+    await screen.findAllByRole("option");
+    await user.tab();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(field()).toHaveValue("Not visible to you");
+  });
+
+  it("does not call it hidden while the list is still loading", () => {
+    setup(99, { referenceData: makeReferenceData({}, { loading: true }) });
+    expect(field()).toHaveValue("Loading…");
   });
 });

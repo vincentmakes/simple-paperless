@@ -91,21 +91,33 @@ export function BulkEntityDialog({
 }: DialogProps & { kind: EntityKind }) {
   const { t } = useTranslation("documents");
   const [id, setId] = useState<number | null>(null);
-  const isType = kind === "documentTypes";
-  const removeLabel = isType ? t("bulk.removeDocumentType") : t("bulk.removeCorrespondent");
+  const { title, hint, removeLabel, action } = {
+    correspondents: {
+      title: t("bulk.correspondentTitle", { count }),
+      hint: t("bulk.correspondentHint"),
+      removeLabel: t("bulk.removeCorrespondent"),
+      action: { action: "set_correspondent" as const, correspondent: id },
+    },
+    documentTypes: {
+      title: t("bulk.documentTypeTitle", { count }),
+      hint: t("bulk.documentTypeHint"),
+      removeLabel: t("bulk.removeDocumentType"),
+      action: { action: "set_document_type" as const, document_type: id },
+    },
+    storagePaths: {
+      title: t("bulk.storagePathTitle", { count }),
+      hint: t("bulk.storagePathHint"),
+      removeLabel: t("bulk.removeStoragePath"),
+      action: { action: "set_storage_path" as const, storage_path: id },
+    },
+  }[kind];
   return (
     <ResponsiveDialog
       open
       onClose={onClose}
       busy={busy}
-      title={isType ? t("bulk.documentTypeTitle", { count }) : t("bulk.correspondentTitle", { count })}
-      onSubmit={() =>
-        onSubmit(
-          isType
-            ? { action: "set_document_type", document_type: id }
-            : { action: "set_correspondent", correspondent: id },
-        )
-      }
+      title={title}
+      onSubmit={() => onSubmit(action)}
       actions={
         // Applying "None" takes something away, so the button says so.
         <Actions busy={busy} label={id === null ? removeLabel : undefined} onClose={onClose} />
@@ -115,7 +127,7 @@ export function BulkEntityDialog({
         <>
           <EntityPicker kind={kind} value={id} onChange={setId} autoFocus={autoFocus} />
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
-            {isType ? t("bulk.documentTypeHint") : t("bulk.correspondentHint")}
+            {hint}
           </Typography>
         </>
       )}

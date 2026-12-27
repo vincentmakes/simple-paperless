@@ -42,3 +42,18 @@ it("puts columns a stored order lacks beside their neighbour", () => {
   expect(order.indexOf("correspondent")).toBe(order.indexOf("title") + 1);
   expect(order.indexOf("added")).toBe(order.indexOf("created") + 1);
 });
+
+it("remembers whether storage paths are folders, as a yes or no only", () => {
+  expect(DEFAULT_PREFS.nestStoragePaths).toBe(false);
+  expect(validatePrefs({ nestStoragePaths: true }).nestStoragePaths).toBe(true);
+  expect(validatePrefs({ nestStoragePaths: "yes" }).nestStoragePaths).toBeUndefined();
+});
+
+it("keeps a column hidden that came with an update, but not one that was shown", () => {
+  const before = COLUMN_IDS.filter((id) => id !== "storage_path");
+  expect(validatePrefs({ columnOrder: before, hiddenColumns: ["added"] }).hiddenColumns).toEqual([
+    "added",
+    "storage_path",
+  ]);
+  expect(validatePrefs({ columnOrder: COLUMN_IDS, hiddenColumns: ["added"] }).hiddenColumns).toEqual(["added"]);
+});

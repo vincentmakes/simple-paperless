@@ -16,6 +16,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { CHECKBOX_COLUMN_WIDTH, GroupHeaderRow } from "./GroupHeader";
 import type { GroupHeaderActions } from "./groupHeaderContext";
 import {
+  allGroupKeys,
   buildGroupedRows,
   glueGroups,
   gridRowId,
@@ -191,7 +192,10 @@ export function useRowGrouping<T extends { id: number }>(options: RowGroupingOpt
         }
         const { selection: store } = latest.current;
         if (event.key === "Enter") toggleGroup(info.key);
-        else if (event.key === " " && store) {
+        else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          // As in a tree: left closes, right opens, and neither does the opposite.
+          if (info.collapsed === (event.key === "ArrowRight")) toggleGroup(info.key);
+        } else if (event.key === " " && store) {
           event.preventDefault();
           store.toggle(info.selectableIds, checkState(info.selectableIds, store.get()) !== "all");
         }
@@ -231,8 +235,8 @@ export function useRowGrouping<T extends { id: number }>(options: RowGroupingOpt
     stickyBars: api && axis ? <StickyGroupBars api={api} groups={groups} /> : null,
     expandAll: useCallback(() => latest.current.onCollapsedChange(new Set()), []),
     collapseAll: useCallback(
-      () => latest.current.onCollapsedChange(new Set(groups.map((g) => g.key))),
-      [groups],
+      () => latest.current.onCollapsedChange(new Set(allGroupKeys(rows, axis))),
+      [rows, axis],
     ),
   };
 }

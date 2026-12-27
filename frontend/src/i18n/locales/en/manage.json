@@ -3,16 +3,18 @@
     "label": "What to manage",
     "tags": "Tags",
     "correspondents": "Correspondents",
-    "documentTypes": "Document types"
+    "documentTypes": "Document types",
+    "storagePaths": "Storage paths"
   },
   "noAccess": {
     "title": "Nothing to manage",
-    "hint": "Your account cannot see tags, correspondents or document types."
+    "hint": "Your account cannot see tags, correspondents, document types or storage paths."
   },
   "search": {
     "tags": "Search tags",
     "correspondents": "Search correspondents",
     "documentTypes": "Search document types",
+    "storagePaths": "Search storage paths",
     "clear": "Clear search",
     "empty": "No matches for “{{query}}”"
   },
@@ -63,10 +65,22 @@
     "emptyTitle": "No document types yet",
     "emptyHint": "A document type says what a document is, such as an invoice or a contract."
   },
+  "storagePaths": {
+    "new": "New storage path",
+    "createTitle": "New storage path",
+    "editTitle": "Edit storage path",
+    "emptyTitle": "No storage paths yet",
+    "emptyHint": "A storage path tells Paperless-ngx in which folder and under which name to keep the file of a document."
+  },
   "form": {
     "name": "Name",
     "nameRequired": "Enter a name.",
     "nameTooLong": "Use at most {{max}} characters.",
+    "path": "Path template",
+    "pathRequired": "Enter a path template.",
+    "pathHint": "Where Paperless-ngx keeps the files. When it changes, files are moved.",
+    "pathNameHint": "A “/” makes folders in this app: “Finance/Taxes” is Taxes in Finance.",
+    "placeholders": "Paperless-ngx fills in placeholders such as",
     "color": "Colour",
     "swatch": "Colour {{color}}",
     "customColor": "Custom colour",
@@ -90,6 +104,8 @@
     "correspondents_one": "{{count}} document will have no correspondent. The document itself is kept.",
     "correspondents_other": "{{count}} documents will have no correspondent. The documents themselves are kept.",
     "documentTypes_one": "{{count}} document will have no document type. The document itself is kept.",
-    "documentTypes_other": "{{count}} documents will have no document type. The documents themselves are kept."
+    "documentTypes_other": "{{count}} documents will have no document type. The documents themselves are kept.",
+    "storagePaths_one": "{{count}} document will have no storage path. It is kept, and its file moves to the default location.",
+    "storagePaths_other": "{{count}} documents will have no storage path. They are kept, and their files move to the default location."
   }
 }

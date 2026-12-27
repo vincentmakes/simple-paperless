@@ -2,6 +2,7 @@ import type { ColDef, SuppressKeyboardEventParams, ValueFormatterParams } from "
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { displayColumns } from "@/components/grid/displayColumns";
+import { useAuth } from "@/hooks/useAuth";
 import { formatDate } from "@/lib/dates";
 import type { DocumentRow } from "@/types";
 import { TagsCell, TextCell, TitleCell } from "./cells";
@@ -35,6 +36,8 @@ function useBaseColumns(): Column[] {
   const { i18n } = useTranslation();
   const labels = useColumnLabels();
   const { name, sortTags } = useCellNames();
+  const { can } = useAuth();
+  const canSeePaths = can("view_storagepath");
   const language = i18n.resolvedLanguage;
 
   return useMemo(() => {
@@ -67,6 +70,15 @@ function useBaseColumns(): Column[] {
           valueFormatter: ({ value }: Value) => name("documentTypes", value),
           cellRenderer: TextCell,
         }),
+        ...(canSeePaths
+          ? [
+              column("storage_path", {
+                width: 168,
+                valueFormatter: ({ value }: Value) => name("storagePaths", value),
+                cellRenderer: TextCell,
+              }),
+            ]
+          : []),
         column("tags", {
           width: 188,
           // By the first tag, then the second, as the chips read.
@@ -83,7 +95,7 @@ function useBaseColumns(): Column[] {
       ],
       language,
     ) as Column[];
-  }, [labels, name, sortTags, language]);
+  }, [labels, name, sortTags, canSeePaths, language]);
 }
 
 /** The columns as the user arranged them. The preferences own order, width, visibility and sort. */

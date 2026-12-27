@@ -13,6 +13,7 @@ import { previewKind } from "@/components/filePreview/previewKind";
 import PreviewSkeleton from "@/components/filePreview/PreviewSkeleton";
 import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
 import TagChips from "@/components/TagChips";
+import { useAuth } from "@/hooks/useAuth";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { formatDate } from "@/lib/dates";
 import { iconSize, layout } from "@/theme";
@@ -80,6 +81,8 @@ function Content({ row, onPrevious, onNext, onOpen, onClose }: ContentProps) {
   const { t } = useTranslation("documents");
   const { name, sortTags } = useCellNames();
   const [fileOf, pending] = useDebouncedValue(row.id, FILE_DELAY_MS);
+  const { can } = useAuth();
+  const storagePath = can("view_storagepath") && name("storagePaths", row.storage_path);
   const subtitle = [name("correspondents", row.correspondent), formatDate(row.created)]
     .filter(Boolean)
     .join(" · ");
@@ -131,11 +134,23 @@ function Content({ row, onPrevious, onNext, onOpen, onClose }: ContentProps) {
           >
             {row.title}
           </Typography>
-          {subtitle && (
-            <Typography variant="body2" color="text.secondary" noWrap sx={{ mt: 0.25 }}>
+          <Box sx={{ display: "flex", alignItems: "center", mt: 0.25, color: "text.secondary" }}>
+            <Typography variant="body2" noWrap>
               {subtitle}
             </Typography>
-          )}
+            {storagePath && (
+              <>
+                <Typography variant="body2" sx={{ whiteSpace: "pre" }}>
+                  {" · "}
+                </Typography>
+                {/* Says what the name is of; "Not visible to you" needs it most. */}
+                <MaterialSymbol icon="folder" size={iconSize.xs} sx={{ mr: 0.5 }} />
+                <Typography variant="body2" noWrap title={storagePath} sx={{ minWidth: 48 }}>
+                  {storagePath}
+                </Typography>
+              </>
+            )}
+          </Box>
           {row.tags.length > 0 && (
             <Box sx={{ mt: 0.75 }}>
               <TagChips tagIds={sortTags(row.tags)} />

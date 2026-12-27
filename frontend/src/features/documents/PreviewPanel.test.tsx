@@ -83,3 +83,12 @@ it("is gone after it closed", async () => {
   act(() => setRow(null));
   await waitFor(() => expect(screen.queryByRole("complementary")).not.toBeInTheDocument());
 });
+
+it("names the storage path, also a hidden one", () => {
+  const { setRow } = setup();
+  expect(panel()).not.toHaveTextContent("Finance/Bank");
+  act(() => setRow(makeRow(2, { storage_path: 11 })));
+  expect(panel()).toHaveTextContent("Jan 15, 2026 · Finance/Bank");
+  act(() => setRow(makeRow(3, { storage_path: 99 })));
+  expect(panel()).toHaveTextContent("Jan 15, 2026 · Not visible to you");
+});

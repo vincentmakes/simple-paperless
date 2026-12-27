@@ -12,6 +12,10 @@
  * A header row is a copy of one of its members, marked with `__group`. Column
  * getters and sort comparators run over every row, so a header has to look
  * like one.
+ *
+ * The groups of an axis can be nested. A group then lists its own members
+ * first and its sub-groups after them: members after a sub-group would read as
+ * belonging to that one.
  */
 import { categoricalColor } from "@/theme/tokens";
 
@@ -23,6 +27,8 @@ export interface GroupVocabEntry {
   label: string;
   /** The value's own colour. Without one it gets a categorical colour by position. */
   color?: string;
+  /** On a nested axis: the key of the group this one is in. It must be in the vocabulary. */
+  parent?: string;
 }
 
 /** One way to group a grid. */
@@ -37,6 +43,11 @@ export interface GroupAxis<T> {
   vocab: readonly GroupVocabEntry[];
   /** Label of a key that is not in `vocab`. Default: the key. */
   strayLabel?: (key: string) => string;
+  /**
+   * The vocabulary is a tree of folders. Siblings keep the order they have in
+   * it, and a folder is shown as soon as there is a row anywhere below it.
+   */
+  nested?: boolean;
 }
 
 export interface GroupInfo {
@@ -51,6 +62,10 @@ export interface GroupInfo {
   collapsed: boolean;
   /** Position among the groups on screen. */
   index: number;
+  /** Only on a nested axis: the groups this one is in, the outermost first. */
+  ancestors?: readonly { key: string; label: string }[];
+  /** Only on a nested axis: a group of the tree, not "Not set" or an unknown key. */
+  folder?: boolean;
 }
 
 export type GroupedRow<T> = T & {
@@ -109,6 +124,84 @@ function groupOrder<T>(axis: GroupAxis<T>, present: Iterable<string>): GroupVoca
   return order;
 }
 
+function headerRow<T>(member: T, info: GroupInfo): GroupedRow<T> {
+  return {
+    ...member,
+    __rowId: headerRowId(info.axis, info.key),
+    __groupKey: info.key,
+    __group: info,
+  };
+}
+
+/**
+ * The same for a nested axis. A folder counts and selects every row below it,
+ * each one once, and a collapsed one hides all that is below.
+ */
+function buildNestedRows<T extends { id: number }>(
+  axis: GroupAxis<T>,
+  buckets: ReadonlyMap<string, T[]>,
+  collapsed: ReadonlySet<string>,
+  isSelectable: (row: T) => boolean,
+): GroupedRow<T>[] {
+  const order = groupOrder(axis, buckets.keys());
+  const inTree = new Set(axis.vocab.map((entry) => entry.key));
+  const childrenOf = new Map<string | undefined, GroupVocabEntry[]>();
+  for (const entry of order) {
+    const parent = entry.parent !== undefined && inTree.has(entry.parent) ? entry.parent : undefined;
+    const siblings = childrenOf.get(parent);
+    if (siblings) siblings.push(entry);
+    else childrenOf.set(parent, [entry]);
+  }
+
+  const membersBelow = new Map<string, T[]>();
+  const collect = ({ key }: GroupVocabEntry): T[] => {
+    const own = buckets.get(key) ?? [];
+    const lists = (childrenOf.get(key) ?? []).map(collect).filter((list) => list.length > 0);
+    const all = lists.length === 0 ? own : [...new Set([own, ...lists].flat())];
+    membersBelow.set(key, all);
+    return all;
+  };
+
+  const out: GroupedRow<T>[] = [];
+  let index = 0;
+  const add = (entry: GroupVocabEntry, ancestors: readonly { key: string; label: string }[]) => {
+    const { key, label } = entry;
+    const members = membersBelow.get(key)!;
+    if (members.length === 0) return;
+    const isCollapsed = collapsed.has(key);
+    out.push(
+      headerRow(members[0], {
+        axis: axis.key,
+        key,
+        label,
+        count: members.length,
+        selectableIds: members.filter(isSelectable).map((member) => member.id),
+        collapsed: isCollapsed,
+        index: index++,
+        ancestors,
+        folder: inTree.has(key),
+      }),
+    );
+    if (isCollapsed) return;
+    for (const member of buckets.get(key) ?? []) out.push(instanceIn(member, key));
+    const inside = [...ancestors, { key, label }];
+    for (const child of childrenOf.get(key) ?? []) add(child, inside);
+  };
+  const roots = childrenOf.get(undefined) ?? [];
+  roots.forEach(collect);
+  roots.forEach((entry) => add(entry, []));
+  return out;
+}
+
+/** Every group there is for these rows, those inside a collapsed one included. */
+export function allGroupKeys<T extends { id: number }>(
+  rows: readonly T[],
+  axis: GroupAxis<T> | null,
+): string[] {
+  if (!axis) return [];
+  return buildGroupedRows(rows, axis, new Set()).flatMap((r) => (r.__group ? [r.__group.key] : []));
+}
+
 /**
  * The rows to give the grid: per group with members one header row, followed
  * by the members unless the group is collapsed. Without an axis, `rows` itself.
@@ -121,6 +214,7 @@ export function buildGroupedRows<T extends { id: number }>(
 ): GroupedRow<T>[] {
   if (!axis) return rows as GroupedRow<T>[];
   const buckets = bucketsOf(rows, axis);
+  if (axis.nested) return buildNestedRows(axis, buckets, collapsed, isSelectable);
   const out: GroupedRow<T>[] = [];
   let index = 0;
   for (const { key, label, color } of groupOrder(axis, buckets.keys())) {
@@ -136,12 +230,7 @@ export function buildGroupedRows<T extends { id: number }>(
       collapsed: collapsed.has(key),
       index: index++,
     };
-    out.push({
-      ...members[0],
-      __rowId: headerRowId(axis.key, key),
-      __groupKey: key,
-      __group: info,
-    });
+    out.push(headerRow(members[0], info));
     if (!info.collapsed) for (const member of members) out.push(instanceIn(member, key));
   }
   return out;
@@ -150,7 +239,8 @@ export function buildGroupedRows<T extends { id: number }>(
 /**
  * Put a sorted list back into groups, in place. The grid sorts header rows
  * among the members; this returns each header to the top of its group. The
- * members keep the order the sort gave them, the groups keep their own.
+ * members keep the order the sort gave them, the groups keep their own. On a
+ * nested axis that is the order of `index`, which goes down into each folder.
  */
 export function glueGroups<N extends { data?: GroupedRow<unknown> }>(nodes: N[]): void {
   const groups = new Map<string, { header?: N; leaves: N[] }>();

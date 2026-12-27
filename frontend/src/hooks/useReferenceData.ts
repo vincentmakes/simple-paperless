@@ -17,12 +17,14 @@ export const REFERENCE_PATHS: Record<ReferenceKind, string> = {
   tags: "/tags",
   correspondents: "/correspondents",
   documentTypes: "/document-types",
+  storagePaths: "/storage-paths",
 };
 
 export const REFERENCE_PERMISSION_OBJECT = {
   tags: "tag",
   correspondents: "correspondent",
   documentTypes: "documenttype",
+  storagePaths: "storagepath",
 } as const satisfies Record<ReferenceKind, string>;
 
 export interface ReferenceDataValue extends ReferenceLists {
@@ -46,6 +48,8 @@ export function useReferenceData(): ReferenceDataValue {
 /**
  * The name to show for an id: `null` when nothing is set, "Unknown (#12)" for
  * an id that is not in the list (deleted meanwhile, or not visible to the user).
+ * A storage path that is not in the list is "Not visible to you": deleting one
+ * clears it from its documents, so there is only this reason.
  */
 export function useReferenceName(): (kind: ReferenceKind, id: number | null) => string | null {
   const { t } = useTranslation();
@@ -53,13 +57,20 @@ export function useReferenceName(): (kind: ReferenceKind, id: number | null) => 
   return useCallback(
     (kind, id) => {
       if (id === null) return null;
-      return byId[kind].get(id)?.name ?? t("common:picker.unknown", { id });
+      const name = byId[kind].get(id)?.name;
+      if (name !== undefined) return name;
+      return kind === "storagePaths"
+        ? t("common:picker.notVisible")
+        : t("common:picker.unknown", { id });
     },
     [byId, t],
   );
 }
 
-/** Whether the user may create an entry of `kind`, and the call that does it. */
+/**
+ * Whether the user may create an entry of `kind` from its name alone, and the call
+ * that does it. A storage path also needs its template, so it is made in Manage only.
+ */
 export function useCreateReference<K extends ReferenceKind>(kind: K) {
   const { t } = useTranslation();
   const { can } = useAuth();
@@ -86,5 +97,5 @@ export function useCreateReference<K extends ReferenceKind>(kind: K) {
   );
 
   const permission: Permission = `add_${REFERENCE_PERMISSION_OBJECT[kind]}`;
-  return { canCreate: can(permission), create };
+  return { canCreate: kind !== "storagePaths" && can(permission), create };
 }

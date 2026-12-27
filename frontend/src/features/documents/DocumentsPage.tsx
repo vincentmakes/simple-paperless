@@ -150,7 +150,7 @@ export default function DocumentsPage() {
   }, [rows, phase, stale, store]);
 
   // ── Grouping ───────────────────────────────────────────────────────────
-  const axes = useGroupAxes(rows);
+  const axes = useGroupAxes(rows, prefs.nestStoragePaths);
   const axis = axes.find((a) => a.key === prefs.groupBy) ?? null;
   const collapsedKeys = axis && prefs.collapsed[axis.key];
   const collapsed = useMemo(() => new Set(collapsedKeys ?? []), [collapsedKeys]);
@@ -250,12 +250,22 @@ export default function DocumentsPage() {
         ? t("list.loaded", { loaded: rows.length.toLocaleString(), total: total.toLocaleString() })
         : t("list.count", { count: total });
   }
+  const nesting = can("view_storagepath")
+    ? {
+        axis: "storage_path",
+        label: t("nesting.label"),
+        hint: t("nesting.hint"),
+        checked: prefs.nestStoragePaths,
+        onChange: (nestStoragePaths: boolean) => setPrefs({ nestStoragePaths }),
+      }
+    : undefined;
   const controls: ListControls = {
     search: filters.query,
     onSearchChange: (query) => setFilters({ ...filters, query }),
     axes,
     groupBy: axis?.key ?? null,
     onGroupByChange: (key) => setPrefs({ groupBy: AXIS_KEYS.find((k): k is AxisKey => k === key) ?? null }),
+    nesting,
     onExpandAll: grouping.expandAll,
     onCollapseAll: grouping.collapseAll,
     sort,
@@ -269,6 +279,7 @@ export default function DocumentsPage() {
     onChange: setFilters,
     openSections: prefs.openSections,
     onOpenSectionsChange: (openSections: typeof prefs.openSections) => setPrefs({ openSections }),
+    nesting,
   };
   const { columnOrder, hiddenColumns, columnWidths } = DEFAULT_PREFS;
   const columnsChanged =
@@ -297,7 +308,7 @@ export default function DocumentsPage() {
             onSortChange={setSort}
             prefs={prefs}
             onPrefsChange={setPrefs}
-            scrollKey={`${documents.resultKey}|${axis?.key}|${sort?.column} ${sort?.direction}`}
+            scrollKey={`${documents.resultKey}|${axis?.key}${axis?.nested ? " nested" : ""}|${sort?.column} ${sort?.direction}`}
             paddingBottom={
               isPhone
                 ? can("add_document") && !bulkBar ? ROOM_FOR_FAB : 0
@@ -435,7 +446,11 @@ export default function DocumentsPage() {
               onSortChange={setSort}
               onSelect={canBulkEdit ? () => setSelecting(true) : undefined}
             />
-            <ActiveFilters filters={filters} onChange={setFilters} />
+            <ActiveFilters
+              filters={filters}
+              onChange={setFilters}
+              nestStoragePaths={prefs.nestStoragePaths}
+            />
             {notices}
           </Box>
           {surface}
@@ -482,7 +497,11 @@ export default function DocumentsPage() {
               : null,
           }}
         />
-        <ActiveFilters filters={filters} onChange={setFilters} />
+        <ActiveFilters
+              filters={filters}
+              onChange={setFilters}
+              nestStoragePaths={prefs.nestStoragePaths}
+            />
         {notices}
         {surface}
       </Box>

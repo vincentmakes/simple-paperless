@@ -1,3 +1,4 @@
+import type { AxisNesting } from "@/components/grid/GroupByMenu";
 import type { DocumentAxis } from "./useGroupAxes";
 import type { AxisKey, SortChoice } from "./prefs";
 
@@ -8,6 +9,7 @@ export interface ListControls {
   axes: readonly DocumentAxis[];
   groupBy: AxisKey | null;
   onGroupByChange: (axis: string | null) => void;
+  nesting?: AxisNesting;
   onExpandAll: () => void;
   onCollapseAll: () => void;
   /** The order on screen; `null` is the server's, by relevance. */

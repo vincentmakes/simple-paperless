@@ -1,7 +1,8 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { api, ApiError } from "@/api/client";
+import ReferenceDataProvider from "@/hooks/ReferenceDataProvider";
 import { appEvents } from "@/lib/appEvents";
-import { ALL_PERMISSIONS, makeCorrespondent, makeTag, READ_ONLY } from "@/test/fixtures";
+import { ALL_PERMISSIONS, makeCorrespondent, makeStoragePath, makeTag, READ_ONLY } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
 import { renderRoutes, type RenderOptions } from "@/test/render";
 import ManagePage from "./ManagePage";
@@ -193,4 +194,109 @@ it("lists rows with a menu on a phone", async () => {
   await user.click(screen.getByRole("button", { name: "Actions for Zoo" }));
   await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
   expect(await screen.findByRole("alertdialog")).toHaveTextContent("Delete “Zoo”?");
+});
+
+describe("storage paths", () => {
+  const storagePaths = [
+    makeStoragePath(11, "Finance/Bank", { path: "finance/{{ title }}", document_count: 37 }),
+    makeStoragePath(12, "Home", { document_count: 0, user_can_change: false }),
+  ];
+  const openPaths = (options: RenderOptions = {}) =>
+    open("/manage/storage-paths", { reference: { storagePaths }, ...options });
+  const templateField = () => screen.getByRole("textbox", { name: "Path template" });
+
+  it("shows each with its template and leads to its documents", () => {
+    openPaths();
+    expect(names()).toEqual(["Finance/Bankfinance/{{ title }}", "Home{{ created_year }}/{{ title }}"]);
+    expect(screen.getByRole("link", { name: "Show 37 documents with Finance/Bank" })).toHaveAttribute(
+      "href",
+      "/documents?storage_paths=11",
+    );
+    expect(screen.queryByRole("button", { name: "Edit Home" })).not.toBeInTheDocument();
+  });
+
+  it("creates one, and lists what a template can hold", async () => {
+    vi.mocked(api.post).mockResolvedValue(makeStoragePath(20, "Garden"));
+    const { user } = openPaths();
+    await user.click(screen.getByRole("button", { name: "New storage path" }));
+    const dialog = await screen.findByRole("dialog", { name: "New storage path" });
+    expect(within(dialog).getAllByRole("listitem").map((li) => li.textContent)).toContain("{{ correspondent }}");
+    await user.type(screen.getByLabelText("Name"), "Garden");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    expect(screen.getByText("Enter a path template.")).toBeVisible();
+    expect(api.post).not.toHaveBeenCalled();
+    fireEvent.change(templateField(), { target: { value: " garden/{title} " } });
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    expect(api.post).toHaveBeenCalledWith("/storage-paths", { name: "Garden", path: "garden/{title}" });
+    expect(await screen.findByText("“Garden” created")).toBeVisible();
+    expect(onReference).toHaveBeenCalledWith({ kind: "storagePaths" });
+  });
+
+  it("shows the server's refusal on the template, in the server's words", async () => {
+    vi.mocked(api.patch).mockRejectedValue(
+      new ApiError(400, "validation_error", "x", { path: ["Ungültige Vorlage."] }),
+    );
+    const { user } = openPaths();
+    await user.click(screen.getByRole("button", { name: "Edit Finance/Bank" }));
+    expect(templateField()).toHaveValue("finance/{{ title }}");
+    fireEvent.change(templateField(), { target: { value: "{{ title" } });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(templateField()).toHaveAccessibleDescription("Ungültige Vorlage."));
+    expect(templateField()).toBeInvalid();
+    expect(templateField()).toHaveValue("{{ title");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("shows the template as the server stored it", async () => {
+    const stored = makeStoragePath(11, "Finance/Bank", { path: "{{ title }}" });
+    const lists: Record<string, unknown[]> = { "/storage-paths": storagePaths };
+    vi.mocked(api.get).mockImplementation(async (path) => ({ results: lists[path] ?? [] }));
+    vi.mocked(api.patch).mockImplementation(async () => {
+      lists["/storage-paths"] = [stored];
+      return stored;
+    });
+    const { user } = renderRoutes(
+      [
+        {
+          path: "/manage/:tab?",
+          element: (
+            <ReferenceDataProvider>
+              <ManagePage />
+            </ReferenceDataProvider>
+          ),
+        },
+      ],
+      { route: "/manage/storage-paths" },
+    );
+    await user.click(await screen.findByRole("button", { name: "Edit Finance/Bank" }));
+    fireEvent.change(templateField(), { target: { value: "{title}" } });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(api.patch).toHaveBeenCalledWith("/storage-paths/11", { name: "Finance/Bank", path: "{title}" });
+    expect(await screen.findByText("{{ title }}")).toBeVisible();
+  });
+
+  it("says what a deletion does to documents and files", async () => {
+    vi.mocked(api.delete).mockResolvedValue(undefined);
+    const { user } = openPaths();
+    await user.click(screen.getByRole("button", { name: "Delete Finance/Bank" }));
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveTextContent(
+      "37 documents will have no storage path. They are kept, and their files move to the default location.",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("“Finance/Bank” deleted")).toBeVisible();
+    expect(api.delete).toHaveBeenCalledWith("/storage-paths/11");
+  });
+
+  it("offers only what the permissions allow", () => {
+    const { unmount } = openPaths({ bootstrap: { permissions: READ_ONLY } });
+    expect(screen.getByText("Finance/Bank")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^(New|Edit|Delete)/ })).not.toBeInTheDocument();
+    unmount();
+    const { router } = openPaths({
+      bootstrap: { permissions: ALL_PERMISSIONS.filter((p) => p !== "view_storagepath") },
+    });
+    expect(screen.queryByRole("tab", { name: "Storage paths" })).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/manage/tags");
+  });
 });

@@ -18,6 +18,8 @@ export interface FilterSectionProps {
   open: boolean;
   onToggle: () => void;
   onClear: () => void;
+  /** A small control of the section itself, before the clear button. */
+  action?: ReactNode;
   children: ReactNode;
 }
 
@@ -28,6 +30,7 @@ export default function FilterSection({
   open,
   onToggle,
   onClear,
+  action,
   children,
 }: FilterSectionProps) {
   const { t } = useTranslation("documents");
@@ -69,6 +72,7 @@ export default function FilterSection({
             sx={{ transform: open ? "rotate(180deg)" : "none", transition: "transform 150ms" }}
           />
         </ButtonBase>
+        {open && action}
         {count > 0 && (
           <Tooltip title={clearLabel}>
             <IconButton size="small" onClick={onClear} aria-label={clearLabel}>

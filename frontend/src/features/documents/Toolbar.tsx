@@ -60,7 +60,13 @@ export default function Toolbar(props: ToolbarProps) {
             {iconButton("unfold_less", t("grid.collapseAll"), props.onCollapseAll)}
           </>
         )}
-        <GroupByMenu axes={axes} value={groupBy} onChange={props.onGroupByChange} compact={compact} />
+        <GroupByMenu
+          axes={axes}
+          value={groupBy}
+          onChange={props.onGroupByChange}
+          nesting={props.nesting}
+          compact={compact}
+        />
         <ColumnsMenu {...props.columns} compact={compact} />
         {iconButton("refresh", t("toolbar.refresh"), props.onRefresh)}
       </Box>

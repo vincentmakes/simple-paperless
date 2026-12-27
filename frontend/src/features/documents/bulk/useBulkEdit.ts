@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { api } from "@/api/client";
 import { useNotify } from "@/hooks/useNotify";
 import { appEvents } from "@/lib/appEvents";
-import type { BulkEditRequest } from "@/types";
+import { followTask, type TaskOutcome } from "@/lib/followTask";
+import type { BulkEditAccepted, BulkEditRequest } from "@/types";
 
 /** The most documents the gateway takes in one call. */
 export const MAX_PER_CALL = 1000;
@@ -17,6 +18,17 @@ export interface BulkEdit {
   run: (ids: readonly number[], action: BulkAction) => Promise<boolean>;
 }
 
+/**
+ * How long to wait for a change that Paperless-ngx queued. Longer than a
+ * change to many documents usually takes, shorter than anyone's patience.
+ */
+export const QUEUE_TIMEOUT_MS = 60_000;
+
+interface Sent {
+  documents: number[];
+  outcome: TaskOutcome["status"];
+}
+
 /** Change many documents at once and tell the app about it. */
 export function useBulkEdit(): BulkEdit {
   const { t } = useTranslation("documents");
@@ -26,32 +38,56 @@ export function useBulkEdit(): BulkEdit {
   const run = useCallback(
     async (ids: readonly number[], action: BulkAction) => {
       setBusy(true);
-      const done: number[] = [];
-      let failure: unknown = null;
+      const accepted: { documents: number[]; taskId: string | null }[] = [];
+      let refusal: unknown = null;
       try {
         for (let i = 0; i < ids.length; i += MAX_PER_CALL) {
           const documents = ids.slice(i, i + MAX_PER_CALL);
-          await api.post("/documents/bulk-edit", { documents, ...action });
-          done.push(...documents);
+          const { task_id: taskId } = await api.post<BulkEditAccepted>("/documents/bulk-edit", {
+            documents,
+            ...action,
+          });
+          accepted.push({ documents, taskId });
         }
       } catch (err) {
-        failure = err;
+        refusal = err;
       }
+      // From version 3.5 on, "accepted" can mean "queued": nothing has changed yet.
+      let message: string | null = null;
+      const sent = await Promise.all(
+        accepted.map(async ({ documents, taskId }): Promise<Sent> => {
+          if (taskId === null) return { documents, outcome: "success" };
+          const outcome = await followTask(taskId, { timeoutMs: QUEUE_TIMEOUT_MS });
+          if (outcome.status === "failure") message ??= outcome.message;
+          return { documents, outcome: outcome.status };
+        }),
+      );
       setBusy(false);
-      if (done.length > 0) {
-        appEvents.emit(
-          "documentsChanged",
-          action.action === "delete" ? { ids: done, deleted: true } : { ids: done },
-        );
+
+      const documentsOf = (parts: Sent[]) => parts.flatMap(({ documents }) => documents);
+      const done = documentsOf(sent.filter(({ outcome }) => outcome === "success"));
+      const deleting = action.action === "delete";
+      if (deleting && done.length > 0) {
+        appEvents.emit("documentsChanged", { ids: done, deleted: true });
       }
-      if (failure) {
-        notify.apiError(failure);
+      // Whatever became of the others, the server knows better than this list.
+      const look = documentsOf(deleting ? sent.filter(({ outcome }) => outcome !== "success") : sent);
+      if (look.length > 0) appEvents.emit("documentsChanged", { ids: look });
+
+      if (refusal) {
+        notify.apiError(refusal);
         return false;
       }
+      if (sent.some(({ outcome }) => outcome === "failure")) {
+        notify.error(message ? t("bulk.failedBecause", { message }) : t("bulk.failed"));
+        return false;
+      }
+      if (sent.some(({ outcome }) => outcome === "unknown")) {
+        notify.info(t("bulk.unconfirmed"));
+        return true;
+      }
       const count = done.length;
-      notify.success(
-        action.action === "delete" ? t("bulk.deleted", { count }) : t("bulk.updated", { count }),
-      );
+      notify.success(deleting ? t("bulk.deleted", { count }) : t("bulk.updated", { count }));
       return true;
     },
     [notify, t],
