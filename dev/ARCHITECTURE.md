@@ -321,8 +321,8 @@ sorting and columns are not in the address; they are preferences, stored in the 
 
 The preference `nestStoragePaths` (off by default) shows storage paths as a tree, in the grouping and in the
 filter. The tree is made in the client from the names, split at `/` (`frontend/src/lib/storagePathTree.ts`).
-It does not exist in the API: a folder ticked in the filter is the ids of all storage paths below it, in the
-same `storage_paths=` list, and an address with such a list means the same with the preference on or off.
+It does not exist in the API: a folder ticked in the filter is the ids of all storage paths below it (during
+a search, of those the search shows), in the same `storage_paths=` list, and an address with such a list means the same with the preference on or off.
 
 ### Assets of pdf.js
 

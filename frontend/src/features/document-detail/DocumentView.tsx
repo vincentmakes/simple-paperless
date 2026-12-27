@@ -3,7 +3,7 @@ import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, fileUrl } from "@/api/client";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -12,6 +12,7 @@ import { previewKind } from "@/components/filePreview/previewKind";
 import { useDocumentNavigation } from "@/features/documents/useDocumentNavigation";
 import { useAuth } from "@/hooks/useAuth";
 import { useNotify } from "@/hooks/useNotify";
+import { useLookUpDocuments } from "@/hooks/useReferenceData";
 import { useIsPhone } from "@/hooks/useViewport";
 import { appEvents } from "@/lib/appEvents";
 import type { DocumentDetail } from "@/types";
@@ -39,6 +40,7 @@ export default function DocumentView({ document, onSaved }: Props) {
   const notify = useNotify();
   const isPhone = useIsPhone();
   const split = useMediaQuery(useTheme().breakpoints.up(SPLIT_MIN_WIDTH), { noSsr: true });
+  useLookUpDocuments(useMemo(() => [document], [document]));
   const { closeDocument } = useDocumentNavigation();
   const id = useId();
 

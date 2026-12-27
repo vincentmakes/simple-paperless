@@ -69,6 +69,7 @@
     "create": "Create “{{name}}”",
     "created": "“{{name}}” created",
     "unknown": "Unknown (#{{id}})",
+    "unknownName": "Unknown",
     "notVisible": "Not visible to you",
     "documentCount_one": "{{count}} document",
     "documentCount_other": "{{count}} documents"

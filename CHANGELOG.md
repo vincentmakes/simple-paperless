@@ -18,6 +18,8 @@ All notable changes to Simple Paperless are listed here. The format follows
 
 ### Fixed
 
+- Tags, correspondents and document types that were created elsewhere after you signed in get their names by
+  themselves, and *Refresh* reloads these lists too, instead of showing "Unknown" until the page is reloaded.
 - Changing or deleting many documents at once with Paperless-ngx 3.5 or later: the list now waits until the
   server has made the change, instead of showing the old values, and says so if it failed.
 

@@ -58,7 +58,7 @@ export function useGroupAxes(rows: readonly DocumentRow[], nestStoragePaths = fa
   const { t, i18n } = useTranslation("documents");
   const language = i18n.resolvedLanguage;
   const { can } = useAuth();
-  const { tags, correspondents, documentTypes, storagePaths, loading } = useReferenceData();
+  const { tags, correspondents, documentTypes, storagePaths, statusOf } = useReferenceData();
   const nameOf = useReferenceName();
 
   return useMemo(() => {
@@ -66,6 +66,12 @@ export function useGroupAxes(rows: readonly DocumentRow[], nestStoragePaths = fa
     const vocabOf = (items: readonly { id: number; name: string }[]) =>
       items.map(({ id, name }) => ({ key: String(id), label: name }));
     const { keyOf, ...pathGroups } = storagePathGroups(storagePaths, nestStoragePaths, language);
+    /** They share one group, which has a name when all of them have been looked for. */
+    const hiddenPathsLabel = () => {
+      const ids = rows.flatMap(({ storage_path: id }) => (id === null || keyOf.has(id) ? [] : [id]));
+      const id = ids.find((x) => statusOf("storagePaths", x) === "pending") ?? ids[0] ?? null;
+      return nameOf("storagePaths", id) ?? "";
+    };
     const axes: (DocumentAxis & { needs?: Permission })[] = [
       {
         key: "tags",
@@ -105,7 +111,7 @@ export function useGroupAxes(rows: readonly DocumentRow[], nestStoragePaths = fa
         notSetLabel: t("axes.noStoragePath"),
         groupKeysOf: ({ storage_path: id }) =>
           id === null ? [] : [keyOf.get(id) ?? HIDDEN_PATHS_KEY],
-        strayLabel: () => (loading ? t("common:states.loading") : t("common:picker.notVisible")),
+        strayLabel: hiddenPathsLabel,
         ...pathGroups,
       },
       {
@@ -131,7 +137,7 @@ export function useGroupAxes(rows: readonly DocumentRow[], nestStoragePaths = fa
     documentTypes,
     storagePaths,
     nestStoragePaths,
-    loading,
+    statusOf,
     nameOf,
     can,
     t,

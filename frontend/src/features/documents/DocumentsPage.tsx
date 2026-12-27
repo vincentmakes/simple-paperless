@@ -21,7 +21,7 @@ import { useAppEvent } from "@/hooks/useAppEvent";
 import { useAuth, useBootstrap } from "@/hooks/useAuth";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { usePrefs } from "@/hooks/usePrefs";
-import { useReferenceData } from "@/hooks/useReferenceData";
+import { useLookUpDocuments, useReferenceData } from "@/hooks/useReferenceData";
 import { useIsCompact, useIsPhone } from "@/hooks/useViewport";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { iconSize, layout, radius } from "@/theme";
@@ -57,6 +57,8 @@ import { useGroupAxes } from "./useGroupAxes";
 /** What floats over the end of the list must not hide the last row. */
 const ROOM_FOR_FAB = 88;
 const ROOM_FOR_BULK_BAR = 80;
+/** Between the list and the edges of the window, which is where the preview starts. */
+const GUTTER = 16;
 /** The bulk bar with icons only, and a little air. With less it goes over the preview. */
 const BULK_BAR_MIN_WIDTH = 340;
 
@@ -83,6 +85,7 @@ export default function DocumentsPage() {
   };
   const documents = useDocuments(params, limits.max_documents, belongs);
   const { rows, total, phase, error, stale } = documents;
+  useLookUpDocuments(rows);
   useAppEvent("documentsChanged", ({ ids, deleted }) => {
     if (deleted) {
       if (preview && ids.includes(preview.row.id)) setPreview(null);
@@ -213,7 +216,8 @@ export default function DocumentsPage() {
   useEscapeKey(previewed !== null && openId === null, closePreview);
   const wide = useMediaQuery(useTheme().breakpoints.up("lg"), { noSsr: true });
   const previewWidth = previewed ? layout.previewPanelWidth[wide ? "lg" : "sm"] : 0;
-  const barBeside = gridWidth - previewWidth >= BULK_BAR_MIN_WIDTH;
+  const coveredWidth = Math.max(previewWidth - GUTTER, 0);
+  const barBeside = gridWidth - coveredWidth >= BULK_BAR_MIN_WIDTH;
   useEffect(() => {
     if (isPhone && api && !api.isDestroyed()) api.resetRowHeights();
   }, [api, isPhone, gridWidth]);
@@ -271,7 +275,10 @@ export default function DocumentsPage() {
     sort,
     relevance: !searching ? null : searchSort ? "available" : "active",
     onSortByRelevance: () => setSearchSort(null),
-    onRefresh: documents.refresh,
+    onRefresh: () => {
+      documents.refresh();
+      void refreshReferenceData();
+    },
     countText,
   };
   const filterPanel = {
@@ -405,23 +412,12 @@ export default function DocumentsPage() {
         />
       )}
       <PreviewContext.Provider value={previewActions}>{content()}</PreviewContext.Provider>
-      {!isPhone && (
-        <PreviewPanel
-          ref={panel}
-          row={previewed}
-          onPrevious={previous ? () => stepTo(previous) : undefined}
-          onNext={next ? () => stepTo(next) : undefined}
-          onOpen={() => previewed && openDocument(previewed.id)}
-          onClose={closePreview}
-          paddingBottom={bulkBar && !barBeside ? ROOM_FOR_BULK_BAR : 0}
-        />
-      )}
       {!isPhone && bulkBar && (
         <BulkBar
           ids={selectedList}
           bulk={bulk}
           onClear={endSelection}
-          insetEnd={barBeside ? previewWidth : 0}
+          insetEnd={barBeside ? coveredWidth : 0}
         />
       )}
     </Box>
@@ -480,9 +476,9 @@ export default function DocumentsPage() {
           display: "flex",
           flexDirection: "column",
           gap: 1.25,
-          px: 2,
+          px: `${GUTTER}px`,
           pt: 1.375,
-          pb: 2,
+          pb: `${GUTTER}px`,
         }}
       >
         <Toolbar
@@ -505,6 +501,16 @@ export default function DocumentsPage() {
         {notices}
         {surface}
       </Box>
+      <PreviewPanel
+        ref={panel}
+        row={previewed}
+        covered={openId !== null}
+        onPrevious={previous ? () => stepTo(previous) : undefined}
+        onNext={next ? () => stepTo(next) : undefined}
+        onOpen={() => previewed && openDocument(previewed.id)}
+        onClose={closePreview}
+        paddingBottom={bulkBar && !barBeside ? ROOM_FOR_BULK_BAR + GUTTER : 0}
+      />
     </Box>
   );
 }

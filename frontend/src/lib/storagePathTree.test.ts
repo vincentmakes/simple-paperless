@@ -2,6 +2,7 @@ import { makeStoragePath } from "@/test/fixtures";
 import {
   buildStoragePathTree,
   flattenTree,
+  searchTree,
   splitName,
   summarizeSelection,
   type StoragePathNode,
@@ -65,6 +66,33 @@ it("gives each folder a key that no id can have", () => {
     ["/2024", undefined],
     ["/2024/q1", "/2024"],
   ]);
+});
+
+it("finds a part of the tree, in which a folder stands for what is left of it", () => {
+  const tree = buildStoragePathTree([
+    path(1, "Finance/Taxes", 5),
+    path(2, "Finance/Bank", 3),
+    path(6, "Home", 4),
+    path(4, "Home/Taxes/Old", 2),
+    path(5, "Home/Taxes", 1),
+    path(7, "Café"),
+  ], "en");
+  // Home is a storage path too, but not one that was looked for.
+  expect(outline(searchTree(tree, "TAX"))).toEqual([
+    "Finance (5): 1",
+    "  Taxes (5): 1",
+    "Home (3): 5 4",
+    "  Taxes (3): 5 4",
+    "    Old (2): 4",
+  ]);
+  expect(searchTree(tree, "tax")[1].own).toEqual([]);
+  // A folder that matches itself is there with everything in it.
+  expect(searchTree(tree, "fin")).toEqual([tree[1]]);
+  expect(outline(searchTree(tree, "home/tax"))[0]).toBe("Home (3): 5 4");
+  expect(outline(searchTree(tree, "cafe\u0301"))).toEqual(["Café (1): 7"]);
+  expect(searchTree(tree, "garden")).toEqual([]);
+  // The tree itself is as before.
+  expect(tree[1]).toMatchObject({ ids: [2, 1], documentCount: 8 });
 });
 
 it("sums a selection up by whole folders", () => {

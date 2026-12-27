@@ -1,8 +1,8 @@
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
-import Paper from "@mui/material/Paper";
-import Slide from "@mui/material/Slide";
+import Portal from "@mui/material/Portal";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useState, type Ref } from "react";
@@ -26,6 +26,8 @@ const FILE_DELAY_MS = 150;
 export interface PreviewPanelProps {
   /** `null`: closed. */
   row: DocumentRow | null;
+  /** An open document has the window: out of sight and reach, but as it was afterwards. */
+  covered?: boolean;
   /** Left out at the first and at the last row. */
   onPrevious?: () => void;
   onNext?: () => void;
@@ -37,45 +39,55 @@ export interface PreviewPanelProps {
 }
 
 /**
- * A document beside the list it was picked from. It lies over the end of the
- * list, which keeps its width and stays in use: no backdrop, no focus trap.
- * Place it inside the list's frame, which clips it.
+ * A document beside the list it was picked from, over the whole height of the
+ * window. The list keeps its width and stays in use, so the drawer is persistent:
+ * a temporary one is a modal and hides the page from assistive technology.
  */
-export default function PreviewPanel({ row, ref, paddingBottom = 0, ...actions }: PreviewPanelProps) {
+export default function PreviewPanel({
+  row,
+  covered = false,
+  ref,
+  paddingBottom = 0,
+  ...actions
+}: PreviewPanelProps) {
   const { t } = useTranslation("documents");
   // The panel still has something to show while it slides out.
   const [shown, setShown] = useState(row);
   if (row && row !== shown) setShown(row);
   return (
-    <Slide in={row !== null} direction="left" mountOnEnter unmountOnExit>
-      <Paper
+    <Portal>
+      <Drawer
         ref={ref}
-        square
-        elevation={16}
-        role="complementary"
-        aria-label={t("preview.panel")}
-        sx={{
-          position: "absolute",
-          top: 0,
-          right: 0,
-          bottom: 0,
-          zIndex: 3,
-          width: layout.previewPanelWidth,
-          maxWidth: "100%",
-          display: "flex",
-          flexDirection: "column",
-          borderLeft: 1,
-          borderColor: "divider",
+        variant="persistent"
+        anchor="right"
+        open={row !== null}
+        inert={covered}
+        sx={{ visibility: covered ? "hidden" : "visible" }}
+        slotProps={{
+          transition: { unmountOnExit: true },
+          paper: {
+            role: "complementary",
+            "aria-label": t("preview.panel"),
+            // A persistent drawer is flat, for one that is part of the page.
+            elevation: 16,
+            sx: {
+              width: layout.previewPanelWidth,
+              maxWidth: "100%",
+              pt: "env(safe-area-inset-top)",
+              pr: "env(safe-area-inset-right)",
+              pb: "env(safe-area-inset-bottom)",
+            },
+          },
         }}
       >
         {shown && <Content row={shown} {...actions} />}
         {paddingBottom > 0 && <Box sx={{ flexShrink: 0, height: paddingBottom }} />}
-      </Paper>
-    </Slide>
+      </Drawer>
+    </Portal>
   );
 }
 
-type ContentProps = Omit<PreviewPanelProps, "row" | "ref" | "paddingBottom"> & { row: DocumentRow };
+type ContentProps = Omit<PreviewPanelProps, "row" | "covered" | "ref" | "paddingBottom"> & { row: DocumentRow };
 
 function Content({ row, onPrevious, onNext, onOpen, onClose }: ContentProps) {
   const { t } = useTranslation("documents");

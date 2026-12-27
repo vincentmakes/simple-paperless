@@ -12,7 +12,7 @@ import { useTranslation } from "react-i18next";
 import { fileUrl } from "@/api/client";
 import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
 import { useBootstrap } from "@/hooks/useAuth";
-import { useReferenceName } from "@/hooks/useReferenceData";
+import { useReferenceData, useReferenceName } from "@/hooks/useReferenceData";
 import { formatDate } from "@/lib/dates";
 import { iconSize, layout } from "@/theme";
 import type { DocumentDetail } from "@/types";
@@ -44,6 +44,7 @@ const linkProps = ({ href, external }: LinkItem) => ({
 export default function DocumentHeader({ document, compact, onBack, onDelete }: HeaderProps) {
   const { t } = useTranslation("detail");
   const { paperless } = useBootstrap();
+  const { statusOf } = useReferenceData();
   const nameOf = useReferenceName();
   const path = `/documents/${document.id}/download`;
   const hasOriginal = document.archived_file_name !== null;
@@ -72,7 +73,12 @@ export default function DocumentHeader({ document, compact, onBack, onDelete }: 
     external: true,
   };
 
-  const subtitle = [nameOf("correspondents", document.correspondent), formatDate(document.created)]
+  const { correspondent } = document;
+  const waiting = correspondent !== null && statusOf("correspondents", correspondent) === "pending";
+  const subtitle = [
+    waiting ? null : nameOf("correspondents", correspondent),
+    formatDate(document.created),
+  ]
     .filter(Boolean)
     .join(" · ");
 

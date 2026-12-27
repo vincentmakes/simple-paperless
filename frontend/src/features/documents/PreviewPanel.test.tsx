@@ -78,6 +78,21 @@ it("names each document at once, but fetches only the one you stay on", async ()
   ]);
 });
 
+it("is out of reach while something covers the window, and keeps its file", () => {
+  setup({ covered: true });
+  expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  expect(screen.getByTestId("file")).not.toBeVisible();
+  expect(screen.getByTestId("file").closest("[inert]")).not.toBeNull();
+});
+
+it("is not part of the page around it", () => {
+  const { container } = setup();
+  expect(container).not.toContainElement(panel());
+  // The list beside it stays in use, so nothing may be hidden for it.
+  expect(container.closest("[aria-hidden]")).toBeNull();
+});
+
 it("is gone after it closed", async () => {
   const { setRow } = setup();
   act(() => setRow(null));

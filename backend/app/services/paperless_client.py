@@ -187,10 +187,14 @@ class PaperlessClient:
 
         Up to 3.4, Paperless-ngx has applied the change when it answers. From 3.5 on it queues
         every bulk edit and answers with the id of the task.
+
+        A success without a readable task id is still a success: calling it a failure would invite
+        a second attempt at a change that is made.
         """
         body = {"documents": documents, "method": method, "parameters": parameters}
         response = await self._request("POST", "/api/documents/bulk_edit/", json=body)
-        task_id = _mapped(lambda raw: raw.get("task_id"), _json(response))
+        answer = json_body(response)
+        task_id = answer.get("task_id") if isinstance(answer, dict) else None
         return None if task_id is None else _task_id(task_id)
 
     async def open_file(

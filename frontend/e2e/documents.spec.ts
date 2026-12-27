@@ -154,6 +154,46 @@ test.describe("the preview beside the list", () => {
     await expect(panelOf(page)).toHaveCount(0);
   });
 
+  test("has the height of the window, above the bars and below dialogs", async ({ page }) => {
+    await openPreview(page, 0);
+    const window = page.viewportSize()!;
+    const box = async () => (await panelOf(page).boundingBox())!;
+    // It slides in.
+    await expect.poll(async () => (await box()).x + (await box()).width).toBe(window.width);
+    expect(await box()).toMatchObject({ y: 0, height: window.height });
+    // Nothing of the app bar shows through, and the page has not grown.
+    const atTop = await panelOf(page).evaluate((panel) => {
+      const { left, right } = panel.getBoundingClientRect();
+      return [left + 2, right - 80].every((x) => panel.contains(document.elementFromPoint(x, 10)));
+    });
+    expect(atTop).toBe(true);
+    const spare = await page.evaluate(() => {
+      const { scrollHeight, clientHeight, scrollWidth, clientWidth } = document.documentElement;
+      return [scrollHeight - clientHeight, scrollWidth - clientWidth];
+    });
+    expect(spare).toEqual([0, 0]);
+
+    // The bar is not under the panel, whether the list has room for it or not.
+    await rowAt(page, 1).getByRole("checkbox").click();
+    const bar = page.getByRole("toolbar", { name: "1 selected" });
+    for (const width of [window.width, 1440, 768]) {
+      await page.setViewportSize({ width, height: window.height });
+      await bar.getByRole("button", { name: "Delete" }).click({ trial: true });
+      await bar.getByRole("button", { name: "Clear selection" }).click({ trial: true });
+    }
+    await page.setViewportSize(window);
+
+    const panelLeft = (await box()).x;
+    await bar.getByRole("button", { name: "Correspondent" }).click();
+    const dialog = page.getByRole("dialog");
+    const cancel = dialog.getByRole("button", { name: "Cancel" });
+    const cancelBox = (await cancel.boundingBox())!;
+    expect(cancelBox.x + cancelBox.width).toBeGreaterThan(panelLeft);
+    await cancel.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(panelOf(page)).toBeVisible();
+  });
+
   test("follows the arrow keys from the eye on", async ({ page }) => {
     await openPreview(page, 0);
     await page.keyboard.press("ArrowDown");
@@ -207,9 +247,12 @@ test.describe("the preview beside the list", () => {
 
     await panelOf(page).getByRole("button", { name: "Open" }).click();
     await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+    // The covered panel is not reachable either.
+    await expect(page.locator("[inert]").filter({ has: page.locator('[aria-label="Document preview"]') })).toHaveCount(1);
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(/\/documents\?created_to/);
     await expect(titleIn(page)).toHaveText(title);
+    await expect(panelOf(page).getByRole("button", { name: "Open" })).toBeFocused();
   });
 
   test("opens a document with a double click", async ({ page }) => {

@@ -1,8 +1,9 @@
-import { createContext, useCallback, useContext } from "react";
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/api/client";
 import { categoricalColor } from "@/theme/tokens";
 import type {
+  DocumentRow,
   Permission,
   ReferenceItems,
   ReferenceKind,
@@ -27,6 +28,17 @@ export const REFERENCE_PERMISSION_OBJECT = {
   storagePaths: "storagepath",
 } as const satisfies Record<ReferenceKind, string>;
 
+/** Ids to know the names of, by kind. */
+export type ReferenceIds = Partial<Record<ReferenceKind, Iterable<number>>>;
+
+/**
+ * - `known`: it is in the list
+ * - `pending`: the list, or the look for this id, is still on its way
+ * - `failed`: the list could not be loaded, so nothing can be said about it
+ * - `missing`: the server was asked and does not list it for this user
+ */
+export type ReferenceStatus = "known" | "pending" | "failed" | "missing";
+
 export interface ReferenceDataValue extends ReferenceLists {
   byId: ReferenceMaps;
   /** True until the first load settled. A refresh does not raise it again. */
@@ -35,6 +47,12 @@ export interface ReferenceDataValue extends ReferenceLists {
   error: Error | null;
   /** Reload one list, or all. Resolves when done and never rejects. */
   refresh: (kind?: ReferenceKind) => Promise<void>;
+  statusOf: (kind: ReferenceKind, id: number) => ReferenceStatus;
+  /**
+   * These ids are in use. One that no list knows may be newer than the list, so
+   * the list is loaded again, once per id. Components use `useLookUp`.
+   */
+  lookUp: (ids: ReferenceIds) => void;
 }
 
 export const ReferenceDataContext = createContext<ReferenceDataValue | null>(null);
@@ -45,25 +63,52 @@ export function useReferenceData(): ReferenceDataValue {
   return value;
 }
 
+/** Have the lists loaded again if they do not know one of these ids. Memoize `ids`. */
+export function useLookUp(ids: ReferenceIds): void {
+  const { lookUp } = useReferenceData();
+  // Before the browser paints: an id must not be called hidden for a moment.
+  useLayoutEffect(() => lookUp(ids), [lookUp, ids]);
+}
+
+type Referring = Pick<DocumentRow, "tags" | "correspondent" | "document_type" | "storage_path">;
+
+/** `useLookUp` for all that these documents refer to. */
+export function useLookUpDocuments(documents: readonly Referring[]): void {
+  useLookUp(
+    useMemo(() => {
+      const of = (key: "correspondent" | "document_type" | "storage_path") =>
+        new Set(documents.flatMap((document) => document[key] ?? []));
+      return {
+        tags: new Set(documents.flatMap((document) => document.tags)),
+        correspondents: of("correspondent"),
+        documentTypes: of("document_type"),
+        storagePaths: of("storage_path"),
+      };
+    }, [documents]),
+  );
+}
+
 /**
- * The name to show for an id: `null` when nothing is set, "Unknown (#12)" for
- * an id that is not in the list (deleted meanwhile, or not visible to the user).
- * A storage path that is not in the list is "Not visible to you": deleting one
- * clears it from its documents, so there is only this reason.
+ * The name to show for an id: `null` when nothing is set, "Loading…" while it may
+ * still turn up, "Unknown (#12)" for an id that is not in the list (deleted
+ * meanwhile, or not visible to the user). A storage path that is not in the list is
+ * "Not visible to you": deleting one clears it from its documents, so there is only
+ * this reason, unless the list itself could not be loaded.
  */
 export function useReferenceName(): (kind: ReferenceKind, id: number | null) => string | null {
   const { t } = useTranslation();
-  const { byId } = useReferenceData();
+  const { byId, statusOf } = useReferenceData();
   return useCallback(
     (kind, id) => {
       if (id === null) return null;
       const name = byId[kind].get(id)?.name;
       if (name !== undefined) return name;
-      return kind === "storagePaths"
-        ? t("common:picker.notVisible")
-        : t("common:picker.unknown", { id });
+      const status = statusOf(kind, id);
+      if (status === "pending") return t("common:states.loading");
+      if (kind !== "storagePaths") return t("common:picker.unknown", { id });
+      return status === "failed" ? t("common:picker.unknownName") : t("common:picker.notVisible");
     },
-    [byId, t],
+    [byId, statusOf, t],
   );
 }
 

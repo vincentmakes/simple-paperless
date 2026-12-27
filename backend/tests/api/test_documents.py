@@ -8,6 +8,7 @@ import pytest
 from tests.conftest import assert_error
 
 DOCUMENTS = "/api/v1/documents"
+TASK_ID = "0f8fad5b-d9cb-469f-a165-70867728950e"
 ROW_KEYS = {
     "id", "title", "correspondent", "document_type", "storage_path", "tags", "created", "added",
     "modified", "archive_serial_number", "original_file_name", "archived_file_name", "page_count",
@@ -313,9 +314,28 @@ async def test_a_queued_bulk_edit_is_refused_at_once(client, store):
     assert store.tasks == {}
 
 
-@pytest.mark.parametrize("body", [{"result": "OK", "task_id": "../../users"}, {"task_id": 7}, []])
-async def test_bulk_edit_answer_without_a_usable_task_id(client, upstream, body):
-    upstream.respond(200, json=body)
+@pytest.mark.parametrize(
+    ("answer", "task_id"),
+    [
+        ({"json": {"result": "OK"}}, None),
+        ({"json": {"result": "OK", "task_id": None}}, None),
+        ({"content": b""}, None),
+        ({"text": "<p>OK</p>"}, None),
+        ({"content": b"\xff\xfe"}, None),
+        ({"json": ["OK"]}, None),
+        ({"json": {"result": "OK", "task_id": TASK_ID}}, TASK_ID),
+    ],
+)
+async def test_bulk_edit_that_succeeded_is_never_an_error(client, upstream, answer, task_id):
+    upstream.respond(200, **answer)
+    edit = {"documents": [1], "action": "delete"}
+    response = await client.post(f"{DOCUMENTS}/bulk-edit", json=edit)
+    assert (response.status_code, response.json()) == (200, {"task_id": task_id})
+
+
+@pytest.mark.parametrize("task_id", ["../../users", "", 7])
+async def test_bulk_edit_queued_as_a_task_nobody_can_follow(client, upstream, task_id):
+    upstream.respond(200, json={"result": "OK", "task_id": task_id})
     edit = {"documents": [1], "action": "delete"}
     assert_error(await client.post(f"{DOCUMENTS}/bulk-edit", json=edit), 502, "paperless_error")
 

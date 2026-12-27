@@ -92,11 +92,25 @@ interface BarProps {
   actions: { name: DialogName; icon: IconName; label: string; onClick: () => void }[];
 }
 
-/** Floats over the lower edge of the list, so nothing moves when it appears. */
+/**
+ * Floats over the lower edge of the list, so nothing moves when it appears, and
+ * over the preview, a drawer, where the list has no room for it.
+ */
 function DesktopBar({ title, clearLabel, onClear, insetEnd, actions }: BarProps) {
   return (
     <Box
-      sx={{ position: "absolute", left: 0, right: insetEnd, bottom: 16, display: "grid", justifyItems: "center", px: 2, pointerEvents: "none", zIndex: 4, containerType: "inline-size" }}
+      sx={(theme) => ({
+        position: "absolute",
+        left: 0,
+        right: insetEnd,
+        bottom: 16,
+        display: "grid",
+        justifyItems: "center",
+        px: 2,
+        pointerEvents: "none",
+        zIndex: theme.zIndex.drawer + 1,
+        containerType: "inline-size",
+      })}
     >
       <Paper
         role="toolbar"

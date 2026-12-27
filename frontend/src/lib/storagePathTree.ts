@@ -22,13 +22,22 @@ export interface StoragePathNode {
   documentCount: number;
 }
 
-const fold = (text: string) => text.normalize("NFC").toLowerCase();
+/** Text as it is compared: case, and how an accent is stored, make no difference. */
+export const fold = (text: string) => text.normalize("NFC").toLowerCase();
 
 /** The folders a name stands for. One made of slashes alone is taken as it is. */
 export function splitName(name: string): string[] {
   const parts = name.split("/").map((part) => part.trim()).filter(Boolean);
   return parts.length > 0 ? parts : [name.trim()];
 }
+
+/** What a folder stands for: its own storage paths and those of its children. */
+const contentsOf = ({ own, children }: Pick<StoragePathNode, "own" | "children">) => ({
+  ids: [...own.map(({ id }) => id), ...children.flatMap((child) => child.ids)],
+  documentCount:
+    own.reduce((sum, item) => sum + item.document_count, 0) +
+    children.reduce((sum, child) => sum + child.documentCount, 0),
+});
 
 /** The tree of these storage paths, every level sorted by name. */
 export function buildStoragePathTree(items: readonly Item[], language?: string): StoragePathNode[] {
@@ -57,14 +66,27 @@ export function buildStoragePathTree(items: readonly Item[], language?: string):
     nodes.sort((a, b) => names.compare(a.label, b.label));
     for (const node of nodes) {
       finish(node.children);
-      node.ids = [...node.own.map(({ id }) => id), ...node.children.flatMap((child) => child.ids)];
-      node.documentCount =
-        node.own.reduce((sum, item) => sum + item.document_count, 0) +
-        node.children.reduce((sum, child) => sum + child.documentCount, 0);
+      Object.assign(node, contentsOf(node));
     }
   };
   finish(roots);
   return roots;
+}
+
+/**
+ * The part of the tree that matches: a match with all it holds, and the way to it.
+ * A folder that is only on the way stands for the matches in it and nothing else,
+ * so that ticking it never selects what the search leaves out.
+ */
+export function searchTree(nodes: readonly StoragePathNode[], query: string): StoragePathNode[] {
+  const wanted = fold(query);
+  return nodes.flatMap((node) => {
+    // With a slash it is a longer piece of the name that is wanted.
+    const text = wanted.includes("/") ? node.fullName : node.label;
+    if (fold(text).includes(wanted)) return [node];
+    const kept = { own: [], children: searchTree(node.children, wanted) };
+    return kept.children.length > 0 ? [{ ...node, ...kept, ...contentsOf(kept) }] : [];
+  });
 }
 
 /** Every node, each before what is inside it. */

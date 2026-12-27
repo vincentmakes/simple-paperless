@@ -115,6 +115,8 @@ Enforced by `test_csrf_header_is_required`, `test_origin_check` and
 Up to 3.4 Paperless-ngx has made the change when it answers. **From 3.5 on it queues every bulk edit** and
 adds a `task_id`, which the gateway passes on; without one it answers `null`. Do not wait for the task in the
 gateway: it would hold the request for as long as the queue is, and the client can poll `/tasks/{id}`.
+A 2xx whose body cannot be read is `null` as well, never an error: the change is made
+(`test_bulk_edit_that_succeeded_is_never_an_error`). Only a `task_id` that is no UUID is a 502.
 `test_a_queued_bulk_edit_is_done_when_its_task_is` covers it with the fake's switch.
 
 ### Ordering

@@ -174,7 +174,7 @@ See section 8.
 | `layout.bottomNavHeight` | 60 | Bottom navigation, without the safe area |
 | `layout.sidebarWidth` | 288 | Filter sidebar |
 | `layout.sidebarCollapsedWidth` | 52 | Filter sidebar as a rail |
-| `layout.previewPanelWidth` | 560, 640 from 1200 px | Preview over the right part of the document list |
+| `layout.previewPanelWidth` | 560, 640 from 1200 px | Preview at the right edge of the window |
 | `layout.contentMaxWidth` | 760 | Settings and similar reading pages |
 | `layout.touchTarget` | 44 | Smallest control on a phone |
 | `layout.gridRowHeight` | 44 | Grid row |
@@ -295,7 +295,7 @@ filter sidebar stands on the left.
 | Expand all, collapse all | Only while grouped |
 | Group by | Shows the current grouping: "Group by: Tags" |
 | Columns | Show and hide, reset |
-| Refresh | Reloads and keeps the rows until the new ones are there |
+| Refresh | Reloads the documents and the names of tags and the like, and keeps the rows until the new ones are there |
 
 When there is little room, the buttons keep only their icons: below 1280 px with the sidebar open,
 below 960 px with it closed.
@@ -319,7 +319,8 @@ and has a button to clear it while it is active.
   - A folder that is a storage path itself has a first entry in italics: "Directly in Home".
   - A half ticked folder opens by itself. It stays open when the rest is ticked: nothing vanishes under the
     pointer.
-  - A search opens the way to each match.
+  - A search opens the way to each match. A folder then stands for what the search shows of it: count, tick and
+    state are of the matches only. A folder that matches itself is there with everything in it.
 - Tags have three modes: any of, all of, none of. Changing the mode keeps the ticked tags.
 - Dates have a From and To field and quick ranges: this month, last 3 months, this year, last year.
 - A filter applies at once. There is no Apply button.
@@ -403,9 +404,11 @@ icons only. On phones it is docked at the bottom, with actions at least 48 px hi
 
 `PreviewPanel.tsx`. A document beside the list it was picked from.
 
-- It slides in over the right part of the grid, inside the grid's frame. There is no backdrop and no focus
-  trap; the grid keeps its width and stays in use. It is never wider than the frame.
-- A left border and `shadow.high` lift it. The border does the work in the dark theme.
+- It slides in from the right over the whole height of the window. There is no backdrop and no focus
+  trap; the grid keeps its width and stays in use.
+- It lies over the end of the app bar, so Upload, the theme switch and the user menu are out of reach of the mouse
+  until it closes. Dialogs, menus, tooltips and messages are above it, and so is the panel with the uploads.
+- A left border and the shadow of a modal drawer lift it. The border does the work in the dark theme.
 - Header: title on up to two lines, "correspondent · date · storage path", tags; Previous, Next, Open, Close. All of it comes
   from the row. Previous and Next follow the order on screen and are disabled at its ends.
 - Body: the same preview as in the open document.
@@ -415,7 +418,8 @@ icons only. On phones it is docked at the bottom, with actions at least 48 px hi
 - The row shown has a primary tint and a bar of 3 px at its left edge. The bar tells it from a selected
   row, whose tint is much the same. Under several tags it is marked in each group.
 - The bulk bar moves into the part of the grid that is free. With less than 340 px there, it floats over
-  the panel, which keeps room for it.
+  the panel, which keeps room for it at its lower edge.
+- An open document takes its place. Going back shows it again as it was, page and zoom included.
 - Escape closes the panel, and so does the disappearance of its document from the list.
 
 ---

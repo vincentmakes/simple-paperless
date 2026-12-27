@@ -22,7 +22,7 @@ this repository, not yet against a real one.
 
 ![Document list grouped by tag, with the filter sidebar on the left](docs/screenshots/documents-by-tag.png)
 
-![Preview of an invoice in a panel over the right part of the document list](docs/screenshots/quick-preview.png)
+![Preview of an invoice in a panel on the right, as high as the window, beside the document list](docs/screenshots/quick-preview.png)
 
 ![Documents grouped by storage path, shown as folders inside each other, with the same folders in the filter sidebar](docs/screenshots/storage-paths.png)
 
@@ -96,7 +96,7 @@ files are kept. This app can show them as folders inside each other. The folders
 
 So name your storage paths with a `/` wherever you want a folder. Then choose *Group by → Storage path* and
 turn on *Show as folders*, or use the button in the header of the storage path filter. Ticking a folder in
-the filter selects everything in it.
+the filter selects everything in it; while you search there, everything you see in it.
 
 The folders are a view of this app. They say nothing about the folders on the disk of your server, which
 follow the template, and turning them on moves no file. Paperless-ngx does move files when you give a

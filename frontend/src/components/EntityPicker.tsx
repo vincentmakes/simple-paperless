@@ -81,12 +81,10 @@ export default function EntityPicker({
     ],
     [items, noneLabel],
   );
-  // An id that is not in the list *yet* is not unknown.
-  const waiting = lists.loading && value !== null && !lists.byId[kind].has(value);
   const selected: PickerOption | null =
     value === null
       ? null
-      : { kind: "item", id: value, name: waiting ? t("states.loading") : (nameOf(kind, value) ?? "") };
+      : { kind: "item", id: value, name: nameOf(kind, value) ?? "" };
 
   const handleChange = async (option: PickerOption | null) => {
     if (option?.kind !== "create") {

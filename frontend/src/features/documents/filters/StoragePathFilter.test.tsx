@@ -112,8 +112,8 @@ describe("as folders", () => {
     expect(names()).toHaveLength(1 + 8);
     const find = screen.getByRole("textbox", { name: "Find a storage path" });
     await user.type(find, "receipts");
-    // The folder still counts all that a tick on it selects.
-    expect(names()).toEqual(["Work 6", "Work/Travel 3", "Work/Travel/Receipts 3"]);
+    // A folder counts what a tick on it selects: what the search shows of it.
+    expect(names()).toEqual(["Work 3", "Work/Travel 3", "Work/Travel/Receipts 3"]);
     await user.clear(find);
     await user.type(find, "travel/re");
     expect(names()).toContain("Work/Travel/Receipts 3");
@@ -122,6 +122,29 @@ describe("as folders", () => {
     await user.click(screen.getByRole("button", { name: "Clear search" }));
     await user.click(screen.getByRole("button", { name: "Show all 11" }));
     await waitFor(() => expect(names()).toHaveLength(1 + 11));
+  });
+
+  it("ticks only what a search shows of a folder", async () => {
+    const storagePaths = [
+      ...Array.from({ length: 10 }, (_, i) => makeStoragePath(20 + i, `Archive ${i}`)),
+      makeStoragePath(1, "Finance/Bank"),
+      makeStoragePath(2, "Finance/Insurance"),
+      makeStoragePath(3, "Finance/Taxes"),
+    ];
+    const { user } = setup(true, "storage_paths=1", { reference: { storagePaths } });
+    await user.type(screen.getByRole("textbox", { name: "Find a storage path" }), "tax");
+    // Bank is ticked, but not in sight.
+    expect(box(/^Finance,/)).toHaveAttribute("data-indeterminate", "false");
+    await user.click(box(/^Finance,/));
+    expect(address).toBe("storage_paths=1,3");
+    expect(box(/^Finance,/)).toBeChecked();
+    await user.click(box(/^Finance,/));
+    expect(address).toBe("storage_paths=1");
+    // A folder that was looked for by its own name is all of it.
+    await user.clear(screen.getByRole("textbox", { name: "Find a storage path" }));
+    await user.type(screen.getByRole("textbox", { name: "Find a storage path" }), "finan");
+    await user.click(box(/^Finance,/));
+    expect(address).toBe("storage_paths=1,2,3");
   });
 });
 

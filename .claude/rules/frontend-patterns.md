@@ -47,10 +47,15 @@ Reference data and uploads are mounted inside, for signed-in users only.
   `login()` asks for `/bootstrap` before anyone counts as signed in: a browser drops a `Secure` cookie
   on plain http silently, and only this shows it. It then rejects with `SessionNotKeptError`, which the
   sign-in page explains (`AuthProvider.test.tsx`, `frontend/e2e/plain-http.spec.ts`).
-- **`useReferenceData()`** holds all tags, correspondents, document types and storage paths, loaded once per
-  sign-in and refreshed by events. Documents carry ids only: resolve them with
+- **`useReferenceData()`** holds all tags, correspondents, document types and storage paths, loaded
+  at sign-in and again by events and by the list's Refresh. Documents carry ids only: resolve them with
   `useReferenceName()`, which also has a text for an id it does not know. Never fetch these lists
   in a component. It skips lists the user may not view.
+- **An id that no list knows may be newer than the list**: the app stays open for days. Whoever loads
+  documents passes them to `useLookUpDocuments()` (other ids: `useLookUp()`), and the provider loads the
+  list again, once per id, so that a hidden one causes no loop. Until then `statusOf()` is `pending`, and the name
+  reads "Loading…" or stays empty in a cell. A list that failed to load is `failed`: nothing is called hidden then
+  (`ReferenceDataProvider.test.tsx`).
 - **A new app-wide provider needs a reason**: state that several distant parts share. Otherwise use
   props or a hook.
 
@@ -96,7 +101,7 @@ from a document or about a session belongs in there.
 - **Both keep an id they do not know.** The list may be out of date or partly invisible to this
   user, and dropping the id would remove it from the document on save.
 - **A storage path id that is not in the list is common**: Paperless-ngx names it on a document although the
-  user may not see it. It reads "Not visible to you" (`useReferenceName`), never "None" and never the number,
+  user may not see it. Once it has been looked for, it reads "Not visible to you" (`useReferenceName`), never "None" and never the number,
   and a form that was not touched does not send it (`pickers.test.tsx`, `DocumentDetailPage.test.tsx`).
 - The picker cannot create a storage path, since a name is not enough for one. That is done in Manage.
 

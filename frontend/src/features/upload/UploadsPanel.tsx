@@ -51,15 +51,16 @@ export default function UploadsPanel({ onDismiss, ...list }: Props) {
       component="section"
       aria-label={t("panel.label")}
       elevation={8}
-      sx={{
+      sx={(theme) => ({
         position: "fixed",
         ...place,
-        zIndex: "speedDial",
+        // Over the preview beside the list, which is a drawer, and the bulk bar on it.
+        zIndex: theme.zIndex.drawer + 2,
         border: 1,
         borderColor: "divider",
         borderRadius: `${radius.surface}px`,
         overflow: "hidden",
-      }}
+      })}
     >
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, pl: 1.75, pr: 0.75, minHeight: 52 }}>
         <MaterialSymbol icon={icon} size={iconSize.lg - 2} color={color} />

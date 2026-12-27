@@ -6,7 +6,13 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { checkState } from "@/components/grid/selection";
 import MaterialSymbol from "@/components/MaterialSymbol";
-import { buildStoragePathTree, flattenTree, type StoragePathNode } from "@/lib/storagePathTree";
+import {
+  buildStoragePathTree,
+  flattenTree,
+  fold,
+  searchTree,
+  type StoragePathNode,
+} from "@/lib/storagePathTree";
 import { iconSize, layout } from "@/theme";
 import type { StoragePath } from "@/types";
 import { SHORT, type OptionListProps } from "./OptionList";
@@ -23,22 +29,10 @@ const ARROW_WIDTH = { xs: layout.touchTarget, sm: 24 } as const;
 /** Folder states: what the user opened or closed; what is not in here is closed. */
 type Open = Readonly<Record<string, boolean>>;
 
-const foldCase = (text: string) => text.toLocaleLowerCase();
-
-/** The part of the tree that matches: a match with all it holds, and the way to it. */
-function search(nodes: readonly StoragePathNode[], wanted: string): StoragePathNode[] {
-  return nodes.flatMap((node) => {
-    // With a slash it is a longer piece of the name that is wanted.
-    const text = wanted.includes("/") ? node.fullName : node.label;
-    if (foldCase(text).includes(wanted)) return [node];
-    const children = search(node.children, wanted);
-    return children.length > 0 ? [{ ...node, own: [], children }] : [];
-  });
-}
-
 /**
  * The storage paths as folders with checkboxes. A folder stands for everything
  * below it, so a folder is never a filter of its own: what is selected are ids.
+ * During a search it stands for what the search shows of it.
  */
 export default function StoragePathTree({ paths, selected, onChange, notSet }: StoragePathTreeProps) {
   const { t, i18n } = useTranslation("documents");
@@ -65,8 +59,8 @@ export default function StoragePathTree({ paths, selected, onChange, notSet }: S
     });
   }, [tree, chosen]);
 
-  const wanted = foldCase(query.trim());
-  const found = useMemo(() => (wanted ? search(tree, wanted) : tree), [tree, wanted]);
+  const wanted = fold(query.trim());
+  const found = useMemo(() => (wanted ? searchTree(tree, wanted) : tree), [tree, wanted]);
   const cut = tree.length > SHORT + 1 && !all && !wanted;
   const shown = cut
     ? found.filter(({ ids }, i) => i < SHORT || checkState(ids, chosen) !== "none")
@@ -75,7 +69,7 @@ export default function StoragePathTree({ paths, selected, onChange, notSet }: S
   const isOpen = (node: StoragePathNode) =>
     wanted
       ? // A match itself stays closed; what is above one is opened.
-        (openInSearch[node.key] ?? !foldCase(node.label).includes(wanted))
+        (openInSearch[node.key] ?? !fold(node.label).includes(wanted))
       : (open[node.key] ?? false);
   const setNodeOpen = (key: string, value: boolean) =>
     (wanted ? setOpenInSearch : setOpen)((current) => ({ ...current, [key]: value }));

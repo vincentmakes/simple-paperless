@@ -444,15 +444,22 @@ describe("the preview", () => {
     const { user, router } = await openPreview();
     await user.dblClick(screen.getByText("Tax letter"));
     expect(router.state.location.pathname).toBe("/documents/2");
+    await act(() => router.navigate("/documents"));
     expect(within(panel()!).getByRole("heading", { name: "Tax letter" })).toBeInTheDocument();
   });
 
   it("closes on Escape, but not while a document covers the list", async () => {
     const { user, router } = await openPreview();
+    const shown = await file(1);
     await user.click(screen.getByRole("button", { name: "Open" }));
     await user.keyboard("{Escape}");
-    expect(panel()).toBeInTheDocument();
+    // Out of reach, but kept: its page and zoom are still there afterwards.
+    expect(panel()).not.toBeInTheDocument();
+    expect(shown.closest("[inert]")).not.toBeNull();
     await act(() => router.navigate("/documents"));
+    expect(panel()).toBeInTheDocument();
+    expect(shown).toBeInTheDocument();
+    expect(shown.closest("[inert]")).toBeNull();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(panel()).not.toBeInTheDocument());
   });

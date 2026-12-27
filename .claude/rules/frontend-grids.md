@@ -90,8 +90,15 @@ Enforced by `useRowGrouping.test.tsx` and `rowNeighbours.test.ts`.
 
 ## Preview panel
 
-- **It lives inside the list's frame in `DocumentsPage.tsx`.** So it is hidden and `inert` together with the
-  list under an open document, is still there afterwards, is clipped by the frame, and cannot cover the app bar.
+- **It is a persistent MUI `Drawer` in a `Portal`**, over the whole height of the window. Not a temporary one, not even
+  without its backdrop: that is a modal, which hides the list from assistive technology and keeps the focus.
+  A persistent one brings no Escape and no shadow, so both are added.
+- **It is outside the list in the DOM**, so the `inert` of the list under an open document does not reach it.
+  `covered` does the same for the panel. It stays mounted, which keeps its page and zoom.
+- React events still bubble through the portal. That is how `DocumentsLayout.tsx` learns that the focus was in
+  the panel, and gives it back there.
+- Layers: the panel is at `zIndex.drawer`, the bulk bar one above it, the uploads panel two. The bar can only be above
+  as long as nothing around the list makes a stacking context (a `zIndex`, a `transform`).
 - Which document it shows is component state: neither in the URL nor in the preferences.
 - The eye reaches the page through `PreviewContext`. **The row is marked by CSS**, with
   `.ag-row:has(button[aria-pressed="true"])` in `DocumentGrid.tsx`. That marks every instance and needs no refresh
@@ -173,6 +180,8 @@ A new filter goes into `frontend/src/features/documents/filters.ts` (URL name, p
 The URL uses the gateway's parameter names.
 
 A folder of storage paths is never a filter of its own: `storage_paths` holds the ids below it.
+**What is ticked is what is seen**: in a search result a folder stands for the storage paths shown in it, for its
+ids, count and tick alike (`searchTree` in `frontend/src/lib/storagePathTree.ts`, `StoragePathFilter.test.tsx`).
 
 ## Where state lives
 

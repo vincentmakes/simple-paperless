@@ -28,12 +28,12 @@ export function useColumnLabels(): Record<ColumnId, string> {
 
 /** Names as cells show them: empty when nothing is set or not known *yet*. */
 export function useCellNames() {
-  const { byId, tags, loading } = useReferenceData();
+  const { tags, statusOf } = useReferenceData();
   const nameOf = useReferenceName();
   const name = useCallback(
     (kind: ReferenceKind, id: number | null) =>
-      id === null || (loading && !byId[kind].has(id)) ? "" : (nameOf(kind, id) ?? ""),
-    [byId, loading, nameOf],
+      id === null || statusOf(kind, id) === "pending" ? "" : (nameOf(kind, id) ?? ""),
+    [statusOf, nameOf],
   );
   const position = useMemo(
     () => new Map(inboxFirst(tags).map((tag, i) => [tag.id, i])),
