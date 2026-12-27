@@ -105,6 +105,39 @@ async def test_tls_proxy_that_does_not_announce_itself(gateway):
     assert_error(response, 403, "csrf_failed")
 
 
+@pytest.mark.parametrize(
+    ("host", "forwarded", "origin", "allowed"),
+    [
+        # Host rewritten, the original announced.
+        ("localhost:8989", True, "https://demo-8989.example", True),
+        # Host kept.
+        ("demo-8989.example", False, "https://demo-8989.example", True),
+        # Host rewritten without a trace: only ALLOWED_ORIGINS knows the address.
+        ("localhost:8989", False, "https://demo-8989.example", True),
+        # Origin rewritten as well.
+        ("localhost:8989", True, "https://localhost:8989", True),
+        ("localhost:8989", True, "http://localhost:8989", True),
+        ("localhost:8989", True, "https://evil.example", False),
+        ("localhost:8989", True, "https://other-8989.example", False),
+        ("localhost:8989", True, "http://localhost:5173", False),
+    ],
+)
+async def test_port_forwarder_of_the_demo(gateway, host, forwarded, origin, allowed):
+    """GitHub Codespaces in front, with ALLOWED_ORIGINS as `scripts/demo.sh` sets it."""
+    client = await gateway(
+        base_url="http://localhost:8989",
+        allowed_origins="https://demo-8989.example,http://localhost:8989,https://localhost:8989",
+    )
+    headers = {"Host": host, "Origin": origin, "X-Forwarded-Proto": "https"}
+    if forwarded:
+        headers["X-Forwarded-Host"] = "demo-8989.example"
+    response = await client.post(LOGOUT, headers=headers)
+    if allowed:
+        assert response.status_code == 204
+    else:
+        assert_error(response, 403, "csrf_failed")
+
+
 async def test_security_headers_on_every_kind_of_response(client, gateway, tmp_path):
     (tmp_path / "index.html").write_text("<html></html>")
     spa = await gateway(static_dir=tmp_path)

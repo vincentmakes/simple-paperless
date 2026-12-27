@@ -93,6 +93,49 @@ jobs:
             frontend/test-results
           retention-days: 7
 
+  demo:
+    name: Codespaces demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # What a codespace sets. The name is invented; nothing is called there.
+      CODESPACES: "true"
+      CODESPACE_NAME: ci-demo
+      GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: app.github.dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: shellcheck scripts/*.sh
+      - name: Read the dev container definition
+        # Fails on anything but JSON with comments on lines of their own.
+        run: |
+          grep -v '^ *//' .devcontainer/devcontainer.json > "$RUNNER_TEMP/devcontainer.json"
+          jq -e '.image and .postCreateCommand and .postStartCommand' "$RUNNER_TEMP/devcontainer.json"
+      # The very commands a codespace runs, but on the runner instead of in the container.
+      - name: Create
+        run: bash -c "$(jq -r .postCreateCommand "$RUNNER_TEMP/devcontainer.json")"
+      - name: Start, twice
+        run: |
+          bash -c "$(jq -r .postStartCommand "$RUNNER_TEMP/devcontainer.json")"
+          bash -c "$(jq -r .postStartCommand "$RUNNER_TEMP/devcontainer.json")"
+      - name: Sign in through the port forwarder
+        run: bash scripts/check-demo.sh
+      - run: bash scripts/demo.sh stop
+      - name: Demo log
+        if: failure()
+        run: cat .demo/demo.log
+
   image:
     name: Docker image
     runs-on: ubuntu-latest

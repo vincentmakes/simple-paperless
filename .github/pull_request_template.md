@@ -36,6 +36,7 @@
 - [ ] CI: Backend lint and tests
 - [ ] CI: Frontend lint, build and tests
 - [ ] CI: End-to-end tests
+- [ ] CI: Codespaces demo
 - [ ] CI: Docker image
 - [ ] Tests added or changed for every change in behaviour; a bug fix has one that failed before
 - [ ] Tried in a browser against the fake server

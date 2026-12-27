@@ -1,0 +1,34 @@
+// The one-click demo of the README and a development environment in one.
+// Comments stand on lines of their own: CI removes such lines and reads the rest as plain JSON.
+{
+  "name": "Simple Paperless",
+  // The Python image plus Node, not the other way round: the Node feature downloads a finished
+  // Node.js, while the Python feature compiles Python, which takes minutes.
+  "image": "mcr.microsoft.com/devcontainers/python:3-3.12-trixie",
+  "features": {
+    "ghcr.io/devcontainers/features/node:2": { "version": "22" }
+  },
+  // Once, when the container is created. No browser for the end-to-end tests here: it would make
+  // everybody who only wants the demo wait for it.
+  "postCreateCommand": "make install && npm --prefix frontend run build",
+  // At every start of the container. Returns as soon as the demo answers.
+  "postStartCommand": "bash scripts/demo.sh start",
+  "forwardPorts": [8989],
+  "portsAttributes": {
+    // Never "openPreview": the app refuses to be framed (frame-ancestors 'none') and its cookie is
+    // SameSite=Strict, so the preview inside the editor stays empty. Both are there on purpose.
+    "8989": { "label": "Simple Paperless demo", "onAutoForward": "openBrowser" },
+    "5173": { "label": "Development: web client", "onAutoForward": "notify" },
+    "8000": { "label": "Development: gateway", "onAutoForward": "ignore" },
+    "8010": { "label": "Simulated Paperless-ngx", "onAutoForward": "ignore" }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python", "charliermarsh.ruff", "dbaeumer.vscode-eslint"],
+      "settings": {
+        "python.defaultInterpreterPath": "${containerWorkspaceFolder}/backend/.venv/bin/python",
+        "eslint.workingDirectories": ["frontend"]
+      }
+    }
+  }
+}
