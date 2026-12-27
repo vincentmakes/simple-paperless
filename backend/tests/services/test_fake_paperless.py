@@ -58,3 +58,77 @@ async def test_bulk_edits_can_be_queued(fake, monkeypatch, value, expected):
         assert (await client.post(f"/__fake__/bulk/{mode}")).json() == {"bulk": mode}
         assert app.state.store.bulk_async is queued
     assert (await client.post("/__fake__/bulk/other")).status_code == 404
+
+
+def _headers(username: str) -> dict[str, str]:
+    token = next(user.token for user in USERS if user.username == username)
+    return {"Authorization": f"Token {token}"}
+
+
+VIEW = {"name": "x", "show_on_dashboard": False, "show_in_sidebar": False, "filter_rules": []}
+
+
+async def test_who_sees_which_saved_view(fake):
+    async def seen(username: str) -> dict[int, bool]:
+        response = await fake().get("/api/saved_views/", headers=_headers(username))
+        return {view["id"]: view["user_can_change"] for view in response.json()["results"]}
+
+    assert await seen("demo") == dict.fromkeys([4, 5, 3, 1, 2], True)
+    assert await seen("mfa") == await seen("demo")
+    assert await seen("reader") == {3: False}
+    response = await fake().get("/api/saved_views/1/", headers=_headers("reader"))
+    assert response.status_code == 404
+
+
+async def test_a_saved_view_without_an_owner_is_everybodys(fake):
+    client = fake()
+    for body, owner, status in ((VIEW, 1, 404), ({**VIEW, "name": "y", "owner": None}, None, 200)):
+        view = await client.post("/api/saved_views/", json=body, headers=_headers("demo"))
+        assert (view.status_code, view.json()["owner"]) == (201, owner)
+        response = await client.get(
+            f"/api/saved_views/{view.json()['id']}/", headers=_headers("reader")
+        )
+        assert response.status_code == status
+
+
+@pytest.mark.parametrize("field", VIEW)
+async def test_a_new_saved_view_needs_all_of_these(fake, field):
+    body = {name: value for name, value in VIEW.items() if name != field}
+    response = await fake().post("/api/saved_views/", json=body, headers=_headers("demo"))
+    assert response.status_code == 400
+    assert response.json() == {field: ["This field is required."]}
+
+
+@pytest.mark.parametrize(
+    ("changes", "field"),
+    [
+        ({"name": "x" * 129}, "name"),
+        ({"name": ""}, "name"),
+        ({"name": "Finance"}, "error"),
+        ({"filter_rules": {}}, "filter_rules"),
+        ({"filter_rules": [{"value": "1"}]}, "filter_rules"),
+        ({"filter_rules": [{"rule_type": 51, "value": "1"}]}, "filter_rules"),
+        ({"filter_rules": [{"rule_type": 7, "value": False}]}, "filter_rules"),
+        ({"filter_rules": [{"rule_type": 20, "value": "x" * 256}]}, "filter_rules"),
+    ],
+)
+async def test_a_saved_view_the_server_refuses(fake, changes, field):
+    client = fake()
+    for response in (
+        await client.post("/api/saved_views/", json={**VIEW, **changes}, headers=_headers("demo")),
+        await client.patch("/api/saved_views/1/", json=changes, headers=_headers("demo")),
+    ):
+        assert response.status_code == 400
+        assert set(response.json()) == {field}
+
+
+async def test_new_rules_replace_all_and_a_rename_none(fake):
+    async def patch(body: dict) -> list[dict]:
+        url = "/api/saved_views/5/"
+        response = await client.patch(url, json=body, headers=_headers("demo"))
+        return response.json()["filter_rules"]
+
+    client = fake()
+    assert len(await patch({"name": "Contracts"})) == 2
+    rule = {"rule_type": 3, "value": None}
+    assert await patch({"filter_rules": [rule]}) == [rule]

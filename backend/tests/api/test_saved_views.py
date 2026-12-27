@@ -1,0 +1,296 @@
+"""Saved views: what the client sees, and above all what is sent to Paperless-ngx."""
+
+from __future__ import annotations
+
+import json
+
+import httpx
+import pytest
+
+from fake_paperless.seed import SavedView
+from tests.conftest import assert_error, sign_in
+
+URL = "/api/v1/saved-views"
+UPSTREAM = "/api/saved_views/"
+CUSTOM = '["Notice period", "exists", true]'
+
+
+def sent(upstream) -> list[tuple[str, str]]:
+    return [(request.method, request.url.path) for request in upstream.requests]
+
+
+def body_of(request) -> dict:
+    return json.loads(request.content)
+
+
+def rules(*pairs) -> list[dict]:
+    return [{"rule_type": kind, "value": value} for kind, value in pairs]
+
+
+DEMO = [
+    {"id": 4, "name": "Bank statements, oldest first",
+     "filters": {"correspondents": [5], "document_types": [3]}, "ordering": "created",
+     "unsupported": 0, "owner": 1, "user_can_change": True},
+    {"id": 5, "name": "Contracts with a notice period (made in Paperless-ngx)",
+     "filters": {"tags_all": [9]}, "ordering": "-created",
+     "unsupported": 1, "owner": 1, "user_can_change": True},
+    {"id": 3, "name": "Finance", "filters": {"storage_paths": [1, 2, 3]}, "ordering": "-created",
+     "unsupported": 0, "owner": 1, "user_can_change": True},
+    {"id": 1, "name": "Inbox", "filters": {"tags_any": [1]}, "ordering": "-added",
+     "unsupported": 0, "owner": 1, "user_can_change": True},
+    {"id": 2, "name": "Invoices this year",
+     "filters": {"document_types": [1], "created_from": "2026-01-01"}, "ordering": "-created",
+     "unsupported": 0, "owner": 1, "user_can_change": True},
+]  # fmt: skip
+
+
+async def test_list(client, upstream):
+    assert (await client.get(URL)).json() == {"results": DEMO}
+    assert sent(upstream) == [("GET", UPSTREAM)]
+    # Never `full_perms`: older servers then leave out `user_can_change`.
+    assert set(upstream.last.url.params) == {"page", "page_size"}
+
+
+async def test_list_as_a_reader(reader):
+    assert (await reader.get(URL)).json() == {"results": [{**DEMO[2], "user_can_change": False}]}
+
+
+async def test_the_whole_list_in_the_order_of_the_server(client, upstream):
+    def page(request):
+        number = int(request.url.params["page"])
+        view = {"id": number, "name": "ba"[number - 1], "filter_rules": [], "sort_field": "score"}
+        more = "http://unreachable.invalid/" if number == 1 else None
+        return httpx.Response(200, json={"next": more, "results": [view]})
+
+    upstream.override = page
+    results = (await client.get(URL)).json()["results"]
+    assert [view["name"] for view in results] == ["b", "a"]
+    # Older servers say neither who owns a view nor whether it can be changed.
+    assert results[0] == {
+        "id": 1, "name": "b", "filters": {}, "ordering": None,
+        "unsupported": 0, "owner": None, "user_can_change": True,
+    }  # fmt: skip
+
+
+async def test_create_sends_exactly_what_is_needed(client, upstream):
+    response = await client.post(
+        URL,
+        json={
+            "name": " Rent ",
+            "filters": {"tags_all": [3, 5], "untagged": False, "query": " rent ",
+                        "no_storage_path": True, "created_to": "2026-06-30"},
+            "ordering": "-title",
+        },
+    )  # fmt: skip
+    assert response.status_code == 201
+    assert response.json() == {
+        "id": 6, "name": "Rent",
+        "filters": {"query": "rent", "tags_all": [3, 5], "no_storage_path": True,
+                    "created_to": "2026-06-30"},
+        "ordering": "-title", "unsupported": 0, "owner": 1, "user_can_change": True,
+    }  # fmt: skip
+    assert sent(upstream) == [("POST", UPSTREAM)]
+    assert not upstream.last.url.query
+    # No `owner`: null would make the view everybody's. Both `show_*`: 2.x servers require them.
+    assert body_of(upstream.last) == {
+        "name": "Rent",
+        "show_on_dashboard": False,
+        "show_in_sidebar": False,
+        "sort_field": "title",
+        "sort_reverse": True,
+        "filter_rules": rules(
+            (20, "rent"), (6, "3"), (6, "5"), (25, None), (43, "2026-06-30")
+        ),
+    }  # fmt: skip
+
+
+async def test_create_without_an_order(client, upstream):
+    created = (await client.post(URL, json={"name": "All", "filters": {}})).json()
+    assert (created["filters"], created["ordering"]) == ({}, None)
+    body = body_of(upstream.last)
+    assert (body["sort_field"], body["sort_reverse"], body["filter_rules"]) == (None, False, [])
+
+
+async def test_rename_sends_the_name_only(client, upstream):
+    response = await client.patch(f"{URL}/5", json={"name": "Contracts"})
+    assert response.json() == {**DEMO[1], "name": "Contracts"}
+    assert sent(upstream) == [("PATCH", f"{UPSTREAM}5/")]
+    assert body_of(upstream.last) == {"name": "Contracts"}
+    assert not upstream.last.url.query
+
+
+async def test_new_filters_keep_the_rules_that_cannot_be_shown(client, upstream, store):
+    response = await client.patch(f"{URL}/5", json={"filters": {"tags_all": [9, 11]}})
+    assert response.status_code == 200
+    assert response.json() == {**DEMO[1], "filters": {"tags_all": [9, 11]}}
+    assert sent(upstream) == [("GET", f"{UPSTREAM}5/"), ("PATCH", f"{UPSTREAM}5/")]
+    expected = rules((42, CUSTOM), (6, "9"), (6, "11"))
+    assert body_of(upstream.last) == {"filter_rules": expected}
+    assert not any(request.url.query for request in upstream.requests)
+    assert store.saved_views[5].show_in_sidebar is True
+
+    response = await client.patch(f"{URL}/5", json={"filters": {}})
+    assert (response.json()["filters"], response.json()["unsupported"]) == ({}, 1)
+    assert body_of(upstream.last) == {"filter_rules": rules((42, CUSTOM))}
+
+
+async def test_order(client, upstream, store):
+    response = await client.patch(f"{URL}/4", json={"ordering": "-correspondent__name"})
+    assert response.json()["ordering"] == "-correspondent__name"
+    assert body_of(upstream.last) == {"sort_field": "correspondent__name", "sort_reverse": True}
+
+    # One that is not offered here is not lost by saving something else.
+    store.saved_views[4].sort_field = "custom_field_3"
+    response = await client.patch(f"{URL}/4", json={"filters": {}, "ordering": None})
+    assert response.json()["ordering"] is None
+    assert body_of(upstream.last) == {"filter_rules": []}
+    assert store.saved_views[4].sort_field == "custom_field_3"
+
+
+async def test_everything_at_once(client, upstream):
+    changes = {"name": "Bank", "filters": {"storage_paths": [1]}, "ordering": "added"}
+    response = await client.patch(f"{URL}/4", json=changes)
+    assert changes.items() <= response.json().items()
+    assert body_of(upstream.last) == {
+        "name": "Bank", "sort_field": "added", "sort_reverse": False,
+        "filter_rules": rules((30, "1")),
+    }  # fmt: skip
+
+
+async def test_the_inbox_is_saved_as_its_tags(client, upstream, store):
+    store.items["tags"][14].is_inbox_tag = True
+    body = {"name": "New mail", "filters": {"inbox": True}}
+    response = await client.post(URL, json=body)
+    assert response.json()["filters"] == {"tags_any": [1, 14]}
+    assert sent(upstream) == [("GET", "/api/tags/"), ("POST", UPSTREAM)]
+    assert body_of(upstream.last)["filter_rules"] == rules((22, "1"), (22, "14"))
+    response = await client.patch(f"{URL}/4", json={"filters": {"inbox": True}})
+    assert body_of(upstream.last)["filter_rules"] == rules((22, "1"), (22, "14"))
+
+
+async def test_the_inbox_without_an_inbox_tag(client, upstream, store):
+    store.items["tags"][1].is_inbox_tag = False
+    for response in (
+        await client.post(URL, json={"name": "x", "filters": {"inbox": True}}),
+        await client.patch(f"{URL}/1", json={"filters": {"inbox": True}}),
+    ):
+        assert "inbox" in assert_error(response, 400, "validation_error")["fields"]
+    assert {request.method for request in upstream.requests} == {"GET"}
+
+
+@pytest.mark.parametrize(
+    ("filters", "field"),
+    [({"query": "x" * 256}, "query"), ({"inbox": True, "tags_any": [2]}, "inbox")],
+)
+async def test_filters_a_view_cannot_hold(client, upstream, filters, field):
+    for response in (
+        await client.post(URL, json={"name": "x", "filters": filters}),
+        await client.patch(f"{URL}/1", json={"filters": filters}),
+    ):
+        detail = assert_error(response, 400, "validation_error")
+        assert detail["fields"] == {field: [detail["message"]]}
+    assert upstream.requests == []
+
+
+async def test_delete(client, upstream):
+    response = await client.delete(f"{URL}/1")
+    assert response.status_code == 204 and response.content == b""
+    assert sent(upstream) == [("DELETE", f"{UPSTREAM}1/")]
+    assert 1 not in [view["id"] for view in (await client.get(URL)).json()["results"]]
+
+
+async def test_unknown_view(client, upstream):
+    for response in (
+        await client.patch(f"{URL}/999", json={"name": "x"}),
+        await client.patch(f"{URL}/999", json={"filters": {}}),
+        await client.delete(f"{URL}/999"),
+    ):
+        assert_error(response, 404, "not_found")
+
+
+async def test_a_reader_cannot_write(reader):
+    for response in (
+        await reader.post(URL, json={"name": "x", "filters": {}}),
+        await reader.patch(f"{URL}/3", json={"name": "x"}),
+        await reader.patch(f"{URL}/3", json={"filters": {}}),
+        await reader.delete(f"{URL}/3"),
+    ):
+        assert_error(response, 403, "permission_denied")
+
+
+async def test_a_view_shared_read_only(client, store):
+    """`demo` may change saved views in general, but not this one."""
+    store.saved_views[9] = SavedView(9, "Shared", [], owner=2, viewers=frozenset({1}))
+    shared = (await client.get(URL)).json()["results"][-1]
+    assert (shared["id"], shared["owner"], shared["user_can_change"]) == (9, 2, False)
+    for changes in ({"name": "x"}, {"filters": {}}):
+        response = await client.patch(f"{URL}/9", json=changes)
+        assert_error(response, 403, "permission_denied")
+    assert_error(await client.delete(f"{URL}/9"), 403, "permission_denied")
+
+
+async def test_a_taken_name(client):
+    for response in (
+        await client.post(URL, json={"name": "Finance", "filters": {}}),
+        await client.patch(f"{URL}/1", json={"name": "Finance"}),
+    ):
+        detail = assert_error(response, 400, "validation_error")
+        assert detail["fields"] == {"name": ["This name is already in use."]}
+
+
+async def test_the_list_may_be_refused(client, upstream):
+    upstream.respond(403, text="Insufficient permissions")
+    assert_error(await client.get(URL), 403, "permission_denied")
+
+
+async def test_a_view_without_rules_in_the_answer_is_never_overwritten(client, upstream):
+    upstream.respond(200, json={"id": 1, "name": "x"})
+    response = await client.patch(f"{URL}/1", json={"filters": {}})
+    assert_error(response, 502, "paperless_error")
+    assert {request.method for request in upstream.requests} == {"GET"}
+
+
+BAD_VALUES = [
+    {"name": ""}, {"name": "x" * 129}, {"name": None}, {"ordering": "score"},
+    {"ordering": "created,title"}, {"filters": None}, {"filters": {"tags_all": "3"}},
+    {"filters": {"tags_all": [0]}}, {"filters": {"tags_all": [2**31]}},
+    {"filters": {"tags_all": list(range(1, 1100))}}, {"filters": {"tags_all": None}},
+    {"filters": {"created_from": "2026-02-30"}}, {"filters": {"query": "x" * 501}},
+    {"filters": {"storage_paths_none": [1]}}, {"filters": {"page": 1}},
+    {"filter_rules": []}, {"owner": None}, {"show_in_sidebar": True}, {"unsupported": 0},
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("bad", BAD_VALUES)
+async def test_rejected_input(client, upstream, bad):
+    for response in (
+        await client.post(URL, json={"name": "x", "filters": {}, **bad}),
+        await client.patch(f"{URL}/1", json=bad),
+    ):
+        assert_error(response, 422, "invalid_request")
+    assert upstream.requests == []
+
+
+async def test_create_needs_a_name_and_filters(client, upstream):
+    for body in ({}, {"name": "x"}, {"filters": {}}):
+        assert_error(await client.post(URL, json=body), 422, "invalid_request")
+    assert upstream.requests == []
+
+
+@pytest.mark.parametrize("name", ["demo", "reader"])
+async def test_every_seeded_view_opens_a_list_with_documents(gateway, name):
+    """The filters of a view are parameters of the document list as they are."""
+    client = await gateway()
+    await sign_in(client, name)
+    views = (await client.get(URL)).json()["results"]
+    counts = {}
+    for view in views:
+        params = {
+            key: ",".join(map(str, value)) if isinstance(value, list) else value
+            for key, value in view["filters"].items()
+        }
+        response = await client.get(
+            "/api/v1/documents", params={**params, "ordering": view["ordering"]}
+        )
+        counts[view["id"]] = response.json()["count"]
+    assert counts == ({1: 7, 2: 33, 3: 73, 4: 36, 5: 7} if name == "demo" else {3: 73})

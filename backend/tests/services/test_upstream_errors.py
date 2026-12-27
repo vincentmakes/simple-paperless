@@ -13,6 +13,8 @@ from app.services.upstream_errors import error_from
         ({"title": "Too long."}, {"title": ["Too long."]}),
         ({"tags": {"0": ["Not a number."]}}, {"tags": ["Not a number."]}),
         ({"document": ["Unsupported type."]}, {"file": ["Unsupported type."]}),
+        ({"filter_rules": [{}, {"value": ["Too long."]}]}, {"filters": ["Too long."]}),
+        ({"sort_field": ["Too long."]}, {"ordering": ["Too long."]}),
         ({"non_field_errors": ["Nope."]}, None),
         (["Nope."], None),
         ("Nope.", None),
@@ -31,6 +33,7 @@ def test_validation_errors_of_any_shape(body, fields):
     [
         {"name": ["tag with this name already exists: must be unique."]},
         {"error": "Object violates owner / name unique constraint"},
+        {"error": ["Object violates owner / name unique constraint"]},
         {"non_field_errors": ["The fields owner, name must make a unique set."]},
     ],
 )

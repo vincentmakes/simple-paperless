@@ -17,7 +17,7 @@ from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from fake_paperless.files import archived_file, original_file, thumbnail
-from fake_paperless.seed import Document
+from fake_paperless.seed import Document, SavedView
 from fake_paperless.store import (
     REFERENCES,
     USERS,
@@ -111,6 +111,7 @@ def create_app(store: Store | None = None) -> FastAPI:
     _add_task_routes(app)
     for collection in _PERMISSION_MODEL:
         _add_collection_routes(app, collection)
+    _add_saved_view_routes(app)
     return app
 
 
@@ -652,3 +653,144 @@ def _add_collection_routes(app: FastAPI, collection: str) -> None:
     async def delete_item(item_id: int, store: StoreDep, user: UserDep) -> None:
         _require(user, f"delete_{model}")
         store.delete_item(collection, find(store, item_id, user).id)
+
+
+# ── Saved views ──────────────────────────────────────────────────────────────
+
+
+def _may_change(view: SavedView, user: User) -> bool:
+    """Seeing a shared view is not changing it. One without an owner is everybody's."""
+    return user.is_superuser or view.owner in (None, user.id)
+
+
+def _saved_view_json(view: SavedView, user: User) -> dict[str, Any]:
+    return {
+        "id": view.id,
+        "name": view.name,
+        "show_on_dashboard": view.show_on_dashboard,
+        "show_in_sidebar": view.show_in_sidebar,
+        "sort_field": view.sort_field,
+        "sort_reverse": view.sort_reverse,
+        "filter_rules": [{"rule_type": kind, "value": value} for kind, value in view.rules],
+        "page_size": None,
+        "display_mode": None,
+        "display_fields": None,
+        "owner": view.owner,
+        "user_can_change": _may_change(view, user)
+        and (user.is_superuser or "change_savedview" in user.permissions),
+    }
+
+
+def _check_filter_rules(rules: Any) -> list[tuple[int, str | None]]:
+    if not isinstance(rules, list):
+        message = 'Expected a list of items but got type "dict".'
+        raise UpstreamError(400, {"filter_rules": {"non_field_errors": [message]}})
+    errors: list[dict[str, list[str]]] = []
+    for rule in rules:
+        kind, value = rule.get("rule_type"), rule.get("value")
+        error: dict[str, list[str]] = {}
+        if "rule_type" not in rule:
+            error["rule_type"] = ["This field is required."]
+        elif type(kind) is not int or not 0 <= kind <= 50:
+            error["rule_type"] = [f'"{kind}" is not a valid choice.']
+        if value is not None and not isinstance(value, str):
+            error["value"] = ["Not a valid string."]
+        elif value is not None and len(value) > 255:
+            error["value"] = ["Ensure this field has no more than 255 characters."]
+        errors.append(error)
+    if any(errors):
+        raise UpstreamError(400, {"filter_rules": errors})
+    return [(rule["rule_type"], rule.get("value")) for rule in rules]
+
+
+# `show_*` is required up to 2.20 and optional from 3.0 on; the fake is the stricter one.
+_REQUIRED = ("name", "show_on_dashboard", "show_in_sidebar", "filter_rules")
+_SAVED_VIEW_FIELDS = (
+    "name", "show_on_dashboard", "show_in_sidebar", "sort_field", "sort_reverse", "owner",
+)  # fmt: skip
+
+
+def _saved_view_values(
+    store: Store, body: dict[str, Any], *, owner: int | None, own_id: int | None = None
+) -> dict[str, Any]:
+    """The checked fields of a request. Fields the real server does not know are ignored there."""
+    values = {name: body[name] for name in _SAVED_VIEW_FIELDS if name in body}
+    if "name" in values:
+        name = values["name"]
+        if not isinstance(name, str) or not name.strip():
+            raise UpstreamError(400, {"name": ["This field may not be blank."]})
+        if len(name) > 128:
+            message = "Ensure this field has no more than 128 characters."
+            raise UpstreamError(400, {"name": [message]})
+        if any(
+            (view.owner, view.name) == (values.get("owner", owner), name) and view.id != own_id
+            for view in store.saved_views.values()
+        ):
+            message = "Object violates owner / name unique constraint"
+            raise UpstreamError(400, {"error": [message]})
+    if "filter_rules" in body:
+        values["rules"] = _check_filter_rules(body["filter_rules"])
+    return values
+
+
+def _add_saved_view_routes(app: FastAPI) -> None:
+    path = "/api/saved_views/"
+
+    def visible(store: Store, user: User) -> list[SavedView]:
+        """Own, shared and ownerless views, as from 3.0 on. Before, only the own ones are listed."""
+        views = [
+            view
+            for view in store.saved_views.values()
+            if _may_change(view, user) or user.id in view.viewers
+        ]
+        return sorted(views, key=lambda view: view.name)
+
+    def find(store: Store, view_id: int, user: User, *, to_change: bool = False) -> SavedView:
+        view = next((view for view in visible(store, user) if view.id == view_id), None)
+        if view is None:
+            raise UpstreamError(404, {"detail": "No SavedView matches the given query."})
+        if to_change and not _may_change(view, user):
+            message = "You do not have permission to perform this action."
+            raise UpstreamError(403, {"detail": message})
+        return view
+
+    @app.get(path)
+    async def list_views(request: Request, store: StoreDep, user: UserDep) -> dict[str, Any]:
+        _require(user, "view_savedview")
+        views, envelope = _page(request, visible(store, user))
+        return {**envelope, "results": [_saved_view_json(view, user) for view in views]}
+
+    @app.get(path + "{view_id}/")
+    async def get_view(view_id: int, store: StoreDep, user: UserDep) -> dict[str, Any]:
+        _require(user, "view_savedview")
+        return _saved_view_json(find(store, view_id, user), user)
+
+    @app.post(path, status_code=201)
+    async def create_view(request: Request, store: StoreDep, user: UserDep) -> dict[str, Any]:
+        _require(user, "add_savedview")
+        body = await request.json()
+        if missing := [name for name in _REQUIRED if name not in body]:
+            raise UpstreamError(400, {name: ["This field is required."] for name in missing})
+        values = {"owner": user.id, **_saved_view_values(store, body, owner=user.id)}
+        number = max(store.saved_views, default=0) + 1
+        defaults = {"sort_field": None, "sort_reverse": False}
+        view = store.saved_views[number] = SavedView(id=number, **{**defaults, **values})
+        return _saved_view_json(view, user)
+
+    @app.patch(path + "{view_id}/")
+    async def update_view(
+        view_id: int, request: Request, store: StoreDep, user: UserDep
+    ) -> dict[str, Any]:
+        _require(user, "change_savedview")
+        view = find(store, view_id, user, to_change=True)
+        body = await request.json()
+        for name, value in _saved_view_values(
+            store, body, owner=view.owner, own_id=view.id
+        ).items():
+            setattr(view, name, value)
+        return _saved_view_json(view, user)
+
+    @app.delete(path + "{view_id}/", status_code=204)
+    async def delete_view(view_id: int, store: StoreDep, user: UserDep) -> None:
+        _require(user, "delete_savedview")
+        del store.saved_views[find(store, view_id, user, to_change=True).id]

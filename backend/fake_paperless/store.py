@@ -12,9 +12,9 @@ from pathlib import PurePath
 from typing import Any
 
 from fake_paperless import seed
-from fake_paperless.seed import Document
+from fake_paperless.seed import Document, SavedView
 
-_MODELS = ("document", "tag", "correspondent", "documenttype", "storagepath")
+_MODELS = ("document", "tag", "correspondent", "documenttype", "storagepath", "savedview")
 _VIEW = [f"view_{model}" for model in _MODELS]
 _WRITE = [f"{action}_{model}" for model in _MODELS for action in ("add", "change", "delete")]
 
@@ -107,6 +107,7 @@ class Store:
     bulk_async: bool = False
     items: dict[str, dict[int, Item]] = field(default_factory=dict)
     documents: dict[int, Document] = field(default_factory=dict)
+    saved_views: dict[int, SavedView] = field(default_factory=dict)
     tasks: dict[str, ConsumeTask | BulkEditTask] = field(default_factory=dict)
     name_conflicts: int = 0
     _last_document_id: int = 0
@@ -131,6 +132,7 @@ class Store:
             },
         }
         self.documents = {document.id: document for document in seed.seed_documents()}
+        self.saved_views = {view.id: view for view in seed.seed_saved_views()}
         self._last_document_id = max(self.documents)
 
     def now(self) -> dt.datetime:
