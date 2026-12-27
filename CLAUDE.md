@@ -30,7 +30,8 @@ make dev-frontend   # Vite on :5173, proxies /api to :8000
 ```
 
 Open <http://localhost:5173> and sign in as `demo` / `demo`. `reader` / `reader` may only look;
-`mfa` / `mfa` needs the code `123456`.
+`mfa` / `mfa` needs the code `123456`. `make demo` serves the built client as in production on :8989; the
+dev container (`.devcontainer/`, the Codespaces button in `README.md`) starts the same demo by itself.
 
 ## How these instructions are organised
 
@@ -265,8 +266,8 @@ cd backend && .venv/bin/python -m pytest tests/api/test_documents.py -q
 
 `make test-e2e` needs a browser once: `cd frontend && npx playwright install chromium`.
 
-CI (`.github/workflows/ci.yml`) has four jobs: *Backend lint and tests*, *Frontend lint, build and
-tests*, *End-to-end tests* and *Docker image*. The last one starts the image read-only and checks that
+CI (`.github/workflows/ci.yml`) has five jobs: *Backend lint and tests*, *Frontend lint, build and
+tests*, *End-to-end tests*, *Codespaces demo* and *Docker image*. The last one starts the image read-only and checks that
 it serves the app.
 
 ## Versioning and changelog

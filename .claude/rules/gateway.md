@@ -3,12 +3,14 @@ paths:
   - "backend/**"
   - "Dockerfile"
   - "docker-compose.yml"
+  - "scripts/**"
+  - ".devcontainer/**"
   - ".env.example"
 ---
 
 # Gateway
 
-> Loaded when you touch the backend, the Docker files or `.env.example`. Reference tables
+> Loaded when you touch the backend, the demo scripts, the container files or `.env.example`. Reference tables
 > (settings, error codes, endpoints) are in `dev/ARCHITECTURE.md`.
 
 ## Session
@@ -174,7 +176,8 @@ only failures. Run one worker: a second one has counters of its own. Behind a pr
 ## Fake Paperless-ngx
 
 `backend/fake_paperless/` is an in-memory server with a deterministic archive. It is the upstream of
-the test suite and of local development. It is not in the image.
+the test suite, of local development and of the demo (`scripts/demo.sh`, also the Codespaces button). It
+is not in the image.
 
 - **It copies the awkward parts on purpose**: varying error shapes, an unreachable `next`, 406 for
   another API version, tasks that take time. Do not simplify them away; each stands for something

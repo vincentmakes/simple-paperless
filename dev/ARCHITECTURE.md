@@ -301,6 +301,7 @@ It backs the gateway's test suite (mounted in-process) and local UI work:
 make dev-fake      # fake Paperless-ngx on :8010   (users: demo/demo, reader/reader, mfa/mfa + code 123456)
 make dev-backend   # gateway on :8000, PAPERLESS_URL=http://localhost:8010
 make dev-frontend  # Vite on :5173, proxies /api to :8000
+make demo          # built client + gateway on :8989 and the fake on :8010, configured as in production
 ```
 
 | User | Password | May |
@@ -311,7 +312,33 @@ make dev-frontend  # Vite on :5173, proxies /api to :8000
 
 Each start begins with the same archive. Its "today" is 2026-12-15.
 
-**Trouble on request.** Start the fake with `FAKE_TROUBLE=<mode>`, or switch it while it runs with
+### Demo and dev container
+
+`scripts/demo.sh` is the one definition of the demo: `run` in the foreground (`make demo`), `start` and
+`stop` in the background, with the log in `.demo/demo.log`. `.devcontainer/devcontainer.json` installs and
+builds once, and calls `start` at every start of the container. In a codespace the fake is therefore
+running already: `make dev-backend` and `make dev-frontend` are enough.
+
+- The gateway runs in production mode, with a new random `SECRET_KEY` at each start. The script sets
+  every setting that matters itself, so that a `PAPERLESS_URL` in the environment cannot point the demo at a
+  real server.
+- The port forwarder of Codespaces speaks https to the browser and http to the gateway. It has been
+  reported to rewrite `Origin` to `localhost`, which the gateway would refuse as `http://localhost:8989`
+  next to `X-Forwarded-Proto: https`. So `ALLOWED_ORIGINS` names the public address, from `CODESPACE_NAME`
+  and `GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN`, and both forms of localhost.
+- `LOGIN_RATE_LIMIT` is `60/minute`, since the forwarder can make everybody look like one address. That suits
+  a demo for one person with invented data, and nothing else.
+- The cookie stays `Secure`. That works at the https address and, in Chromium and Firefox, at
+  `http://localhost:8989`, which VS Code on the desktop opens. Safari needs the https address there; for
+  `make demo` on one's own computer, `SESSION_COOKIE_SECURE=false make demo`.
+- The editor's embedded preview cannot show the app (`frame-ancestors 'none'`, `SameSite=Strict`).
+
+`scripts/check-demo.sh` signs in with each header shape the forwarder may send; CI runs it against a demo
+started by the dev container's own commands.
+
+### Trouble on request
+
+Start the fake with `FAKE_TROUBLE=<mode>`, or switch it while it runs with
 `curl -X POST http://localhost:8010/__fake__/trouble/<mode>`:
 
 | Mode | Paperless-ngx … |

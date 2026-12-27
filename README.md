@@ -6,6 +6,8 @@ can search, filter and group by tag, correspondent, type or date, and it works a
 a desktop. It runs beside Paperless-ngx, uses its accounts and permissions, and stores no documents of
 its own.
 
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/vincentmakes/simple-paperless)
+
 **Status**: 0.1.0, the first version. It has been tested against the simulated Paperless-ngx server in
 this repository, not yet against a real one.
 
@@ -25,6 +27,32 @@ this repository, not yet against a real one.
 ![Document list in the dark theme](docs/screenshots/documents-dark.png)
 
 </details>
+
+## Try the demo
+
+The button above opens the app in [GitHub Codespaces](https://docs.github.com/en/codespaces), with a
+simulated Paperless-ngx server and an archive of about 300 invented documents. There is nothing to
+install or to configure; you need a GitHub account, and the time counts towards its Codespaces quota.
+
+1. Create the codespace. The first start takes a few minutes, because it installs the dependencies and
+   builds the app.
+2. The app opens in a new browser tab. If it does not, open the **Ports** tab in the lower panel of the
+   editor and click the globe beside *Simple Paperless demo* (port 8989). The preview inside the editor
+   stays empty, since the app does not allow other pages to embed it.
+3. Sign in:
+
+| User | Password | May |
+| --- | --- | --- |
+| `demo` | `demo` | Everything on documents, tags, correspondents and document types |
+| `reader` | `reader` | Only look |
+| `mfa` | `mfa`, then the code `123456` | Everything; shows the sign-in with a second factor |
+
+Try anything: every restart of the codespace brings the original archive back and signs you out. Do not
+upload real documents. The port is private by default, which means that only your own GitHub account can
+open it. "Open in Paperless-ngx" leads nowhere here, because there is no real server. Delete the codespace on
+[github.com/codespaces](https://github.com/codespaces) when you are done.
+
+The codespace is also a complete [development environment](#in-a-codespace).
 
 ## Features
 
@@ -193,7 +221,26 @@ Open <http://localhost:5173> and sign in as `demo` / `demo`.
 | `make test` | Runs the backend and frontend tests |
 | `make test-e2e` | Builds the client and tests it in a browser; needs `npx playwright install chromium` in `frontend/` once |
 | `make format` | Formats the backend |
-| `make demo` | Serves the built client with the simulated server on :8000; run `npm run build` in `frontend/` first |
+| `make demo` | Serves the built client with the simulated server on <http://localhost:8989>, configured as in production; run `npm run build` in `frontend/` first |
+
+Safari does not keep the session cookie of `make demo`, because the address is not `https://`. Use
+`SESSION_COOKIE_SECURE=false make demo` there.
+
+### In a codespace
+
+The [dev container](.devcontainer/devcontainer.json) has Python, Node.js and all dependencies, and works
+in VS Code with Docker as well. The demo is running already, and its simulated server is the one to
+develop against, so two terminals are enough:
+
+```bash
+make dev-backend     # terminal 1
+make dev-frontend    # terminal 2, then open port 5173 from the Ports tab
+```
+
+Changes show up on port 5173 at once. The demo on port 8989 keeps the client it was built with:
+`npm run build` in `frontend/` renews it, and `bash scripts/demo.sh stop` followed by
+`bash scripts/demo.sh start` restarts its servers. `make test-e2e` needs a browser first: run
+`npx playwright install --with-deps chromium` in `frontend/`.
 
 | Document | For |
 | --- | --- |
