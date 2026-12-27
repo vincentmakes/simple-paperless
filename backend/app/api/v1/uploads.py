@@ -58,10 +58,10 @@ async def upload_document(
                 for name, value in fields.items()
             },
         )
-    return UploadAccepted(task_id=UUID(task_id))
+    return UploadAccepted(task_id=task_id)
 
 
 @router.get("/tasks/{task_id}")
 async def get_task(task_id: UUID, paperless: PaperlessDep) -> Task:
-    """How far Paperless-ngx is with an uploaded file."""
+    """How far Paperless-ngx is with an uploaded file or a queued bulk edit."""
     return await paperless.get_task(task_id)

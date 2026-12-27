@@ -21,6 +21,11 @@ Paperless-ngx  (PAPERLESS_URL, fixed in server configuration; REST API version 9
 - *No generic proxy.* Each endpoint below is a typed route; unknown parameters go nowhere.
 - *No offline copy of documents.* The service worker stores the app shell only and never touches
   `/api/`.
+- *No editing of matching rules.* `match`, `matching_algorithm`, `is_insensitive` and `owner` of tags,
+  correspondents, document types and storage paths are neither shown nor sent, so an edit here leaves
+  them as they are.
+- *No preview of storage path templates.* Paperless-ngx can render a template for a document
+  (`/api/storage_paths/test/`); the gateway does not offer it. A wrong template is refused on saving.
 
 ## Configuration (environment variables)
 
@@ -145,14 +150,15 @@ unknown field in a request body is refused with 422.
   "permissions": ["view_document", "add_document", "change_document", "delete_document",
                   "view_tag", "add_tag", "change_tag", "delete_tag",
                   "view_correspondent", "add_correspondent", "change_correspondent", "delete_correspondent",
-                  "view_documenttype", "add_documenttype", "change_documenttype", "delete_documenttype"],
+                  "view_documenttype", "add_documenttype", "change_documenttype", "delete_documenttype",
+                  "view_storagepath", "add_storagepath", "change_storagepath", "delete_storagepath"],
   "paperless": { "url": "https://paperless.example.com", "host": "paperless.example.com", "version": "2.20.0" },
   "limits": { "max_upload_mb": 100, "max_documents": 10000 }
 }
 ```
 
-`permissions` is filtered to the four actions on `document`, `tag`, `correspondent` and
-`documenttype`; a superuser gets all sixteen. `paperless.version` is `null` when unknown.
+`permissions` is filtered to the four actions on `document`, `tag`, `correspondent`, `documenttype` and
+`storagepath`; a superuser gets all twenty. `paperless.version` is `null` when unknown.
 
 `GET /health` → `{ "status": "ok", "version": "0.1.0" }` (no session, does not call Paperless-ngx).
 
@@ -168,14 +174,15 @@ unknown field in a request body is refused with 422.
 | `query` | string ≤ 500 | Full-text search. |
 | `tags_all`, `tags_any`, `tags_none` | comma-separated ids | Has every / at least one / none of these tags. |
 | `untagged` | bool | Only documents without any tag. |
-| `correspondents`, `document_types` | comma-separated ids | Is one of. |
-| `no_correspondent`, `no_document_type` | bool | Only documents where it is not set. |
+| `correspondents`, `document_types`, `storage_paths` | comma-separated ids | Is one of. |
+| `storage_paths_none` | comma-separated ids | Is none of. Documents without a storage path are included. |
+| `no_correspondent`, `no_document_type`, `no_storage_path` | bool | Only documents where it is not set. |
 | `created_from`, `created_to`, `added_from`, `added_to` | date | Inclusive range. |
 | `inbox` | bool | Only documents carrying an inbox tag. |
 
 **Order.** Without `query` the default is `-created`, and the gateway appends `,-id`, so that documents
 with the same date keep their place from page to page. With `query` the order is passed on as asked;
-without `ordering` the result comes by relevance.
+without `ordering` the result comes by relevance. Paperless-ngx cannot sort by storage path.
 
 200 →
 
@@ -185,37 +192,47 @@ without `ordering` the result comes by relevance.
   "results": [
     {
       "id": 41, "title": "Electricity bill March",
-      "correspondent": 7, "document_type": 2, "tags": [1, 5],
+      "correspondent": 7, "document_type": 2, "storage_path": 4, "tags": [1, 5],
       "created": "2026-03-04", "added": "2026-03-06T09:12:44Z", "modified": "2026-03-06T09:13:02Z",
       "archive_serial_number": null, "original_file_name": "scan_0041.pdf",
+      "archived_file_name": "2026-03-04 Electricity bill March.pdf",
       "page_count": 2, "mime_type": "application/pdf", "user_can_change": true
     }
   ]
 }
 ```
 
-`page_count` and `mime_type` are `null` when the server does not report them.
+`page_count` and `mime_type` are `null` when the server does not report them. `mime_type` is that of the
+original; when `archived_file_name` is set, the preview is the archived PDF whatever the original is.
+
+`storage_path` is `null` or an id. **It can be the id of a storage path that `GET /storage-paths` does not
+list**: Paperless-ngx names it on the document even if the user may not see the storage path itself.
 
 `GET /documents/{id}` → the row above plus
-`{ "content": "extracted text…", "archived_file_name": "…" | null, "owner": 3 | null,
+`{ "content": "extracted text…", "owner": 3 | null,
 "notes": [ { "id": 1, "note": "…", "created": "…", "user": "alex" | null } ] }`.
 
 `PATCH /documents/{id}` — any subset of
-`{ "title", "correspondent": int | null, "document_type": int | null, "tags": int[], "created": date,
-"archive_serial_number": int | null }` → the detail object.
+`{ "title", "correspondent": int | null, "document_type": int | null, "storage_path": int | null,
+"tags": int[], "created": date, "archive_serial_number": int | null }` → the detail object.
 
 `DELETE /documents/{id}` → 204 (Paperless-ngx moves it to its trash).
 
-`POST /documents/bulk-edit` → 204
+`POST /documents/bulk-edit` → 200 `{ "task_id": "uuid" | null }`
 
 ```json
 { "documents": [41, 42], "action": "modify_tags", "add_tags": [5], "remove_tags": [1] }
 { "documents": [41, 42], "action": "set_correspondent", "correspondent": 7 }
 { "documents": [41, 42], "action": "set_document_type", "document_type": null }
+{ "documents": [41, 42], "action": "set_storage_path", "storage_path": 4 }
 { "documents": [41, 42], "action": "delete" }
 ```
 
-`documents` holds 1–1000 ids. `null` clears the correspondent / type.
+`documents` holds 1–1000 ids. `null` clears the correspondent / type / storage path.
+
+With `"task_id": null` the change is done. Paperless-ngx from 3.5 on queues every bulk edit instead, and
+`task_id` is then the task to follow with `GET /tasks/{task_id}`: until it is finished, the documents still
+show their old values. Wrong input and missing permissions are reported at once in both cases.
 
 `GET /documents/{id}/thumb` → the thumbnail image.
 `GET /documents/{id}/preview` → the archived PDF (or the original when there is none), `inline`.
@@ -237,7 +254,7 @@ File responses are streamed and carry `X-Content-Type-Options: nosniff` and
 ### Upload
 
 `POST /documents/upload` — `multipart/form-data`: `file` (required), `title`, `created` (date),
-`correspondent`, `document_type`, `tags` (repeatable). 202 → `{ "task_id": "uuid" }`.
+`correspondent`, `document_type`, `storage_path`, `tags` (repeatable). 202 → `{ "task_id": "uuid" }`.
 
 `GET /tasks/{task_id}` → 200
 
@@ -246,11 +263,13 @@ File responses are streamed and carry `X-Content-Type-Options: nosniff` and
   "message": "…" | null, "document_id": 57 | null, "file_name": "scan.pdf" | null }
 ```
 
-404 `not_found` while Paperless-ngx does not know the task yet (the client keeps polling).
+404 `not_found` while Paperless-ngx does not know the task yet (the client keeps polling). For the task of
+a bulk edit, `document_id` and `file_name` are `null`. Reading tasks needs a permission of its own in
+Paperless-ngx (`view_paperlesstask`); without it the answer is 403 although the work goes on.
 
-### Tags, correspondents, document types
+### Tags, correspondents, document types, storage paths
 
-`GET /tags`, `GET /correspondents`, `GET /document-types` → `{ "results": [ … ] }` — the **whole**
+`GET /tags`, `GET /correspondents`, `GET /document-types`, `GET /storage-paths` → `{ "results": [ … ] }` — the **whole**
 list (the gateway follows the upstream pagination), sorted by name.
 
 ```json
@@ -259,6 +278,8 @@ Tag           { "id": 1, "name": "Invoice", "color": "#a6cee3", "text_color": "#
 Correspondent { "id": 7, "name": "City Power", "document_count": 18,
                 "last_correspondence": "2026-03-04" | null, "user_can_change": true }
 DocumentType  { "id": 2, "name": "Bill", "document_count": 77, "user_can_change": true }
+StoragePath   { "id": 4, "name": "Home/Utilities", "path": "home/{{ created_year }}/{{ title }}",
+                "document_count": 60, "user_can_change": true }
 ```
 
 `color` and `text_color` are always hex colours; anything else from Paperless-ngx becomes the default.
@@ -267,6 +288,14 @@ DocumentType  { "id": 2, "name": "Bill", "document_count": 77, "user_can_change"
 `"is_inbox_tag"` for a tag — and return the object. `DELETE /{id}` → 204.
 
 `last_correspondence` is the date of the newest document of that correspondent.
+
+**Storage paths.** Creating one takes `{ "name", "path" }`, both required; changing one takes either or
+both. `path` is a template of Paperless-ngx, 1–4000 characters here, and only Paperless-ngx knows whether it
+is valid: a refused one is a 400 `validation_error` with `fields.path`, whose text is in the server's
+language. The answer holds the template as it was stored, which can differ from the one sent (`{title}`
+becomes `{{ title }}`). The list is flat on the server; folders are the client's reading of a `/` in the
+name. Deleting a storage path leaves its documents without one, and Paperless-ngx moves their files in the
+background, as it does when the template changes.
 
 ## Web client
 
@@ -306,11 +335,16 @@ make demo          # built client + gateway on :8989 and the fake on :8010, conf
 
 | User | Password | May |
 | --- | --- | --- |
-| `demo` | `demo` | Everything on documents, tags, correspondents and document types |
-| `reader` | `reader` | Only look |
+| `demo` | `demo` | Everything on documents, tags, correspondents, document types and storage paths |
+| `reader` | `reader` | Only look, and not at the storage path "Health" |
 | `mfa` | `mfa`, code `123456` | Everything (superuser) |
 
-Each start begins with the same archive. Its "today" is 2026-12-15.
+Each start begins with the same archive of 319 documents. Its "today" is 2026-12-15.
+
+Its ten storage paths have names that nest at `/`, up to three levels (`Work/Travel/Receipts`); `Home` is
+both a folder and a storage path. 49 documents have none. The 27 documents in `Health` are visible to
+`reader`, so that user sees documents with a storage path missing from the list. Two of the five photos have
+an archived PDF.
 
 ### Demo and dev container
 
@@ -348,6 +382,11 @@ Start the fake with `FAKE_TROUBLE=<mode>`, or switch it while it runs with
 | `error` | answers 500 with an HTML page |
 | `revoked` | no longer accepts any token |
 | `none` | is well again |
+
+**Queued bulk edits**, as from Paperless-ngx 3.5 on: start the fake with `FAKE_BULK_ASYNC=1`, or switch with
+`curl -X POST http://localhost:8010/__fake__/bulk/async` (`sync` to go back, which is the default). The
+change is made only when the task is read as finished, 1.5 seconds later or after that. A client that does
+not wait for the task keeps getting the old values.
 
 **File names with a meaning** when uploading: one that ends in `.exe` or `.zip` is refused at once, one
 that contains `fail` fails during processing. Any other becomes a document after 1.5 seconds and gets

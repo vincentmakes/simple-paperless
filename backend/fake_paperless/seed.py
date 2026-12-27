@@ -45,6 +45,22 @@ DOCUMENT_TYPES = [
     "Invoice", "Receipt", "Statement", "Contract", "Policy",
     "Letter", "Certificate", "Manual", "Tax form",
 ]  # fmt: skip
+# The names form folders when they are split at "/". "Home" is a folder and a storage path.
+STORAGE_PATHS = [
+    ("Finance/Bank", "finance/bank/{{ created_year }}/{{ title }}"),
+    ("Finance/Taxes", "finance/taxes/{{ created_year }}/{{ title }}"),
+    ("Finance/Insurance", "finance/insurance/{{ correspondent }}/{{ created_year }}/{{ title }}"),
+    ("Home/Utilities", "home/utilities/{{ correspondent }}/{{ created }} {{ title }}"),
+    ("Home/Contracts", "home/contracts/{{ correspondent }}/{{ title }}"),
+    ("Home", "home/{{ document_type }}/{{ created }} {{ title }}"),
+    ("Car", "car/{{ created_year }}/{{ title }}"),
+    ("Health", "health/{{ created_year }}/{{ correspondent }}/{{ title }}"),
+    ("Work/Invoices", "work/invoices/{{ created_year }}/{{ title }}"),
+    ("Work/Travel/Receipts", "work/travel/receipts/{{ created }} {{ title }}"),
+]
+# Belongs to `demo` alone. The documents in it do not, so `reader` sees documents that carry the
+# id of a storage path missing from their list, as happens on a real server.
+PRIVATE_STORAGE_PATHS = frozenset({"Health"})
 
 
 @dataclass
@@ -56,10 +72,13 @@ class Document:
     modified: dt.datetime
     correspondent: int | None = None
     document_type: int | None = None
+    storage_path: int | None = None
     tags: list[int] = field(default_factory=list)
     content: str = ""
     original_file_name: str = ""
     mime_type: str = "application/pdf"
+    # An archived PDF next to an original that is none, as text recognition makes from a scan.
+    archived_scan: bool = False
     page_count: int | None = 1
     archive_serial_number: int | None = None
     owner: int | None = 1
@@ -362,6 +381,48 @@ def _with_situational_tags(draft: _Draft) -> _Draft:
     return replace(draft, tags=tuple(tags))
 
 
+_BY_CORRESPONDENT = {
+    "Harbour Bank": "Finance/Bank",
+    "Tax Office": "Finance/Taxes",
+    "Evergreen Insurance": "Finance/Insurance",
+    "Medica Health Insurance": "Health",
+    "Dr. Lindqvist Dental Practice": "Health",
+    "City Power": "Home/Utilities",
+    "Aqua Water Works": "Home/Utilities",
+    "Fibernet": "Home/Utilities",
+    "Linden Property Management": "Home",
+    "Nordhaus Furniture": "Home",
+    "Volt & Wire Electronics": "Home",
+    "Riverside Garage": "Car",
+    "Cloudhost": "Work/Invoices",
+}
+_BY_TITLE = {
+    "Rental contract Linden Street 14": "Home/Contracts",
+    "Internet contract extension": "Home/Contracts",
+    "Mobile phone contract": "Home/Contracts",
+    "Vehicle registration": "Car",
+    "Eye test and glasses prescription": "Health",
+    "Vaccination record": "Health",
+    "Hardware store receipt": "Home",
+    "Parking receipt harbour": "Work/Travel/Receipts",
+    "Restaurant receipt client dinner": "Work/Travel/Receipts",
+}
+
+
+def _storage_path(draft: _Draft) -> str | None:
+    """Where the document is filed. Mobile phone invoices and loose scans never were."""
+    if name := _BY_TITLE.get(draft.title):
+        return name
+    if draft.title.startswith("Resident parking permit"):
+        return "Car"
+    if draft.type == "Invoice" and draft.title.startswith("Invoice "):
+        return "Work/Invoices"
+    return _BY_CORRESPONDENT.get(draft.correspondent or "")
+
+
+# The other photos have no archived version, as when text recognition is off.
+_ARCHIVED_PHOTOS = frozenset({"Hardware store receipt", "Restaurant receipt client dinner"})
+
 _PHOTO_TEXT = {
     "Grandma's apple cake recipe": (
         "1 kg apples\n200 g butter\n180 g sugar\n4 eggs\n300 g flour\n"
@@ -443,6 +504,7 @@ def seed_documents() -> list[Document]:
     tag_ids = {name: number for number, (name, _) in enumerate(TAGS, start=1)}
     correspondent_ids = {name: number for number, name in enumerate(CORRESPONDENTS, start=1)}
     type_ids = {name: number for number, name in enumerate(DOCUMENT_TYPES, start=1)}
+    path_ids = {name: number for number, (name, _) in enumerate(STORAGE_PATHS, start=1)}
 
     end_of_today = dt.datetime.combine(TODAY, dt.time(21, 59, 59), dt.UTC)
     documents = []
@@ -464,10 +526,12 @@ def seed_documents() -> list[Document]:
                 modified=min(added + dt.timedelta(seconds=rng.randint(20, 90_000)), end_of_today),
                 correspondent=correspondent_ids.get(draft.correspondent or ""),
                 document_type=type_ids.get(draft.type or ""),
+                storage_path=path_ids.get(_storage_path(draft) or ""),
                 tags=sorted(tag_ids[name] for name in draft.tags),
                 content=_content(draft, rng),
                 original_file_name=_file_name(draft, number),
                 mime_type="image/jpeg" if draft.image else "application/pdf",
+                archived_scan=draft.title in _ARCHIVED_PHOTOS,
                 page_count=None if draft.image else draft.pages,
                 archive_serial_number=serial_number
                 if draft.type in ("Contract", "Certificate")

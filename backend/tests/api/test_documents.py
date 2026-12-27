@@ -9,8 +9,9 @@ from tests.conftest import assert_error
 
 DOCUMENTS = "/api/v1/documents"
 ROW_KEYS = {
-    "id", "title", "correspondent", "document_type", "tags", "created", "added", "modified",
-    "archive_serial_number", "original_file_name", "page_count", "mime_type", "user_can_change",
+    "id", "title", "correspondent", "document_type", "storage_path", "tags", "created", "added",
+    "modified", "archive_serial_number", "original_file_name", "archived_file_name", "page_count",
+    "mime_type", "user_can_change",
 }  # fmt: skip
 
 
@@ -46,6 +47,7 @@ async def test_every_parameter_is_translated_and_nothing_else_is_forwarded(clien
             "correspondents": "5,6", "document_types": "7", "no_correspondent": "true",
             "no_document_type": "true", "created_from": "2024-01-01", "created_to": "2024-12-31",
             "added_from": "2024-02-01", "added_to": "2024-11-30", "inbox": "true",
+            "storage_paths": "8,9", "storage_paths_none": "10", "no_storage_path": "true",
             "owner__id": "1", "fields": "content", "full_perms": "true",
         },
     )  # fmt: skip
@@ -57,6 +59,8 @@ async def test_every_parameter_is_translated_and_nothing_else_is_forwarded(clien
         "tags__id__all": "1,2", "tags__id__in": "3", "tags__id__none": "4", "is_tagged": "false",
         "correspondent__id__in": "5,6", "document_type__id__in": "7",
         "correspondent__isnull": "true", "document_type__isnull": "true",
+        "storage_path__id__in": "8,9", "storage_path__id__none": "10",
+        "storage_path__isnull": "true",
         "created__date__gte": "2024-01-01", "created__date__lte": "2024-12-31",
         "added__date__gte": "2024-02-01", "added__date__lte": "2024-11-30", "is_in_inbox": "true",
     }  # fmt: skip
@@ -90,6 +94,11 @@ async def test_filters_select_the_right_documents(client, store):
     assert all(row["tags"] == [] for row in await rows(untagged=True))
     assert {row["correspondent"] for row in await rows(correspondents="1,2")} == {1, 2}
     assert {row["correspondent"] for row in await rows(no_correspondent=True)} == {None}
+    assert {row["storage_path"] for row in await rows(storage_paths="1,4")} == {1, 4}
+    assert {row["storage_path"] for row in await rows(no_storage_path=True)} == {None}
+    # Leaving out some storage paths keeps the documents that have none.
+    others = {row["storage_path"] for row in await rows(storage_paths_none="1,4")}
+    assert others == {None, 2, 3, 5, 6, 7, 8, 9, 10}
     year = await rows(created_from="2024-01-01", created_to="2024-12-31")
     assert year and {row["created"][:4] for row in year} == {"2024"}
     hits = await rows(query="washing machine")
@@ -103,6 +112,7 @@ async def test_filters_select_the_right_documents(client, store):
         {"ordering": "content"}, {"ordering": "created,owner"}, {"ordering": "--created"},
         {"page_size": 0}, {"page_size": 501}, {"page": 0}, {"tags_all": "1,"},
         {"tags_all": "1 OR 1"}, {"correspondents": "٣"}, {"created_from": "yesterday"},
+        {"storage_paths": "1;2"}, {"storage_paths_none": "null"}, {"no_storage_path": "perhaps"},
         {"query": "x" * 501}, {"inbox": "perhaps"},
     ],
 )  # fmt: skip
@@ -119,7 +129,8 @@ async def test_page_past_the_end(client):
 async def test_detail(client, store):
     noted = next(document for document in store.documents.values() if document.notes)
     body = (await client.get(f"{DOCUMENTS}/{noted.id}")).json()
-    assert set(body) == ROW_KEYS | {"content", "archived_file_name", "owner", "notes"}
+    assert set(body) == ROW_KEYS | {"content", "owner", "notes"}
+    assert body["storage_path"] == noted.storage_path is not None
     assert body["content"] == noted.content
     assert set(body["notes"][0]) == {"id", "note", "created", "user"}
     assert body["notes"][0]["user"] == "demo"
@@ -155,11 +166,39 @@ async def test_patch_forwards_exactly_what_was_sent(client, upstream, store):
     assert json.loads(upstream.last.content) == {"correspondent": None}
 
 
+async def test_patch_sets_and_clears_the_storage_path(client, upstream, store):
+    for value in (4, None):
+        response = await client.patch(f"{DOCUMENTS}/10", json={"storage_path": value})
+        assert response.status_code == 200 and response.json()["storage_path"] == value
+        assert json.loads(upstream.last.content) == {"storage_path": value}
+        assert store.documents[10].storage_path == value
+    response = await client.patch(f"{DOCUMENTS}/10", json={"storage_path": 999})
+    assert "storage_path" in assert_error(response, 400, "validation_error")["fields"]
+
+
+async def test_a_storage_path_the_reader_may_not_see_stays_on_the_document(reader):
+    paths = (await reader.get("/api/v1/storage-paths")).json()["results"]
+    rows = (await reader.get(DOCUMENTS, params={"page_size": 500})).json()["results"]
+    unknown = {row["storage_path"] for row in rows} - {path["id"] for path in paths} - {None}
+    assert unknown == {8}
+    row = next(row for row in rows if row["storage_path"] == 8)
+    assert (await reader.get(f"{DOCUMENTS}/{row['id']}")).json()["storage_path"] == 8
+
+
+async def test_the_row_says_whether_there_is_an_archived_pdf(client):
+    rows = (await client.get(DOCUMENTS, params={"page_size": 500})).json()["results"]
+    photos = [row for row in rows if row["mime_type"] == "image/jpeg"]
+    archived = [row["archived_file_name"] for row in photos if row["archived_file_name"]]
+    assert 0 < len(archived) < len(photos)
+    assert all(name.endswith(".pdf") for name in archived)
+
+
 @pytest.mark.parametrize(
     "changes",
     [
         {"owner": 2}, {"title": ""}, {"title": None}, {"title": "x" * 129}, {"tags": None},
         {"tags": ["x"]}, {"created": "06.05.2025"}, {"created": None}, {"correspondent": 0},
+        {"storage_path": 0}, {"storage_path": "Finance/Bank"},
         {"archive_serial_number": -1},
     ],
 )  # fmt: skip
@@ -183,7 +222,8 @@ async def test_delete(client, store):
 async def test_bulk_edit(client, store):
     async def edit(**body):
         response = await client.post(f"{DOCUMENTS}/bulk-edit", json={"documents": [1, 2], **body})
-        assert response.status_code == 204, response.text
+        assert response.status_code == 200, response.text
+        assert response.json() == {"task_id": None}
 
     await edit(action="modify_tags", add_tags=[14], remove_tags=store.documents[1].tags[:])
     assert store.documents[1].tags == [14] and 14 in store.documents[2].tags
@@ -195,6 +235,10 @@ async def test_bulk_edit(client, store):
     assert {store.documents[i].document_type for i in (1, 2)} == {4}
     await edit(action="set_correspondent", correspondent=None)
     await edit(action="set_document_type", document_type=None)
+    await edit(action="set_storage_path", storage_path=7)
+    assert {store.documents[i].storage_path for i in (1, 2)} == {7}
+    await edit(action="set_storage_path", storage_path=None)
+    assert {store.documents[i].storage_path for i in (1, 2)} == {None}
     assert store.documents[2].correspondent is None and store.documents[2].document_type is None
     await edit(action="delete")
     assert not {1, 2} & set(store.documents)
@@ -209,6 +253,9 @@ async def test_bulk_edit(client, store):
         {"documents": [1]},
         {"documents": [1], "action": "delete", "correspondent": 1},
         {"documents": [1], "action": "set_correspondent"},
+        {"documents": [1], "action": "set_storage_path"},
+        {"documents": [1], "action": "set_storage_path", "storage_path": 0},
+        {"documents": [1], "action": "set_storage_path", "correspondent": 1},
         {"documents": ["x"], "action": "delete"},
     ],
 )
@@ -221,9 +268,56 @@ async def test_rejected_bulk_edit(client, upstream, body):
 async def test_bulk_edit_accepts_a_thousand_documents(client, upstream):
     upstream.respond(200, json={"result": "OK"})
     body = {"documents": list(range(1, 1001)), "action": "delete"}
-    assert (await client.post(f"{DOCUMENTS}/bulk-edit", json=body)).status_code == 204
+    assert (await client.post(f"{DOCUMENTS}/bulk-edit", json=body)).status_code == 200
     sent = json.loads(upstream.last.content)
     assert (len(sent["documents"]), sent["method"], sent["parameters"]) == (1000, "delete", {})
+
+
+@pytest.mark.parametrize("value", [3, None])
+async def test_what_goes_upstream_to_set_a_storage_path(client, upstream, value):
+    body = {"documents": [1, 2], "action": "set_storage_path", "storage_path": value}
+    assert (await client.post(f"{DOCUMENTS}/bulk-edit", json=body)).status_code == 200
+    assert (upstream.last.method, upstream.last.url.path) == ("POST", "/api/documents/bulk_edit/")
+    assert json.loads(upstream.last.content) == {
+        "documents": [1, 2],
+        "method": "set_storage_path",
+        "parameters": {"storage_path": value},
+    }
+
+
+async def test_a_queued_bulk_edit_is_done_when_its_task_is(client, store, clock):
+    """Paperless-ngx from 3.5 on."""
+    store.bulk_async = True
+    before = store.documents[1].storage_path
+    body = {"documents": [1], "action": "set_storage_path", "storage_path": 7}
+    response = await client.post(f"{DOCUMENTS}/bulk-edit", json=body)
+    task_id = response.json()["task_id"]
+    assert response.status_code == 200 and task_id
+    task_url = f"/api/v1/tasks/{task_id}"
+    assert (await client.get(task_url)).json() == {
+        "task_id": task_id, "status": "pending", "message": None,
+        "document_id": None, "file_name": None,
+    }  # fmt: skip
+
+    clock.now += 20
+    # Nobody has waited for the task yet.
+    assert (await client.get(f"{DOCUMENTS}/1")).json()["storage_path"] == before != 7
+    assert (await client.get(task_url)).json()["status"] == "success"
+    assert (await client.get(f"{DOCUMENTS}/1")).json()["storage_path"] == 7
+
+
+async def test_a_queued_bulk_edit_is_refused_at_once(client, store):
+    store.bulk_async = True
+    body = {"documents": [1], "action": "set_storage_path", "storage_path": 999}
+    assert_error(await client.post(f"{DOCUMENTS}/bulk-edit", json=body), 400, "validation_error")
+    assert store.tasks == {}
+
+
+@pytest.mark.parametrize("body", [{"result": "OK", "task_id": "../../users"}, {"task_id": 7}, []])
+async def test_bulk_edit_answer_without_a_usable_task_id(client, upstream, body):
+    upstream.respond(200, json=body)
+    edit = {"documents": [1], "action": "delete"}
+    assert_error(await client.post(f"{DOCUMENTS}/bulk-edit", json=edit), 502, "paperless_error")
 
 
 async def test_a_reader_cannot_write(reader, store):

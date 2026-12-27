@@ -37,8 +37,18 @@ async def test_upload_and_follow_the_task(client, store, clock):
     assert {2, 5} <= set(document.tags)
 
 
+async def test_upload_with_a_storage_path(client, upstream, store, clock):
+    files = {"file": ("a.pdf", b"x")}
+    response = await client.post(UPLOAD, files=files, data={"storage_path": "2"})
+    assert response.status_code == 202
+    assert b'name="storage_path"\r\n\r\n2\r\n' in upstream.last.content
+    clock.now += 20
+    task = (await client.get(f"/api/v1/tasks/{response.json()['task_id']}")).json()
+    assert store.documents[task["document_id"]].storage_path == 2
+
+
 async def test_file_alone_is_enough_and_empty_fields_count_as_absent(client, upstream):
-    data = {"title": "", "correspondent": "", "created": ""}
+    data = {"title": "", "correspondent": "", "storage_path": "", "created": ""}
     response = await client.post(UPLOAD, files={"file": ("a.pdf", b"x")}, data=data)
     assert response.status_code == 202
     body = upstream.last.content
@@ -70,8 +80,8 @@ async def test_unknown_task(client):
 
 @pytest.mark.parametrize(
     "data",
-    [{"owner": "1"}, {"created": "soon"}, {"correspondent": "x"}, {"tags": ["1", "x"]},
-     {"title": "x" * 129}],
+    [{"owner": "1"}, {"created": "soon"}, {"correspondent": "x"}, {"storage_path": "x"},
+     {"tags": ["1", "x"]}, {"title": "x" * 129}],
 )  # fmt: skip
 async def test_rejected_metadata(client, upstream, data):
     response = await client.post(UPLOAD, files={"file": ("a.pdf", b"x")}, data=data)

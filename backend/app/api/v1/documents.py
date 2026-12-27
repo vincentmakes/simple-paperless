@@ -9,12 +9,14 @@ from app.core.dependencies import PaperlessDep, PathId
 from app.schemas.common import IdList
 from app.schemas.documents import (
     BulkEdit,
+    BulkEditAccepted,
     DeleteDocuments,
     DocumentDetail,
     DocumentPage,
     DocumentPatch,
     ModifyTags,
     SetCorrespondent,
+    SetDocumentType,
 )
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -38,8 +40,11 @@ async def list_documents(
     untagged: bool = False,
     correspondents: Annotated[IdList | None, Query()] = None,
     document_types: Annotated[IdList | None, Query()] = None,
+    storage_paths: Annotated[IdList | None, Query()] = None,
+    storage_paths_none: Annotated[IdList | None, Query()] = None,
     no_correspondent: bool = False,
     no_document_type: bool = False,
+    no_storage_path: bool = False,
     created_from: dt.date | None = None,
     created_to: dt.date | None = None,
     added_from: dt.date | None = None,
@@ -60,6 +65,9 @@ async def list_documents(
         "correspondent__isnull": "true" if no_correspondent else None,
         "document_type__id__in": document_types,
         "document_type__isnull": "true" if no_document_type else None,
+        "storage_path__id__in": storage_paths,
+        "storage_path__id__none": storage_paths_none,
+        "storage_path__isnull": "true" if no_storage_path else None,
         "created__date__gte": created_from,
         "created__date__lte": created_to,
         "added__date__gte": added_from,
@@ -86,8 +94,10 @@ def _upstream_ordering(ordering: str | None, *, has_query: bool) -> str | None:
     return f"{ordering or '-created'},-id"
 
 
-@router.post("/bulk-edit", status_code=204)
-async def bulk_edit(body: BulkEdit, paperless: PaperlessDep) -> None:
+@router.post("/bulk-edit")
+async def bulk_edit(body: BulkEdit, paperless: PaperlessDep) -> BulkEditAccepted:
+    """Change many documents. With a task id in the answer, Paperless-ngx has only queued the
+    change: until that task is finished, the documents still show their old values."""
     if isinstance(body, ModifyTags):
         method = "modify_tags"
         parameters = {"add_tags": body.add_tags, "remove_tags": body.remove_tags}
@@ -95,9 +105,11 @@ async def bulk_edit(body: BulkEdit, paperless: PaperlessDep) -> None:
         method, parameters = "set_correspondent", {"correspondent": body.correspondent}
     elif isinstance(body, DeleteDocuments):
         method, parameters = "delete", {}
-    else:
+    elif isinstance(body, SetDocumentType):
         method, parameters = "set_document_type", {"document_type": body.document_type}
-    await paperless.bulk_edit(body.documents, method, parameters)
+    else:
+        method, parameters = "set_storage_path", {"storage_path": body.storage_path}
+    return BulkEditAccepted(task_id=await paperless.bulk_edit(body.documents, method, parameters))
 
 
 @router.get("/{document_id}")
