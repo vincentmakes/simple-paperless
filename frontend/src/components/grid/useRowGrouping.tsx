@@ -1,0 +1,208 @@
+import type {
+  CellClickedEvent,
+  CellKeyDownEvent,
+  FullWidthCellKeyDownEvent,
+  GetRowIdParams,
+  GridApi,
+  GridReadyEvent,
+  IRowNode,
+  IsFullWidthRowParams,
+  PostSortRowsParams,
+  RowHeightParams,
+  SelectionChangedEvent,
+} from "ag-grid-community";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CHECKBOX_COLUMN_WIDTH, GroupHeaderRow } from "./GroupHeader";
+import type { GroupHeaderActions } from "./groupHeaderContext";
+import {
+  buildGroupedRows,
+  glueGroups,
+  gridRowId,
+  type GroupAxis,
+  type GroupedRow,
+} from "./rowGrouping";
+import {
+  checkState,
+  isUserSelection,
+  mirrorSelection,
+  selectionFromNodes,
+  type SelectionStore,
+} from "./selection";
+import SelectAllHeader from "./SelectAllHeader";
+import StickyGroupBars, { STICKY_RANGE_CLASS } from "./StickyGroupBars";
+
+export interface RowGroupingOptions<T extends { id: number }> {
+  rows: readonly T[];
+  /** `null`: not grouped. Must be memoised, like `rows` and `collapsed`. */
+  axis: GroupAxis<T> | null;
+  /** Keys of the collapsed groups; the caller owns and stores them. */
+  collapsed: ReadonlySet<string>;
+  onCollapsedChange: (collapsed: Set<string>) => void;
+  /** `null`: rows cannot be selected. */
+  selection: SelectionStore | null;
+  /** Show a checkbox column. Default true. */
+  checkboxes?: boolean;
+  /** Give group headers a "select all" checkbox. Default true. */
+  groupCheckboxes?: boolean;
+  /** Must be stable. Default: every row. */
+  isSelectable?: (row: T) => boolean;
+  headerHeight: number;
+  rowHeight: number | ((row: T) => number);
+  /** A row was clicked, or Enter pressed on it. */
+  onActivate: (row: T) => void;
+}
+
+/**
+ * The pinned bar covers the header row it belongs to, pixel for pixel, so the
+ * row need not paint: seeing both for a frame would look like a double header.
+ * It stays focusable and readable, and shows itself while it has the focus.
+ */
+const sx = {
+  position: "relative",
+  [`&:has(.${STICKY_RANGE_CLASS}) .ag-full-width-row:not(:focus-visible, :focus-within)`]: { opacity: 0 },
+  "& .ag-full-width-row:is(:focus-visible, :focus-within)": { zIndex: 2 },
+} as const;
+
+const isOwnColumn = (colId: string) => colId.startsWith("ag-Grid-");
+const selectEveryRow = () => true;
+
+/**
+ * Grouping, selection and row activation for an AG Grid Community instance:
+ *
+ *   const grouping = useRowGrouping({ rows, axis, collapsed, … });
+ *   <GroupHeaderContext.Provider value={grouping.headerActions}>
+ *     <Box sx={grouping.sx}>
+ *       <AgGridReact {...grouping.gridProps} columnDefs={…} />
+ *       {grouping.stickyBars}
+ *     </Box>
+ *   </GroupHeaderContext.Provider>
+ */
+export function useRowGrouping<T extends { id: number }>(options: RowGroupingOptions<T>) {
+  const { rows, axis, collapsed, selection } = options;
+  const { checkboxes = true, groupCheckboxes = true, isSelectable = selectEveryRow } = options;
+  const [api, setApi] = useState<GridApi | null>(null);
+
+  // The grid calls back while it applies new props, which is before effects of
+  // this component but after its layout effects.
+  const latest = useRef(options);
+  useLayoutEffect(() => {
+    latest.current = options;
+  });
+
+  const rowData = useMemo(
+    () => buildGroupedRows(rows, axis, collapsed, isSelectable),
+    [rows, axis, collapsed, isSelectable],
+  );
+  const groups = useMemo(() => rowData.flatMap((r) => (r.__group ? [r.__group] : [])), [rowData]);
+  const selectableIds = useMemo(
+    () => (selection ? rows.filter(isSelectable).map((row) => row.id) : []),
+    [rows, selection, isSelectable],
+  );
+
+  const toggleGroup = useCallback((key: string) => {
+    const next = new Set(latest.current.collapsed);
+    if (!next.delete(key)) next.add(key);
+    latest.current.onCollapsedChange(next);
+  }, []);
+
+  const headerActions = useMemo<GroupHeaderActions>(
+    () => ({ toggleGroup, selection: groupCheckboxes ? selection : null, selectableIds }),
+    [toggleGroup, selection, groupCheckboxes, selectableIds],
+  );
+
+  // Rows the grid has just been given start out unticked.
+  useEffect(() => {
+    if (!api || !selection) return;
+    const mirror = () => {
+      if (!api.isDestroyed()) mirrorSelection(api, selection.get());
+    };
+    mirror();
+    return selection.subscribe(mirror);
+  }, [api, selection, rowData]);
+
+  const gridProps = useMemo(() => {
+    const activate = (row: GroupedRow<T> | undefined) => {
+      if (row && !row.__group) latest.current.onActivate(row);
+    };
+    return {
+      getRowId: ({ data }: GetRowIdParams<GroupedRow<T>>) => gridRowId(data),
+      isFullWidthRow: ({ rowNode }: IsFullWidthRowParams) => !!rowNode.data?.__group,
+      fullWidthCellRenderer: GroupHeaderRow,
+      getRowHeight: ({ data }: RowHeightParams<GroupedRow<T>>) => {
+        const { headerHeight, rowHeight } = latest.current;
+        if (data?.__group) return headerHeight;
+        return typeof rowHeight === "function" ? data && rowHeight(data) : rowHeight;
+      },
+      postSortRows: ({ nodes }: PostSortRowsParams<GroupedRow<T>>) => {
+        if (latest.current.axis) glueGroups(nodes);
+      },
+      onGridReady: (event: GridReadyEvent) => setApi(event.api),
+      onGridPreDestroyed: () => setApi(null),
+      onSelectionChanged: ({ api, source }: SelectionChangedEvent) => {
+        const store = latest.current.selection;
+        if (!store || !isUserSelection(source)) return;
+        const nodes: IRowNode[] = [];
+        api.forEachNode((node) => nodes.push(node));
+        store.set(selectionFromNodes(nodes, store.get()));
+      },
+      onCellClicked: ({ column, node, data }: CellClickedEvent<GroupedRow<T>>) => {
+        // Beside the checkbox is a near miss, not a wish to open the row.
+        if (!isOwnColumn(column.getColId())) activate(data);
+        else if (node.selectable) latest.current.selection?.toggle([data!.id], !node.isSelected());
+      },
+      onCellKeyDown: ({ data, event }: CellKeyDownEvent | FullWidthCellKeyDownEvent) => {
+        if (!(event instanceof KeyboardEvent)) return;
+        const info = (data as GroupedRow<T> | undefined)?.__group;
+        if (!info) {
+          if (event.key === "Enter") activate(data);
+          return;
+        }
+        // A key pressed on a control inside the header is that control's.
+        if (event.target instanceof Element && event.target.closest("button, input")) return;
+        const { selection: store } = latest.current;
+        if (event.key === "Enter") toggleGroup(info.key);
+        else if (event.key === " " && store) {
+          event.preventDefault();
+          store.toggle(info.selectableIds, checkState(info.selectableIds, store.get()) !== "all");
+        }
+      },
+    };
+  }, [toggleGroup]);
+
+  const selectable = selection !== null;
+  const selectionProps = useMemo(
+    () => ({
+      rowSelection: selectable
+        ? ({
+            mode: "multiRow",
+            checkboxes,
+            headerCheckbox: false,
+            enableClickSelection: false,
+            isRowSelectable: ({ data }: IRowNode<GroupedRow<T>>) =>
+              !!data && !data.__group && isSelectable(data),
+          } as const)
+        : undefined,
+      selectionColumnDef: {
+        width: CHECKBOX_COLUMN_WIDTH,
+        headerComponent: SelectAllHeader,
+        resizable: false,
+        sortable: false,
+      },
+    }),
+    [selectable, checkboxes, isSelectable],
+  );
+
+  return {
+    /** The grid's api, once it is ready. */
+    api,
+    gridProps: { ...gridProps, ...selectionProps, rowData },
+    headerActions,
+    sx,
+    stickyBars: api && axis ? <StickyGroupBars api={api} groups={groups} /> : null,
+    expandAll: useCallback(() => latest.current.onCollapsedChange(new Set()), []),
+    collapseAll: useCallback(
+      () => latest.current.onCollapsedChange(new Set(groups.map((g) => g.key))),
+      [groups],
+    ),
+  };
+}

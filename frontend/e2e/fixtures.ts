@@ -1,0 +1,89 @@
+import { expect, test as base, type Page } from "@playwright/test";
+
+export { expect };
+
+/** Every test also fails on an uncaught error and on a Content-Security-Policy violation. */
+export const test = base.extend<{ problems: string[] }>({
+  problems: [
+    async ({ context }, use) => {
+      const problems: string[] = [];
+      context.on("weberror", (error) => problems.push(`uncaught: ${error.error().stack}`));
+      context.on("console", (message) => {
+        if (/content security policy/i.test(message.text())) problems.push(message.text());
+      });
+      await use(problems);
+      expect(problems).toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+export async function signIn(page: Page, user = "demo", password = user): Promise<void> {
+  await page.goto("/");
+  await page.getByLabel("Username").fill(user);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+}
+
+/** The list is there, complete and with documents in it. */
+export async function listReady(page: Page): Promise<void> {
+  await expect(page.getByText(/^[1-9][\d,]* documents?$/)).toBeVisible();
+}
+
+/** Signed in and looking at the list. `search` is the part of the address after `?`. */
+export async function openList(page: Page, { user = "demo", search = "" } = {}): Promise<void> {
+  await signIn(page, user);
+  await listReady(page);
+  if (search) {
+    await page.goto(`/documents?${search}`);
+    await listReady(page);
+  }
+}
+
+/** A name no other test, and no other run against the same server, uses. */
+export const unique = (name: string) =>
+  `${name} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+/** A one-page PDF that says `text`. */
+export function makePdf(text: string): Buffer {
+  const stream = `BT /F1 24 Tf 72 720 Td (${text}) Tj ET`;
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R " +
+      "/Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = objects.map((body, i) => {
+    const offset = pdf.length;
+    pdf += `${i + 1} 0 obj\n${body}\nendobj\n`;
+    return offset;
+  });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets) pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(pdf, "latin1");
+}
+
+/** The first page is drawn: a canvas with a size and something other than white on it. */
+export async function expectRenderedPdf(page: Page): Promise<void> {
+  const canvas = page.locator("canvas").first();
+  await expect(canvas).toBeVisible();
+  await expect
+    .poll(() =>
+      canvas.evaluate((node) => {
+        const { width, height } = node as HTMLCanvasElement;
+        if (width === 0 || height === 0) return "no size";
+        const context = (node as HTMLCanvasElement).getContext("2d");
+        const pixels = context?.getImageData(0, 0, width, height).data ?? [];
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (pixels[i + 3] > 0 && pixels[i] + pixels[i + 1] + pixels[i + 2] < 600) return "drawn";
+        }
+        return "blank";
+      }),
+    )
+    .toBe("drawn");
+}

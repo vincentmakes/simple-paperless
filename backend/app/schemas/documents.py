@@ -1,0 +1,121 @@
+"""Documents, bulk edits, uploads and consumption tasks."""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+from app.schemas.common import Id, Name, RequestModel
+
+# ── Responses ────────────────────────────────────────────────────────────────
+
+
+class DocumentRow(BaseModel):
+    id: int
+    title: str
+    correspondent: int | None
+    document_type: int | None
+    tags: list[int]
+    created: dt.date | None
+    added: dt.datetime | None
+    modified: dt.datetime | None
+    archive_serial_number: int | None
+    original_file_name: str | None
+    page_count: int | None
+    mime_type: str | None
+    user_can_change: bool
+
+
+class Note(BaseModel):
+    id: int
+    note: str
+    created: dt.datetime | None
+    user: str | None
+
+
+class DocumentDetail(DocumentRow):
+    content: str
+    archived_file_name: str | None
+    owner: int | None
+    notes: list[Note]
+
+
+class DocumentPage(BaseModel):
+    count: int
+    page: int
+    page_size: int
+    has_next: bool
+    results: list[DocumentRow]
+
+
+class UploadAccepted(BaseModel):
+    task_id: UUID
+
+
+class Task(BaseModel):
+    task_id: str
+    status: Literal["pending", "started", "success", "failure"]
+    message: str | None
+    document_id: int | None
+    file_name: str | None
+
+
+# ── Requests ─────────────────────────────────────────────────────────────────
+
+
+class DocumentPatch(RequestModel):
+    """Only the fields that were sent are forwarded (``exclude_unset``).
+
+    ``title``, ``tags`` and ``created`` are not nullable: their ``None`` default stands for
+    "not sent" and is never validated, while an explicit ``null`` is refused.
+    """
+
+    title: Name = None  # type: ignore[assignment]
+    correspondent: Id | None = None
+    document_type: Id | None = None
+    tags: Annotated[list[Id], Field(max_length=500)] = None  # type: ignore[assignment]
+    created: dt.date = None  # type: ignore[assignment]
+    archive_serial_number: Annotated[int, Field(ge=0, le=0xFFFFFFFF)] | None = None
+
+
+class _BulkEdit(RequestModel):
+    documents: list[Id] = Field(min_length=1, max_length=1000)
+
+
+class ModifyTags(_BulkEdit):
+    action: Literal["modify_tags"]
+    add_tags: list[Id] = Field(default=[], max_length=500)
+    remove_tags: list[Id] = Field(default=[], max_length=500)
+
+
+class SetCorrespondent(_BulkEdit):
+    action: Literal["set_correspondent"]
+    correspondent: Id | None
+
+
+class SetDocumentType(_BulkEdit):
+    action: Literal["set_document_type"]
+    document_type: Id | None
+
+
+class DeleteDocuments(_BulkEdit):
+    action: Literal["delete"]
+
+
+BulkEdit = Annotated[
+    ModifyTags | SetCorrespondent | SetDocumentType | DeleteDocuments,
+    Field(discriminator="action"),
+]
+
+
+class UploadMetadata(RequestModel):
+    """The form fields that travel with an uploaded file."""
+
+    title: Name | None = None
+    created: dt.date | None = None
+    correspondent: Id | None = None
+    document_type: Id | None = None
+    tags: list[Id] = Field(default=[], max_length=500)

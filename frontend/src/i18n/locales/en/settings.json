@@ -1,0 +1,33 @@
+{
+  "title": "Settings",
+  "appearance": {
+    "title": "Appearance",
+    "hint": "System follows the setting of your device.",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "language": {
+    "title": "Language",
+    "label": "Display language"
+  },
+  "install": {
+    "title": "Install app",
+    "hint": "Opens from your home screen or dock, in a window of its own.",
+    "action": "Install",
+    "iosShare": "Tap Share in the browser’s toolbar.",
+    "iosAdd": "Choose “Add to Home Screen”."
+  },
+  "about": {
+    "title": "About",
+    "version": "App version",
+    "server": "Paperless-ngx server",
+    "serverVersion": "Paperless-ngx version",
+    "user": "Signed in as",
+    "unknown": "Unknown"
+  },
+  "session": {
+    "title": "Session",
+    "hint": "Signs you out of this app on this device."
+  }
+}

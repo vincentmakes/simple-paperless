@@ -1,0 +1,34 @@
+# Changelog
+
+All notable changes to Simple Paperless are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - 2026-12-27
+
+### Added
+
+- Sign in with your Paperless-ngx user name and password, a one-time code if your account needs one,
+  or an API token.
+- Document list for the whole archive, with columns you can sort, resize, move and hide.
+- Group documents by tag, correspondent, document type, year or month. A document with several tags
+  appears under each of them, and the header of the current group stays in view.
+- Full-text search with results by relevance.
+- Filters for inbox, tags (any, all or none of), correspondent, document type, and the dates created
+  and added. They are part of the address, so a filtered list can be bookmarked.
+- Change tags, correspondent or type of many documents at once, or move them to the trash.
+- Preview of PDFs and images with zoom, and the text Paperless-ngx has read from a document.
+- Edit title, correspondent, document type, tags, date and archive serial number.
+- Download the archived or the original file, or open the document in Paperless-ngx.
+- Upload by button, by dropping files anywhere, or with the camera of a phone, and follow each file
+  until Paperless-ngx has filed it.
+- Create, rename, colour and delete tags, correspondents and document types.
+- A layout of its own for phones, with thumbnails, filter sheet, bottom navigation and selection by
+  long press.
+- Install the app on a phone or computer; it offers a reload when a new version is ready.
+- Light and dark theme, following the device or chosen by you.
+- Actions your Paperless-ngx account does not allow are not shown.
+- Works without https on a trusted home network, with `SESSION_COOKIE_SECURE=false`. The sign-in page
+  says so when a browser does not keep the session.
+- Signing out also removes documents and thumbnails from the browser's cache (over https).
+- Docker image that needs no database and runs read-only without root.

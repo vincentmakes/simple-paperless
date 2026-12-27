@@ -1,0 +1,424 @@
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { ComponentType, ReactNode } from "react";
+import { api, ApiError } from "@/api/client";
+import { UploadProvider } from "@/features/upload/UploadProvider";
+import { appEvents } from "@/lib/appEvents";
+import { READ_ONLY } from "@/test/fixtures";
+import { setViewportWidth } from "@/test/matchMedia";
+import { renderWithProviders, type RenderOptions } from "@/test/render";
+import type { DocumentRow } from "@/types";
+import DocumentsPage from "./DocumentsPage";
+import { makePage, makeRow, REFERENCE } from "./testRows";
+
+vi.mock("@/api/client", async (original) => (await import("@/test/apiMock")).mockClient(original));
+
+/**
+ * The grid as a plain list. The real one needs a layout, which jsdom has not;
+ * `useRowGrouping.test.tsx` runs it.
+ */
+vi.mock("ag-grid-react", () => ({ AgGridReact: GridStub }));
+
+interface StubColumn {
+  colId: string;
+  hide?: boolean;
+  sort?: string | null;
+  headerName?: string;
+  cellRenderer?: ComponentType<{ data: DocumentRow; value: unknown; valueFormatted: string }>;
+  valueFormatter?: (params: { value: unknown }) => string;
+  field: keyof DocumentRow;
+}
+interface StubProps {
+  rowData: (DocumentRow & { __group?: unknown; __rowId?: string })[];
+  columnDefs: StubColumn[];
+  rowSelection?: { checkboxes: boolean; isRowSelectable: (node: { data: DocumentRow }) => boolean };
+  fullWidthCellRenderer: ComponentType<{ data: unknown }>;
+  onCellClicked: (event: unknown) => void;
+}
+
+function GridStub(props: StubProps): ReactNode {
+  const { rowData, columnDefs, rowSelection, fullWidthCellRenderer: Header, onCellClicked } = props;
+  const columns = columnDefs.filter((c) => !c.hide);
+  const sorted = columnDefs.find((c) => c.sort);
+  const click = (colId: string, data: DocumentRow) =>
+    onCellClicked({ column: { getColId: () => colId }, data, node: { selectable: true, isSelected: () => false } });
+  return (
+    <div data-testid="grid" data-sort={sorted ? `${sorted.colId} ${sorted.sort}` : ""}>
+      <p data-testid="headings">{columns.map((c) => c.headerName).join("|")}</p>
+      {rowData.map((data) => (
+        <div key={data.__rowId ?? data.id} data-testid={data.__group ? "group" : "row"}>
+          {data.__group ? (
+            <Header data={data} />
+          ) : (
+            <>
+              {rowSelection?.checkboxes && rowSelection.isRowSelectable({ data }) && (
+                <button onClick={() => click("ag-Grid-SelectionColumn", data)}>tick {data.id}</button>
+              )}
+              {columns.map(({ colId, field, cellRenderer: Cell, valueFormatter }) => {
+                const value = data[field];
+                const text = valueFormatter?.({ value }) ?? "";
+                return (
+                  <div key={colId} onClick={() => click(colId, data)}>
+                    {Cell ? <Cell data={data} value={value} valueFormatted={text} /> : text}
+                  </div>
+                );
+              })}
+            </>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const ROWS = [
+  makeRow(1, { title: "Water bill", tags: [1, 3], correspondent: 4, document_type: 6 }),
+  makeRow(2, { title: "Tax letter", tags: [2], created: "2025-03-01" }),
+  makeRow(3, { title: "Old scan", created: "2024-03-01", user_can_change: false }),
+];
+
+const get = vi.mocked(api.get);
+const post = vi.mocked(api.post);
+const lastListCall = () =>
+  get.mock.calls.map(([path]) => path).filter((path) => path.startsWith("/documents?")).at(-1);
+
+beforeEach(() => {
+  get.mockReset().mockResolvedValue(makePage(ROWS));
+  post.mockReset().mockResolvedValue(undefined);
+});
+
+const setup = (options: RenderOptions = {}) =>
+  renderWithProviders(
+    <UploadProvider>
+      <DocumentsPage />
+    </UploadProvider>,
+    { route: "/documents", reference: REFERENCE, ...options },
+  );
+const rowTexts = () => screen.getAllByTestId("row").map((row) => row.textContent);
+
+describe("the list", () => {
+  it("shows the documents, newest first, and how many there are", async () => {
+    setup();
+    expect(await screen.findByText("Water bill")).toBeInTheDocument();
+    expect(screen.getByTestId("grid")).toHaveAttribute("data-sort", "created desc");
+    expect(screen.getByText("3 documents")).toBeInTheDocument();
+    expect(screen.getByTestId("headings")).toHaveTextContent(
+      "Title|Correspondent|Type|Tags|Created|Added|ASN|Pages",
+    );
+    expect(rowTexts()[0]).toContain("Aqua Water");
+  });
+
+  it("opens the document that is clicked and keeps the filters", async () => {
+    const { user, router } = setup({ route: "/documents?tags_any=2" });
+    await user.click(await screen.findByText("Tax letter"));
+    expect(router.state.location).toMatchObject({ pathname: "/documents/2", search: "?tags_any=2" });
+  });
+
+  it("asks for what the address says, in the gateway's words", async () => {
+    setup({ route: "/documents?tags_any=2,x&created_from=2025-01-01&bogus=1" });
+    await screen.findByText("Water bill");
+    expect(lastListCall()).toBe(
+      "/documents?tags_any=2&created_from=2025-01-01&page=1&page_size=500",
+    );
+  });
+
+  it("hides and brings back a column", async () => {
+    const { user } = setup();
+    await screen.findByText("Water bill");
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: "ASN" }));
+    await waitFor(() => expect(screen.getByTestId("headings")).not.toHaveTextContent("ASN"));
+    await user.click(screen.getByRole("menuitem", { name: "Reset columns" }));
+    await waitFor(() => expect(screen.getByTestId("headings")).toHaveTextContent("ASN"));
+  });
+});
+
+describe("grouping", () => {
+  it("shows a document under each of its tags, and remembers the choice", async () => {
+    const { user, unmount } = setup();
+    await screen.findByText("Water bill");
+    await user.click(screen.getByRole("button", { name: "Group by" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Tags" }));
+    await waitFor(() => expect(screen.getAllByTestId("group")).toHaveLength(4));
+    expect(screen.getAllByTestId("group").map((g) => g.textContent)).toEqual([
+      "No tags1",
+      "Inbox1",
+      "Bank1",
+      "Home1",
+    ]);
+    expect(rowTexts().filter((text) => text?.includes("Water bill"))).toHaveLength(2);
+    unmount();
+    setup();
+    expect(await screen.findByRole("button", { name: "Group by: Tags" })).toBeInTheDocument();
+  });
+
+  it("collapses groups and opens them all again", async () => {
+    localStorage.setItem("simplepaperless.documents", JSON.stringify({ groupBy: "year" }));
+    const { user } = setup();
+    await user.click(await screen.findByRole("button", { name: "Collapse 2025" }));
+    await waitFor(() => expect(screen.queryByText("Tax letter")).not.toBeInTheDocument());
+    expect(screen.getAllByTestId("group").map((g) => g.textContent)).toEqual(["20261", "20251", "20241"]);
+    await user.click(screen.getByRole("button", { name: "Expand all" }));
+    expect(await screen.findByText("Tax letter")).toBeInTheDocument();
+  });
+});
+
+describe("search", () => {
+  it("asks the server once the typing pauses, and sorts by relevance", async () => {
+    const { user, router } = setup();
+    await screen.findByText("Water bill");
+    get.mockResolvedValue(makePage([ROWS[1], ROWS[0]]));
+    await user.type(screen.getByRole("textbox", { name: "Search documents" }), "tax");
+    expect(await screen.findByText("2 documents")).toBeInTheDocument();
+    expect(router.state.location.search).toBe("?query=tax");
+    expect(lastListCall()).toBe("/documents?query=tax&page=1&page_size=500");
+    expect(screen.getByTestId("grid")).toHaveAttribute("data-sort", "");
+    expect(screen.getByText(/Sorted by relevance/)).toBeInTheDocument();
+  });
+
+  it("keeps a filter set while the typing pauses", async () => {
+    const { user, router } = setup();
+    await screen.findByText("Water bill");
+    await user.type(screen.getByRole("textbox", { name: "Search documents" }), "tax");
+    await user.click(screen.getByRole("checkbox", { name: /^Bank/ }));
+    await waitFor(() => expect(router.state.location.search).toBe("?query=tax&tags_any=2"));
+  });
+
+  it("is focused by the slash key", async () => {
+    const { user } = setup();
+    await screen.findByText("Water bill");
+    await user.keyboard("/");
+    expect(screen.getByRole("textbox", { name: "Search documents" })).toHaveFocus();
+  });
+});
+
+describe("empty and broken", () => {
+  it("offers to clear filters that match nothing", async () => {
+    get.mockResolvedValue(makePage([]));
+    const { user, router } = setup({ route: "/documents?query=nope&tags_any=2" });
+    await screen.findByText("No documents match");
+    await user.click(screen.getByRole("button", { name: "Clear search and filters" }));
+    await waitFor(() => expect(router.state.location.search).toBe(""));
+  });
+
+  it("invites to upload into an empty archive, if one may", async () => {
+    get.mockResolvedValue(makePage([]));
+    const { unmount } = setup();
+    expect(await screen.findByText("Your archive is empty")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Upload documents" })).toBeInTheDocument();
+    unmount();
+    setup({ bootstrap: { permissions: READ_ONLY } });
+    expect(await screen.findByText("Your archive is empty")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Upload documents" })).not.toBeInTheDocument();
+  });
+
+  it("shows what went wrong and tries again", async () => {
+    get.mockRejectedValueOnce(new ApiError(502, "paperless_unreachable", "x"));
+    const { user } = setup();
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Water bill")).toBeInTheDocument();
+  });
+
+  it("keeps the rows of a list that broke off, and says it is not complete", async () => {
+    get
+      .mockResolvedValueOnce(makePage(ROWS, { count: 900, has_next: true }))
+      .mockRejectedValueOnce(new ApiError(502, "paperless_unreachable", "x"));
+    setup();
+    expect(await screen.findByText(/The list is not complete/)).toBeInTheDocument();
+    expect(screen.getByText("Loaded 3 of 900")).toBeInTheDocument();
+    expect(screen.getByText("Water bill")).toBeInTheDocument();
+  });
+
+  it("says when there are more documents than it shows", async () => {
+    get.mockResolvedValue(makePage(ROWS, { count: 9000, has_next: true }));
+    const { user } = setup({ bootstrap: { limits: { max_upload_mb: 1, max_documents: 3 } } });
+    expect(await screen.findByText(/Only the first 3 documents/)).toBeInTheDocument();
+    expect(screen.getByText("Loaded 3 of 9,000")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByText(/Only the first/)).not.toBeInTheDocument());
+  });
+});
+
+it("updates a document that was edited elsewhere, without reloading the list", async () => {
+  const { referenceData } = setup();
+  await screen.findByText("Water bill");
+  const before = get.mock.calls.length;
+  get.mockResolvedValue({ ...ROWS[0], title: "Gas bill", content: "", notes: [] });
+  act(() => appEvents.emit("documentsChanged", { ids: [1] }));
+  expect(await screen.findByText("Gas bill")).toBeInTheDocument();
+  expect(get.mock.calls.slice(before).map(([path]) => path)).toEqual(["/documents/1"]);
+  expect(referenceData.refresh).toHaveBeenCalled();
+});
+
+it("takes a deleted document off the list without asking for it", async () => {
+  setup();
+  await screen.findByText("Water bill");
+  const before = get.mock.calls.length;
+  act(() => appEvents.emit("documentsChanged", { ids: [1], deleted: true }));
+  await waitFor(() => expect(screen.queryByText("Water bill")).not.toBeInTheDocument());
+  expect(screen.getByText("Tax letter")).toBeInTheDocument();
+  expect(get.mock.calls).toHaveLength(before);
+});
+
+it("fills a capped list up again after a deletion", async () => {
+  get.mockResolvedValue(makePage(ROWS, { count: 9000, has_next: true }));
+  setup({ bootstrap: { limits: { max_upload_mb: 1, max_documents: 3 } } });
+  await screen.findByText(/Only the first 3 documents/);
+  const before = get.mock.calls.length;
+  act(() => appEvents.emit("documentsChanged", { ids: [1], deleted: true }));
+  await waitFor(() => expect(get.mock.calls).toHaveLength(before + 1));
+  expect(get.mock.calls.at(-1)?.[0]).toContain("page=1&");
+});
+
+describe("bulk actions", () => {
+  async function select(options?: RenderOptions) {
+    const view = setup(options);
+    await view.user.click(await screen.findByRole("button", { name: "tick 1" }));
+    await view.user.click(screen.getByRole("button", { name: "tick 2" }));
+    const bar = await screen.findByRole("toolbar", { name: "2 selected" });
+    return { ...view, bar: within(bar) };
+  }
+  const sent = () => post.mock.calls.at(-1);
+
+  it("adds and removes tags", async () => {
+    const { user, bar } = await select();
+    await user.click(bar.getByRole("button", { name: "Tags" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Change tags of 2 documents" }));
+    expect(dialog.getByRole("button", { name: "Apply" })).toBeDisabled();
+    await user.click(dialog.getByRole("combobox", { name: "Tags to add" }));
+    await user.click(await screen.findByRole("option", { name: /Bank/ }));
+    await user.keyboard("{Escape}");
+    await user.click(dialog.getByRole("combobox", { name: "Tags to remove" }));
+    await user.click(await screen.findByRole("option", { name: /Inbox/ }));
+    await user.click(dialog.getByRole("button", { name: "Apply" }));
+    expect(await screen.findByText("2 documents updated")).toBeInTheDocument();
+    expect(sent()).toEqual([
+      "/documents/bulk-edit",
+      { documents: [1, 2], action: "modify_tags", add_tags: [2], remove_tags: [1] },
+    ]);
+    // Done: nothing is selected any more.
+    await waitFor(() => expect(screen.queryByRole("toolbar")).not.toBeInTheDocument());
+  });
+
+  it("sets a correspondent", async () => {
+    const { user, bar } = await select();
+    await user.click(bar.getByRole("button", { name: "Correspondent" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.click(dialog.getByRole("combobox"));
+    await user.click(await screen.findByRole("option", { name: /Zenith/ }));
+    await user.click(dialog.getByRole("button", { name: "Apply" }));
+    await screen.findByText("2 documents updated");
+    expect(sent()?.[1]).toEqual({ documents: [1, 2], action: "set_correspondent", correspondent: 3 });
+  });
+
+  it("takes the document type away, and names it so", async () => {
+    const { user, bar } = await select();
+    await user.click(bar.getByRole("button", { name: "Type" }));
+    await user.click(await screen.findByRole("button", { name: "Remove type" }));
+    await screen.findByText("2 documents updated");
+    expect(sent()?.[1]).toEqual({ documents: [1, 2], action: "set_document_type", document_type: null });
+  });
+
+  it("asks before it deletes", async () => {
+    const { user, bar } = await select();
+    await user.click(bar.getByRole("button", { name: "Delete" }));
+    const dialog = within(await screen.findByRole("alertdialog", { name: "Delete 2 documents?" }));
+    expect(dialog.getByText(/trash of Paperless-ngx/)).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+    get.mockResolvedValue(makePage([ROWS[2]]));
+    await user.click(dialog.getByRole("button", { name: /delete|confirm/i }));
+    await screen.findByText("2 documents moved to the trash");
+    expect(sent()?.[1]).toEqual({ documents: [1, 2], action: "delete" });
+    await waitFor(() => expect(screen.queryByText("Water bill")).not.toBeInTheDocument());
+  });
+
+  it("keeps the selection when it fails", async () => {
+    post.mockRejectedValue(new ApiError(403, "permission_denied", "x"));
+    const { user, bar } = await select();
+    await user.click(bar.getByRole("button", { name: "Type" }));
+    await user.click(await screen.findByRole("button", { name: "Remove type" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("do not have permission");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await screen.findByRole("toolbar", { name: "2 selected" })).toBeInTheDocument();
+  });
+
+  it("offers no tick for a document the user may not change", async () => {
+    await select();
+    expect(screen.queryByRole("button", { name: "tick 3" })).not.toBeInTheDocument();
+  });
+
+  it("offers only what the user may do", async () => {
+    const permissions = [...READ_ONLY, "delete_document" as const];
+    const { bar } = await select({ bootstrap: { permissions } });
+    expect(bar.getByRole("button", { name: "Delete" })).toBeInTheDocument();
+    expect(bar.queryByRole("button", { name: "Tags" })).not.toBeInTheDocument();
+  });
+
+  it("has no selection at all for someone who can only look", async () => {
+    localStorage.setItem("simplepaperless.documents", JSON.stringify({ groupBy: "tags" }));
+    setup({ bootstrap: { permissions: READ_ONLY } });
+    await screen.findByText("Tax letter");
+    expect(screen.queryByRole("button", { name: /^tick/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /Select all/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("on a phone", () => {
+  beforeEach(() => setViewportWidth(390));
+
+  it("shows one composite row per document", async () => {
+    setup();
+    const row = (await screen.findByText("Water bill")).closest<HTMLElement>("[data-testid=row]")!;
+    expect(within(row).getByText(/^Aqua Water · /)).toBeInTheDocument();
+    expect(within(row).getByText("Inbox")).toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Filters" })).not.toBeInTheDocument();
+  });
+
+  it("filters in a sheet that tells how many are left", async () => {
+    const { user, router } = setup();
+    await screen.findByText("Water bill");
+    await user.click(screen.getByRole("button", { name: "Show filters" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Filters" }));
+    get.mockResolvedValue(makePage([ROWS[1]]));
+    await user.click(sheet.getByRole("checkbox", { name: /^Bank/ }));
+    await user.click(await sheet.findByRole("button", { name: "Show 1 document" }));
+    expect(router.state.location.search).toBe("?tags_any=2");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Show filters, 1 active" })).toBeInTheDocument();
+  });
+
+  it("groups and sorts from one sheet", async () => {
+    const { user } = setup();
+    await screen.findByText("Water bill");
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "View" }));
+    await user.click(sheet.getByRole("button", { name: "Year" }));
+    await user.click(sheet.getByRole("button", { name: "Title" }));
+    await waitFor(() => expect(screen.getAllByTestId("group")).toHaveLength(3));
+    expect(screen.getByTestId("grid")).toHaveAttribute("data-sort", "title asc");
+  });
+
+  it("selects by tapping once in selection mode", async () => {
+    const { user, router } = setup();
+    await screen.findByText("Water bill");
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    await user.click(await screen.findByRole("button", { name: "Select" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(screen.getByText("Water bill"));
+    expect(await screen.findByRole("toolbar", { name: "1 selected" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/documents");
+    await user.click(screen.getByRole("button", { name: "Clear selection" }));
+    await user.click(screen.getByText("Water bill"));
+    expect(router.state.location.pathname).toBe("/documents/1");
+  });
+
+  it("starts selecting with a long press, and does not open the document", async () => {
+    const { router } = setup();
+    const title = await screen.findByText("Water bill");
+    fireEvent.pointerDown(title, { pointerType: "touch", isPrimary: true, clientX: 9, clientY: 9 });
+    expect(await screen.findByRole("toolbar", { name: "1 selected" })).toBeInTheDocument();
+    fireEvent.pointerUp(title);
+    fireEvent.click(title);
+    expect(router.state.location.pathname).toBe("/documents");
+    expect(screen.getByRole("toolbar", { name: "1 selected" })).toBeInTheDocument();
+  });
+});

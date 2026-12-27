@@ -1,0 +1,252 @@
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { api, ApiError } from "@/api/client";
+import { appEvents } from "@/lib/appEvents";
+import { makeCorrespondent, makeDocumentType, makeTag, READ_ONLY } from "@/test/fixtures";
+import { setViewportWidth } from "@/test/matchMedia";
+import { renderRoutes, type RenderOptions } from "@/test/render";
+import type { DocumentDetail } from "@/types";
+import DocumentDetailPage from "./DocumentDetailPage";
+
+vi.mock("@/api/client", async (original) => (await import("@/test/apiMock")).mockClient(original));
+vi.mock("@/components/filePreview/FilePreview", () => ({
+  default: ({ kind, url }: { kind: string; url: string }) => <div>{`preview ${kind} ${url}`}</div>,
+}));
+
+const bill: DocumentDetail = {
+  id: 41,
+  title: "Electricity bill",
+  correspondent: 7,
+  document_type: 2,
+  tags: [1],
+  created: "2026-03-04",
+  added: "2026-03-06T09:12:44+00:00",
+  modified: "2026-03-06T09:13:02+00:00",
+  archive_serial_number: null,
+  original_file_name: "scan_0041.pdf",
+  page_count: 2,
+  mime_type: "application/pdf",
+  user_can_change: true,
+  content: "Dear customer",
+  archived_file_name: "bill.pdf",
+  owner: 3,
+  notes: [{ id: 1, note: "Paid in cash", created: "2026-03-07T10:00:00Z", user: "alex" }],
+};
+
+const onChanged = vi.fn();
+let unsubscribe: () => void;
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(api.get).mockResolvedValue(bill);
+  unsubscribe = appEvents.on("documentsChanged", onChanged);
+});
+afterEach(() => unsubscribe());
+
+function open(options: RenderOptions = {}) {
+  return renderRoutes(
+    [
+      { path: "/documents", element: <p>the list</p> },
+      { path: "/documents/:id", element: <DocumentDetailPage /> },
+    ],
+    {
+      route: "/documents/41?query=bill",
+      reference: {
+        tags: [makeTag(1, "Invoice"), makeTag(2, "Paid")],
+        correspondents: [makeCorrespondent(7, "City Power")],
+        documentTypes: [makeDocumentType(2, "Bill")],
+      },
+      ...options,
+    },
+  );
+}
+const titleField = () => screen.findByLabelText("Title");
+
+it("shows the preview, the details, the facts and the notes", async () => {
+  open();
+  expect(await screen.findByRole("heading", { name: "Electricity bill" })).toBeVisible();
+  expect(document.title).toContain("Electricity bill");
+  expect(screen.getByText("preview pdf /api/v1/documents/41/preview")).toBeVisible();
+  expect(screen.getByLabelText("Correspondent")).toHaveValue("City Power");
+  expect(screen.getByText("scan_0041.pdf")).toContainHTML("scan_<wbr>0041.<wbr>pdf");
+  expect(screen.getByText("PDF document")).toBeVisible();
+  expect(screen.getByText("Paid in cash")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+});
+
+it("links to both files and to Paperless-ngx", async () => {
+  const { user } = open();
+  expect(await screen.findByRole("link", { name: "Open in Paperless-ngx" })).toHaveAttribute(
+    "href",
+    "https://paperless.example.com/documents/41/details",
+  );
+  await user.click(screen.getByRole("button", { name: "Download" }));
+  expect(screen.getByRole("menuitem", { name: "Archived PDF" })).toHaveAttribute(
+    "href",
+    "/api/v1/documents/41/download",
+  );
+  expect(screen.getByRole("menuitem", { name: "Original file" })).toHaveAttribute(
+    "href",
+    "/api/v1/documents/41/download?original=true",
+  );
+});
+
+it("sends only the changed fields and shows the answer", async () => {
+  vi.mocked(api.patch).mockResolvedValue({ ...bill, title: "Power bill", modified: "2026-04-01T00:00:00Z" });
+  const { user } = open();
+  await user.clear(await titleField());
+  await user.type(await titleField(), "power bill");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(api.patch).toHaveBeenCalledWith("/documents/41", { title: "power bill" });
+  expect(await screen.findByRole("heading", { name: "Power bill" })).toBeVisible();
+  expect(await titleField()).toHaveValue("Power bill");
+  expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+  expect(onChanged).toHaveBeenCalledWith({ ids: [41] });
+  expect(screen.getByText("Changes saved")).toBeVisible();
+});
+
+it("discards edits, and drops the bar when a value is typed back", async () => {
+  const { user } = open();
+  await user.type(await titleField(), "x");
+  await user.click(screen.getByRole("button", { name: "Discard" }));
+  expect(await titleField()).toHaveValue("Electricity bill");
+  await user.type(await titleField(), "x{Backspace}");
+  expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+});
+
+it("puts a refused value on its field", async () => {
+  vi.mocked(api.patch).mockRejectedValue(
+    new ApiError(400, "validation_error", "no", { archive_serial_number: ["already exists."] }),
+  );
+  const { user } = open();
+  const asn = await screen.findByLabelText("Archive serial number");
+  await user.type(asn, "12{Enter}");
+  await waitFor(() => expect(asn).toHaveAccessibleDescription("Already exists."));
+  expect(asn).toBeInvalid();
+  expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  expect(onChanged).not.toHaveBeenCalled();
+});
+
+it("checks the values before it asks the server", async () => {
+  const { user } = open();
+  await user.clear(await titleField());
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByText("Enter a title.")).toBeVisible();
+  expect(api.patch).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["without the permission", { bootstrap: { permissions: READ_ONLY } }, true],
+  ["for a document of someone else", {}, false],
+])("is read-only %s", async (_, options, canChange) => {
+  vi.mocked(api.get).mockResolvedValue({ ...bill, user_can_change: canChange });
+  open(options);
+  expect(await screen.findByText("City Power")).toBeVisible();
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Delete document" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Download" })).toBeVisible();
+});
+
+it("deletes after a confirmation and goes back to the list", async () => {
+  vi.mocked(api.delete).mockResolvedValue(undefined);
+  const { user, router } = open();
+  // Unsaved edits must not hold back a deleted document.
+  await user.type(await titleField(), "x");
+  await user.click(screen.getByRole("button", { name: "Delete document" }));
+  const dialog = await screen.findByRole("alertdialog");
+  expect(dialog).toHaveTextContent("trash in Paperless-ngx");
+  expect(api.delete).not.toHaveBeenCalled();
+  await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+  expect(await screen.findByText("the list")).toBeVisible();
+  expect(api.delete).toHaveBeenCalledWith("/documents/41");
+  expect(onChanged).toHaveBeenCalledWith({ ids: [41], deleted: true });
+  expect(router.state.location.search).toBe("?query=bill");
+});
+
+it("stays when deleting fails", async () => {
+  vi.mocked(api.delete).mockRejectedValue(new ApiError(403, "permission_denied", "no"));
+  const { user } = open();
+  await user.click(await screen.findByRole("button", { name: "Delete document" }));
+  await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+  expect(await screen.findByText("You do not have permission to do this.")).toBeVisible();
+  expect(onChanged).not.toHaveBeenCalled();
+});
+
+it("asks before unsaved changes are lost", async () => {
+  const { user, router } = open();
+  await user.type(await titleField(), "x");
+  const unload = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(unload);
+  expect(unload.defaultPrevented).toBe(true);
+
+  await user.click(screen.getByRole("button", { name: "Back to documents" }));
+  await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
+  expect(router.state.location.pathname).toBe("/documents/41");
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  expect(await titleField()).toHaveValue("Electricity billx");
+
+  await user.click(screen.getByRole("button", { name: "Back to documents" }));
+  await user.click(await screen.findByRole("button", { name: "Discard changes" }));
+  expect(await screen.findByText("the list")).toBeVisible();
+});
+
+it("leaves at once when nothing changed", async () => {
+  const { user } = open();
+  await titleField();
+  const unload = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(unload);
+  expect(unload.defaultPrevented).toBe(false);
+  await user.click(screen.getByRole("button", { name: "Back to documents" }));
+  expect(await screen.findByText("the list")).toBeVisible();
+});
+
+it("shows the text and copies it", async () => {
+  const { user } = open();
+  await user.click(await screen.findByRole("tab", { name: "Text" }));
+  expect(screen.getByText("Dear customer")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Copy text" }));
+  expect(await screen.findByText("Text copied")).toBeVisible();
+  expect(await navigator.clipboard.readText()).toBe("Dear customer");
+});
+
+it("says when there is no text", async () => {
+  vi.mocked(api.get).mockResolvedValue({ ...bill, content: " \n" });
+  const { user } = open();
+  await user.click(await screen.findByRole("tab", { name: "Text" }));
+  expect(screen.getByText("No text")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Copy text" })).not.toBeInTheDocument();
+});
+
+it("has three tabs on a phone and keeps the edits between them", async () => {
+  act(() => setViewportWidth(390));
+  const { user } = open();
+  expect(await screen.findByRole("tab", { name: "Preview" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("tab", { name: "Details" }));
+  await user.type(await titleField(), "!");
+  await user.click(screen.getByRole("tab", { name: "Text" }));
+  expect(screen.getByRole("button", { name: "Save" })).toBeVisible();
+  await user.click(screen.getByRole("tab", { name: "Details" }));
+  expect(await titleField()).toHaveValue("Electricity bill!");
+  await user.click(screen.getByRole("button", { name: "More actions" }));
+  expect(screen.getByRole("menuitem", { name: "Download original file" })).toBeVisible();
+});
+
+it("is friendly about a document that is not there", async () => {
+  vi.mocked(api.get).mockRejectedValue(new ApiError(404, "not_found", "x"));
+  const { user } = open();
+  expect(await screen.findByText("Document not found")).toBeVisible();
+  await user.click(screen.getByText("Back to documents"));
+  expect(await screen.findByText("the list")).toBeVisible();
+});
+
+it("does not ask the server for an address that is no id", async () => {
+  open({ route: "/documents/abc" });
+  expect(await screen.findByText("Document not found")).toBeVisible();
+  expect(api.get).not.toHaveBeenCalled();
+});
+
+it("can try again after an error", async () => {
+  vi.mocked(api.get).mockRejectedValueOnce(new ApiError(0, "network_error", "x"));
+  const { user } = open();
+  await user.click(await screen.findByRole("button", { name: "Try again" }));
+  expect(await screen.findByRole("heading", { name: "Electricity bill" })).toBeVisible();
+});

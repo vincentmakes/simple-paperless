@@ -1,0 +1,13 @@
+# Send only what the image is built from.
+*
+!VERSION
+!backend/pyproject.toml
+!backend/app
+!frontend
+**/__pycache__
+frontend/node_modules
+frontend/dist
+frontend/playwright-report
+frontend/test-results
+**/*.tsbuildinfo
+**/.env*

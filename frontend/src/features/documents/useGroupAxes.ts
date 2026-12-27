@@ -1,0 +1,97 @@
+import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import type { GroupAxis } from "@/components/grid/rowGrouping";
+import { useAuth } from "@/hooks/useAuth";
+import { useReferenceData, useReferenceName } from "@/hooks/useReferenceData";
+import { isHexColor } from "@/lib/color";
+import { parseDate } from "@/lib/dates";
+import { brand } from "@/theme";
+import type { DocumentRow, Permission, Tag } from "@/types";
+import type { AxisKey } from "./prefs";
+
+export type DocumentAxis = GroupAxis<DocumentRow> & { key: AxisKey };
+
+/** Inbox tags first, then by name. The list arrives sorted by name. */
+export const inboxFirst = (tags: readonly Tag[]): Tag[] => [
+  ...tags.filter((tag) => tag.is_inbox_tag),
+  ...tags.filter((tag) => !tag.is_inbox_tag),
+];
+
+/** The periods that occur, newest first. All in one colour: time has an order of its own. */
+function periods(rows: readonly DocumentRow[], length: number, label: (key: string) => string) {
+  const keys = new Set(rows.map((row) => row.created.slice(0, length)));
+  return [...keys]
+    .sort()
+    .reverse()
+    .map((key) => ({ key, label: label(key), color: brand.primary }));
+}
+
+function monthLabel(key: string, language: string | undefined): string {
+  const date = parseDate(`${key}-01`);
+  return date
+    ? new Intl.DateTimeFormat(language, { month: "long", year: "numeric" }).format(date)
+    : key;
+}
+
+/** The ways to group documents, without those about data the user may not see. */
+export function useGroupAxes(rows: readonly DocumentRow[]): DocumentAxis[] {
+  const { t, i18n } = useTranslation("documents");
+  const language = i18n.resolvedLanguage;
+  const { can } = useAuth();
+  const { tags, correspondents, documentTypes } = useReferenceData();
+  const nameOf = useReferenceName();
+
+  return useMemo(() => {
+    const entity = (id: number | null) => (id === null ? [] : [String(id)]);
+    const vocabOf = (items: readonly { id: number; name: string }[]) =>
+      items.map(({ id, name }) => ({ key: String(id), label: name }));
+    const axes: (DocumentAxis & { needs?: Permission })[] = [
+      {
+        key: "tags",
+        needs: "view_tag",
+        label: t("axes.tags"),
+        notSetLabel: t("axes.noTags"),
+        groupKeysOf: (row) => row.tags.map(String),
+        vocab: inboxFirst(tags).map((tag) => ({
+          key: String(tag.id),
+          label: tag.name,
+          color: isHexColor(tag.color) ? tag.color : undefined,
+        })),
+        strayLabel: (key) => nameOf("tags", Number(key)) ?? key,
+      },
+      {
+        key: "correspondent",
+        needs: "view_correspondent",
+        label: t("axes.correspondent"),
+        notSetLabel: t("axes.noCorrespondent"),
+        groupKeysOf: (row) => entity(row.correspondent),
+        vocab: vocabOf(correspondents),
+        strayLabel: (key) => nameOf("correspondents", Number(key)) ?? key,
+      },
+      {
+        key: "document_type",
+        needs: "view_documenttype",
+        label: t("axes.documentType"),
+        notSetLabel: t("axes.noDocumentType"),
+        groupKeysOf: (row) => entity(row.document_type),
+        vocab: vocabOf(documentTypes),
+        strayLabel: (key) => nameOf("documentTypes", Number(key)) ?? key,
+      },
+      {
+        key: "year",
+        label: t("axes.year"),
+        notSetLabel: t("axes.noDate"),
+        groupKeysOf: (row) => [row.created.slice(0, 4)],
+        vocab: periods(rows, 4, (key) => key),
+      },
+      {
+        key: "month",
+        label: t("axes.month"),
+        notSetLabel: t("axes.noDate"),
+        groupKeysOf: (row) => [row.created.slice(0, 7)],
+        vocab: periods(rows, 7, (key) => monthLabel(key, language)),
+      },
+    ];
+    return axes.filter(({ needs }) => !needs || can(needs));
+  }, [rows, tags, correspondents, documentTypes, nameOf, can, t, language]);
+}

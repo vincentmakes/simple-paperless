@@ -1,0 +1,112 @@
+from __future__ import annotations
+
+import datetime as dt
+
+import pytest
+
+from app.services import mappers
+
+DOCUMENT = {
+    "id": 5,
+    "title": "Bill",
+    "correspondent": None,
+    "document_type": 2,
+    "tags": [1],
+    "created": "2026-03-04",
+    "added": "2026-03-06T09:12:44+00:00",
+    "modified": "2026-03-06T09:13:02+00:00",
+    "archive_serial_number": None,
+    "original_file_name": "scan.pdf",
+    "page_count": 2,
+    "mime_type": "application/pdf",
+    "user_can_change": False,
+    "__search_hit__": {"score": 1},
+}
+
+
+def test_document_row_drops_what_the_contract_does_not_name():
+    row = mappers.document_row(DOCUMENT).model_dump()
+    assert "__search_hit__" not in row
+    assert row["user_can_change"] is False
+    assert row["page_count"] == 2
+
+
+@pytest.mark.parametrize(
+    "created", ["2026-03-04", "2026-03-04T00:00:00+01:00", "2026-03-04T23:59:59Z"]
+)
+def test_created_is_cut_to_the_date(created):
+    row = mappers.document_row({**DOCUMENT, "created": created})
+    assert row.created == dt.date(2026, 3, 4)
+
+
+def test_fields_an_older_server_does_not_send():
+    old = {k: v for k, v in DOCUMENT.items() if k not in ("page_count", "mime_type")}
+    del old["user_can_change"]
+    row = mappers.document_row(old)
+    assert row.page_count is None and row.mime_type is None
+    assert row.user_can_change is True
+
+
+def test_note_author_is_a_name_or_nothing():
+    note = {"id": 1, "note": "Hi", "created": "2026-03-04T10:00:00Z"}
+    users = [{"id": 3, "username": "alex", "first_name": "", "last_name": ""}, None, 3]
+    detail = mappers.document_detail(
+        {**DOCUMENT, "notes": [{**note, "user": user} for user in users]}
+    )
+    assert [n.user for n in detail.notes] == ["alex", None, None]
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ({"status": "PENDING", "result": None, "related_document": None}, ("pending", None, None)),
+        ({"status": "STARTED"}, ("started", None, None)),
+        (
+            {"status": "SUCCESS", "result": "Success.", "related_document": "57"},
+            ("success", "Success.", 57),
+        ),
+        ({"status": "FAILURE", "result": "Duplicate"}, ("failure", "Duplicate", None)),
+        ({"status": "REVOKED"}, ("failure", None, None)),
+        ({"status": "RETRY"}, ("pending", None, None)),
+    ],
+)
+def test_task_api_version_9(raw, expected):
+    task = mappers.task({"task_id": "abc", "task_file_name": "scan.pdf", **raw})
+    assert (task.status, task.message, task.document_id) == expected
+    assert task.file_name == "scan.pdf"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ({"status": "pending", "result_data": None}, ("pending", None, None)),
+        ({"status": "success", "result_data": {"document_id": 57}}, ("success", None, 57)),
+        ({"status": "success", "related_document_ids": [58]}, ("success", None, 58)),
+        (
+            {"status": "failure", "result_data": {"error_message": "Broken"}},
+            ("failure", "Broken", None),
+        ),
+        ({"status": "revoked"}, ("failure", None, None)),
+    ],
+)
+def test_task_api_version_10(raw, expected):
+    task = mappers.task({"task_id": "abc", "input_data": {"filename": "scan.pdf"}, **raw})
+    assert (task.status, task.message, task.document_id) == expected
+    assert task.file_name == "scan.pdf"
+
+
+def test_correspondent_date_from_a_timestamp():
+    raw = {"id": 1, "name": "X", "last_correspondence": "2026-03-04T00:00:00Z"}
+    result = mappers.correspondent(raw)
+    assert result.last_correspondence == dt.date(2026, 3, 4)
+    assert result.document_count == 0
+
+
+@pytest.mark.parametrize(
+    ("sent", "given"),
+    [("#1F3a5f", "#1F3a5f"), ("#abc", "#abc"), ("red", None), ("#12345", None), ("", None),
+     (None, None), (7, None), ("#1f3a5f\n", None), ("url(https://evil.example/x)", None)],
+)  # fmt: skip
+def test_only_hex_colours_pass(sent, given):
+    tag = mappers.tag({"id": 1, "name": "x", "color": sent, "text_color": sent})
+    assert (tag.color, tag.text_color) == (given or "#a6cee3", given or "#000000")

@@ -1,0 +1,29 @@
+services:
+  simple-paperless:
+    build: .
+    image: simple-paperless:latest
+    env_file: .env
+    ports:
+      - "${PORT:-8989}:8000"
+    restart: unless-stopped
+    read_only: true
+    # Uploads are held here while they are passed on. A tmpfs lives in memory; mount a
+    # directory instead if the host has little of it and MAX_UPLOAD_MB is large.
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+    # To reach a Paperless-ngx that runs in another compose project by its service name, join
+    # that project's network and set PAPERLESS_URL=http://webserver:8000 (and
+    # PAPERLESS_PUBLIC_URL to the address people use):
+    #
+    # networks:
+    #   - paperless
+
+# networks:
+#   paperless:
+#     external: true
+#     name: paperless-ngx_default   # see `docker network ls`

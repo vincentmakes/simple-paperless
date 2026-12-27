@@ -1,0 +1,165 @@
+---
+paths:
+  - "frontend/src/components/grid/**"
+  - "frontend/src/features/documents/**"
+  - "frontend/src/lib/agGridSetup.ts"
+---
+
+# Document grid
+
+> Loaded when you touch the grid components or the documents feature. How it looks is in
+> `frontend/UI_GUIDELINES.md`, chapter "Document grid".
+
+## AG Grid Community only
+
+The Enterprise features (row grouping, column menu, set filter, status bar) are not available and
+need a licence. Do not import from `ag-grid-enterprise`. Modules and themes are registered once, in
+`frontend/src/lib/agGridSetup.ts`, which only page code may import: it pulls the whole library into
+the chunk that imports it.
+
+## Row grouping
+
+Grouping is our own. `frontend/src/components/grid/rowGrouping.ts` is the logic, without React or a
+grid; `frontend/src/components/grid/useRowGrouping.tsx` connects it to AG Grid.
+
+- **The grid gets one flat list**: header, members, next header, … A header row is drawn full width.
+- **A header row is a copy of one of its members**, marked with `__group`. Value getters, formatters
+  and comparators run over every row, so a header has to have the fields of one. Code that walks
+  over grid rows must skip those with `__group`.
+- **An axis may give a row several keys.** A document with three tags appears under each of them as
+  a separate *instance* with its own `__rowId`, because AG Grid needs unique row ids. Never use
+  `data.id` as a row id; use `gridRowId()`.
+- **Instances are cached per row and key.** Collapsing a group rebuilds the list, and the same
+  object tells the grid that the row did not change. A new copy each time would re-render
+  everything.
+- **Groups keep their order whatever the sort**: rows without a value first, then the vocabulary in
+  its order, then keys the vocabulary does not know. A column sort applies inside the groups. The
+  grid sorts headers among the members; `glueGroups` runs in `postSortRows` and puts each back on
+  top. It works in place, on the array it is given.
+- **Totals count documents, not rows.** The sum of the group counts is larger than the number of
+  documents when the axis has several values per row.
+- `rows`, `axis`, `collapsed` and `isSelectable` must be memoised by the caller. A new object on
+  every render rebuilds up to 10,000 rows each time.
+- **A new axis** goes into `frontend/src/features/documents/useGroupAxes.ts` and into the allowed
+  values in `frontend/src/features/documents/prefs.ts`; the grouping code needs no change.
+
+Enforced by `rowGrouping.test.ts` and `useRowGrouping.test.tsx` in `frontend/src/components/grid/`.
+
+## Pinned group headers
+
+`frontend/src/components/grid/StickyGroupBars.tsx` keeps the header of the current group at the top.
+AG Grid places rows absolutely, so a row cannot stick. Each group gets a box as tall as the group in
+the grid's own full-width layer, and inside it a bar with `position: sticky`. There is no scroll
+handler that could lag behind.
+
+- The bar covers the real header row, which is made transparent but stays focusable and readable.
+  The bar is hidden from assistive technology.
+- **This depends on AG Grid's DOM**, which is not a public interface. When you upgrade to another
+  major version, check by hand, on a desktop and on a phone, in both themes:
+  1. `.ag-full-width-container` and `.ag-full-width-row` still exist, and the first scrolls with
+     the rows.
+  2. `rowTop` and `rowHeight` of a row node still are pixel positions.
+  3. The bar covers its header exactly, the next group pushes it out, and there is no double header
+     while scrolling fast.
+  4. Collapsing from the pinned bar leaves the bar where it is.
+  5. The selectors in `useRowGrouping.tsx` and `DocumentGrid.tsx` that start with `.ag-`.
+  6. The selection event sources in `selection.ts`; the type check catches renamed ones.
+
+## Selection
+
+- **The set of document ids in the store is the truth; the grid's checkboxes mirror it**
+  (`frontend/src/components/grid/selection.ts`). AG Grid's own selection is per row instance and
+  forgets rows in collapsed groups. Never read `api.getSelectedRows()` for a bulk action.
+- One document in three groups is one selected document, ticked in all three. It stays selected
+  while its group is collapsed.
+- Only events that come from the user change the store (`isUserSelection`). The grid also reports
+  its own changes when it gets new rows; taking those would clear the selection.
+- Documents the user may not change cannot be selected, and a group's checkbox leaves them out.
+
+Enforced by `selection.test.ts` and `useRowGrouping.test.tsx`.
+
+## Columns
+
+- **A column's `valueFormatter` is the text it shows, and sorting follows that text.** Pass all
+  column definitions through `displayColumns()`. AG Grid alone sorts the raw value, so a column of
+  correspondent ids would sort by id. Dates sort by their raw value, blanks come last in both
+  directions, and a column's own `comparator` wins (`displayColumns.test.ts`).
+- **A `cellRenderer` only dresses up the same text.** A label that exists only in a renderer cannot
+  be sorted.
+- Formatters read `value` and nothing else; the comparator calls them without a row.
+- Text that can be cut off goes through `TruncatedText`, which adds a tooltip only when it is.
+- `Title` cannot be hidden: it is the way into the document.
+- A new column needs an entry in `COLUMN_IDS` in `frontend/src/features/documents/prefs.ts`, a
+  definition in `frontend/src/features/documents/useColumns.tsx` and a text under `columns` in
+  `documents.json`. A stored order that lacks it puts it beside its neighbour by itself.
+
+## Texts of the grid itself
+
+AG Grid brings English texts of its own, here only for screen readers. `useGridLocaleText.ts` in
+`frontend/src/components/grid/` puts ours in their place. A grid feature that is turned on may need more
+of them; `useRowGrouping.test.tsx` fails for a text the grid asked for and we do not have.
+
+## No column filters
+
+`filter: false` for every column. Filters belong to the server and to the URL:
+
+- The grid may hold only the first part of the result. Filtering what is loaded would silently
+  answer a different question than filtering the archive.
+- One place shows what is active. A second, hidden set of filters in the column headers would make
+  an empty list impossible to explain.
+
+A new filter goes into `frontend/src/features/documents/filters.ts` (URL name, parsing, the
+`matchesFilters` rule), the filter panel and `frontend/src/features/documents/ActiveFilters.tsx`.
+The URL uses the gateway's parameter names.
+
+## Where state lives
+
+| State | Place | Why |
+| --- | --- | --- |
+| Search and filters | URL | Can be shared, bookmarked, and undone with Back |
+| Group, sort, columns, widths, collapsed groups, open sections | `usePrefs("documents")` | A habit of this person on this device |
+| Sort chosen during a search | Component state | A search starts by relevance; it must not overwrite the usual sort |
+| Selection | Selection store | Ends with the visit |
+
+Everything read from the URL or from storage is validated, and what is not valid is dropped
+(`filters.test.ts`, `prefs.test.ts`).
+
+## Loading
+
+`frontend/src/features/documents/useDocuments.ts` shows the first page of 500 at once and appends the
+others, up to `limits.max_documents`. Above that a notice asks to narrow the filters.
+
+- Sorting happens in the browser. The page never sends `ordering`; without a search it gets the
+  newest documents first, so a capped list holds the newest ones.
+- While new filters load, the old rows stay and are marked stale. An empty grid between two filters
+  flickers.
+- After a change to a few documents (up to 20) only those are fetched, and `matchesFilters` decides
+  whether they still belong. For more, or when only the server can tell, the list is reloaded.
+- **A change outlives the refresh it falls into.** Pages may have been put together on the server
+  before the change, so the reducer remembers in `changes` what was patched or removed since the run
+  started, and applies it again to every result. A listed row that drops out starts the run over,
+  since the rows after it move to other pages.
+
+Enforced by `useDocuments.test.ts` in `frontend/src/features/documents/`.
+
+## Phone
+
+- Below 600 px the grid has one column with a composite row (`PhoneRow.tsx`) and no header. It is
+  the same grid with the same grouping, sorting and selection, not a second list.
+- **Row heights are computed, not measured from the DOM**, because the grid needs them before it
+  draws. The sizes are in `PHONE_ROW` in `frontend/src/features/documents/phoneRowHeight.ts`, and
+  `PhoneRow.tsx` draws with the same constants. Change them only there.
+- A long press (450 ms) starts selection mode, in which a tap selects. Checkboxes are not shown
+  otherwise.
+- The grid is mounted anew when the layout changes between phone and desktop (`key`).
+
+## Performance
+
+The aim is a grid that scrolls and collapses without a visible pause at `MAX_DOCUMENTS` (10,000)
+rows. No test measures this. When you change grouping, selection or cell renderers:
+
+- Walk over the rows once, with sets and maps. Nothing quadratic.
+- Keep `animateRows` off, and row and column objects stable between renders.
+- Cell renderers do not request data. Names come from the reference data already loaded.
+- Try it with a large list. The fake server's archive has a few hundred documents; that is not
+  large.

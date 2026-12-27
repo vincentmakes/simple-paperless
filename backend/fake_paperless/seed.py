@@ -1,0 +1,498 @@
+"""The demo archive: six years of one household and its freelance business.
+
+Everything derives from one seeded random generator and a fixed "today", so screenshots and
+tests always see the same archive.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import random
+from dataclasses import dataclass, field, replace
+
+TODAY = dt.date(2026, 12, 15)
+FIRST_YEAR = 2021
+
+MONTHS = [
+    "January", "February", "March", "April", "May", "June", "July",
+    "August", "September", "October", "November", "December",
+]  # fmt: skip
+
+TAGS = [
+    ("Inbox", "#e3a21a"),
+    ("Invoice", "#1f78b4"),
+    ("Receipt", "#33a02c"),
+    ("Tax 2024", "#b15928"),
+    ("Tax 2025", "#e31a1c"),
+    ("Insurance", "#6a3d9a"),
+    ("Health", "#fb9a99"),
+    ("Bank", "#0b7285"),
+    ("Contract", "#495057"),
+    ("Warranty", "#b2df8a"),
+    ("Car", "#ff7f00"),
+    ("Home", "#a6cee3"),
+    ("Work", "#cab2d6"),
+    ("To do", "#ffe066"),
+]
+CORRESPONDENTS = [
+    "City Power", "Aqua Water Works", "Northwind Telecom", "Fibernet", "Harbour Bank",
+    "Evergreen Insurance", "Medica Health Insurance", "Dr. Lindqvist Dental Practice",
+    "Tax Office", "Brightside Studio", "Orchard & Finch", "Meridian Publishing", "Cloudhost",
+    "Riverside Garage", "Linden Property Management", "Volt & Wire Electronics",
+    "Nordhaus Furniture", "City Council",
+]  # fmt: skip
+DOCUMENT_TYPES = [
+    "Invoice", "Receipt", "Statement", "Contract", "Policy",
+    "Letter", "Certificate", "Manual", "Tax form",
+]  # fmt: skip
+
+
+@dataclass
+class Document:
+    id: int
+    title: str
+    created: dt.date
+    added: dt.datetime
+    modified: dt.datetime
+    correspondent: int | None = None
+    document_type: int | None = None
+    tags: list[int] = field(default_factory=list)
+    content: str = ""
+    original_file_name: str = ""
+    mime_type: str = "application/pdf"
+    page_count: int | None = 1
+    archive_serial_number: int | None = None
+    owner: int | None = 1
+    notes: list[dict] = field(default_factory=list)
+    # The bytes of a real upload; seeded documents are drawn on demand instead.
+    upload: bytes | None = None
+
+
+@dataclass(frozen=True)
+class _Draft:
+    created: dt.date
+    title: str
+    correspondent: str | None = None
+    type: str | None = None
+    tags: tuple[str, ...] = ()
+    pages: int = 1
+    image: bool = False
+
+
+def _recurring() -> list[_Draft]:
+    drafts: list[_Draft] = []
+
+    def add(year: int, month: int, day: int, title: str, *args, **kwargs) -> None:
+        created = dt.date(year, month, day)
+        if created <= TODAY:
+            drafts.append(_Draft(created, title, *args, **kwargs))
+
+    for year in range(FIRST_YEAR, TODAY.year + 1):
+        for quarter in range(1, 5):
+            last = quarter * 3
+            add(
+                year,
+                last,
+                4,
+                f"Electricity bill Q{quarter} {year}",
+                "City Power",
+                "Invoice",
+                ("Invoice", "Home"),
+                2,
+            )
+            add(
+                year,
+                last,
+                11,
+                f"Internet bill Q{quarter} {year}",
+                "Fibernet",
+                "Invoice",
+                ("Invoice", "Home", "Work"),
+            )
+            if year >= 2023:
+                add(
+                    year,
+                    last,
+                    10,
+                    f"Advance tax payment Q{quarter} {year}",
+                    "Tax Office",
+                    "Letter",
+                    ("Work",),
+                )
+        for half, month in ((1, 6), (2, 12)):
+            add(
+                year,
+                month,
+                9,
+                f"Water statement {year}/{half}",
+                "Aqua Water Works",
+                "Statement",
+                ("Home",),
+                2,
+            )
+            add(
+                year,
+                month - 3,
+                21,
+                f"Reimbursement of expenses {MONTHS[month - 4]} {year}",
+                "Medica Health Insurance",
+                "Statement",
+                ("Health", "Insurance"),
+            )
+        for month in range(2, 13, 2):
+            add(
+                year,
+                month,
+                1,
+                f"Account statement {MONTHS[month - 1]} {year}",
+                "Harbour Bank",
+                "Statement",
+                ("Bank",),
+                4,
+            )
+        if year >= 2024:
+            for month in range(1, 13):
+                add(
+                    year,
+                    month,
+                    16,
+                    f"Mobile phone invoice {MONTHS[month - 1]} {year}",
+                    "Northwind Telecom",
+                    "Invoice",
+                    ("Invoice",),
+                    2,
+                )
+        add(
+            year,
+            1,
+            5,
+            f"Home contents insurance policy {year}",
+            "Evergreen Insurance",
+            "Policy",
+            ("Insurance", "Home"),
+            6,
+        )
+        add(
+            year,
+            1,
+            12,
+            f"Car insurance renewal {year}",
+            "Evergreen Insurance",
+            "Policy",
+            ("Insurance", "Car"),
+            4,
+        )
+        add(
+            year,
+            1,
+            20,
+            f"Health insurance premium {year}",
+            "Medica Health Insurance",
+            "Letter",
+            ("Insurance", "Health"),
+            2,
+        )
+        add(
+            year,
+            2,
+            18,
+            f"Annual hosting invoice {year}",
+            "Cloudhost",
+            "Invoice",
+            ("Invoice", "Work"),
+        )
+        add(
+            year,
+            3,
+            14,
+            f"Car service and oil change {year}",
+            "Riverside Garage",
+            "Invoice",
+            ("Invoice", "Car"),
+            2,
+        )
+        add(year, 5, 23, f"Income tax assessment {year - 1}", "Tax Office", "Tax form", (), 8)
+        add(
+            year,
+            6,
+            27,
+            f"Service charge statement {year - 1}",
+            "Linden Property Management",
+            "Statement",
+            ("Home",),
+            5,
+        )
+        add(
+            year,
+            9,
+            17,
+            f"Dental check-up {year}",
+            "Dr. Lindqvist Dental Practice",
+            "Invoice",
+            ("Health", "Invoice"),
+        )
+        add(
+            year,
+            10,
+            29,
+            f"Winter tyre change {year}",
+            "Riverside Garage",
+            "Receipt",
+            ("Receipt", "Car"),
+        )
+        add(
+            year,
+            11,
+            3,
+            f"Resident parking permit {year + 1}",
+            "City Council",
+            "Certificate",
+            ("Car",),
+        )
+    return drafts
+
+
+def _freelance(rng: random.Random) -> list[_Draft]:
+    """Invoices written to clients, numbered per year."""
+    clients = ("Brightside Studio", "Orchard & Finch", "Meridian Publishing")
+    subjects = ("Website relaunch", "Brochure design", "Icon set", "Book cover", "Workshop",
+                "Annual report layout", "Newsletter templates", "Trade fair stand")  # fmt: skip
+    drafts = []
+    for year in range(FIRST_YEAR + 1, TODAY.year + 1):
+        days = sorted(rng.sample(range(5, 340), 11))
+        for number, day in enumerate(days, start=1):
+            title = f"Invoice {year}-{number:03d} {rng.choice(subjects)}"
+            created = dt.date(year, 1, 1) + dt.timedelta(days=day)
+            drafts.append(_Draft(created, title, rng.choice(clients), "Invoice",
+                                 ("Work", "Invoice"), rng.choice((1, 1, 2))))  # fmt: skip
+    return drafts
+
+
+def _one_offs() -> list[_Draft]:
+    d = dt.date
+    electronics, furniture = "Volt & Wire Electronics", "Nordhaus Furniture"
+    landlord, council = "Linden Property Management", "City Council"
+    warranty = ("Receipt", "Warranty", "Home")
+    return [
+        _Draft(d(2021, 2, 26), "Rental contract Linden Street 14", landlord, "Contract",
+               ("Contract", "Home"), 14),
+        _Draft(d(2021, 3, 1), "Handover protocol Linden Street 14", landlord, "Certificate",
+               ("Home",), 5),
+        _Draft(d(2021, 3, 3), "Certificate of residence registration", council, "Certificate"),
+        _Draft(d(2021, 3, 19), "Dishwasher", electronics, "Receipt", warranty),
+        _Draft(d(2021, 3, 19), "Dishwasher operating manual", electronics, "Manual",
+               ("Home",), 36),
+        _Draft(d(2021, 4, 8), "Oak dining table", furniture, "Receipt", warranty),
+        _Draft(d(2021, 7, 30), "Business registration", council, "Certificate", ("Work",), 2),
+        _Draft(d(2021, 8, 12), "Business account agreement", "Harbour Bank", "Contract",
+               ("Bank", "Contract", "Work"), 11),
+        _Draft(d(2021, 11, 26), "Espresso machine", electronics, "Receipt", warranty),
+        _Draft(d(2022, 1, 14), "Framework agreement Brightside Studio", "Brightside Studio",
+               "Contract", ("Contract", "Work"), 7),
+        _Draft(d(2022, 5, 6), "Sofa delivery note", furniture, "Letter", ("Home",)),
+        _Draft(d(2022, 5, 6), "Sofa", furniture, "Receipt", warranty),
+        _Draft(d(2022, 9, 2), "27 inch monitor", electronics, "Receipt",
+               ("Receipt", "Warranty", "Work")),
+        _Draft(d(2023, 2, 9), "Mobile phone contract", "Northwind Telecom", "Contract",
+               ("Contract",), 9),
+        _Draft(d(2023, 4, 21), "Used car purchase agreement", "Riverside Garage", "Contract",
+               ("Contract", "Car", "Warranty"), 3),
+        _Draft(d(2023, 4, 25), "Vehicle registration", council, "Certificate", ("Car",), 2),
+        _Draft(d(2023, 6, 15), "Eye test and glasses prescription", None, "Certificate",
+               ("Health",)),
+        _Draft(d(2023, 10, 5), "Rent adjustment notice", landlord, "Letter", ("Home",), 2),
+        _Draft(d(2023, 12, 11), "Washing machine", electronics, "Receipt", warranty),
+        _Draft(d(2023, 12, 11), "Washing machine operating manual", electronics, "Manual",
+               ("Home",), 48),
+        _Draft(d(2024, 3, 22), "Publishing agreement Meridian", "Meridian Publishing",
+               "Contract", ("Contract", "Work", "Tax 2024"), 12),
+        _Draft(d(2024, 5, 17), "Office chair", furniture, "Receipt",
+               ("Receipt", "Work", "Warranty", "Tax 2024")),
+        _Draft(d(2024, 7, 1), "Vaccination record", None, "Certificate", ("Health",), 2),
+        _Draft(d(2024, 8, 19), "Accident report rear bumper", "Evergreen Insurance", "Letter",
+               ("Car", "Insurance"), 3),
+        _Draft(d(2024, 9, 4), "Bumper repair estimate", "Riverside Garage", "Letter", ("Car",)),
+        _Draft(d(2025, 1, 30), "Laptop", electronics, "Receipt",
+               ("Receipt", "Warranty", "Work", "Tax 2025")),
+        _Draft(d(2025, 2, 13), "Root canal treatment plan", "Dr. Lindqvist Dental Practice",
+               "Letter", ("Health",), 2),
+        _Draft(d(2025, 6, 11), "Donation receipt city library", None, "Certificate",
+               ("Tax 2025",)),
+        _Draft(d(2025, 11, 20), "Bookshelf", furniture, "Receipt", warranty),
+        _Draft(d(2026, 4, 17), "Standing desk", furniture, "Receipt",
+               ("Receipt", "Warranty", "Work")),
+        _Draft(d(2026, 8, 6), "Internet contract extension", "Fibernet", "Contract",
+               ("Contract", "Home"), 6),
+        _Draft(d(2026, 10, 14), "Boiler maintenance appointment", landlord, "Letter",
+               ("Home", "To do")),
+        _Draft(d(2026, 11, 25), "Request for missing tax documents", "Tax Office", "Letter",
+               ("To do", "Tax 2025")),
+        # Photos taken with a phone.
+        _Draft(d(2022, 11, 13), "Grandma's apple cake recipe", image=True),
+        _Draft(d(2023, 8, 27), "Parking receipt harbour", None, "Receipt", ("Receipt", "Car"),
+               image=True),
+        _Draft(d(2024, 2, 8), "Whiteboard relaunch workshop", "Brightside Studio", None,
+               ("Work",), image=True),
+        _Draft(d(2025, 9, 9), "Hardware store receipt", None, "Receipt", ("Receipt", "Home"),
+               image=True),
+        _Draft(d(2026, 12, 6), "Restaurant receipt client dinner", None, "Receipt",
+               ("Receipt", "Work"), image=True),
+        # Scans nobody has filed yet.
+        _Draft(d(2022, 3, 28), "Scan 2022-03-28 18.04"),
+        _Draft(d(2023, 1, 16), "Scan 2023-01-16 09.31", pages=3),
+        _Draft(d(2024, 6, 3), "Scan 2024-06-03 20.12"),
+        _Draft(d(2025, 4, 24), "Scan 2025-04-24 07.55", pages=2),
+        _Draft(d(2026, 9, 1), "Scan 2026-09-01 12.40"),
+        _Draft(d(2026, 12, 12), "Scan 2026-12-12 17.26", pages=2),
+        _Draft(d(2026, 12, 14), "Letter from the housing association", None, "Letter"),
+    ]  # fmt: skip
+
+
+def _with_situational_tags(draft: _Draft) -> _Draft:
+    """Tax tags on what a freelancer files with the return, and the inbox on the newest."""
+    tags = list(draft.tags)
+    for year in (2024, 2025):
+        deductible = "Work" in tags and draft.type in ("Invoice", "Receipt")
+        if deductible and draft.created.year == year and f"Tax {year}" not in tags:
+            tags.append(f"Tax {year}")
+        if draft.title == f"Income tax assessment {year}":
+            tags.append(f"Tax {year}")
+    if draft.created > TODAY - dt.timedelta(days=14):
+        tags.insert(0, "Inbox")
+    return replace(draft, tags=tuple(tags))
+
+
+_PHOTO_TEXT = {
+    "Grandma's apple cake recipe": (
+        "1 kg apples\n200 g butter\n180 g sugar\n4 eggs\n300 g flour\n"
+        "1 teaspoon cinnamon\n\nBake for 50 minutes at 180 degrees."
+    ),
+    "Whiteboard relaunch workshop": (
+        "Goals\n- fewer pages\n- faster search\n\nNext steps\n- site map until Friday\n"
+        "- first draft in two weeks"
+    ),
+}
+
+
+def _content(draft: _Draft, rng: random.Random) -> str:
+    """Plausible recognised text of the first page."""
+    if draft.title in _PHOTO_TEXT:
+        return f"{draft.title}\n\n{_PHOTO_TEXT[draft.title]}"
+    reference = f"{rng.randint(1000, 9999)}-{rng.randint(100000, 999999)}"
+    lines = [
+        draft.correspondent or "",
+        draft.title,
+        f"Date: {draft.created:%d %B %Y}",
+        f"Reference: {reference}",
+        "",
+    ]
+    if draft.type in ("Invoice", "Receipt"):
+        net = 0.0
+        for item in rng.sample(
+            ["Base fee", "Consumption", "Material", "Labour", "Delivery", "Service", "Licence"], 3
+        ):
+            amount = round(rng.uniform(8, 240), 2)
+            net += amount
+            lines.append(f"{item}: EUR {amount:.2f}")
+        lines += [
+            f"VAT 19 %: EUR {net * 0.19:.2f}",
+            f"Total amount: EUR {net * 1.19:.2f}",
+            "",
+            "Please transfer the amount within 14 days, quoting the reference.",
+        ]
+    elif draft.type == "Statement":
+        opening = rng.uniform(300, 4000)
+        lines += [
+            f"Opening balance: EUR {opening:.2f}",
+            f"Closing balance: EUR {opening + rng.uniform(-250, 900):.2f}",
+            "",
+            "Please check this statement and report differences within six weeks.",
+        ]
+    elif draft.type in ("Contract", "Policy"):
+        lines += [
+            "Section 1: Subject of the agreement",
+            "Section 2: Term and notice period (three months to the end of a year)",
+            "Section 3: Payment",
+            "Section 4: Liability",
+            "Signed by both parties.",
+        ]
+    else:
+        lines += [
+            "Dear Dana Winter,",
+            "please find the details of the above matter on the following lines.",
+            "If you have any questions, call us on weekdays between 9 am and 5 pm.",
+            "Kind regards",
+        ]
+    return "\n".join(lines).strip()
+
+
+def _file_name(draft: _Draft, number: int) -> str:
+    if draft.image:
+        return f"IMG_{number:04d}.jpg"
+    if draft.title.startswith("Scan "):
+        return f"{draft.title.replace(' ', '_')}.pdf"
+    slug = "".join(char if char.isalnum() else "_" for char in draft.title.lower())
+    return f"{slug}.pdf" if number % 3 else f"scan_{number:04d}.pdf"
+
+
+def seed_documents() -> list[Document]:
+    rng = random.Random(20261215)
+    drafts = _recurring() + _freelance(rng) + _one_offs()
+    drafts.sort(key=lambda draft: (draft.created, draft.title))
+
+    tag_ids = {name: number for number, (name, _) in enumerate(TAGS, start=1)}
+    correspondent_ids = {name: number for number, name in enumerate(CORRESPONDENTS, start=1)}
+    type_ids = {name: number for number, name in enumerate(DOCUMENT_TYPES, start=1)}
+
+    end_of_today = dt.datetime.combine(TODAY, dt.time(21, 59, 59), dt.UTC)
+    documents = []
+    serial_number = 0
+    for number, draft in enumerate(map(_with_situational_tags, drafts), start=1):
+        added_day = min(draft.created + dt.timedelta(days=rng.randint(0, 9)), TODAY)
+        added = dt.datetime.combine(
+            added_day, dt.time(rng.randint(7, 21), rng.randint(0, 59), rng.randint(0, 59)), dt.UTC
+        )
+        # Paper originals worth keeping carry an archive serial number.
+        if draft.type in ("Contract", "Certificate"):
+            serial_number += 1
+        documents.append(
+            Document(
+                id=number,
+                title=draft.title,
+                created=draft.created,
+                added=added,
+                modified=min(added + dt.timedelta(seconds=rng.randint(20, 90_000)), end_of_today),
+                correspondent=correspondent_ids.get(draft.correspondent or ""),
+                document_type=type_ids.get(draft.type or ""),
+                tags=sorted(tag_ids[name] for name in draft.tags),
+                content=_content(draft, rng),
+                original_file_name=_file_name(draft, number),
+                mime_type="image/jpeg" if draft.image else "application/pdf",
+                page_count=None if draft.image else draft.pages,
+                archive_serial_number=serial_number
+                if draft.type in ("Contract", "Certificate")
+                else None,
+            )
+        )
+    _add_notes(documents)
+    return documents
+
+
+def _add_notes(documents: list[Document]) -> None:
+    user = {"id": 1, "username": "demo", "first_name": "Dana", "last_name": "Winter"}
+    notes = {
+        "Rent adjustment notice": "Checked against the rent index: the increase is within limits.",
+        "Request for missing tax documents": "Send the donation receipt and the laptop invoice.",
+        "Accident report rear bumper": "Claim closed, the insurance paid in full.",
+    }
+    for number, document in enumerate(
+        (document for document in documents if document.title in notes), start=1
+    ):
+        document.notes.append(
+            {
+                "id": number,
+                "note": notes[document.title],
+                "created": (document.added + dt.timedelta(days=1)).isoformat(),
+                "user": user,
+            }
+        )

@@ -1,0 +1,94 @@
+{
+  "back": "Back to documents",
+  "loading": "Loading document…",
+  "notFound": {
+    "title": "Document not found",
+    "hint": "It may have been deleted, or you cannot see it."
+  },
+  "tabs": {
+    "label": "Document views",
+    "preview": "Preview",
+    "details": "Details",
+    "text": "Text"
+  },
+  "actions": {
+    "download": "Download",
+    "downloadArchived": "Archived PDF",
+    "downloadOriginal": "Original file",
+    "downloadArchivedLong": "Download archived PDF",
+    "downloadOriginalLong": "Download original file",
+    "openInPaperless": "Open in Paperless-ngx",
+    "delete": "Delete document",
+    "more": "More actions",
+    "save": "Save",
+    "discard": "Discard",
+    "unsaved": "Unsaved changes"
+  },
+  "form": {
+    "title": "Title",
+    "correspondent": "Correspondent",
+    "documentType": "Document type",
+    "created": "Date created",
+    "tags": "Tags",
+    "asn": "Archive serial number",
+    "asnHint": "The number on the paper original, if you file it.",
+    "titleRequired": "Enter a title.",
+    "titleTooLong": "Use at most {{max}} characters.",
+    "createdRequired": "Enter a valid date.",
+    "asnInvalid": "Enter a whole number.",
+    "saved": "Changes saved"
+  },
+  "facts": {
+    "heading": "File",
+    "added": "Added",
+    "modified": "Modified",
+    "fileName": "File name",
+    "pages": "Pages",
+    "fileType": "File type",
+    "empty": "Not set"
+  },
+  "fileTypes": {
+    "pdf": "PDF document",
+    "image": "{{format}} image",
+    "text": "Text file",
+    "office": "Office document",
+    "email": "Email"
+  },
+  "notes": {
+    "heading": "Notes"
+  },
+  "text": {
+    "emptyTitle": "No text",
+    "emptyHint": "Paperless-ngx found no text in this document.",
+    "copy": "Copy text",
+    "copied": "Text copied",
+    "copyFailed": "The text could not be copied. Select it and copy it yourself."
+  },
+  "delete": {
+    "title": "Delete this document?",
+    "body": "“{{title}}” moves to the trash in Paperless-ngx, where it can be restored until the trash is emptied.",
+    "done": "Document moved to the trash"
+  },
+  "unsaved": {
+    "title": "Discard your changes?",
+    "body": "This document has changes that are not saved yet.",
+    "confirm": "Discard changes"
+  },
+  "preview": {
+    "label": "Preview of {{title}}",
+    "loading": "Loading preview…",
+    "toolbar": "Preview controls",
+    "pageOf": "Page {{page}} of {{count}}",
+    "pageLabel": "Page {{page}}",
+    "pageFailed": "Page {{page}} could not be shown.",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fitWidth": "Fit to width",
+    "percent": "{{percent}}%",
+    "errorTitle": "The preview could not be loaded",
+    "password": "This PDF is protected with a password. Download it to open it.",
+    "damaged": "The file could not be read here. You can still download it.",
+    "noneTitle": "No preview for this file type",
+    "noneHint": "Your browser cannot show this kind of file. Download it to open it."
+  }
+}

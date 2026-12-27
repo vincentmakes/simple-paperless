@@ -1,0 +1,214 @@
+---
+paths:
+  - "frontend/src/**"
+  - "frontend/vite.config.ts"
+---
+
+# Frontend patterns
+
+> Loaded when you touch the web client. The grid has a file of its own,
+> `.claude/rules/frontend-grids.md`; the design system is `frontend/UI_GUIDELINES.md`.
+
+## Requests
+
+- **Read with `useApiQuery(path, { select })`.** It aborts the previous request, keeps the last data
+  while the next loads and gives `data`, `loading`, `error` and `refetch`. A `null` path means
+  "not yet".
+- **For everything it does not fit, use `useLatestRequest`** (started by an event) **or
+  `useAbortableEffect`** (started by a dependency), both in
+  `frontend/src/hooks/useLatestRequest.ts`. Pass on their `signal`, and ask `isCurrent()` after
+  every `await` before you set state:
+
+  ```ts
+  useAbortableEffect(
+    async ({ signal, isCurrent }) => {
+      const page = await api.get<DocumentPage>(path, { signal });
+      if (isCurrent()) setRows(page.results);
+    },
+    [path],
+  );
+  ```
+
+  Aborting alone is not enough: an answer that has already arrived cannot be aborted.
+- **Do not abort a change.** An aborted `PATCH` may have been carried out. The client accepts a
+  `signal` on every method; the only change that uses it is an upload the user cancels.
+- An abort is not a failure. `isAbortError()` tells them apart, and `notify.apiError()` ignores it.
+
+Enforced by `frontend/src/hooks/requests.test.ts` for the hooks. That a component uses them is a
+convention.
+
+## Providers
+
+`frontend/src/App.tsx` nests them: theme mode, error boundary, notifications, session, router.
+Reference data and uploads are mounted inside, for signed-in users only.
+
+- **`useAuth()`** loads `/bootstrap` once, StrictMode included, and offers `can(permission)`. Any
+  answer with `not_authenticated` ends the session centrally; a component never handles it.
+  `login()` asks for `/bootstrap` before anyone counts as signed in: a browser drops a `Secure` cookie
+  on plain http silently, and only this shows it. It then rejects with `SessionNotKeptError`, which the
+  sign-in page explains (`AuthProvider.test.tsx`, `frontend/e2e/plain-http.spec.ts`).
+- **`useReferenceData()`** holds all tags, correspondents and document types, loaded once per
+  sign-in and refreshed by events. Documents carry ids only: resolve them with
+  `useReferenceName()`, which also has a text for an id it does not know. Never fetch these lists
+  in a component. It skips lists the user may not view.
+- **A new app-wide provider needs a reason**: state that several distant parts share. Otherwise use
+  props or a hook.
+
+## App events
+
+`frontend/src/lib/appEvents.ts` has two events, `documentsChanged` and `referenceDataChanged`.
+
+- **Whoever changes data emits, whoever shows it subscribes** with `useAppEvent`. The two do not
+  know each other. That is how an upload that finishes reaches the list, wherever it was started.
+- Pass the ids you know. The list then updates those rows and stays where it is; without ids it
+  reloads.
+- After a deletion pass `deleted: true` with the ids, so that nobody asks the server for documents
+  that are gone. The type allows `deleted` only together with ids.
+- Emit after the server has confirmed, not before.
+
+## Preferences
+
+`usePrefs(key, defaults, validate)` stores an object under `simplepaperless.<key>`. The validator
+gets whatever is stored, perhaps by an older version, and returns only what is still valid; the rest
+falls back to the defaults (`usePrefs.test.ts`). Define the validator outside the component. Nothing
+from a document or about a session belongs in there.
+
+## Pickers
+
+- **`EntityPicker` for a correspondent or document type, `TagPicker` for tags.** Do not build an
+  `Autocomplete` by hand.
+- Both can create what was typed if the user may add it. The new entry is saved at once, before the
+  form around it is.
+- **Both keep an id they do not know.** The list may be out of date or partly invisible to this
+  user, and dropping the id would remove it from the document on save.
+
+## Dialogs
+
+- **`ResponsiveDialog`** for anything with content: full screen below 600 px, Enter submits, and
+  `busy` blocks closing and a second submit. **`ConfirmDialog`** for a question.
+- A destructive `ConfirmDialog` puts the focus on Cancel, so that Enter pressed too early does no
+  harm.
+- On a phone, the first field does not get the focus: the keyboard would cover the dialog before
+  it was read. `ResponsiveDialog` passes `autoFocus` to its children for this.
+- The title and the button name the action: "Delete 3 documents?" and "Delete", not "Are you sure?"
+  and "Yes".
+
+Enforced by `frontend/src/components/dialogs.test.tsx`.
+
+## Notifications
+
+`useNotify()` gives `success`, `error`, `info` and `apiError`. Messages come one at a time, a repeat
+of a waiting one is dropped, and they stay for 4 seconds, or 8 for errors and messages with an
+action. A `persistent` one stays until it is answered, and lets others pass.
+
+- `notify.apiError(err)` for a failed *action*. A failed *load* is shown in place, with
+  `ErrorState` and a retry button.
+- **Every dialog renders a `NotifyHost`**; `ResponsiveDialog` and `ConfirmDialog` do. An open dialog
+  hides the rest of the page from the keyboard and from screen readers, so a message has to appear
+  inside it (`NotifyProvider.test.tsx`).
+- A change the user started is confirmed with one short `success` message ("Changes saved"). Loading,
+  filtering and changes to preferences are not.
+
+## Forms
+
+- Field errors of the server come in `ApiError.fields` and are shown at the field.
+  `frontend/src/lib/apiErrorMessage.ts` makes the sentence for the rest.
+- After a failure, the form keeps what was typed.
+- Document details are saved with an explicit Save, which appears once something has changed, and
+  only the changed fields are sent. Leaving with unsaved changes asks first (`useUnsavedGuard`).
+
+## Documents and the list below
+
+`frontend/src/features/documents/DocumentsLayout.tsx` keeps the list mounted while a document is
+open. The document is an overlay, a child route of the list.
+
+- The list is hidden with `visibility: hidden` and `inert`, not with `display: none` or by
+  unmounting. It keeps its layout, scroll position, loaded rows and selection.
+- Navigate with `useDocumentNavigation`, which keeps the query string, and with it the filters.
+- Closing returns the focus to the row. Escape closes, except from a field or an open dialog.
+
+Enforced by `frontend/src/features/documents/DocumentsLayout.test.tsx`.
+
+## Upload queue
+
+`frontend/src/features/upload/uploadQueue.ts` is a plain class outside React, read with
+`useSyncExternalStore`. Uploads continue while the user moves through the app.
+
+- Start one with `useUpload().openUpload(files?)`, from anywhere.
+- One file at a time. Then the task is polled, from every second up to every 5 seconds.
+- **Never send a file again by itself.** After 15 minutes without a result the state is `delayed`:
+  Paperless-ngx may still be working, and a second copy is worse than a late one.
+- A finished file emits `documentsChanged` with its id.
+
+Enforced by `frontend/src/features/upload/UploadProvider.test.tsx`.
+
+## Preview
+
+`frontend/src/components/filePreview/` shows PDFs and images. Import it lazily.
+
+- **`pdfjs.ts` is the only file that loads pdf.js**, with a dynamic import. It uses the legacy
+  build, for browsers a few years old.
+- **The CSP allows no WebAssembly and no other origin.** pdf.js therefore runs with
+  `useWasm: false`, and its character maps, standard fonts and plain JavaScript image decoders are
+  served by the app from `assets/pdfjs/<version>/`. The `pdfjsAssets` plugin in
+  `frontend/vite.config.ts` puts them there. The version is in the path because files under
+  `assets/` are cached for a year.
+- **After a pdf.js upgrade**, open a PDF without embedded fonts, one with Asian text and one with a
+  JPEG 2000 or JBIG2 scan. A missing file fails only there. Check that the plugin's file pattern
+  still matches the `wasm` folder of the package.
+- `assetsInlineLimit` is 0, so that no asset becomes a `data:` address.
+- The file is loaded in ranges of 256 KB as pages come into view. Pages far from the view are
+  freed; phones run out of canvas memory quickly.
+- Pages are drawn to a canvas only. There is no text layer; the extracted text is in the Text tab.
+- TIFF has no preview, since most browsers cannot show it. It is offered as a download.
+
+## Installable app
+
+`vite-plugin-pwa` in `frontend/vite.config.ts` makes the manifest and the service worker. It exists in
+production builds only; tests use `frontend/src/test/pwaRegister.ts` in its place.
+
+- **The service worker stores the app shell and nothing else.** Documents are private, and what it
+  stores outlives signing out. Never add `runtimeCaching`, and keep `/api/` on
+  `navigateFallbackDenylist`. Offline, the app opens and says that the server cannot be reached.
+- pdf.js is left out of the shell for its size, by file name (`globIgnores`). Renaming its chunks
+  puts it back in.
+- **It is registered from the bundle**, since the CSP forbids inline scripts.
+- **A new version waits for the user.** `frontend/src/pwa/UpdateNotice.tsx` offers a reload and never
+  reloads by itself: someone may be in the middle of an edit. It looks for a version when the app is
+  shown again, at most once an hour.
+- `frontend/src/pwa/install.ts` keeps the browser's install offer for the button in Settings. iOS has no
+  such offer, so Settings explains the two steps there. Where neither applies, the section is absent.
+- The app icons are made by `npm run gen:app-icons`.
+- `index.html`, `sw.js` and the manifest are served with `no-cache` by `backend/app/static.py`. A cached
+  `sw.js` would keep an old version alive.
+
+Enforced by `frontend/src/pwa/pwa.test.tsx`, `backend/tests/api/test_static.py` and, against a real service
+worker, `frontend/e2e/pwa.spec.ts`.
+
+## Routes
+
+- A page is a `lazy()` import in `frontend/src/routes.tsx`. Eager are only the shell, the session
+  check, the loading state and the crash screen.
+- After signing in, the user goes to `?next=`, which passes through `safeReturnPath()`
+  (`frontend/src/lib/returnPath.ts`). It accepts paths inside the app only; do not read `next`
+  anywhere else (`returnPath.test.ts`).
+- Each page sets its title with `usePageTitle()`.
+
+## Tests
+
+- The browser tests in `frontend/e2e/` run in parallel against one fake server. A test that changes
+  something creates it first, under a name of its own, and removes it.
+
+- Mock the client with the shared helper, so that `ApiError` and `fileUrl` stay real:
+
+  ```ts
+  vi.mock("@/api/client", async (original) =>
+    (await import("@/test/apiMock")).mockClient(original),
+  );
+  ```
+
+- `renderWithProviders` takes a session and reference data; `makeAuth` and `makeReferenceData` build
+  them, and `frontend/src/test/fixtures.ts` has bootstrap and tag objects.
+- Set the width with `setViewportWidth(390)` for a phone. jsdom has no layout: whatever depends on
+  measured sizes belongs into a pure function with its own test, like `phoneRowHeight.ts` or
+  `pageLayout.ts`.
