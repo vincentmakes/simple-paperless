@@ -14,7 +14,7 @@ paths:
 ## Session
 
 - **The cookie is the whole session.** `backend/app/core/session.py` encrypts the user's
-  Paperless-ngx token, the user name and an issued-at stamp with Fernet into `sp_session`. The key
+  Paperless-ngx token, the user name and an issued-at stamp with Fernet into one cookie. The key
   is derived from `SECRET_KEY` with a purpose string (`backend/app/core/encryption.py`). There is
   nothing on the server to look up, so there is also nothing to revoke: changing `SECRET_KEY` signs
   everybody out, and nothing less does.
@@ -24,6 +24,16 @@ paths:
   session. Do not write code that reads two formats.
 - **Any `not_authenticated` answer also clears the cookie**, so a revoked token ends as a sign-in
   page and not as a loop.
+- **`Secure` follows `SESSION_COOKIE_SECURE`** (`Settings.cookie_secure`), and so does HSTS: a
+  deployment on plain http must not tell browsers to come back over https. Do not detect plain http
+  and refuse it; a TLS proxy that does not announce itself looks the same and works
+  (`test_plain_http_is_not_refused`). The browser knows, so the client explains it.
+- **The cookie's name follows it too**: `__Host-sp_session` when it is `Secure`, `sp_session`
+  otherwise, because browsers refuse the prefix without `Secure`. The prefix keeps a sibling subdomain
+  from planting a session. Take the name from `session_cookie_name()`, never write it out.
+- **Deleting the cookie also sends `Clear-Site-Data: "cache"`**, because thumbnails and files stay in
+  the browser's HTTP cache otherwise. Never `"storage"` or `"*"`: that would remove the installed app
+  and the preferences. `frontend/e2e/session.spec.ts` and `frontend/e2e/pwa.spec.ts` check both sides.
 - **Signing out does not revoke the token.** Paperless-ngx has one token per user, shared with that
   user's other clients.
 
@@ -43,8 +53,10 @@ Enforced by `backend/tests/core/test_session.py` and `backend/tests/api/test_aut
   check: the attacker is a web page in the user's browser, which cannot set them. For anything
   about the *client*, the rate limit above all, they are believed only from `FORWARDED_ALLOW_IPS`,
   because there the attacker is the client.
-- An `https` origin is accepted for a request that looks like `http`: that is a TLS proxy which
-  does not announce itself. The reverse is refused.
+- An `https` origin of the own host is always accepted, since a TLS proxy may not announce itself.
+  Behind such a proxy the request looks like `http`, and an `http` origin of the same host passes as
+  well; it is refused only when the request is known to be `https`. That is safe: someone who can put a
+  page on `http://` of this host still cannot send the custom header from there without a preflight.
 
 Enforced by `test_csrf_header_is_required`, `test_origin_check` and
 `test_tls_proxy_that_does_not_announce_itself` in `backend/tests/api/test_security.py`.

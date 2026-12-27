@@ -27,6 +27,14 @@ interface State {
   loadedFor: string | null;
   /** The page to go on with after an error; 1 is a fresh start. */
   nextPage: number;
+  /**
+   * What `patch` did since the running load or refresh started: the new row, or
+   * `null` for one taken away. Its pages may have been put together on the
+   * server before that change, so each result has the changes applied again.
+   * That is simpler than fetching those rows once more before a replace, and
+   * leaves no gap in which another change could be missed.
+   */
+  changes: ReadonlyMap<number, DocumentRow | null>;
 }
 
 const INITIAL: State = {
@@ -37,6 +45,7 @@ const INITIAL: State = {
   capped: false,
   loadedFor: null,
   nextPage: 1,
+  changes: new Map(),
 };
 
 type Action =
@@ -66,15 +75,27 @@ function patchRows(state: State, changed: DocumentRow[], removed: number[]): Sta
   return { ...state, rows, total };
 }
 
+/** Fetched rows with the changes on top that they may not know of yet. */
+function withChanges(state: State): State {
+  const changes = [...state.changes];
+  return patchRows(
+    state,
+    changes.flatMap(([, row]) => row ?? []),
+    changes.flatMap(([id, row]) => (row ? [] : id)),
+  );
+}
+
 function reducer(state: State, action: Action): State {
   switch (action.type) {
     case "start":
-      return { ...state, phase: action.phase, error: null };
+      // Every page is asked for after this, and knows of all changes so far.
+      return { ...state, phase: action.phase, error: null, changes: INITIAL.changes };
     case "page": {
       const { page, params, max } = action;
       const rows = appendNew(page.page === 1 ? [] : state.rows, page.results, max);
       const more = page.has_next && rows.length < max;
-      return {
+      return withChanges({
+        ...state,
         rows,
         total: page.count,
         phase: more ? "appending" : "idle",
@@ -82,19 +103,24 @@ function reducer(state: State, action: Action): State {
         capped: !more && page.count > rows.length && rows.length >= max,
         loadedFor: params,
         nextPage: page.page + 1,
-      };
+      });
     }
     case "replace": {
       const { rows, total, capped, params } = action;
-      return { ...INITIAL, rows, total, capped, phase: "idle", loadedFor: params };
+      const { changes } = state;
+      return withChanges({ ...INITIAL, rows, total, capped, phase: "idle", loadedFor: params, changes });
     }
     case "failed": {
       // A refresh that failed left no page half done: start over.
       const nextPage = state.phase === "refreshing" ? 1 : state.nextPage;
       return { ...state, phase: "idle", error: action.error, nextPage };
     }
-    case "patch":
-      return patchRows(state, action.changed, action.removed);
+    case "patch": {
+      const changes = new Map(state.changes);
+      for (const row of action.changed) changes.set(row.id, row);
+      for (const id of action.removed) changes.set(id, null);
+      return { ...patchRows(state, action.changed, action.removed), changes };
+    }
   }
 }
 
@@ -104,7 +130,7 @@ function toRow(detail: DocumentDetail): DocumentRow {
   return row;
 }
 
-export interface DocumentsLoader extends Omit<State, "nextPage" | "loadedFor"> {
+export interface DocumentsLoader extends Omit<State, "nextPage" | "loadedFor" | "changes"> {
   /** `rows` still belong to other filters than the current ones. */
   stale: boolean;
   /** Changes with every new result, but not with a refresh of the same one. */
@@ -238,7 +264,10 @@ export function useDocuments(
             else askServer = true;
           }
           dispatch({ type: "patch", changed, removed });
-          if (askServer) refresh();
+          // A row that drops out moves the others up, past a page still to come.
+          const running = latest.current.state.phase !== "idle";
+          const shifted = running && removed.some((id) => listed.has(id));
+          if (askServer || shifted) refresh();
         })
         .catch((err: unknown) => {
           if (!signal.aborted && !isAbortError(err)) refresh();
@@ -256,7 +285,7 @@ export function useDocuments(
     [],
   );
 
-  const { nextPage: _nextPage, loadedFor, ...visible } = state;
+  const { nextPage: _nextPage, changes: _changes, loadedFor, ...visible } = state;
   return {
     ...visible,
     stale: loadedFor !== null && loadedFor !== params,

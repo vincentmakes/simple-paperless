@@ -3,7 +3,7 @@ import { StrictMode } from "react";
 import { api, ApiError } from "@/api/client";
 import { makeBootstrap, READ_ONLY } from "@/test/fixtures";
 import AuthProvider from "./AuthProvider";
-import { useAuth } from "./useAuth";
+import { SessionNotKeptError, useAuth } from "./useAuth";
 
 const session = vi.hoisted(() => ({ end: () => {} }));
 vi.mock("@/api/client", async (original) => ({
@@ -49,13 +49,57 @@ it("signs in and out", async () => {
   expect(result.current.can("view_document")).toBe(false);
 
   post.mockResolvedValueOnce(makeBootstrap());
+  get.mockClear().mockResolvedValueOnce(makeBootstrap());
   await act(() => result.current.login({ username: "alex", password: "p" }));
   expect(post).toHaveBeenCalledWith("/auth/login", { username: "alex", password: "p" });
+  expect(get.mock.calls).toEqual([["/bootstrap"]]);
   expect(result.current.status).toBe("signedIn");
 
   post.mockResolvedValueOnce(undefined);
   await act(() => result.current.logout());
   expect(result.current).toMatchObject({ status: "signedOut", signedOutReason: "signedOut", bootstrap: null });
+});
+
+it("is not signed in before the browser has shown that it kept the session", async () => {
+  get.mockRejectedValueOnce(unauthenticated);
+  const { result } = mount();
+  await waitFor(() => expect(result.current.status).toBe("signedOut"));
+  let confirm = (_: unknown) => {};
+  get.mockReturnValueOnce(new Promise((resolve) => (confirm = resolve)));
+  post.mockResolvedValueOnce(makeBootstrap());
+  let done = Promise.resolve();
+  await act(async () => void (done = result.current.login({ token: "t" })));
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(result.current.status).toBe("signedOut");
+  await act(async () => {
+    confirm(makeBootstrap());
+    await done;
+  });
+  expect(result.current.status).toBe("signedIn");
+});
+
+it("stays signed out, and not as expired, when the browser dropped the cookie", async () => {
+  get.mockRejectedValue(unauthenticated);
+  const { result } = mount();
+  await waitFor(() => expect(result.current.status).toBe("signedOut"));
+  post.mockResolvedValueOnce(makeBootstrap());
+  await act(() =>
+    expect(result.current.login({ token: "t" })).rejects.toBeInstanceOf(SessionNotKeptError),
+  );
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(result.current).toMatchObject({ status: "signedOut", signedOutReason: null });
+});
+
+it("does not blame the cookie when the server is gone after the sign-in", async () => {
+  get.mockRejectedValueOnce(unauthenticated);
+  const { result } = mount();
+  await waitFor(() => expect(result.current.status).toBe("signedOut"));
+  post.mockResolvedValueOnce(makeBootstrap());
+  get.mockRejectedValueOnce(new ApiError(502, "paperless_unreachable", "x"));
+  await act(() =>
+    expect(result.current.login({ token: "t" })).rejects.toMatchObject({ code: "paperless_unreachable" }),
+  );
+  expect(result.current.status).toBe("signedOut");
 });
 
 it("passes a refused sign-in on", async () => {

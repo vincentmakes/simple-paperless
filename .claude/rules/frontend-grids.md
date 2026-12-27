@@ -93,6 +93,12 @@ Enforced by `selection.test.ts` and `useRowGrouping.test.tsx`.
   definition in `frontend/src/features/documents/useColumns.tsx` and a text under `columns` in
   `documents.json`. A stored order that lacks it puts it beside its neighbour by itself.
 
+## Texts of the grid itself
+
+AG Grid brings English texts of its own, here only for screen readers. `useGridLocaleText.ts` in
+`frontend/src/components/grid/` puts ours in their place. A grid feature that is turned on may need more
+of them; `useRowGrouping.test.tsx` fails for a text the grid asked for and we do not have.
+
 ## No column filters
 
 `filter: false` for every column. Filters belong to the server and to the URL:
@@ -129,6 +135,10 @@ others, up to `limits.max_documents`. Above that a notice asks to narrow the fil
   flickers.
 - After a change to a few documents (up to 20) only those are fetched, and `matchesFilters` decides
   whether they still belong. For more, or when only the server can tell, the list is reloaded.
+- **A change outlives the refresh it falls into.** Pages may have been put together on the server
+  before the change, so the reducer remembers in `changes` what was patched or removed since the run
+  started, and applies it again to every result. A listed row that drops out starts the run over,
+  since the rows after it move to other pages.
 
 Enforced by `useDocuments.test.ts` in `frontend/src/features/documents/`.
 

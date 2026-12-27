@@ -11,12 +11,11 @@ from starlette.responses import FileResponse
 from app.core.errors import not_found
 
 # The type table comes from the operating system, and a slim image has none. With `nosniff` a
-# browser refuses a module script or a WebAssembly file that has the wrong type.
+# browser refuses a module script that has the wrong type.
 for _type, _extension in (
     ("text/javascript", ".js"),
     ("text/javascript", ".mjs"),
     ("text/css", ".css"),
-    ("application/wasm", ".wasm"),
     ("application/manifest+json", ".webmanifest"),
     ("image/svg+xml", ".svg"),
     ("image/webp", ".webp"),

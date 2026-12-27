@@ -1,13 +1,13 @@
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Chip from "@mui/material/Chip";
-import type { ReactElement } from "react";
+import ButtonBase from "@mui/material/ButtonBase";
+import Typography from "@mui/material/Typography";
 import { useTranslation } from "react-i18next";
 import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
 import { useIsPhone } from "@/hooks/useViewport";
 import { useReferenceData } from "@/hooks/useReferenceData";
 import { formatDate } from "@/lib/dates";
-import { iconSize } from "@/theme";
+import { iconSize, layout, radius } from "@/theme";
 import ColorDot from "./ColorDot";
 import { clearFilters, countFilters, TAG_MODES, type DocumentFilters } from "./filters";
 import { useCellNames } from "./useColumnText";
@@ -95,13 +95,6 @@ export default function ActiveFilters({ filters, onChange }: ActiveFiltersProps)
       : []),
   ];
 
-  const marker = ({ icon, color }: Item): ReactElement =>
-    icon ? (
-      <MaterialSymbol icon={icon} size={iconSize.xs} />
-    ) : (
-      <ColorDot color={color ?? ""} />
-    );
-
   return (
     <Box
       role="group"
@@ -117,52 +110,15 @@ export default function ActiveFilters({ filters, onChange }: ActiveFiltersProps)
         "&::-webkit-scrollbar": { display: "none" },
         mx: isPhone ? -2 : 0,
         px: isPhone ? 2 : 0,
-        // Room for the focus ring inside the scrolling box.
-        py: isPhone ? 0.5 : 0,
+        // The buttons reach out of their chips, and what scrolls also clips.
+        minHeight: isPhone ? layout.touchTarget : undefined,
       }}
     >
       {items.map((item) => (
-        <Chip
+        <FilterChip
           key={item.key}
-          size={isPhone ? "medium" : "small"}
-          variant="outlined"
-          icon={marker(item)}
-          label={item.label}
-          onDelete={() => onChange({ ...filters, ...item.change })}
-          deleteIcon={
-            <Box
-              component="button"
-              type="button"
-              aria-label={t("chips.remove", { filter: item.label })}
-              sx={{
-                all: "unset",
-                display: "grid",
-                placeItems: "center",
-                cursor: "pointer",
-                borderRadius: 1,
-                position: "relative",
-                // Reaches the 44px a finger needs.
-                "&::after": { content: '""', position: "absolute", inset: "-3px" },
-                // Three deep: the chip has a colour of its own for this.
-                "&&&": { color: "text.secondary" },
-                "&&&:hover": { color: "text.primary" },
-                "&:focus-visible": { outline: 2, outlineStyle: "solid", outlineColor: "primary.main" },
-              }}
-            >
-              <MaterialSymbol icon="close" size={iconSize.xs} />
-            </Box>
-          }
-          // The button inside does it; the chip itself is not a control.
-          tabIndex={-1}
-          sx={{
-            flexShrink: 0,
-            maxWidth: 320,
-            height: { xs: 38, sm: 28 },
-            fontSize: 13,
-            bgcolor: "background.paper",
-            "& .MuiChip-icon": { ml: 1, mr: -0.25, color: "text.secondary" },
-            "& .MuiChip-deleteIcon": { width: { xs: 38, sm: 20 }, height: { xs: 38, sm: 20 }, mr: { xs: 0, sm: 0.5 }, ml: { xs: -1, sm: -0.25 } },
-          }}
+          item={item}
+          onRemove={() => onChange({ ...filters, ...item.change })}
         />
       ))}
       <Button
@@ -172,6 +128,65 @@ export default function ActiveFilters({ filters, onChange }: ActiveFiltersProps)
       >
         {t("filters.clearAll")}
       </Button>
+    </Box>
+  );
+}
+
+/** Height of a chip, and width and height of its button. */
+const CHIP_SIZE = { xs: 36, sm: 28 } as const;
+
+/**
+ * A text with one button in it. Not MUI's `Chip`: one that can be deleted is a
+ * button itself, and a button must not hold another.
+ */
+function FilterChip({ item, onRemove }: { item: Item; onRemove: () => void }) {
+  const { t } = useTranslation("documents");
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        flexShrink: 0,
+        maxWidth: 320,
+        height: CHIP_SIZE,
+        pl: 1,
+        border: 1,
+        borderColor: "divider",
+        borderRadius: `${radius.chip}px`,
+        bgcolor: "background.paper",
+        color: "text.secondary",
+      }}
+    >
+      {item.icon ? (
+        <MaterialSymbol icon={item.icon} size={iconSize.xs} />
+      ) : (
+        <ColorDot color={item.color ?? ""} />
+      )}
+      <Typography noWrap sx={{ fontSize: 13, color: "text.primary", ml: 0.75 }}>
+        {item.label}
+      </Typography>
+      <ButtonBase
+        aria-label={t("chips.remove", { filter: item.label })}
+        onClick={onRemove}
+        disableRipple
+        sx={{
+          flexShrink: 0,
+          width: CHIP_SIZE,
+          height: CHIP_SIZE,
+          borderRadius: `${radius.chip}px`,
+          "&:hover": { color: "text.primary" },
+          // The ring stays inside the chip, clear of the edge that clips.
+          "&.Mui-focusVisible": { outlineOffset: -4 },
+          // The chip stays slim, and a finger still gets its 44px.
+          "&::after": {
+            content: '""',
+            position: "absolute",
+            inset: { xs: `${(CHIP_SIZE.xs - layout.touchTarget) / 2}px`, sm: 0 },
+          },
+        }}
+      >
+        <MaterialSymbol icon="close" size={iconSize.xs} />
+      </ButtonBase>
     </Box>
   );
 }

@@ -10,6 +10,7 @@ from tests.conftest import SECRET_KEY, make_settings
 def test_defaults_match_the_documented_ones():
     settings = make_settings(login_rate_limit="10/minute")
     assert settings.environment == "production"
+    assert settings.session_cookie_secure is True and settings.cookie_secure is True
     assert settings.session_max_age_days == 30
     assert settings.max_upload_mb == 100
     assert settings.max_documents == 10_000
@@ -44,11 +45,22 @@ def test_trailing_slash_is_dropped_and_path_prefix_kept():
 @pytest.mark.parametrize(
     "bad",
     [{"secret_key": "x" * 31}, {"login_rate_limit": "often"}, {"allowed_origins": "example.com"},
-     {"environment": "staging"}, {"paperless_ca_bundle": "/no/such/file"}, {"max_upload_mb": 0}],
+     {"environment": "staging"}, {"paperless_ca_bundle": "/no/such/file"}, {"max_upload_mb": 0},
+     {"session_cookie_secure": "sometimes"}],
 )  # fmt: skip
 def test_refuses_other_bad_values(bad):
     with pytest.raises(ValidationError):
         make_settings(**bad)
+
+
+@pytest.mark.parametrize(
+    ("environment", "flag", "secure"),
+    [("production", "true", True), ("production", "false", False),
+     ("development", "true", False), ("development", "false", False)],
+)  # fmt: skip
+def test_when_the_session_cookie_is_secure(environment, flag, secure):
+    settings = make_settings(environment=environment, session_cookie_secure=flag)
+    assert settings.cookie_secure is secure
 
 
 def test_startup_stops_with_a_readable_message(monkeypatch):

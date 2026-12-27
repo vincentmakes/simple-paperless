@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, onSessionEnded } from "@/api/client";
 import type { Bootstrap, LoginRequest, Permission } from "@/types";
-import { AuthContext, type AuthValue } from "./useAuth";
+import { AuthContext, SessionNotKeptError, type AuthValue } from "./useAuth";
 
 type AuthState = Pick<AuthValue, "status" | "bootstrap" | "error" | "signedOutReason">;
 
@@ -69,7 +69,13 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const login = useCallback(async (credentials: LoginRequest) => {
-    const bootstrap = await api.post<Bootstrap>("/auth/login", credentials);
+    await api.post("/auth/login", credentials);
+    // A browser drops a Secure cookie that came over plain http, and says
+    // nothing. Only a call that needs the session shows whether there is one.
+    // Not `fetchBootstrap`: a check from before the sign-in may be in flight.
+    const bootstrap = await api.get<Bootstrap>("/bootstrap").catch((err: unknown) => {
+      throw isUnauthorized(err) ? new SessionNotKeptError() : err;
+    });
     generation.current += 1;
     setState(signedIn(bootstrap));
   }, []);

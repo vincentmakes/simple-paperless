@@ -5,6 +5,14 @@ import type { Bootstrap, LoginRequest, Permission } from "@/types";
 /** `error`: the session could not be checked, so it is unknown, not absent. */
 export type AuthStatus = "loading" | "error" | "signedOut" | "signedIn";
 
+/** The credentials were right, but the browser did not keep the session cookie. */
+export class SessionNotKeptError extends Error {
+  constructor() {
+    super("The browser did not keep the session cookie");
+    this.name = "SessionNotKeptError";
+  }
+}
+
 export interface AuthValue {
   status: AuthStatus;
   /** Set exactly while `status` is `signedIn`. */
@@ -13,7 +21,10 @@ export interface AuthValue {
   error: ApiError | Error | null;
   /** Why there is no session; null when there was none to begin with. */
   signedOutReason: "expired" | "signedOut" | null;
-  /** Rejects with an `ApiError` when the credentials are refused. */
+  /**
+   * Rejects with an `ApiError` when the credentials are refused, and with a
+   * `SessionNotKeptError` when they were accepted in vain.
+   */
   login: (credentials: LoginRequest) => Promise<void>;
   /** Rejects when the gateway could not be told: the session still exists. */
   logout: () => Promise<void>;

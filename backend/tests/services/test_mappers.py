@@ -100,3 +100,13 @@ def test_correspondent_date_from_a_timestamp():
     result = mappers.correspondent(raw)
     assert result.last_correspondence == dt.date(2026, 3, 4)
     assert result.document_count == 0
+
+
+@pytest.mark.parametrize(
+    ("sent", "given"),
+    [("#1F3a5f", "#1F3a5f"), ("#abc", "#abc"), ("red", None), ("#12345", None), ("", None),
+     (None, None), (7, None), ("#1f3a5f\n", None), ("url(https://evil.example/x)", None)],
+)  # fmt: skip
+def test_only_hex_colours_pass(sent, given):
+    tag = mappers.tag({"id": 1, "name": "x", "color": sent, "text_color": sent})
+    assert (tag.color, tag.text_color) == (given or "#a6cee3", given or "#000000")

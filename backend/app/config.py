@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     paperless_public_url: str = ""
     secret_key: str = Field(min_length=MIN_SECRET_KEY_LENGTH, repr=False)
     environment: Literal["production", "development"] = "production"
+    session_cookie_secure: bool = True
     session_max_age_days: int = Field(default=30, ge=1, le=3650)
     max_upload_mb: int = Field(default=100, ge=1)
     max_documents: int = Field(default=10_000, ge=1)
@@ -96,6 +97,15 @@ class Settings(BaseSettings):
     @property
     def is_development(self) -> bool:
         return self.environment == "development"
+
+    @property
+    def cookie_secure(self) -> bool:
+        """Whether browsers may keep and send the session cookie over https only.
+
+        Never derived from the request: a TLS proxy that does not announce itself looks like
+        plain http here.
+        """
+        return self.session_cookie_secure and not self.is_development
 
     @property
     def public_url(self) -> str:

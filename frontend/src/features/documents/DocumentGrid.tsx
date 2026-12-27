@@ -9,6 +9,7 @@ import type {
 import { AgGridReact } from "ag-grid-react";
 import { useEffect, useMemo, useRef } from "react";
 import { GroupHeaderContext } from "@/components/grid/groupHeaderContext";
+import { useGridLocaleText } from "@/components/grid/useGridLocaleText";
 import type { useRowGrouping } from "@/components/grid/useRowGrouping";
 import { useThemeMode } from "@/hooks/useThemeMode";
 import { gridThemes } from "@/lib/agGridSetup";
@@ -46,6 +47,7 @@ export default function DocumentGrid(props: DocumentGridProps) {
   const desktopColumns = useDesktopColumns(prefs, sort);
   const phoneColumns = usePhoneColumns(sort, PhoneRow);
   const columnDefs = phone ? phoneColumns : desktopColumns;
+  const localeText = useGridLocaleText();
   const { show, hide, preview } = useThumbnailPreview();
 
   // Another row may be under the mouse now.
@@ -127,6 +129,7 @@ export default function DocumentGrid(props: DocumentGridProps) {
           // Phone and desktop differ in rows and columns: start over.
           key={phone ? "phone" : "desktop"}
           theme={gridThemes[mode]}
+          localeText={localeText}
           {...grouping.gridProps}
           {...(phone ? {} : handlers)}
           onGridSizeChanged={handlers.onGridSizeChanged}

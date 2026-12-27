@@ -26,7 +26,7 @@ async def test_cookie_flags_in_production(anonymous):
     cookie = (await sign_in(anonymous)).headers["set-cookie"]
     name, _, rest = cookie.partition("=")
     attributes = {part.strip().lower() for part in rest.split(";")[1:]}
-    assert name == "sp_session"
+    assert name == "__Host-sp_session"
     assert attributes == {"httponly", "secure", "samesite=strict", "path=/", "max-age=2592000"}
     assert DEMO.token not in cookie
 
@@ -37,6 +37,38 @@ async def test_cookie_works_over_http_in_development(gateway):
     assert "secure" not in cookie
     assert "httponly" in cookie and "samesite=strict" in cookie
     assert (await client.get(BOOTSTRAP)).status_code == 200
+
+
+async def test_running_without_https_drops_the_secure_flag_and_hsts_and_nothing_else(gateway):
+    client = await gateway(session_cookie_secure=False, base_url="http://nas.local:8989")
+    response = await sign_in(client)
+    cookie = response.headers["set-cookie"].lower()
+    # Browsers refuse the `__Host-` prefix without `Secure`.
+    assert cookie.startswith("sp_session=") and "secure" not in cookie
+    assert "httponly" in cookie and "samesite=strict" in cookie
+    assert "strict-transport-security" not in response.headers
+    assert "content-security-policy" in response.headers
+    assert (await client.get(BOOTSTRAP)).status_code == 200
+    # The API docs belong to development.
+    assert (await client.get("/api/docs")).status_code == 404
+    origin = {"Origin": "http://nas.local:8989"}
+    gone = (await client.post("/api/v1/auth/logout", headers=origin)).headers["set-cookie"].lower()
+    assert gone.startswith("sp_session=") and "max-age=0" in gone and "secure" not in gone
+
+
+async def test_a_cookie_without_the_prefix_is_no_session_over_https(anonymous):
+    """Another subdomain could have planted it."""
+    await sign_in(anonymous)
+    value = anonymous.cookies["__Host-sp_session"]
+    anonymous.cookies.clear()
+    response = await anonymous.get(BOOTSTRAP, headers={"Cookie": f"sp_session={value}"})
+    assert_error(response, 401, "not_authenticated")
+
+
+async def test_plain_http_is_not_refused(gateway):
+    """It may be a TLS proxy that does not announce itself; only the browser knows."""
+    client = await gateway(base_url="http://nas.local:8989")
+    assert "secure" in (await sign_in(client)).headers["set-cookie"].lower()
 
 
 @pytest.mark.parametrize(
@@ -128,6 +160,8 @@ async def test_logout_deletes_the_cookie(client):
     response = await client.post("/api/v1/auth/logout")
     assert response.status_code == 204
     assert "max-age=0" in response.headers["set-cookie"].lower()
+    # Not "storage": that would remove the installed app as well.
+    assert response.headers["clear-site-data"] == '"cache"'
     assert_error(await client.get(BOOTSTRAP), 401, "not_authenticated")
 
 
@@ -136,7 +170,8 @@ async def test_a_revoked_token_ends_the_session(client, store):
     response = await client.get("/api/v1/documents")
     assert_error(response, 401, "not_authenticated")
     assert "max-age=0" in response.headers["set-cookie"].lower()
-    assert "sp_session" not in client.cookies
+    assert not client.cookies
+    assert response.headers["clear-site-data"] == '"cache"'
 
 
 async def test_users_do_not_share_upstream_cookies(anonymous, upstream):
@@ -163,7 +198,7 @@ async def test_secrets_stay_out_of_the_log(anonymous, store, caplog):
     await sign_in(anonymous)
     store.trouble = "error"
     await anonymous.get("/api/v1/documents")
-    cookie = anonymous.cookies["sp_session"]
+    cookie = anonymous.cookies["__Host-sp_session"]
     gateway_log = "\n".join(r.getMessage() for r in caplog.records if r.name.startswith("app"))
     assert "HTTP 500" in gateway_log
     assert DEMO.token not in caplog.text and cookie not in caplog.text

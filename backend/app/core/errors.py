@@ -10,7 +10,7 @@ from fastapi.exceptions import HTTPException, RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.core.session import SESSION_COOKIE, clear_session_cookie
+from app.core.session import clear_session_cookie, session_cookie_name
 
 FieldErrors = dict[str, list[str]]
 
@@ -77,8 +77,9 @@ def first_validation_message(errors: Sequence[Mapping[str, Any]]) -> str:
 
 async def _handle_api_error(request: Request, exc: ApiError) -> JSONResponse:
     response = JSONResponse({"detail": exc.detail}, exc.status_code)
-    if exc.code == "not_authenticated" and SESSION_COOKIE in request.cookies:
-        clear_session_cookie(response, request.app.state.settings)
+    settings = request.app.state.settings
+    if exc.code == "not_authenticated" and session_cookie_name(settings) in request.cookies:
+        clear_session_cookie(response, settings)
     return response
 
 

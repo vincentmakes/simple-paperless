@@ -51,6 +51,17 @@ describe("TagPicker", () => {
     expect(onChange).toHaveBeenLastCalledWith([2]);
   });
 
+  it("paints hex colours only", async () => {
+    const tags = [makeTag(1, "Deep", { color: "#1f3a5f" }), makeTag(2, "Odd", { color: "red" })];
+    const { user } = setup([], { reference: { tags } });
+    await user.click(field());
+    const dots = (await screen.findAllByRole("option")).map(
+      (option) => getComputedStyle(option.firstElementChild!).backgroundColor,
+    );
+    expect(dots[0]).toBe("rgb(31, 58, 95)");
+    expect(dots[1]).not.toMatch(/^(red|rgb\(255, 0, 0\))$/);
+  });
+
   it("keeps an id it does not know", async () => {
     const { user, onChange } = setup([99]);
     expect(screen.getByText("Unknown (#99)")).toBeInTheDocument();

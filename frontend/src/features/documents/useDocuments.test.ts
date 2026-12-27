@@ -161,3 +161,85 @@ describe("changed documents", () => {
     expect(calls[1].path).toContain("page=1");
   });
 });
+
+describe("changes during a refresh", () => {
+  const titles = (rows: DocumentRow[]) => rows.map((row) => row.title);
+
+  /** Documents 1 to 3 loaded, and the first of two pages read again. */
+  async function halfRefreshed(belongs?: (row: DocumentRow) => boolean | null) {
+    const hook = setup(undefined, belongs);
+    await answer(0, makePage(range(1, 3)));
+    act(() => hook.result.current.refresh());
+    await answer(1, makePage(range(1, 2), { count: 3, has_next: true }));
+    expect(hook.result.current.phase).toBe("refreshing");
+    return hook;
+  }
+
+  it("keeps an edit of a row that was read before it", async () => {
+    const { result } = await halfRefreshed();
+    act(() => result.current.refreshRows([1]));
+    await answer(3, makeRow(1, { title: "Edited" }));
+    await answer(2, makePage([makeRow(3)], { count: 3, page: 2 }));
+    expect(result.current).toMatchObject({ phase: "idle", total: 3 });
+    expect(titles(result.current.rows)).toEqual(["Edited", "Document 2", "Document 3"]);
+  });
+
+  it("keeps an edit of a row whose page is still on its way", async () => {
+    const { result } = await halfRefreshed();
+    act(() => result.current.refreshRows([3]));
+    await answer(3, makeRow(3, { title: "Edited" }));
+    // The server had put this page together before the edit.
+    await answer(2, makePage([makeRow(3)], { count: 3, page: 2 }));
+    expect(titles(result.current.rows)).toEqual(["Document 1", "Document 2", "Edited"]);
+  });
+
+  it("does not bring back what was deleted", async () => {
+    const { result } = await loaded();
+    act(() => result.current.refresh());
+    act(() => result.current.removeRows([1]));
+    await answer(1, makePage(range(1, 2)));
+    expect(result.current).toMatchObject({ phase: "idle", total: 1 });
+    expect(idsOf(result.current.rows)).toEqual([2]);
+  });
+
+  it("keeps a document that was added", async () => {
+    const { result } = await loaded();
+    act(() => result.current.refresh());
+    act(() => result.current.refreshRows([7]));
+    await answer(2, makeRow(7));
+    await answer(1, makePage(range(1, 2)));
+    expect(idsOf(result.current.rows)).toEqual([7, 1, 2]);
+    expect(result.current.total).toBe(3);
+  });
+
+  it("starts over when a document drops out, for it moves the pages", async () => {
+    const { result } = await halfRefreshed((row) => row.id !== 1);
+    act(() => result.current.refreshRows([1]));
+    await answer(3, makeRow(1));
+    expect(calls[2].signal?.aborted).toBe(true);
+    expect(calls[4].path).toContain("page=1&");
+    await answer(4, makePage(range(2, 3)));
+    expect(result.current).toMatchObject({ phase: "idle", total: 2 });
+    expect(idsOf(result.current.rows)).toEqual([2, 3]);
+  });
+
+  it("forgets them with the next refresh", async () => {
+    const { result } = await loaded();
+    act(() => result.current.refresh());
+    act(() => result.current.refreshRows([1]));
+    await answer(2, makeRow(1, { title: "Edited" }));
+    await answer(1, makePage(range(1, 2)));
+    act(() => result.current.refresh());
+    await answer(3, makePage([makeRow(1, { title: "Edited again" }), makeRow(2)]));
+    expect(titles(result.current.rows)).toEqual(["Edited again", "Document 2"]);
+  });
+
+  it("treats the pages of a first load the same way", async () => {
+    const { result } = setup();
+    await answer(0, makePage(range(1, 2), { count: 4, has_next: true }));
+    act(() => result.current.removeRows([3]));
+    await answer(1, makePage(range(3, 4), { count: 4, page: 2 }));
+    expect(idsOf(result.current.rows)).toEqual([1, 2, 4]);
+    expect(result.current.total).toBe(3);
+  });
+});

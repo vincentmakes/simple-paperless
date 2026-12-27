@@ -34,20 +34,26 @@ export type LoginRequest =
 
 // ── Errors ───────────────────────────────────────────────────────────────
 
-/** Codes the gateway sends, plus the ones the client itself produces. */
+/** The gateway's codes; `lib/apiErrorMessage.test.ts` compares them with its documentation. */
+export const GATEWAY_ERROR_CODES = [
+  "validation_error",
+  "not_authenticated",
+  "invalid_credentials",
+  "mfa_required",
+  "csrf_failed",
+  "permission_denied",
+  "not_found",
+  "method_not_allowed",
+  "file_too_large",
+  "invalid_request",
+  "rate_limited",
+  "internal_error",
+  "paperless_unreachable",
+  "paperless_error",
+] as const;
+
 export type ApiErrorCode =
-  | "validation_error"
-  | "not_authenticated"
-  | "invalid_credentials"
-  | "mfa_required"
-  | "csrf_failed"
-  | "permission_denied"
-  | "not_found"
-  | "file_too_large"
-  | "invalid_request"
-  | "rate_limited"
-  | "paperless_unreachable"
-  | "paperless_error"
+  | (typeof GATEWAY_ERROR_CODES)[number]
   /** Client side: the gateway itself did not answer. */
   | "network_error"
   /** Client side: an error response without the gateway's error body. */

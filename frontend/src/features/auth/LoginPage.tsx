@@ -12,7 +12,7 @@ import { Navigate, useSearchParams } from "react-router";
 import { ApiError } from "@/api/client";
 import LoadingState from "@/components/LoadingState";
 import LogoMark from "@/components/LogoMark";
-import { useAuth } from "@/hooks/useAuth";
+import { SessionNotKeptError, useAuth } from "@/hooks/useAuth";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { safeReturnPath } from "@/lib/returnPath";
@@ -96,6 +96,10 @@ function LoginForm({ expired }: { expired: boolean }) {
       : { helperText: hint };
 
   const describe = (err: unknown): string | null => {
+    if (err instanceof SessionNotKeptError) {
+      // Browsers count https and localhost as secure; elsewhere they drop the cookie.
+      return window.isSecureContext ? t("errors.cookieBlocked") : t("errors.cookieNeedsHttps");
+    }
     if (err instanceof ApiError && err.code === "mfa_required" && !byToken) {
       // The first refusal only asks for the code; one after a code rejects it.
       return codeNeeded ? t("errors.codeRejected") : null;

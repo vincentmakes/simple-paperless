@@ -31,7 +31,14 @@
     "expandGroup": "Expand {{group}}",
     "collapseGroup": "Collapse {{group}}",
     "selectGroup": "Select all in {{group}}",
-    "selectAll": "Select all documents"
+    "selectAll": "Select all documents",
+    "toggleRow": "Press Space to select this document or take it out of the selection",
+    "rowLocked": "This document cannot be selected",
+    "selectRow": "Press Space to select this document",
+    "deselectRow": "Press Space to take this document out of the selection",
+    "checked": "selected",
+    "unchecked": "not selected",
+    "sortHint": "Press Enter to sort"
   },
   "search": {
     "label": "Search documents",

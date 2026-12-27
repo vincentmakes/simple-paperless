@@ -5,6 +5,7 @@ import TextField from "@mui/material/TextField";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCreateReference, useReferenceData, useReferenceName } from "@/hooks/useReferenceData";
+import { isHexColor } from "@/lib/color";
 import { filterPickerOptions, pickerOptionKey, type PickerOption } from "@/lib/pickerOptions";
 import type { Tag } from "@/types";
 import PickerOptionRow from "./PickerOptionRow";
@@ -115,7 +116,8 @@ export default function TagPicker({
                 flexShrink: 0,
                 border: 1,
                 borderColor: "divider",
-                bgcolor: (option.kind === "item" && option.color) || "text.disabled",
+                bgcolor:
+                  option.kind === "item" && isHexColor(option.color) ? option.color : "text.disabled",
               }}
             />
           }

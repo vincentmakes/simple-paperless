@@ -47,9 +47,12 @@ def _is_own_origin(request: Request, origin: tuple[str, str, int]) -> bool:
     preflight that the gateway never answers, an ``X-Forwarded-*`` header. A client that can
     forge them is not a browser and has no victim's cookie to abuse.
 
-    A secure origin is also accepted when the request looks like plain http: that is a
-    TLS-terminating proxy which does not send ``X-Forwarded-Proto``. The reverse, an http page
-    calling an https gateway, is refused.
+    The https origin of the own host is accepted whatever the request looks like, because a
+    TLS-terminating proxy may not send ``X-Forwarded-Proto``. Behind such a proxy the request
+    looks like plain http, so the http origin of the same host is accepted as well; it is refused
+    only when the request is known to be https. That is safe because this check is the second
+    barrier: a page on the http origin cannot send the custom header, which ``csrf_protect`` asks
+    for first, without a CORS preflight that is never answered.
     """
 
     def forwarded(name: str) -> str:
@@ -89,10 +92,12 @@ async def csrf_protect(request: Request) -> None:
 
 # ── Response headers ─────────────────────────────────────────────────────────
 
+# `data:` images are the icons in AG Grid's style sheet, and `unsafe-inline` styles are those that
+# MUI and AG Grid inject. The end-to-end tests fail on any violation.
 CONTENT_SECURITY_POLICY = (
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-    "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; "
-    "worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; "
+    "img-src 'self' data:; font-src 'self'; connect-src 'self'; "
+    "worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; "
     "frame-ancestors 'none'"
 )
 # FastAPI's API docs page loads Swagger UI from a CDN and starts it with an inline script.
@@ -124,7 +129,8 @@ class SecurityHeadersMiddleware:
         self._app = app
         self._development = settings.is_development
         self._headers = dict(_SECURITY_HEADERS)
-        if not self._development:
+        # Without the Secure flag people use plain http, and HSTS would lock them out.
+        if settings.cookie_secure:
             self._headers["Strict-Transport-Security"] = "max-age=31536000"
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:

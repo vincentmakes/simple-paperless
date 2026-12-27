@@ -8,6 +8,7 @@ import { displayColumns } from "./displayColumns";
 import { GroupHeaderContext } from "./groupHeaderContext";
 import { NOT_SET_KEY, type GroupAxis } from "./rowGrouping";
 import { createSelectionStore, type SelectionStore } from "./selection";
+import { useGridLocaleText } from "./useGridLocaleText";
 import { useRowGrouping } from "./useRowGrouping";
 
 /** The real grid, laid out by hand: jsdom gives nothing a size. */
@@ -39,9 +40,15 @@ const COLUMNS: ColDef<Row>[] = displayColumns<Row>([
 
 const onActivate = vi.fn();
 let store: SelectionStore;
+/**
+ * Texts for screen readers that the grid asked for and has only in its own
+ * English. The page buttons do not count: built in any case, never shown.
+ */
+const untranslated = new Set<string>();
 
 function Harness({ axis = AXIS }: { axis?: GroupAxis<Row> | null }) {
   const [keys, setKeys] = useState<string[]>([]);
+  const localeText = useGridLocaleText();
   const collapsed = useMemo(() => new Set(keys), [keys]);
   const grouping = useRowGrouping<Row>({
     rows: ROWS,
@@ -66,6 +73,10 @@ function Harness({ axis = AXIS }: { axis?: GroupAxis<Row> | null }) {
       <AgGridReact<Row>
         {...grouping.gridProps}
         columnDefs={COLUMNS}
+        getLocaleText={({ key, defaultValue }) => {
+          if (/^aria(?!PageSize)/.test(key) && !(key in localeText)) untranslated.add(key);
+          return localeText[key] ?? defaultValue;
+        }}
         domLayout="print"
         ensureDomOrder
         suppressColumnVirtualisation
@@ -172,4 +183,18 @@ it("opens a row on click, but not a header or a checkbox", async () => {
 it("is a plain grid without an axis", async () => {
   await setup(null);
   expect(order()).toEqual(["1", "2", "3", "4"]);
+});
+
+it("says everything in the app's own words", async () => {
+  const user = await setup();
+  const name = "Press Space to select this document or take it out of the selection";
+  expect(box("work:1")).toHaveAccessibleName(`${name} (not selected)`);
+  await user.click(box("work:1"));
+  await waitFor(() => expect(box("work:1")).toHaveAccessibleName(`${name} (selected)`));
+  // Moving onto a heading or a row makes the grid announce what can be done there.
+  act(() => screen.getByRole("columnheader", { name: "Title" }).focus());
+  expect(await screen.findByText(/Press Enter to sort/)).toBeInTheDocument();
+  await user.keyboard("{Enter}{ArrowDown}{ArrowDown} ");
+  await waitFor(() => expect(store.get().size).toBe(2));
+  expect([...untranslated]).toEqual([]);
 });

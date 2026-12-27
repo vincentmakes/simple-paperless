@@ -28,4 +28,7 @@ All notable changes to Simple Paperless are listed here. The format follows
 - Install the app on a phone or computer; it offers a reload when a new version is ready.
 - Light and dark theme, following the device or chosen by you.
 - Actions your Paperless-ngx account does not allow are not shown.
+- Works without https on a trusted home network, with `SESSION_COOKIE_SECURE=false`. The sign-in page
+  says so when a browser does not keep the session.
+- Signing out also removes documents and thumbnails from the browser's cache (over https).
 - Docker image that needs no database and runs read-only without root.

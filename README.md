@@ -42,10 +42,12 @@ The interface is in English. It is prepared for other languages.
 
 ## Requirements
 
-- A running Paperless-ngx server that supports **version 9 of its REST API**. The app asks for exactly
-  this version and says so if the server refuses it.
+- **Paperless-ngx 2.16 or later** (REST API version 9). 2.16.2 or later is better, since the first
+  releases of 2.16 had errors in filtering by date created. The app says so if the server does not
+  support this API version.
 - Docker with Compose.
-- HTTPS for anything but a test on your own computer, see [Reverse proxy](#reverse-proxy).
+- HTTPS, see [Reverse proxy](#reverse-proxy). On a home network you trust it also works
+  [without](#running-without-https).
 
 ## Quick start
 
@@ -63,13 +65,17 @@ PAPERLESS_URL=https://paperless.example.com
 SECRET_KEY=<the generated value>
 ```
 
-Then start it, and open <http://localhost:8080>:
+`SECRET_KEY` must be random, not a phrase of your own: whoever gets hold of a session cookie could try
+out phrases until one fits.
+
+Then start it, and open <http://localhost:8989>:
 
 ```bash
 docker compose up -d --build
 ```
 
-Sign in with your Paperless-ngx account. To update, get the new source and run the same command again.
+Sign in with your Paperless-ngx account. From another device, use HTTPS or read [Running without
+https](#running-without-https) first. To update, get the new source and run the same command again.
 
 If Paperless-ngx runs in Docker on the same host, the app can join its network and reach it by its
 service name; `docker-compose.yml` has an example. Set `PAPERLESS_PUBLIC_URL` as well then, so that
@@ -85,7 +91,8 @@ The most common settings of `.env`. The complete list is in
 | `PAPERLESS_URL` | required | Where the app reaches Paperless-ngx |
 | `SECRET_KEY` | required | Encrypts the sessions; at least 32 characters |
 | `PAPERLESS_PUBLIC_URL` | `PAPERLESS_URL` | Where your browser reaches Paperless-ngx |
-| `PORT` | `8080` | Port on the host |
+| `PORT` | `8989` | Port on the host |
+| `SESSION_COOKIE_SECURE` | `true` | `false` allows plain `http://`, see [below](#running-without-https) |
 | `SESSION_MAX_AGE_DAYS` | `30` | Days until you have to sign in again |
 | `MAX_UPLOAD_MB` | `100` | Largest file for upload |
 | `MAX_DOCUMENTS` | `10000` | Documents the list loads before it asks to narrow the filters |
@@ -94,20 +101,19 @@ The most common settings of `.env`. The complete list is in
 ## Reverse proxy
 
 **Use HTTPS.** The session cookie is marked `Secure`, so a browser does not keep it on a plain `http://`
-address, and you are asked to sign in again right after signing in. Most browsers make an exception for
-`localhost`.
+address; the sign-in page tells you so. Most browsers make an exception for `localhost`.
 
 The app speaks HTTP and expects a proxy such as nginx, Caddy or Traefik in front. The proxy should
 
 - pass on the `Host` header, or send `X-Forwarded-Host`,
-- send `X-Forwarded-For` and `X-Forwarded-Proto`,
+- set `X-Forwarded-For` to the address it sees, and `X-Forwarded-Proto`,
 - allow request bodies as large as `MAX_UPLOAD_MB`.
 
 For nginx:
 
 ```nginx
 location / {
-    proxy_pass http://127.0.0.1:8080;
+    proxy_pass http://127.0.0.1:8989;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
@@ -115,9 +121,29 @@ location / {
 }
 ```
 
-Set `FORWARDED_ALLOW_IPS` to the address the proxy has *as the container sees it*, usually the gateway of
-the Docker network. Until then, all users share one limit for sign-in attempts. The app needs a host name
-of its own; it cannot run under a path such as `/simple-paperless/`.
+Set `FORWARDED_ALLOW_IPS` to the address the proxy has *as the container sees it*, usually the gateway
+of the Docker network. Until then, all users share one limit for sign-in attempts. The proxy must
+**overwrite** `X-Forwarded-For`, as in the example, not pass on or extend what the client sent
+(`$proxy_add_x_forwarded_for` in nginx): a client could otherwise invent a new address for every attempt
+and get around the limit. The app needs a host name of its own; it cannot run under a path such as
+`/simple-paperless/`.
+
+## Running without https
+
+If you open the app at an address such as `http://nas.local:8989`, set this in `.env` and start it again
+with `docker compose up -d`:
+
+```ini
+SESSION_COOKIE_SECURE=false
+```
+
+Do this only on a network where you trust every device, and never on the internet. Nothing is encrypted
+then: anyone who can observe the traffic can read your password when you sign in, see the documents, and
+take over your session, which gives them your access to Paperless-ngx. Browsers also withhold some
+features from plain `http://`: the app cannot be installed, and signing out does not empty the browser's
+cache, so opened documents and thumbnails can stay on the device for up to a day.
+
+`ENVIRONMENT=development` is not needed for this and should stay off.
 
 ## Sign-in and data
 
@@ -131,13 +157,14 @@ then on acts as you: you see and change what Paperless-ngx allows you, and nothi
 | View settings (theme, columns, grouping) | In your browser |
 | Documents, tags and everything else | In Paperless-ngx only |
 
-Signing out deletes the cookie on that device. The token stays valid, because Paperless-ngx has one per
-user and your other apps share it. If a device is lost, delete or renew the token in Paperless-ngx;
-that ends every session of that user.
+Signing out deletes the cookie on that device, and over HTTPS also the files the browser has cached. The
+token stays valid, because Paperless-ngx has one per user and your other apps share it. If a device is
+lost, delete or renew the token in Paperless-ngx; that ends every session of that user.
 
 ## Security
 
 - The server address is fixed in the configuration. A browser cannot make the app call another one.
+- The session cookie travels over HTTPS only, unless you [turn that off](#running-without-https).
 - Changes need a header and an origin that other sites cannot send.
 - The page loads nothing from other servers, enforced by a Content Security Policy.
 - Only PDFs and pictures are shown in the browser. Every other file type is a download.

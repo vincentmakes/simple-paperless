@@ -1,6 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import { ApiError } from "@/api/client";
-import type { AuthValue } from "@/hooks/useAuth";
+import { SessionNotKeptError, type AuthValue } from "@/hooks/useAuth";
 import { renderRoutes } from "@/test/render";
 import LoginPage from "./LoginPage";
 
@@ -88,6 +88,23 @@ it.each([
   await user.type(screen.getByLabelText("Password"), "x{Enter}");
   expect(await screen.findByRole("alert")).toHaveTextContent(text);
   expect(submit()).toBeEnabled();
+});
+
+it.each([
+  [false, "opened over plain http"],
+  [true, "refused the session cookie"],
+])("says why the browser did not keep the session (secure context: %s)", async (secure, text) => {
+  vi.stubGlobal("isSecureContext", secure);
+  // Whoever was thrown out before must not read that their session expired.
+  const { user, login } = setup({ signedOutReason: "expired" });
+  login.mockRejectedValueOnce(new SessionNotKeptError());
+  await user.type(screen.getByLabelText("Username"), "alex");
+  await user.type(screen.getByLabelText("Password"), "x{Enter}");
+  expect(await screen.findByText(new RegExp(text))).toBeInTheDocument();
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+  expect(submit()).toBeEnabled();
+  expect(login).toHaveBeenCalledTimes(1);
+  vi.unstubAllGlobals();
 });
 
 it("cannot be sent twice while signing in", async () => {

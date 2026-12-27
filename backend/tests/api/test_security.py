@@ -95,8 +95,14 @@ async def test_origin_check(gateway, headers, allowed):
 
 async def test_tls_proxy_that_does_not_announce_itself(gateway):
     client = await gateway(base_url="http://docs.example")
-    response = await client.post(LOGOUT, headers={"Origin": "https://docs.example"})
-    assert response.status_code == 204
+    # Nothing tells the two apart here; the custom header is needed for both.
+    for origin in ("https://docs.example", "http://docs.example"):
+        response = await client.post(LOGOUT, headers={"Origin": origin})
+        assert response.status_code == 204
+        response = await client.post(LOGOUT, headers={"Origin": origin, "X-Requested-With": ""})
+        assert_error(response, 403, "csrf_failed")
+    response = await client.post(LOGOUT, headers={"Origin": "https://other.example"})
+    assert_error(response, 403, "csrf_failed")
 
 
 async def test_security_headers_on_every_kind_of_response(client, gateway, tmp_path):
@@ -119,6 +125,24 @@ async def test_security_headers_on_every_kind_of_response(client, gateway, tmp_p
         assert "camera=(self)" in headers["permissions-policy"]
         assert headers["strict-transport-security"].startswith("max-age=")
     assert all(response.headers["cache-control"] == "no-store" for response in responses[:4])
+
+
+async def test_content_security_policy(client):
+    """Whoever loosens it has to change this as well, and `dev/ARCHITECTURE.md`."""
+    policy = (await client.get("/api/v1/health")).headers["content-security-policy"]
+    assert dict(part.split(" ", 1) for part in policy.split("; ")) == {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self' 'unsafe-inline'",
+        "img-src": "'self' data:",
+        "font-src": "'self'",
+        "connect-src": "'self'",
+        "worker-src": "'self'",
+        "object-src": "'none'",
+        "base-uri": "'self'",
+        "form-action": "'self'",
+        "frame-ancestors": "'none'",
+    }
 
 
 async def test_development_has_docs_and_no_hsts_and_production_has_neither(gateway):
@@ -174,10 +198,10 @@ async def test_unparsable_body(anonymous):
 
 async def test_a_forged_cookie_is_no_session(anonymous):
     await sign_in(anonymous)
-    cookie = anonymous.cookies["sp_session"]
+    cookie = anonymous.cookies["__Host-sp_session"]
     anonymous.cookies.clear()
     response = await anonymous.get(
-        "/api/v1/bootstrap", headers={**CSRF, "Cookie": f"sp_session={cookie[:-6]}AAAAAA"}
+        "/api/v1/bootstrap", headers={**CSRF, "Cookie": f"__Host-sp_session={cookie[:-6]}AAAAAA"}
     )
     assert_error(response, 401, "not_authenticated")
     assert "max-age=0" in response.headers["set-cookie"].lower()

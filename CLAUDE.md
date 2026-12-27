@@ -16,7 +16,7 @@ With Docker (needs a running Paperless-ngx server):
 
 ```bash
 cp .env.example .env            # set PAPERLESS_URL and SECRET_KEY
-docker compose up -d --build    # builds the image, serves on http://localhost:8080
+docker compose up -d --build    # builds the image, serves on http://localhost:8989
 ```
 
 For development, against an in-memory fake of Paperless-ngx (no real server needed), each in its
@@ -122,9 +122,10 @@ Paperless-ngx   PAPERLESS_URL, REST API version 9
   health work without. A new route must be added to the lists in
   `backend/tests/api/test_security.py`; `test_the_lists_above_are_complete` fails until it is.
 - **Raise `ApiError`** (`backend/app/core/errors.py`) with a machine-readable `code`; the frontend
-  translates by code. A new code needs an entry in `dev/ARCHITECTURE.md`, in `ApiErrorCode`
+  translates by code. A new code needs an entry in `dev/ARCHITECTURE.md`, in `GATEWAY_ERROR_CODES`
   (`frontend/src/types/index.ts`) and in `errors` of
-  `frontend/src/i18n/locales/en/common.json`. This is a convention; no test checks it.
+  `frontend/src/i18n/locales/en/common.json`. `backend/tests/core/test_error_codes.py` and
+  `frontend/src/lib/apiErrorMessage.test.ts` compare all of them with the documented table.
 - Request models extend `RequestModel` (`backend/app/schemas/common.py`), which refuses unknown
   fields and never repeats the input in an error.
 - Differences between Paperless-ngx versions are absorbed in `backend/app/services/mappers.py` and
@@ -159,8 +160,8 @@ Detail → `.claude/rules/gateway.md`
 - **Pages are `lazy()` routes** in `frontend/src/routes.tsx`. AG Grid and pdf.js must stay out of
   the eager bundle: import `frontend/src/lib/agGridSetup.ts` only from page code, and reach pdf.js
   only through `frontend/src/components/filePreview/pdfjs.ts`. The sign-in page of a phone on a
-  slow line should not pay for either. No test guards this; check the chunk list of
-  `npm run build`.
+  slow line should not wait for either. `frontend/e2e/session.spec.ts` fails when the page loads one.
+  The service worker stores AG Grid afterwards, in the background, and never pdf.js.
 - **View state that should survive a reload goes through `usePrefs`** with a validator; filters go
   into the URL. Never touch `localStorage` directly: stored values come from older versions and
   have to be checked.
@@ -192,16 +193,19 @@ Detail → `.claude/rules/frontend-patterns.md`, `.claude/rules/frontend-grids.m
 
 ## Security requirements
 
-- **Session**: an encrypted cookie, `sp_session`, `HttpOnly; Secure; SameSite=Strict`. The token
-  never reaches JavaScript, a response body, a log line or an error message. `Secure` is dropped
-  only with `ENVIRONMENT=development`.
+- **Session**: an encrypted cookie, `__Host-sp_session`, `HttpOnly; Secure; SameSite=Strict`. The
+  token never reaches JavaScript, a response body, a log line or an error message. `Secure`, the prefix
+  and HSTS are dropped only with `SESSION_COOKIE_SECURE=false`, which `ENVIRONMENT=development` implies.
+  Never decide it from the request: a TLS proxy that does not announce itself looks like plain http.
 - **CSRF**: every unsafe method needs `X-Requested-With: SimplePaperless` and an accepted `Origin`.
   The check is a dependency of the whole API router; do not mount a router beside it.
 - **Files**: only PDF and raster images are ever shown inline. Everything else, SVG and HTML
   included, is a download, because an inline file runs on this origin with the user's session.
 - **Limits**: JSON bodies up to 1 MiB, uploads up to `MAX_UPLOAD_MB`, counted while they are read,
   not taken from `Content-Length` alone. Sign-in is rate-limited.
-- **Content Security Policy**: this origin only. That rules out third-party scripts, styles, fonts,
+- **Colours of tags** come from outside. The gateway lets hex colours through and nothing else, and a
+  component asks `isHexColor()` before it paints one.
+- **Content Security Policy**: this origin only (table in `dev/ARCHITECTURE.md`). That rules out third-party scripts, styles, fonts,
   images and requests, inline `<script>`, `eval` and WebAssembly. A dependency that needs one of
   them does not fit; do not loosen the policy for it. Inline *styles* are allowed because MUI and
   AG Grid inject them.
@@ -238,7 +242,7 @@ Detail → `.claude/rules/frontend-patterns.md`, `.claude/rules/frontend-grids.m
   `findBy*` or inside `waitFor`, never with a `getBy*` straight after: that passes on a fast machine
   and fails on a slow one.
 - **The end-to-end tests** (`make test-e2e`) build the client, then start a gateway and a fake server of
-  their own on ports 8103 and 8113. They are for what only a real browser shows: the CSP, pdf.js, the
+  their own on ports 8103, 8104 and 8113. They are for what only a real browser shows: the CSP, pdf.js, the
   service worker, the grid's layout. There are no retries: a test that passes at the second attempt
   hides a problem. Everything else belongs into a faster test.
 - Query by role and accessible name. A control that a test cannot find that way is one a screen

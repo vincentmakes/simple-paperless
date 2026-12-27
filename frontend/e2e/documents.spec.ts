@@ -5,7 +5,10 @@ test("lists the archive", async ({ page }) => {
   const count = await page.getByText(/^[\d,]+ documents$/).innerText();
   // Other tests add and delete a few of the 319 it starts with.
   expect(parseInt(count, 10)).toBeGreaterThan(300);
-  await expect(page.getByRole("row", { name: /Letter from the housing association/ })).toBeVisible();
+  const row = page.getByRole("row", { name: /Letter from the housing association/ });
+  await expect(row).toBeVisible();
+  // The app's words, not the grid's own.
+  await expect(row.getByRole("checkbox")).toHaveAccessibleName(/^Press Space to select this document/);
 });
 
 test("groups by tag, and folds a group", async ({ page }) => {
@@ -98,6 +101,17 @@ test("shows a document of the archive", async ({ page }) => {
   await listReady(page);
 });
 
+test("shows a picture", async ({ page }) => {
+  await openList(page);
+  await page.getByRole("textbox", { name: "Search documents" }).fill("apple cake");
+  await page.getByRole("row", { name: /apple cake recipe/ }).getByText("apple cake recipe").click();
+  const picture = page.locator("main img, [role=main] img").first();
+  await expect(picture).toBeVisible();
+  await expect
+    .poll(() => picture.evaluate((img) => (img as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
+});
+
 test("offers nothing to change to someone who may only look", async ({ page }) => {
   await openList(page, { user: "reader" });
   await expect(page.getByRole("button", { name: "Upload" })).toHaveCount(0);
@@ -133,6 +147,20 @@ test.describe("on a phone", () => {
     await expect(sheet).toHaveCount(0);
     await expect(page).toHaveURL(/tags_any=/);
     await expect(page.getByRole("button", { name: "Show filters, 1 active" })).toBeVisible();
+
+    // The chip is slim, but a finger may miss its button by a little.
+    const remove = page.getByRole("button", { name: "Remove filter Car" });
+    const missed = () =>
+      remove.evaluate((button) => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        const edges = [[0, -21.5], [0, 21.5], [-21.5, 0], [21.5, 0]];
+        return edges.filter(
+          ([dx, dy]) =>
+            document.elementFromPoint(x + width / 2 + dx, y + height / 2 + dy) !== button,
+        );
+      });
+    // Until the sheet is gone, its backdrop is on top.
+    await expect.poll(missed).toEqual([]);
 
     await nav.getByRole("link", { name: "Settings" }).tap();
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();

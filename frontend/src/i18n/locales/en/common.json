@@ -79,6 +79,8 @@
     "not_found": "This item no longer exists, or you cannot see it.",
     "file_too_large": "The file is too large.",
     "invalid_request": "The request was not valid.",
+    "method_not_allowed": "The server does not support this action.",
+    "internal_error": "Something went wrong on the server. Please try again.",
     "rate_limited": "Too many attempts. Wait a minute and try again.",
     "paperless_unreachable": "The Paperless-ngx server is not answering.",
     "paperless_error": "The Paperless-ngx server reported an error.",

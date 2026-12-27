@@ -16,7 +16,6 @@ from starlette.responses import Response
 from app.config import Settings
 from app.core.encryption import derive_fernet
 
-SESSION_COOKIE = "sp_session"
 _PURPOSE = "simple-paperless/session/v1"
 
 
@@ -51,23 +50,38 @@ class SessionCodec:
             return None
 
 
+def session_cookie_name(settings: Settings) -> str:
+    """The name to set, read and delete the cookie by.
+
+    Browsers take a ``__Host-`` cookie only from this very host over https, so another subdomain
+    cannot plant a session here. They refuse the prefix without the ``Secure`` flag.
+    """
+    return "__Host-sp_session" if settings.cookie_secure else "sp_session"
+
+
 def set_session_cookie(response: Response, value: str, settings: Settings) -> None:
     response.set_cookie(
-        SESSION_COOKIE,
+        session_cookie_name(settings),
         value,
         max_age=settings.session_max_age_seconds,
         path="/",
         httponly=True,
-        secure=not settings.is_development,
+        secure=settings.cookie_secure,
         samesite="strict",
     )
 
 
 def clear_session_cookie(response: Response, settings: Settings) -> None:
+    """Delete the cookie, and the thumbnails and files the browser has cached for this user.
+
+    ``Clear-Site-Data`` works on https and localhost only. Its ``"cache"`` is the HTTP cache; the
+    installed app is in ``"storage"``, which must stay out of this header.
+    """
+    response.headers["Clear-Site-Data"] = '"cache"'
     response.delete_cookie(
-        SESSION_COOKIE,
+        session_cookie_name(settings),
         path="/",
         httponly=True,
-        secure=not settings.is_development,
+        secure=settings.cookie_secure,
         samesite="strict",
     )

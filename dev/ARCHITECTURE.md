@@ -30,8 +30,9 @@ An empty value means the default. A wrong one stops the gateway at start with a 
 | --- | --- | --- |
 | `PAPERLESS_URL` | — (required) | Base URL the gateway uses to reach Paperless-ngx. A path prefix is kept. Never taken from a request. |
 | `PAPERLESS_PUBLIC_URL` | `PAPERLESS_URL` | Base URL the *browser* uses for "Open in Paperless" links (differs when the gateway reaches Paperless over an internal network name). |
-| `SECRET_KEY` | — (required, ≥ 32 chars) | Derives the key that encrypts the session cookie. Changing it signs everybody out. |
-| `ENVIRONMENT` | `production` | `development` drops the cookie's `Secure` flag and HSTS, and serves API docs at `/api/docs`. |
+| `SECRET_KEY` | — (required, ≥ 32 chars) | Derives the key that encrypts the session cookie. Random, not a phrase, since a captured cookie can be attacked offline: `openssl rand -base64 48`. Changing it signs everybody out. |
+| `ENVIRONMENT` | `production` | `development` serves API docs at `/api/docs` and implies `SESSION_COOKIE_SECURE=false`. For work on the app only. |
+| `SESSION_COOKIE_SECURE` | `true` | `false` drops the cookie's `Secure` flag and HSTS, so that the app works at a plain `http://` address. Only for a network you trust: anyone who can observe the traffic can read the password at sign-in and take over the session. |
 | `SESSION_MAX_AGE_DAYS` | `30` | Lifetime of a session cookie, 1–3650. |
 | `MAX_UPLOAD_MB` | `100` | Largest file the gateway forwards. A reverse proxy in front needs the same limit. |
 | `MAX_DOCUMENTS` | `10000` | How many documents the grid loads before it shows the "narrow your filters" notice. |
@@ -46,7 +47,7 @@ Two more variables are read by the tools around the gateway, not by its own sett
 | Variable | Default | Read by | Meaning |
 | --- | --- | --- | --- |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | uvicorn | Addresses or networks of the reverse proxy whose `X-Forwarded-For` is believed. It decides which address the sign-in rate limit counts. Never `*` while the port can be reached directly. |
-| `PORT` | `8080` | Docker Compose | Port on the host. In the container it is always 8000. |
+| `PORT` | `8989` | Docker Compose | Port on the host. In the container it is always 8000. |
 
 Requests to Paperless-ngx ignore proxy variables such as `HTTPS_PROXY`, follow no redirects, and
 neither store nor send cookies: one connection pool serves all users.
@@ -54,20 +55,45 @@ neither store nor send cookies: one connection pool serves all users.
 ## Session
 
 - `POST /auth/login` exchanges credentials for the user's Paperless API token. The token, the
-  username and an issued-at stamp are Fernet-encrypted into the cookie **`sp_session`**
-  (`HttpOnly; Secure; SameSite=Strict; Path=/`). The browser never sees the token.
+  username and an issued-at stamp are Fernet-encrypted into the cookie **`__Host-sp_session`**
+  (`HttpOnly; Secure; SameSite=Strict; Path=/`). Scripts in the browser never see the token. Browsers
+  accept the `__Host-` prefix only from this very host over https, so that another subdomain cannot
+  plant a session. With `SESSION_COOKIE_SECURE=false` there is no `Secure`, which the prefix needs, and
+  the cookie is called `sp_session`.
+- A browser drops a `Secure` cookie that arrives over plain http without a word, and the gateway
+  cannot tell plain http from a TLS proxy that does not announce itself. So the client asks for
+  `GET /bootstrap` after each sign-in and shows the app only if that works; if there is no session, it
+  explains why.
 - A cookie older than `SESSION_MAX_AGE_DAYS`, or one that does not decrypt, is no session (401).
-- Any `not_authenticated` answer deletes the cookie.
+- Any `not_authenticated` answer to a request with the cookie deletes it. Wherever the cookie is
+  deleted, `Clear-Site-Data: "cache"` also empties the browser's HTTP cache of thumbnails and files.
+  Browsers obey it on https and localhost only.
 - Sign-out deletes the cookie. The Paperless token itself is not revoked, because the user's other
   clients share it.
 - **CSRF**: every `POST` / `PATCH` / `PUT` / `DELETE` must carry `X-Requested-With: SimplePaperless`
   and, when the browser sends an `Origin`, it must be the app's own or in `ALLOWED_ORIGINS`.
   Otherwise 403 `csrf_failed`. The app's own origin is `X-Forwarded-Host` or `Host`, with the scheme
   from `X-Forwarded-Proto` or the request. These headers are believed from any peer for this check
-  only, since a page of another site cannot set them. An `https` origin is accepted for a request
-  that looks like `http` (a TLS proxy that does not announce itself), not the reverse.
+  only, since a page of another site cannot set them. An `https` origin is always accepted for the own
+  host, since a TLS proxy may not announce itself. Such a proxy makes the request look like `http`, and
+  then `http://` of the same host is accepted too; only a request known to be `https` refuses it. That is
+  safe because the custom header is a barrier of its own: no page of another origin can send it without
+  a CORS preflight, which the gateway never answers.
 - **Rate limit**: `LOGIN_RATE_LIMIT` counts every sign-in attempt per client address, in the memory of
   the one process. Behind a proxy that is not in `FORWARDED_ALLOW_IPS`, all users share one count.
+
+## Content Security Policy
+
+Sent with every response except files (which get `sandbox`) and the API docs in development:
+
+| Directive | Value | Why more than nothing |
+| --- | --- | --- |
+| `default-src`, `script-src`, `connect-src`, `font-src`, `worker-src`, `base-uri`, `form-action` | `'self'` | The app and its files, pdf.js's worker included |
+| `style-src` | `'self' 'unsafe-inline'` | MUI and AG Grid inject styles |
+| `img-src` | `'self' data:` | Icons in AG Grid's styles; a check pdf.js makes with a tiny SVG |
+| `object-src`, `frame-ancestors` | `'none'` | — |
+
+Every end-to-end test fails when the browser reports a violation.
 
 ## Errors
 
@@ -108,7 +134,7 @@ unknown field in a request body is refused with 422.
 `POST /auth/login` — body is **either** `{ "username", "password", "code"? }` **or** `{ "token" }`.
 200 → the `Bootstrap` object below, and sets the cookie.
 
-`POST /auth/logout` → 204, clears the cookie.
+`POST /auth/logout` → 204, clears the cookie and the browser's HTTP cache.
 
 `GET /bootstrap` → 200
 
@@ -234,6 +260,8 @@ Correspondent { "id": 7, "name": "City Power", "document_count": 18,
                 "last_correspondence": "2026-03-04" | null, "user_can_change": true }
 DocumentType  { "id": 2, "name": "Bill", "document_count": 77, "user_can_change": true }
 ```
+
+`color` and `text_color` are always hex colours; anything else from Paperless-ngx becomes the default.
 
 `POST` (201) and `PATCH /{id}` (200) take `{ "name" }` — plus `"color"` (`#rrggbb`) and
 `"is_inbox_tag"` for a tag — and return the object. `DELETE /{id}` → 204.

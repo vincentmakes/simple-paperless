@@ -317,9 +317,9 @@ and has a button to clear it while it is active.
 ### 5.3 Active filters
 
 One chip per filter above the grid, each with a remove button, and "Clear all" at the end. A date
-range is one chip. A search is not a chip, because its field shows it. Chips are 28 px high; on phones
-they are 38 px high on one line that scrolls sideways, and the remove button's touch area is extended
-to 44 px.
+range is one chip. A search is not a chip, because its field shows it. The chip itself is text, not a
+control; only its button is one. Chips are 28 px high; on phones they are 36 px high on one line that
+scrolls sideways, and the button's touch area reaches out of the chip to 44 × 44 px.
 
 ### 5.4 Rows and columns
 

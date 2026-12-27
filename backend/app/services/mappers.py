@@ -7,6 +7,7 @@ difference lives here, so the rest of the gateway and the client see one shape.
 from __future__ import annotations
 
 import datetime as dt
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -96,12 +97,20 @@ def task(raw: Raw) -> Task:
     )
 
 
+_HEX_COLOR = re.compile(r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
+
+
+def _color(value: Any, default: str) -> str:
+    """A hex colour. The client puts it into a style sheet, so nothing else may pass."""
+    return value if isinstance(value, str) and _HEX_COLOR.fullmatch(value) else default
+
+
 def tag(raw: Raw) -> Tag:
     return Tag(
         id=raw["id"],
         name=raw["name"],
-        color=raw.get("color") or "#a6cee3",
-        text_color=raw.get("text_color") or "#000000",
+        color=_color(raw.get("color"), "#a6cee3"),
+        text_color=_color(raw.get("text_color"), "#000000"),
         is_inbox_tag=bool(raw.get("is_inbox_tag")),
         document_count=raw.get("document_count") or 0,
         user_can_change=raw.get("user_can_change", True),

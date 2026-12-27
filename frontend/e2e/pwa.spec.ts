@@ -56,6 +56,8 @@ test("stores the app and never a document", async ({ page }) => {
   await expect(page.getByLabel("Username")).toBeVisible();
 
   expect(intercepted).toEqual([]);
+  // Signing out clears the browser's cache, but not the installed app.
+  expect(await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()))).toBe(true);
   const paths = await cachedPaths(page);
   expect(paths).toContain("/index.html");
   expect(paths.filter((path) => path.startsWith("/api"))).toEqual([]);

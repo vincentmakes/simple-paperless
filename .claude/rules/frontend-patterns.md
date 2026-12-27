@@ -44,6 +44,9 @@ Reference data and uploads are mounted inside, for signed-in users only.
 
 - **`useAuth()`** loads `/bootstrap` once, StrictMode included, and offers `can(permission)`. Any
   answer with `not_authenticated` ends the session centrally; a component never handles it.
+  `login()` asks for `/bootstrap` before anyone counts as signed in: a browser drops a `Secure` cookie
+  on plain http silently, and only this shows it. It then rejects with `SessionNotKeptError`, which the
+  sign-in page explains (`AuthProvider.test.tsx`, `frontend/e2e/plain-http.spec.ts`).
 - **`useReferenceData()`** holds all tags, correspondents and document types, loaded once per
   sign-in and refreshed by events. Documents carry ids only: resolve them with
   `useReferenceName()`, which also has a text for an id it does not know. Never fetch these lists

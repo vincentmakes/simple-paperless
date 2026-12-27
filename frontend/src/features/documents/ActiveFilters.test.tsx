@@ -27,6 +27,14 @@ it("names each filter and takes just that one away", async () => {
   expect(onChange).toHaveBeenCalledWith({ ...NO_FILTERS, ...filters, tags_any: [3] });
 });
 
+it("has one control per chip, and none inside another", () => {
+  setup({ inbox: true, tags_any: [2] });
+  const names = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+  // The last one is "Clear all", named by its text.
+  expect(names).toEqual(["Remove filter In the inbox", "Remove filter Bank", null]);
+  expect(document.querySelector("button button, [role=button] button")).toBeNull();
+});
+
 it("shows a range as one chip", async () => {
   const { user } = setup({ created_from: "2025-01-01", created_to: "2025-12-31", added_from: "2026-01-02" });
   expect(screen.getByText("Created Jan 1, 2025 – Dec 31, 2025")).toBeInTheDocument();

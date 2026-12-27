@@ -4,7 +4,7 @@ services:
     image: simple-paperless:latest
     env_file: .env
     ports:
-      - "${PORT:-8080}:8000"
+      - "${PORT:-8989}:8000"
     restart: unless-stopped
     read_only: true
     # Uploads are held here while they are passed on. A tmpfs lives in memory; mount a

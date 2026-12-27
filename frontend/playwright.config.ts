@@ -9,12 +9,29 @@ import { defineConfig, devices } from "@playwright/test";
  */
 const GATEWAY = 8103;
 const FAKE = 8113;
+/** A second gateway as it comes out of the box; see e2e/plain-http.spec.ts. */
+const STRICT_GATEWAY = 8104;
 
 const root = path.resolve(import.meta.dirname, "..");
 const venv = path.join(root, "backend/.venv/bin/python");
 const python = fs.existsSync(venv) ? venv : "python";
 // A server left running by someone else would test the wrong build.
 const server = { cwd: path.join(root, "backend"), reuseExistingServer: false, timeout: 60_000 };
+
+/** The gateway in its production configuration, plus `env`. */
+const gateway = (port: number, env: Record<string, string>) => ({
+  ...server,
+  command: `"${python}" -m uvicorn --factory app.main:create_app --port ${port} --log-level warning`,
+  url: `http://localhost:${port}/`,
+  env: {
+    PAPERLESS_URL: `http://localhost:${FAKE}`,
+    SECRET_KEY: "end-to-end-tests-only-not-a-secret",
+    // Every test signs in, all of them from one address.
+    LOGIN_RATE_LIMIT: "1000/minute",
+    STATIC_DIR: path.join(import.meta.dirname, "dist"),
+    ...env,
+  },
+});
 
 export default defineConfig({
   testDir: "e2e",
@@ -39,19 +56,7 @@ export default defineConfig({
       command: `"${python}" -m fake_paperless --port ${FAKE}`,
       port: FAKE,
     },
-    {
-      ...server,
-      command: `"${python}" -m uvicorn --factory app.main:create_app --port ${GATEWAY} --log-level warning`,
-      url: `http://localhost:${GATEWAY}/`,
-      env: {
-        // The session cookie works over plain http in development only.
-        ENVIRONMENT: "development",
-        PAPERLESS_URL: `http://localhost:${FAKE}`,
-        SECRET_KEY: "end-to-end-tests-only-not-a-secret",
-        // Every test signs in, all of them from one address.
-        LOGIN_RATE_LIMIT: "1000/minute",
-        STATIC_DIR: path.join(import.meta.dirname, "dist"),
-      },
-    },
+    gateway(GATEWAY, { SESSION_COOKIE_SECURE: "false" }),
+    gateway(STRICT_GATEWAY, {}),
   ],
 });

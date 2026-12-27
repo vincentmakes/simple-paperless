@@ -8,7 +8,7 @@ from fastapi import Depends, Path, Request
 
 from app.config import Settings
 from app.core.errors import not_authenticated
-from app.core.session import SESSION_COOKIE, Session
+from app.core.session import Session, session_cookie_name
 from app.schemas.common import MAX_ID
 from app.services.paperless_client import PaperlessClient
 
@@ -18,7 +18,7 @@ def get_settings(request: Request) -> Settings:
 
 
 def get_session(request: Request) -> Session:
-    cookie = request.cookies.get(SESSION_COOKIE)
+    cookie = request.cookies.get(session_cookie_name(request.app.state.settings))
     session = request.app.state.session_codec.decode(cookie) if cookie else None
     if session is None:
         raise not_authenticated()
