@@ -1,1 +1,95 @@
-{}
+{
+  "tabs": {
+    "label": "What to manage",
+    "tags": "Tags",
+    "correspondents": "Correspondents",
+    "documentTypes": "Document types"
+  },
+  "noAccess": {
+    "title": "Nothing to manage",
+    "hint": "Your account cannot see tags, correspondents or document types."
+  },
+  "search": {
+    "tags": "Search tags",
+    "correspondents": "Search correspondents",
+    "documentTypes": "Search document types",
+    "clear": "Clear search",
+    "empty": "No matches for “{{query}}”"
+  },
+  "sort": {
+    "label": "Sort",
+    "ascending": "ascending",
+    "descending": "descending",
+    "reverse": "Reverse order"
+  },
+  "columns": {
+    "name": "Name",
+    "documents": "Documents",
+    "lastCorrespondence": "Last correspondence",
+    "actions": "Actions"
+  },
+  "never": "Never",
+  "documentCount_one": "{{count}} document",
+  "documentCount_other": "{{count}} documents",
+  "showDocuments_one": "Show {{count}} document with {{name}}",
+  "showDocuments_other": "Show {{count}} documents with {{name}}",
+  "showMore": "Show more",
+  "inbox": "Inbox tag",
+  "actions": {
+    "edit": "Edit {{name}}",
+    "delete": "Delete {{name}}",
+    "more": "Actions for {{name}}",
+    "editShort": "Edit",
+    "deleteShort": "Delete"
+  },
+  "tags": {
+    "new": "New tag",
+    "createTitle": "New tag",
+    "editTitle": "Edit tag",
+    "emptyTitle": "No tags yet",
+    "emptyHint": "Tags sort documents by topic. A document can carry as many as you like."
+  },
+  "correspondents": {
+    "new": "New correspondent",
+    "createTitle": "New correspondent",
+    "editTitle": "Edit correspondent",
+    "emptyTitle": "No correspondents yet",
+    "emptyHint": "A correspondent is who a document comes from or goes to, such as a bank or an employer."
+  },
+  "documentTypes": {
+    "new": "New document type",
+    "createTitle": "New document type",
+    "editTitle": "Edit document type",
+    "emptyTitle": "No document types yet",
+    "emptyHint": "A document type says what a document is, such as an invoice or a contract."
+  },
+  "form": {
+    "name": "Name",
+    "nameRequired": "Enter a name.",
+    "nameTooLong": "Use at most {{max}} characters.",
+    "color": "Colour",
+    "swatch": "Colour {{color}}",
+    "customColor": "Custom colour",
+    "pickColor": "Pick a colour",
+    "colorInvalid": "Enter a colour such as {{example}}.",
+    "preview": "Preview",
+    "previewName": "New tag",
+    "inbox": "Inbox tag",
+    "inboxHint": "Paperless-ngx puts it on every new document, until you remove it.",
+    "create": "Create",
+    "save": "Save"
+  },
+  "created": "“{{name}}” created",
+  "saved": "“{{name}}” saved",
+  "deleted": "“{{name}}” deleted",
+  "delete": {
+    "title": "Delete “{{name}}”?",
+    "unused": "No document uses it.",
+    "tags_one": "{{count}} document loses this tag. The document itself is kept.",
+    "tags_other": "{{count}} documents lose this tag. The documents themselves are kept.",
+    "correspondents_one": "{{count}} document will have no correspondent. The document itself is kept.",
+    "correspondents_other": "{{count}} documents will have no correspondent. The documents themselves are kept.",
+    "documentTypes_one": "{{count}} document will have no document type. The document itself is kept.",
+    "documentTypes_other": "{{count}} documents will have no document type. The documents themselves are kept."
+  }
+}

@@ -1,0 +1,99 @@
+/** How this browser shows the document list. What it shows is in the address. */
+import { FILTER_SECTIONS, type FilterSection } from "./filters";
+
+export const COLUMN_IDS = [
+  "title",
+  "correspondent",
+  "document_type",
+  "tags",
+  "created",
+  "added",
+  "archive_serial_number",
+  "page_count",
+  "modified",
+  "original_file_name",
+] as const;
+export type ColumnId = (typeof COLUMN_IDS)[number];
+
+export const AXIS_KEYS = ["tags", "correspondent", "document_type", "year", "month"] as const;
+export type AxisKey = (typeof AXIS_KEYS)[number];
+
+export interface SortChoice {
+  column: ColumnId;
+  direction: "asc" | "desc";
+}
+
+export interface DocumentPrefs {
+  groupBy: AxisKey | null;
+  collapsed: Partial<Record<AxisKey, string[]>>;
+  columnOrder: ColumnId[];
+  hiddenColumns: ColumnId[];
+  columnWidths: Partial<Record<ColumnId, number>>;
+  /** `null`: the default, newest first. */
+  sort: SortChoice | null;
+  /** `null`: open where there is room for it. */
+  sidebarOpen: boolean | null;
+  openSections: FilterSection[];
+}
+
+export const DEFAULT_SORT: SortChoice = { column: "created", direction: "desc" };
+
+export const DEFAULT_PREFS: DocumentPrefs = {
+  groupBy: null,
+  collapsed: {},
+  columnOrder: [...COLUMN_IDS],
+  hiddenColumns: ["modified", "original_file_name"],
+  columnWidths: {},
+  sort: null,
+  sidebarOpen: null,
+  openSections: ["inbox", "tags", "correspondent"],
+};
+
+const oneOf = <T extends string>(all: readonly T[], value: unknown): value is T =>
+  all.includes(value as T);
+const pick = <T extends string>(all: readonly T[], value: unknown): T[] | undefined =>
+  Array.isArray(value) ? [...new Set(value.filter((v) => oneOf(all, v)))] : undefined;
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Give a stored order the columns it does not know yet, next to their default neighbour. */
+export function completeOrder(order: readonly ColumnId[]): ColumnId[] {
+  const result = [...order];
+  COLUMN_IDS.forEach((id, i) => {
+    if (result.includes(id)) return;
+    result.splice(i === 0 ? 0 : result.indexOf(COLUMN_IDS[i - 1]) + 1, 0, id);
+  });
+  return result;
+}
+
+export function validatePrefs(raw: Record<string, unknown>): Partial<DocumentPrefs> {
+  const order = pick(COLUMN_IDS, raw.columnOrder);
+  const sort = isRecord(raw.sort) ? raw.sort : {};
+  return {
+    groupBy: oneOf(AXIS_KEYS, raw.groupBy) ? raw.groupBy : null,
+    collapsed: isRecord(raw.collapsed)
+      ? Object.fromEntries(
+          Object.entries(raw.collapsed)
+            .filter(([axis, keys]) => oneOf(AXIS_KEYS, axis) && Array.isArray(keys))
+            .map(([axis, keys]) => [axis, (keys as unknown[]).filter((k) => typeof k === "string")]),
+        )
+      : undefined,
+    columnOrder: order && completeOrder(order),
+    // The title is what a row is known by.
+    hiddenColumns: pick(COLUMN_IDS, raw.hiddenColumns)?.filter((id) => id !== "title"),
+    columnWidths: isRecord(raw.columnWidths)
+      ? Object.fromEntries(
+          Object.entries(raw.columnWidths).filter(
+            ([id, width]) =>
+              oneOf(COLUMN_IDS, id) && typeof width === "number" && width >= 40 && width <= 2000,
+          ),
+        )
+      : undefined,
+    sort:
+      oneOf(COLUMN_IDS, sort.column) && oneOf(["asc", "desc"] as const, sort.direction)
+        ? { column: sort.column, direction: sort.direction }
+        : null,
+    sidebarOpen: typeof raw.sidebarOpen === "boolean" ? raw.sidebarOpen : null,
+    openSections: pick(Object.keys(FILTER_SECTIONS) as FilterSection[], raw.openSections),
+  };
+}

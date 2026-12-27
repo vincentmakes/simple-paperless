@@ -8,7 +8,7 @@ import Typography from "@mui/material/Typography";
 import { alpha } from "@mui/material/styles";
 import { Suspense } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink, Outlet, useLocation } from "react-router";
+import { NavLink, Outlet, useLocation, useMatch } from "react-router";
 import LoadingState from "@/components/LoadingState";
 import LogoMark from "@/components/LogoMark";
 import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
@@ -61,10 +61,14 @@ export default function AppLayout() {
 
 function Shell() {
   const isPhone = useIsPhone();
+  // On a phone an open document covers the bars: keep focus out of them too.
+  const covered = useMatch("/documents/:id") !== null && isPhone;
   return (
     <Box sx={{ display: "flex", flexDirection: "column", height: "100dvh", overflow: "hidden" }}>
       <SkipLink />
-      {isPhone ? <PhoneTopBar /> : <TopBar />}
+      <Box inert={covered} sx={{ flexShrink: 0 }}>
+        {isPhone ? <PhoneTopBar /> : <TopBar />}
+      </Box>
       <Box
         component="main"
         id={CONTENT_ID}
@@ -83,7 +87,11 @@ function Shell() {
         </Suspense>
         {isPhone && <UploadFab />}
       </Box>
-      {isPhone && <BottomNav />}
+      {isPhone && (
+        <Box inert={covered} sx={{ flexShrink: 0 }}>
+          <BottomNav />
+        </Box>
+      )}
     </Box>
   );
 }

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 
 /** The repository's VERSION file is the single source of the app version. */
 function readVersion(): string {
@@ -10,8 +10,50 @@ function readVersion(): string {
   return file ? fs.readFileSync(file, "utf-8").trim() : "0.0.0-dev";
 }
 
+/**
+ * pdf.js reads character maps, standard fonts and image decoders at run time.
+ * The Content-Security-Policy allows this origin only and no WebAssembly, so
+ * they are served from here, with the plain JavaScript decoders. Below
+ * `assets/` they are cached for good, hence the version in the path; see
+ * `src/components/filePreview/pdfjs.ts` for the other end.
+ */
+function pdfjsAssets(): Plugin {
+  const root = path.resolve(__dirname, "node_modules/pdfjs-dist");
+  const { version } = JSON.parse(
+    fs.readFileSync(path.join(root, "package.json"), "utf-8"),
+  ) as { version: string };
+  const base = `assets/pdfjs/${version}/`;
+  const list = (dir: string) => fs.readdirSync(path.join(root, dir)).map((f) => `${dir}/${f}`);
+  const files = new Set([
+    ...list("cmaps"),
+    ...list("standard_fonts"),
+    ...list("wasm").filter((f) =>
+      /(_nowasm_fallback\.js|\/LICENSE_(PDFJS_)?(JBIG2|OPENJPEG))$/.test(f),
+    ),
+  ]);
+  return {
+    name: "pdfjs-assets",
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const url = (req.url ?? "").split("?")[0];
+        const file = url.startsWith(`/${base}`) ? url.slice(base.length + 1) : "";
+        if (!files.has(file)) return next();
+        const type = file.endsWith(".js") ? "text/javascript" : "application/octet-stream";
+        res.setHeader("Content-Type", type);
+        fs.createReadStream(path.join(root, file)).pipe(res);
+      });
+    },
+    generateBundle() {
+      for (const file of files) {
+        const source = fs.readFileSync(path.join(root, file));
+        this.emitFile({ type: "asset", fileName: base + file, source });
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), pdfjsAssets()],
   define: { __APP_VERSION__: JSON.stringify(readVersion()) },
   resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
   // The app is served under a self-only Content-Security-Policy: never inline
@@ -29,6 +71,7 @@ export default defineConfig({
       },
     },
   },
+  // pdf.js starts its worker as a module and imports its decoders from it.
   worker: { format: "es" },
   server: {
     port: 5173,

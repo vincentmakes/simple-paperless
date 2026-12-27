@@ -70,6 +70,23 @@ export function categoricalColor(index: number): string {
   return CATEGORICAL_COLORS[((Math.trunc(index) % n) + n) % n];
 }
 
+/** Offered when a tag is given a colour: the ones above, then their pastels. */
+export const TAG_SWATCHES = [
+  ...CATEGORICAL_COLORS,
+  "#99d5ce", // teal
+  "#f4b28f", // rust
+  "#b3bcf0", // indigo
+  "#f2d479", // ochre
+  "#e9b1d2", // plum
+  "#aed8a6", // leaf
+  "#a6cee3", // blue
+  "#f5aca8", // brick
+  "#cfb8ec", // violet
+  "#d5dd94", // olive
+  "#d5dbe0", // grey
+  "#5b6b75", // slate
+] as const;
+
 /** Soft, wide shadows: `low` rests on the page, `high` floats above it. */
 export const shadow = {
   low: "0 1px 2px rgba(15, 35, 32, 0.06), 0 1px 3px rgba(15, 35, 32, 0.08)",

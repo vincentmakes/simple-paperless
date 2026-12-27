@@ -1,0 +1,66 @@
+import Box from "@mui/material/Box";
+import Fade from "@mui/material/Fade";
+import Paper from "@mui/material/Paper";
+import Popper from "@mui/material/Popper";
+import Skeleton from "@mui/material/Skeleton";
+import { useMemo, useState } from "react";
+import { fileUrl } from "@/api/client";
+
+const WIDTH = 220;
+const HEIGHT = Math.round(WIDTH * Math.SQRT2);
+
+export interface ThumbnailPreviewProps {
+  id: number;
+  /** Where the pointer is. */
+  x: number;
+  y: number;
+}
+
+/** The first page of a document, next to the pointer. */
+export default function ThumbnailPreview({ id, x, y }: ThumbnailPreviewProps) {
+  const [loaded, setLoaded] = useState(false);
+  const anchor = useMemo(
+    () => ({ getBoundingClientRect: () => new DOMRect(x, y, 0, 0) }),
+    [x, y],
+  );
+  return (
+    <Popper
+      open
+      transition
+      anchorEl={anchor}
+      placement="right-start"
+      // Never under the pointer: it would flicker and block the rows.
+      modifiers={[{ name: "offset", options: { offset: [-24, 24] } }]}
+      sx={{ pointerEvents: "none", zIndex: "tooltip" }}
+    >
+      {({ TransitionProps }) => (
+        <Fade {...TransitionProps}>
+          <Paper
+            elevation={8}
+            data-testid="thumbnail-preview"
+            sx={{ p: 0.75, border: 1, borderColor: "divider" }}
+          >
+            <Box sx={{ position: "relative", width: WIDTH, height: HEIGHT, borderRadius: 1, overflow: "hidden" }}>
+              {!loaded && <Skeleton variant="rectangular" width="100%" height="100%" />}
+              <Box
+                component="img"
+                src={fileUrl(`/documents/${id}/thumb`)}
+                alt=""
+                onLoad={() => setLoaded(true)}
+                sx={{
+                  position: "absolute",
+                  inset: 0,
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  objectPosition: "top",
+                  opacity: loaded ? 1 : 0,
+                }}
+              />
+            </Box>
+          </Paper>
+        </Fade>
+      )}
+    </Popper>
+  );
+}

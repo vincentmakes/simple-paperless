@@ -1,0 +1,194 @@
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
+import { useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import type { IconName } from "@/components/MaterialSymbol";
+import { useAuth } from "@/hooks/useAuth";
+import { useReferenceData } from "@/hooks/useReferenceData";
+import type { Tag } from "@/types";
+import {
+  activeTagMode,
+  clearSection,
+  countFilters,
+  switchTagMode,
+  type DocumentFilters,
+  type FilterSection as SectionName,
+  type TagMode,
+} from "../filters";
+import { inboxFirst } from "../useGroupAxes";
+import DateRangeFields from "./DateRangeFields";
+import FilterSection from "./FilterSection";
+import OptionList from "./OptionList";
+import SwitchRow from "./SwitchRow";
+
+export interface FilterPanelProps {
+  filters: DocumentFilters;
+  onChange: (filters: DocumentFilters) => void;
+  openSections: readonly SectionName[];
+  onOpenSectionsChange: (sections: SectionName[]) => void;
+}
+
+const tagOption = (tag: Tag) => ({
+  id: tag.id,
+  name: tag.name,
+  count: tag.document_count,
+  color: tag.color,
+});
+const entityOption = (item: { id: number; name: string; document_count: number }) => ({
+  id: item.id,
+  name: item.name,
+  count: item.document_count,
+});
+
+/** Every filter, in sections. The same in the sidebar and in the phone's sheet. */
+export default function FilterPanel({
+  filters,
+  onChange,
+  openSections,
+  onOpenSectionsChange,
+}: FilterPanelProps) {
+  const { t } = useTranslation("documents");
+  const { can } = useAuth();
+  const { tags, correspondents, documentTypes } = useReferenceData();
+  const [pickedMode, setPickedMode] = useState<TagMode>("tags_any");
+  const mode = activeTagMode(filters, pickedMode);
+  const patch = (change: Partial<DocumentFilters>) => onChange({ ...filters, ...change });
+
+  const section = (name: SectionName, icon: IconName, label: string, children: ReactNode) => (
+    <FilterSection
+      key={name}
+      icon={icon}
+      label={label}
+      count={countFilters(filters, name)}
+      open={openSections.includes(name)}
+      onToggle={() =>
+        onOpenSectionsChange(
+          openSections.includes(name)
+            ? openSections.filter((other) => other !== name)
+            : [...openSections, name],
+        )
+      }
+      onClear={() => onChange(clearSection(filters, name))}
+    >
+      {children}
+    </FilterSection>
+  );
+
+  const inboxTags = tags.filter((tag) => tag.is_inbox_tag);
+  return (
+    <>
+      {can("view_tag") &&
+        section(
+          "inbox",
+          "inbox",
+          t("filters.inbox"),
+          <SwitchRow
+            label={t("filters.inboxOnly")}
+            // Two inbox tags can sit on one document, so their counts do not add up.
+            count={inboxTags.length === 1 ? inboxTags[0].document_count : undefined}
+            checked={filters.inbox}
+            onChange={(inbox) => patch({ inbox })}
+          />,
+        )}
+      {can("view_tag") &&
+        section(
+          "tags",
+          "sell",
+          t("filters.tags"),
+          <>
+            <ToggleButtonGroup
+              exclusive
+              fullWidth
+              size="small"
+              value={mode}
+              aria-label={t("filters.tagMode")}
+              onChange={(_, next: TagMode | null) => {
+                if (!next) return;
+                setPickedMode(next);
+                onChange(switchTagMode(filters, mode, next));
+              }}
+              sx={{ mb: 1, "& .MuiToggleButton-root": { py: 0.375, textTransform: "none", fontSize: 13 } }}
+            >
+              <ToggleButton value="tags_any">{t("filters.any")}</ToggleButton>
+              <ToggleButton value="tags_all">{t("filters.all")}</ToggleButton>
+              <ToggleButton value="tags_none">{t("filters.none")}</ToggleButton>
+            </ToggleButtonGroup>
+            <OptionList
+              options={inboxFirst(tags).map(tagOption)}
+              selected={filters[mode]}
+              searchLabel={t("filters.searchTags")}
+              // A tagged document is not untagged: asking for both finds nothing.
+              onChange={(ids) => patch({ [mode]: ids, untagged: false })}
+            />
+            <SwitchRow
+              label={t("filters.untagged")}
+              checked={filters.untagged}
+              onChange={(untagged) =>
+                patch(
+                  untagged
+                    ? { untagged, tags_any: [], tags_all: [], tags_none: [] }
+                    : { untagged },
+                )
+              }
+            />
+          </>,
+        )}
+      {can("view_correspondent") &&
+        section(
+          "correspondent",
+          "person",
+          t("filters.correspondent"),
+          <OptionList
+            options={correspondents.map(entityOption)}
+            selected={filters.correspondents}
+            searchLabel={t("filters.searchCorrespondents")}
+            onChange={(ids) => patch({ correspondents: ids, no_correspondent: false })}
+            notSet={{
+              label: t("axes.noCorrespondent"),
+              checked: filters.no_correspondent,
+              onChange: (on) => patch({ no_correspondent: on, correspondents: [] }),
+            }}
+          />,
+        )}
+      {can("view_documenttype") &&
+        section(
+          "documentType",
+          "description",
+          t("filters.documentType"),
+          <OptionList
+            options={documentTypes.map(entityOption)}
+            selected={filters.document_types}
+            searchLabel={t("filters.searchDocumentTypes")}
+            onChange={(ids) => patch({ document_types: ids, no_document_type: false })}
+            notSet={{
+              label: t("axes.noDocumentType"),
+              checked: filters.no_document_type,
+              onChange: (on) => patch({ no_document_type: on, document_types: [] }),
+            }}
+          />,
+        )}
+      {section(
+        "created",
+        "calendar_today",
+        t("filters.created"),
+        <DateRangeFields
+          label={t("filters.created")}
+          from={filters.created_from}
+          to={filters.created_to}
+          onChange={(created_from, created_to) => patch({ created_from, created_to })}
+        />,
+      )}
+      {section(
+        "added",
+        "schedule",
+        t("filters.added"),
+        <DateRangeFields
+          label={t("filters.added")}
+          from={filters.added_from}
+          to={filters.added_to}
+          onChange={(added_from, added_to) => patch({ added_from, added_to })}
+        />,
+      )}
+    </>
+  );
+}

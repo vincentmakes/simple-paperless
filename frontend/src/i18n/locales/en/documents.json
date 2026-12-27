@@ -1,1 +1,161 @@
-{}
+{
+  "columns": {
+    "title": "Title",
+    "correspondent": "Correspondent",
+    "documentType": "Type",
+    "tags": "Tags",
+    "created": "Created",
+    "added": "Added",
+    "asn": "ASN",
+    "pages": "Pages",
+    "modified": "Modified",
+    "fileName": "File name"
+  },
+  "axes": {
+    "tags": "Tags",
+    "correspondent": "Correspondent",
+    "documentType": "Document type",
+    "year": "Year",
+    "month": "Month",
+    "noTags": "No tags",
+    "noCorrespondent": "No correspondent",
+    "noDocumentType": "No document type",
+    "noDate": "No date"
+  },
+  "grid": {
+    "groupBy": "Group by",
+    "groupedBy": "Group by: {{axis}}",
+    "noGrouping": "None",
+    "expandAll": "Expand all",
+    "collapseAll": "Collapse all",
+    "expandGroup": "Expand {{group}}",
+    "collapseGroup": "Collapse {{group}}",
+    "selectGroup": "Select all in {{group}}",
+    "selectAll": "Select all documents"
+  },
+  "search": {
+    "label": "Search documents",
+    "placeholder": "Search documents",
+    "clear": "Clear search"
+  },
+  "toolbar": {
+    "refresh": "Refresh"
+  },
+  "columnsMenu": {
+    "open": "Columns",
+    "reset": "Reset columns"
+  },
+  "sort": {
+    "title": "Sort by",
+    "direction": "Sort direction",
+    "asc": "Ascending",
+    "desc": "Descending",
+    "ascending": "{{column}} ↑",
+    "descending": "{{column}} ↓",
+    "relevance": "Relevance",
+    "byRelevance": "Sorted by relevance",
+    "useRelevance": "Sort by relevance"
+  },
+  "view": {
+    "open": "View options",
+    "title": "View",
+    "select": "Select"
+  },
+  "list": {
+    "count_one": "{{count, number}} document",
+    "count_other": "{{count, number}} documents",
+    "loaded": "Loaded {{loaded}} of {{total}}",
+    "incomplete": "The list is not complete.",
+    "capped": "Only the first {{max}} documents are shown. Narrow the filters to see the others."
+  },
+  "filters": {
+    "title": "Filters",
+    "open": "Show filters",
+    "openWithCount_one": "Show filters, {{count, number}} active",
+    "openWithCount_other": "Show filters, {{count, number}} active",
+    "collapse": "Hide filters",
+    "activeCount_one": "{{count, number}} active filter",
+    "activeCount_other": "{{count, number}} active filters",
+    "clearAll": "Clear all",
+    "clearSection": "Clear {{section}} filters",
+    "show_one": "Show {{count, number}} document",
+    "show_other": "Show {{count, number}} documents",
+    "inbox": "Inbox",
+    "inboxOnly": "Only documents in the inbox",
+    "tags": "Tags",
+    "tagMode": "How to match the tags",
+    "any": "Any of",
+    "all": "All of",
+    "none": "None of",
+    "untagged": "Untagged only",
+    "searchTags": "Find a tag",
+    "correspondent": "Correspondent",
+    "searchCorrespondents": "Find a correspondent",
+    "documentType": "Document type",
+    "searchDocumentTypes": "Find a document type",
+    "noMatches": "Nothing found",
+    "showAll_one": "Show {{count, number}}",
+    "showAll_other": "Show all {{count, number}}",
+    "showFewer": "Show fewer",
+    "created": "Created",
+    "added": "Added",
+    "from": "From",
+    "to": "To",
+    "ranges": {
+      "thisMonth": "This month",
+      "last3Months": "Last 3 months",
+      "thisYear": "This year",
+      "lastYear": "Last year"
+    }
+  },
+  "chips": {
+    "label": "Active filters",
+    "remove": "Remove filter {{filter}}",
+    "inbox": "In the inbox",
+    "tag": "{{tag}}",
+    "tagAll": "With {{tag}}",
+    "tagNone": "Without {{tag}}",
+    "from": "from {{date}}",
+    "until": "until {{date}}",
+    "created": "Created {{range}}",
+    "added": "Added {{range}}"
+  },
+  "bulk": {
+    "selected_one": "{{count, number}} selected",
+    "selected_other": "{{count, number}} selected",
+    "clear": "Clear selection",
+    "tags": "Tags",
+    "correspondent": "Correspondent",
+    "documentType": "Type",
+    "delete": "Delete",
+    "apply": "Apply",
+    "removeCorrespondent": "Remove correspondent",
+    "removeDocumentType": "Remove type",
+    "tagsTitle_one": "Change tags of {{count, number}} document",
+    "tagsTitle_other": "Change tags of {{count, number}} documents",
+    "addTags": "Tags to add",
+    "removeTags": "Tags to remove",
+    "correspondentTitle_one": "Set correspondent of {{count, number}} document",
+    "correspondentTitle_other": "Set correspondent of {{count, number}} documents",
+    "correspondentHint": "Choose one, or leave it at “None” to remove what is set now.",
+    "documentTypeTitle_one": "Set type of {{count, number}} document",
+    "documentTypeTitle_other": "Set type of {{count, number}} documents",
+    "documentTypeHint": "Choose one, or leave it at “None” to remove what is set now.",
+    "deleteTitle_one": "Delete {{count, number}} document?",
+    "deleteTitle_other": "Delete {{count, number}} documents?",
+    "deleteBody_one": "The document goes to the trash of Paperless-ngx, where it can be restored until the trash is emptied.",
+    "deleteBody_other": "The documents go to the trash of Paperless-ngx, where they can be restored until the trash is emptied.",
+    "updated_one": "{{count, number}} document updated",
+    "updated_other": "{{count, number}} documents updated",
+    "deleted_one": "{{count, number}} document moved to the trash",
+    "deleted_other": "{{count, number}} documents moved to the trash"
+  },
+  "empty": {
+    "noMatchTitle": "No documents match",
+    "noMatchHint": "Try other words, or take some filters away.",
+    "clear": "Clear search and filters",
+    "archiveTitle": "Your archive is empty",
+    "archiveHint": "Upload a scan or a PDF. Paperless-ngx reads its text and files it here.",
+    "archiveHintReadOnly": "Documents added to Paperless-ngx show up here."
+  }
+}

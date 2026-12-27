@@ -1,1 +1,65 @@
-{}
+{
+  "title": "Upload documents",
+  "drop": {
+    "title": "Drop files here",
+    "hint": "or choose them from your device, up to {{size}} each",
+    "hintPhone": "Up to {{size}} per file",
+    "choose": "Choose files",
+    "chooseMore": "Add files",
+    "photo": "Take a photo",
+    "overlayTitle": "Drop to upload",
+    "overlayHint": "Your files go to Paperless-ngx"
+  },
+  "files": {
+    "label": "Chosen files",
+    "remove": "Remove {{name}}"
+  },
+  "rejected": {
+    "tooLarge": "“{{name}}” is larger than {{size}} and was left out.",
+    "empty": "“{{name}}” is empty and was left out."
+  },
+  "details": {
+    "heading": "Details",
+    "hintOne": "Optional. Paperless-ngx fills in what you leave empty.",
+    "hintMany": "Optional, and applied to every file. Paperless-ngx fills in what you leave empty.",
+    "title": "Title",
+    "created": "Date created"
+  },
+  "actions": {
+    "upload_one": "Upload {{count}} file",
+    "upload_other": "Upload {{count}} files",
+    "background": "Continue in background",
+    "more": "Upload more",
+    "done": "Done",
+    "open": "Open",
+    "openFile": "Open {{name}}",
+    "retry": "Try again",
+    "retryFile": "Try {{name}} again",
+    "cancel": "Cancel {{name}}"
+  },
+  "state": {
+    "queued": "Waiting",
+    "uploading": "Uploading, {{percent}}%",
+    "processing": "Processing in Paperless-ngx…",
+    "done": "Added to your documents",
+    "failed": "Failed",
+    "delayed": "Sent. It appears in the list once Paperless-ngx is done with it."
+  },
+  "failure": {
+    "unknown": "Paperless-ngx could not add this file."
+  },
+  "panel": {
+    "label": "Uploads",
+    "active_one": "Uploading {{count}} file",
+    "active_other": "Uploading {{count}} files",
+    "processing_one": "Processing {{count}} file",
+    "processing_other": "Processing {{count}} files",
+    "finished_one": "{{count}} file uploaded",
+    "finished_other": "{{count}} files uploaded",
+    "failed_one": "{{count}} upload failed",
+    "failed_other": "{{count}} uploads failed",
+    "expand": "Show uploads",
+    "collapse": "Hide uploads",
+    "dismiss": "Dismiss"
+  }
+}

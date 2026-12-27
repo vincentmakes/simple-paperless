@@ -1,0 +1,229 @@
+import Box from "@mui/material/Box";
+import Tab from "@mui/material/Tab";
+import Tabs from "@mui/material/Tabs";
+import { useTheme } from "@mui/material/styles";
+import useMediaQuery from "@mui/material/useMediaQuery";
+import { useEffect, useId, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { api, fileUrl } from "@/api/client";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import FilePreview from "@/components/filePreview/FilePreview";
+import { previewKind } from "@/components/filePreview/previewKind";
+import { useDocumentNavigation } from "@/features/documents/useDocumentNavigation";
+import { useAuth } from "@/hooks/useAuth";
+import { useNotify } from "@/hooks/useNotify";
+import { useIsPhone } from "@/hooks/useViewport";
+import { appEvents } from "@/lib/appEvents";
+import type { DocumentDetail } from "@/types";
+import DetailsPanel from "./DetailsPanel";
+import DocumentHeader from "./DocumentHeader";
+import SaveBar from "./SaveBar";
+import TextPanel from "./TextPanel";
+import { useDocumentForm } from "./useDocumentForm";
+import { useUnsavedGuard } from "./useUnsavedGuard";
+
+/** Below this there is no room for the preview beside the details. */
+const SPLIT_MIN_WIDTH = 760;
+
+type TabName = "preview" | "details" | "text";
+
+interface Props {
+  document: DocumentDetail;
+  onSaved: (document: DocumentDetail) => void;
+}
+
+/** One loaded document: preview, details and text. Mount it per document. */
+export default function DocumentView({ document, onSaved }: Props) {
+  const { t } = useTranslation("detail");
+  const { can } = useAuth();
+  const notify = useNotify();
+  const isPhone = useIsPhone();
+  const split = useMediaQuery(useTheme().breakpoints.up(SPLIT_MIN_WIDTH), { noSsr: true });
+  const { closeDocument } = useDocumentNavigation();
+  const id = useId();
+
+  const [chosen, setChosen] = useState<TabName>("preview");
+  // Beside the preview there are only two tabs.
+  const tab = split && chosen === "preview" ? "details" : chosen;
+
+  const canChange = can("change_document") && document.user_can_change;
+  const canDelete = can("delete_document") && document.user_can_change;
+  const form = useDocumentForm(document, onSaved);
+  const guard = useUnsavedGuard(form.dirty);
+
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const remove = async () => {
+    setDeleting(true);
+    try {
+      await api.delete(`/documents/${document.id}`);
+    } catch (err) {
+      setDeleting(false);
+      notify.apiError(err);
+      return;
+    }
+    guard.release();
+    notify.success(t("delete.done"));
+    appEvents.emit("documentsChanged", { ids: [document.id] });
+    closeDocument();
+  };
+
+  // A refused field may be on a tab that is not in view.
+  const hasErrors = Object.values(form.errors).some(Boolean);
+  useEffect(() => {
+    if (hasErrors) setChosen("details");
+  }, [hasErrors]);
+
+  // Each tab starts at its top.
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    panel.current?.scrollTo?.({ top: 0 });
+  }, [tab]);
+
+  const preview = (
+    <FilePreview
+      kind={previewKind(document)}
+      url={fileUrl(`/documents/${document.id}/preview`)}
+      downloadUrl={fileUrl(`/documents/${document.id}/download`)}
+      title={document.title}
+    />
+  );
+  const tabs = (
+    <Tabs
+      value={tab}
+      onChange={(_, next: TabName) => setChosen(next)}
+      variant={split ? "standard" : "fullWidth"}
+      aria-label={t("tabs.label")}
+      sx={{
+        flexShrink: 0,
+        minHeight: 44,
+        px: split ? 1.5 : 0,
+        bgcolor: "background.paper",
+        borderBottom: 1,
+        borderColor: "divider",
+        "& .MuiTab-root": { minHeight: 44 },
+      }}
+    >
+      {(split ? (["details", "text"] as const) : (["preview", "details", "text"] as const)).map(
+        (name) => (
+          <Tab
+            key={name}
+            value={name}
+            id={`${id}-tab-${name}`}
+            aria-controls={`${id}-panel-${name}`}
+            label={
+              { preview: t("tabs.preview"), details: t("tabs.details"), text: t("tabs.text") }[name]
+            }
+          />
+        ),
+      )}
+    </Tabs>
+  );
+  const sidePanel = tab !== "preview" && (
+    <Box
+      ref={panel}
+      role="tabpanel"
+      id={`${id}-panel-${tab}`}
+      aria-labelledby={`${id}-tab-${tab}`}
+      sx={{
+        flex: 1,
+        minHeight: 0,
+        overflow: "auto",
+        bgcolor: "background.paper",
+        display: "flex",
+        flexDirection: "column",
+      }}
+    >
+      {tab === "details" ? (
+        <DetailsPanel document={document} form={canChange ? form : null} />
+      ) : (
+        <TextPanel content={document.content} />
+      )}
+    </Box>
+  );
+
+  return (
+    <Box
+      component="article"
+      aria-label={document.title}
+      sx={(theme) => ({
+        display: "flex",
+        flexDirection: "column",
+        bgcolor: "background.default",
+        // On a phone the document takes the whole screen, over the app's own bars.
+        ...(isPhone
+          ? { position: "fixed", inset: 0, zIndex: theme.zIndex.appBar + 1 }
+          : { height: "100%" }),
+      })}
+    >
+      <DocumentHeader
+        document={document}
+        compact={isPhone}
+        onBack={closeDocument}
+        onDelete={canDelete ? () => setConfirming(true) : undefined}
+      />
+      {split ? (
+        <Box sx={{ flex: 1, minHeight: 0, display: "flex" }}>
+          <Box sx={{ flex: 1, minWidth: 0 }}>{preview}</Box>
+          <Box
+            sx={{
+              width: { xs: 340, md: 380 },
+              flexShrink: 0,
+              display: "flex",
+              flexDirection: "column",
+              borderLeft: 1,
+              borderColor: "divider",
+              bgcolor: "background.paper",
+            }}
+          >
+            {tabs}
+            {sidePanel}
+            <SaveBar form={form} />
+          </Box>
+        </Box>
+      ) : (
+        <>
+          {tabs}
+          <Box sx={{ position: "relative", flex: 1, minHeight: 0, display: "flex" }}>
+            {/* Kept laid out behind the other tabs, so it neither reloads nor loses its place. */}
+            <Box
+              role="tabpanel"
+              id={`${id}-panel-preview`}
+              aria-labelledby={`${id}-tab-preview`}
+              sx={{
+                position: "absolute",
+                inset: 0,
+                visibility: tab === "preview" ? "visible" : "hidden",
+              }}
+            >
+              {preview}
+            </Box>
+            <Box sx={{ position: "relative", flex: 1, minWidth: 0, display: tab === "preview" ? "none" : "flex", flexDirection: "column" }}>
+              {sidePanel}
+            </Box>
+          </Box>
+          <SaveBar form={form} />
+        </>
+      )}
+
+      <ConfirmDialog
+        open={confirming}
+        destructive
+        busy={deleting}
+        title={t("delete.title")}
+        body={t("delete.body", { title: document.title })}
+        onConfirm={() => void remove()}
+        onClose={() => setConfirming(false)}
+      />
+      <ConfirmDialog
+        open={guard.asking}
+        destructive
+        title={t("unsaved.title")}
+        body={t("unsaved.body")}
+        confirmLabel={t("unsaved.confirm")}
+        onConfirm={guard.leave}
+        onClose={guard.stay}
+      />
+    </Box>
+  );
+}
