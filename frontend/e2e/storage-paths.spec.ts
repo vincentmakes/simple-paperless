@@ -5,6 +5,10 @@ const toggle = (page: Page) => page.getByRole("button", { name: "Show as folders
 const openSection = async (page: Page) => {
   const section = page.getByRole("button", { name: /^Storage path/ });
   if ((await section.getAttribute("aria-expanded")) !== "true") await section.click();
+  // Wait until nothing of it is cut off any more. Scrolling to a row that is still cut off shifts the
+  // rows, and they slide back while the section grows: a click then begins on one and ends on another.
+  const content = page.locator(`[id="${await section.getAttribute("aria-controls")}"]`);
+  await expect.poll(() => content.evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0);
 };
 const groupByStoragePath = async (page: Page) => {
   await page.getByRole("button", { name: "Group by" }).click();
