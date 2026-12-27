@@ -115,6 +115,7 @@ export interface DocumentsLoader extends Omit<State, "nextPage" | "loadedFor"> {
   refresh: () => void;
   /** These documents changed: fetch just them, or everything when they are many. */
   refreshRows: (ids: readonly number[]) => void;
+  /** These documents are gone: take them off without asking the server. */
   removeRows: (ids: readonly number[]) => void;
 }
 
@@ -247,7 +248,11 @@ export function useDocuments(
   );
 
   const removeRows = useCallback(
-    (ids: readonly number[]) => dispatch({ type: "patch", changed: [], removed: [...ids] }),
+    (ids: readonly number[]) => {
+      // An answer still on its way must not bring one back.
+      for (const id of ids) versions.current.set(id, (versions.current.get(id) ?? 0) + 1);
+      dispatch({ type: "patch", changed: [], removed: [...ids] });
+    },
     [],
   );
 

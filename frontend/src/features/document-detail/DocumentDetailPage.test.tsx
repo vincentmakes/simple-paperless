@@ -66,7 +66,7 @@ it("shows the preview, the details, the facts and the notes", async () => {
   expect(document.title).toContain("Electricity bill");
   expect(screen.getByText("preview pdf /api/v1/documents/41/preview")).toBeVisible();
   expect(screen.getByLabelText("Correspondent")).toHaveValue("City Power");
-  expect(screen.getByText("scan_0041.pdf")).toBeVisible();
+  expect(screen.getByText("scan_0041.pdf")).toContainHTML("scan_<wbr>0041.<wbr>pdf");
   expect(screen.getByText("PDF document")).toBeVisible();
   expect(screen.getByText("Paid in cash")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
@@ -157,7 +157,7 @@ it("deletes after a confirmation and goes back to the list", async () => {
   await user.click(within(dialog).getByRole("button", { name: "Delete" }));
   expect(await screen.findByText("the list")).toBeVisible();
   expect(api.delete).toHaveBeenCalledWith("/documents/41");
-  expect(onChanged).toHaveBeenCalledWith({ ids: [41] });
+  expect(onChanged).toHaveBeenCalledWith({ ids: [41], deleted: true });
   expect(router.state.location.search).toBe("?query=bill");
 });
 

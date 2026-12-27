@@ -2,8 +2,11 @@ import type { ReferenceKind } from "@/types";
 
 /** App-wide notifications that data changed on the server. */
 export interface AppEvents {
-  /** Documents were added, edited or deleted. `ids` when they are known. */
-  documentsChanged: { ids?: number[] };
+  /**
+   * Documents were added, edited or deleted. `ids` when they are known;
+   * `deleted` when these are gone, so that nobody asks the server for them.
+   */
+  documentsChanged: { ids?: number[]; deleted?: false } | { ids: number[]; deleted: true };
   /** Tags, correspondents or document types changed. No `kind` means all. */
   referenceDataChanged: { kind?: ReferenceKind };
 }

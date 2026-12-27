@@ -45,6 +45,17 @@ it("has an English text for every key the code uses", () => {
   expect(missing).toEqual([]);
 });
 
+it("has no text that nothing uses", () => {
+  const code = sourceFiles().map(([, text]) => text).join("\n");
+  const unused = [...keys].filter((key) => {
+    const name = key.slice(key.indexOf(":") + 1).replace(/_(one|other)$/, "");
+    // Looked up by the code of the error; see lib/apiErrorMessage.ts.
+    if (key.startsWith("common:errors.")) return false;
+    return !new RegExp(`[":]${name.replaceAll(".", "\\.")}"`).test(code);
+  });
+  expect(unused).toEqual([]);
+});
+
 it("has both plural forms", () => {
   const lonely = [...keys].filter(
     (k) => (k.endsWith("_one") && !keys.has(k.replace(/_one$/, "_other"))) ||

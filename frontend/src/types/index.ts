@@ -196,10 +196,6 @@ export interface TagInput {
   is_inbox_tag?: boolean;
 }
 
-export interface NamedInput {
-  name: string;
-}
-
 export interface ListResponse<T> {
   results: T[];
 }

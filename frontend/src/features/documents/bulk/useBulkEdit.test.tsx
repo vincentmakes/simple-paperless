@@ -10,9 +10,12 @@ const post = vi.mocked(api.post);
 const ids = Array.from({ length: MAX_PER_CALL + 1 }, (_, i) => i + 1);
 
 function Harness() {
-  const bulk = useBulkEdit(vi.fn());
+  const bulk = useBulkEdit();
   return (
-    <button onClick={() => void bulk.run(ids, { action: "set_correspondent", correspondent: 1 })}>run</button>
+    <>
+      <button onClick={() => void bulk.run(ids, { action: "set_correspondent", correspondent: 1 })}>run</button>
+      <button onClick={() => void bulk.run([1, 2], { action: "delete" })}>delete</button>
+    </>
   );
 }
 
@@ -28,5 +31,15 @@ it("splits what is too much for one call, and reports what did work before an er
   ]);
   expect(changed.mock.calls[0][0].ids).toHaveLength(MAX_PER_CALL);
   expect(await screen.findByRole("alert")).toBeInTheDocument();
+  stop();
+});
+
+it("says that deleted documents are gone", async () => {
+  post.mockResolvedValue(undefined);
+  const changed = vi.fn();
+  const stop = appEvents.on("documentsChanged", changed);
+  const { user } = renderWithProviders(<Harness />);
+  await user.click(screen.getByText("delete"));
+  await waitFor(() => expect(changed.mock.calls).toEqual([[{ ids: [1, 2], deleted: true }]]));
   stop();
 });

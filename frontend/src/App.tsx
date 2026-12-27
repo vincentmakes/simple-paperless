@@ -4,6 +4,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import AuthProvider from "@/hooks/AuthProvider";
 import NotifyProvider from "@/hooks/NotifyProvider";
 import ThemeModeProvider from "@/hooks/ThemeModeProvider";
+import UpdateNotice from "./pwa/UpdateNotice";
 import { routes } from "./routes";
 
 export default function App() {
@@ -12,6 +13,7 @@ export default function App() {
     <ThemeModeProvider>
       <ErrorBoundary>
         <NotifyProvider>
+          <UpdateNotice />
           <AuthProvider>
             <RouterProvider router={router} />
           </AuthProvider>

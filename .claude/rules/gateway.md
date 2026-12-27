@@ -1,0 +1,192 @@
+---
+paths:
+  - "backend/**"
+  - "Dockerfile"
+  - "docker-compose.yml"
+  - ".env.example"
+---
+
+# Gateway
+
+> Loaded when you touch the backend, the Docker files or `.env.example`. Reference tables
+> (settings, error codes, endpoints) are in `dev/ARCHITECTURE.md`.
+
+## Session
+
+- **The cookie is the whole session.** `backend/app/core/session.py` encrypts the user's
+  Paperless-ngx token, the user name and an issued-at stamp with Fernet into `sp_session`. The key
+  is derived from `SECRET_KEY` with a purpose string (`backend/app/core/encryption.py`). There is
+  nothing on the server to look up, so there is also nothing to revoke: changing `SECRET_KEY` signs
+  everybody out, and nothing less does.
+- **Age is checked on the server**, from the encrypted stamp. The cookie's own `Max-Age` is a hint
+  to the browser and can be edited.
+- **A payload change needs a new purpose string.** Old cookies then fail to decrypt and count as no
+  session. Do not write code that reads two formats.
+- **Any `not_authenticated` answer also clears the cookie**, so a revoked token ends as a sign-in
+  page and not as a loop.
+- **Signing out does not revoke the token.** Paperless-ngx has one token per user, shared with that
+  user's other clients.
+
+Enforced by `backend/tests/core/test_session.py` and `backend/tests/api/test_auth.py`.
+
+## CSRF and trust in headers
+
+`csrf_protect` in `backend/app/core/security.py` is a dependency of the whole API router.
+
+- An unsafe method needs `X-Requested-With: SimplePaperless`. A page of another origin cannot send
+  that header without a preflight, and the gateway answers none. There is no CORS support; do not
+  add any.
+- If the browser sends an `Origin`, it has to be this app's own. "Own" is the `Host`, or
+  `X-Forwarded-Host`, with the scheme from `X-Forwarded-Proto` or the request, plus
+  `ALLOWED_ORIGINS`.
+- **Forwarded headers are believed from any peer here, and only here.** That is safe for this one
+  check: the attacker is a web page in the user's browser, which cannot set them. For anything
+  about the *client*, the rate limit above all, they are believed only from `FORWARDED_ALLOW_IPS`,
+  because there the attacker is the client.
+- An `https` origin is accepted for a request that looks like `http`: that is a TLS proxy which
+  does not announce itself. The reverse is refused.
+
+Enforced by `test_csrf_header_is_required`, `test_origin_check` and
+`test_tls_proxy_that_does_not_announce_itself` in `backend/tests/api/test_security.py`.
+
+## Middleware
+
+- **Middleware is plain ASGI, not `BaseHTTPMiddleware`**, which puts a queue between the route and
+  the client. Files of 100 MB pass through here.
+- `SecurityHeadersMiddleware` is outermost, so errors, 404s and refused bodies carry the headers as
+  well. `test_security_headers_on_every_kind_of_response` checks each kind.
+- `BodyLimitMiddleware` looks at `Content-Length` first and then counts what arrives, since the
+  header can be missing or wrong. JSON bodies may have 1 MiB, uploads `MAX_UPLOAD_MB` plus room for
+  the form around the file.
+- An unknown `/api/*` path is a JSON 404, never the web client's HTML. A missing file under
+  `assets/` is a 404 too: HTML in place of a script gives an error nobody can read.
+
+## Talking to Paperless-ngx
+
+- **Only `backend/app/services/paperless_client.py` does.** Paths are written out there; callers
+  pass typed ids and allow-listed parameters.
+- **One shared `httpx.AsyncClient` serves all users, so it must not remember anything about one.**
+  Its cookie jar refuses every cookie; otherwise the Paperless-ngx session cookie of one user would
+  go out with the next user's request (`test_users_do_not_share_upstream_cookies`). The token is
+  set per request, never on the client.
+- `trust_env=False`: an `HTTPS_PROXY` meant for something else must not receive tokens.
+- `follow_redirects=False`: a redirect would take the token to an address nobody configured. A 3xx
+  becomes `paperless_error` with the advice to check `PAPERLESS_URL`
+  (`test_redirects_are_not_followed`).
+- **Lists ask for the row's fields only** (`_ROW_FIELDS`), never `content`, the extracted text,
+  which is larger than everything else together
+  (`test_list_asks_upstream_for_the_row_fields_only`). A new column needs its field there, in the
+  mapper, in the schema and in `frontend/src/types/index.ts`.
+- **Every parameter of the document list is translated by name**
+  (`test_every_parameter_is_translated_and_nothing_else_is_forwarded`). A new filter is a new typed
+  parameter plus its line in that test.
+
+### Ordering
+
+- Without a search the gateway appends `,-id`. Many documents share a date, and without a unique
+  last key a document can appear on two pages or on none.
+- With `query`, the order is passed on exactly as asked, because the search index takes a single
+  sort key. With `query` and no `ordering`, nothing is sent and Paperless-ngx answers by relevance.
+
+Both are in `test_ordering`.
+
+### Pagination
+
+`next` in an upstream answer is read as "there is more" and never followed. It is an absolute URL
+built from what Paperless-ngx believes its address to be, which behind a proxy is often wrong, and
+following it would let the answer choose where the token goes. Pages are requested by number. The
+fake returns an unreachable `next` on purpose (`test_the_whole_list_is_collected_page_by_page`).
+
+### API version
+
+`API_VERSION = 9` goes out in every `Accept` header. A server that does not know it answers 406,
+which becomes a `paperless_error` that names the reason. To move to another version:
+
+1. Read the Paperless-ngx API changelog for everything between the two versions.
+2. Change `API_VERSION`, and the version the fake accepts in `backend/fake_paperless/app.py`.
+3. Go through `backend/app/services/mappers.py`: task states and the shape of the task list
+   (a bare list in 9, a page in 10) are handled for both, other differences are not.
+4. Go through the shapes in `backend/app/services/upstream_errors.py`.
+5. Try it against a real server of that version, and update the requirement in `README.md`.
+
+## Errors
+
+- **Upstream errors are mapped in one place**, `backend/app/services/upstream_errors.py`.
+  Paperless-ngx reports the same mistake in several shapes: field lists, `non_field_errors`,
+  `detail`, `error`, plain strings. They are normalised to `fields: {name: [messages]}`. A taken
+  name arrives in at least three shapes and always leaves as
+  `name: ["This name is already in use."]`
+  (`test_a_taken_name_gives_the_same_error_every_time`).
+- Messages from upstream are cut to 300 characters and passed on for a 400 only. The body of an
+  upstream 500 is never shown or logged; it can hold a stack trace.
+- A validation error of the gateway's own names the field and the reason, never the input: the
+  input may be a password.
+- An unhandled exception becomes 500 `internal_error` with a fixed sentence.
+
+## Files
+
+`backend/app/services/file_proxy.py`:
+
+- **Inline is an allow-list**: PDF, PNG, JPEG, WebP, GIF, TIFF, BMP. Everything else becomes
+  `application/octet-stream` and `attachment`, whatever was asked for. SVG and HTML can carry
+  scripts and would run on this origin (`test_any_other_type_is_a_download`).
+- Responses carry `Content-Security-Policy: sandbox` and `nosniff` as a second line of defence.
+- Only `Range`, `If-Range` and `If-None-Match` go upstream, and only `Content-Range`,
+  `Accept-Ranges` and `ETag` come back (`test_only_listed_request_headers_go_upstream`). Range
+  support is what lets the preview load a long PDF in parts.
+- `Accept-Encoding: identity` is sent, because lengths and ranges have to refer to the file itself.
+- Files are cached `private` with `Vary: Cookie`, thumbnails for 24 hours, previews and downloads
+  for 5 minutes, so that one browser shared by two users does not serve one the other's files.
+- File names are cleaned of control and bidirectional characters, and sent in both the plain and
+  the RFC 5987 form.
+- **The upstream response is closed on every path**, also when the browser goes away in the middle.
+  Otherwise each abandoned preview keeps a connection of the shared pool
+  (`test_upstream_is_closed_when_the_browser_goes_away`).
+
+## Uploads
+
+- `backend/app/api/v1/uploads.py` reads the form by hand instead of declaring `File(...)`. FastAPI
+  would parse and store the whole body *before* the session and CSRF dependencies run.
+- Parts over 1 MB go to a temporary file. In the container `/tmp` is a `tmpfs`, so uploads in
+  progress use memory.
+- An unknown form field is a 422, like an unknown JSON field.
+- The answer is a task id. Paperless-ngx may not know the task yet, so `GET /tasks/{id}` can be 404
+  for a moment; the client keeps polling.
+
+## Rate limit
+
+Only sign-in is limited, by client address, in the memory of one process. All attempts count, not
+only failures. Run one worker: a second one has counters of its own. Behind a proxy that is not in
+`FORWARDED_ALLOW_IPS`, everybody shares one bucket.
+
+## Fake Paperless-ngx
+
+`backend/fake_paperless/` is an in-memory server with a deterministic archive. It is the upstream of
+the test suite and of local development. It is not in the image.
+
+- **It copies the awkward parts on purpose**: varying error shapes, an unreachable `next`, 406 for
+  another API version, tasks that take time. Do not simplify them away; each stands for something
+  the gateway has to survive.
+- When the gateway starts to use another endpoint or parameter, add it to
+  `backend/fake_paperless/app.py` with the names and shapes of the real API. Check them against the
+  documentation or source of Paperless-ngx, not against what the gateway expects: a fake that
+  agrees with a wrong gateway proves nothing.
+- Seed data (`backend/fake_paperless/seed.py`) is generated from a fixed seed and a fixed "today",
+  2026-12-15. Everything in it is invented.
+- To see how the app behaves when things go wrong, start the fake with `FAKE_TROUBLE` or switch it
+  while it runs:
+
+  ```bash
+  curl -X POST http://localhost:8010/__fake__/trouble/slow
+  curl -X POST http://localhost:8010/__fake__/trouble/none
+  ```
+
+  The modes and the special file names are listed in `dev/ARCHITECTURE.md`.
+- Passing against the fake is not the same as working with a real server. Say so in the pull
+  request when the real one was not tried.
+
+## Image
+
+- Runs as an unprivileged user on a read-only file system; only `/tmp` is writable. CI starts it
+  that way. Anything that wants to write elsewhere fails there.
+- No access log: its lines would hold searches and document ids.

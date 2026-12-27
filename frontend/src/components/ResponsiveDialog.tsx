@@ -6,6 +6,7 @@ import DialogTitle from "@mui/material/DialogTitle";
 import IconButton from "@mui/material/IconButton";
 import { useId, type ElementType, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import NotifyHost from "@/hooks/NotifyHost";
 import { useFullScreenDialog } from "@/hooks/useFullScreenDialog";
 import { iconSize } from "@/theme";
 import MaterialSymbol from "./MaterialSymbol";
@@ -87,6 +88,7 @@ export default function ResponsiveDialog({
           {actions}
         </DialogActions>
       )}
+      <NotifyHost open={open} />
     </Dialog>
   );
 }

@@ -135,6 +135,17 @@ describe("changed documents", () => {
     expect(idsOf(result.current.rows)).toEqual([7, 2]);
   });
 
+  it("takes deleted ones away without a request, also when an answer comes late", async () => {
+    const { result } = await loaded();
+    act(() => result.current.refreshRows([1]));
+    act(() => result.current.removeRows([1]));
+    expect(idsOf(result.current.rows)).toEqual([2]);
+    expect(result.current.total).toBe(1);
+    await answer(1, makeRow(1));
+    expect(idsOf(result.current.rows)).toEqual([2]);
+    expect(calls).toHaveLength(2);
+  });
+
   it("asks the server when only it can tell", async () => {
     const { result } = await loaded(() => null);
     act(() => result.current.refreshRows([7]));

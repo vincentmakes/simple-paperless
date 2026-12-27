@@ -249,6 +249,26 @@ it("updates a document that was edited elsewhere, without reloading the list", a
   expect(referenceData.refresh).toHaveBeenCalled();
 });
 
+it("takes a deleted document off the list without asking for it", async () => {
+  setup();
+  await screen.findByText("Water bill");
+  const before = get.mock.calls.length;
+  act(() => appEvents.emit("documentsChanged", { ids: [1], deleted: true }));
+  await waitFor(() => expect(screen.queryByText("Water bill")).not.toBeInTheDocument());
+  expect(screen.getByText("Tax letter")).toBeInTheDocument();
+  expect(get.mock.calls).toHaveLength(before);
+});
+
+it("fills a capped list up again after a deletion", async () => {
+  get.mockResolvedValue(makePage(ROWS, { count: 9000, has_next: true }));
+  setup({ bootstrap: { limits: { max_upload_mb: 1, max_documents: 3 } } });
+  await screen.findByText(/Only the first 3 documents/);
+  const before = get.mock.calls.length;
+  act(() => appEvents.emit("documentsChanged", { ids: [1], deleted: true }));
+  await waitFor(() => expect(get.mock.calls).toHaveLength(before + 1));
+  expect(get.mock.calls.at(-1)?.[0]).toContain("page=1&");
+});
+
 describe("bulk actions", () => {
   async function select(options?: RenderOptions) {
     const view = setup(options);
@@ -316,8 +336,7 @@ describe("bulk actions", () => {
     const { user, bar } = await select();
     await user.click(bar.getByRole("button", { name: "Type" }));
     await user.click(await screen.findByRole("button", { name: "Remove type" }));
-    // The message lies outside the dialog, which hides the rest of the page.
-    expect(await screen.findByRole("alert", { hidden: true })).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("do not have permission");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(await screen.findByRole("toolbar", { name: "2 selected" })).toBeInTheDocument();
   });

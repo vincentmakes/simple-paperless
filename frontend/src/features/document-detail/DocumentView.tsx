@@ -64,7 +64,7 @@ export default function DocumentView({ document, onSaved }: Props) {
     }
     guard.release();
     notify.success(t("delete.done"));
-    appEvents.emit("documentsChanged", { ids: [document.id] });
+    appEvents.emit("documentsChanged", { ids: [document.id], deleted: true });
     closeDocument();
   };
 

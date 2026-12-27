@@ -18,6 +18,7 @@ import { usePageTitle } from "@/hooks/usePageTitle";
 import { useSignOut } from "@/hooks/useSignOut";
 import { useThemeMode, type ThemePreference } from "@/hooks/useThemeMode";
 import { setLanguage, SUPPORTED_LANGUAGES } from "@/i18n";
+import { install, useInstallState } from "@/pwa/install";
 import { iconSize, layout } from "@/theme";
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
@@ -63,6 +64,39 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
         {children}
       </Typography>
     </Box>
+  );
+}
+
+/** Absent where the app is installed already or the browser cannot do it. */
+function InstallSection() {
+  const { t } = useTranslation("settings");
+  const state = useInstallState();
+  if (state === "none") return null;
+  const steps: { icon: IconName; text: string }[] = [
+    { icon: "ios_share", text: t("install.iosShare") },
+    { icon: "add_box", text: t("install.iosAdd") },
+  ];
+  return (
+    <Section title={t("install.title")} hint={t("install.hint")}>
+      {state === "offered" ? (
+        <Button
+          variant="outlined"
+          onClick={() => void install()}
+          startIcon={<MaterialSymbol icon="install_desktop" size={iconSize.sm} />}
+        >
+          {t("install.action")}
+        </Button>
+      ) : (
+        <Stack component="ol" spacing={1} sx={{ m: 0, p: 0, listStyle: "none" }}>
+          {steps.map(({ icon, text }) => (
+            <Box key={icon} component="li" sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+              <MaterialSymbol icon={icon} size={iconSize.md} color="primary.main" />
+              <Typography variant="body2">{text}</Typography>
+            </Box>
+          ))}
+        </Stack>
+      )}
+    </Section>
   );
 }
 
@@ -117,6 +151,8 @@ export default function SettingsPage() {
             ))}
           </TextField>
         </Section>
+
+        <InstallSection />
 
         <Section title={t("about.title")}>
           <Box component="dl" sx={{ m: 0 }}>

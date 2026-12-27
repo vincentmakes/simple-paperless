@@ -35,10 +35,6 @@ export function toIsoDate(date: Date): string {
   return `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-export function todayIsoDate(): string {
-  return toIsoDate(new Date());
-}
-
 /** "4 Mar 2026". An empty or invalid value gives "". */
 export function formatDate(value: string | null | undefined): string {
   const date = parseDate(value);
@@ -52,33 +48,4 @@ export function formatDateTime(value: string | null | undefined): string {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);
-}
-
-const DAY = 86_400_000;
-const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
-  ["year", 365 * DAY],
-  ["month", 30 * DAY],
-  ["week", 7 * DAY],
-  ["day", DAY],
-  ["hour", 3_600_000],
-  ["minute", 60_000],
-];
-
-/** "yesterday", "3 hours ago". A date-only value is compared by calendar day. */
-export function formatRelative(value: string | null | undefined, now: Date = new Date()): string {
-  const date = parseDate(value);
-  if (!date || !value) return "";
-  const format = new Intl.RelativeTimeFormat(dateLocale(), { numeric: "auto" });
-  const dateOnly = DATE_ONLY.test(value);
-  const reference = dateOnly
-    ? new Date(now.getFullYear(), now.getMonth(), now.getDate())
-    : now;
-  // Rounding a date-only difference absorbs the hour a clock change adds.
-  const diff = dateOnly
-    ? Math.round((date.getTime() - reference.getTime()) / DAY) * DAY
-    : date.getTime() - reference.getTime();
-  for (const [unit, size] of UNITS) {
-    if (Math.abs(diff) >= size) return format.format(Math.trunc(diff / size), unit);
-  }
-  return dateOnly ? format.format(0, "day") : format.format(0, "second");
 }

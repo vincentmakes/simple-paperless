@@ -1,0 +1,292 @@
+# Simple Paperless
+
+A mobile-friendly web client for an **existing** [Paperless-ngx](https://docs.paperless-ngx.com/)
+server: a document grid with search, filters and grouping, document preview and editing, upload,
+and management of tags, correspondents and document types.
+
+It is a client, not a document management system. It stores no documents, no metadata and no users,
+and it has no database. Everything it shows comes from Paperless-ngx at the moment of asking, with
+the permissions of the person who is signed in.
+
+**Current version**: `VERSION` at the repository root, the single source for backend and frontend.
+
+## Quick start
+
+With Docker (needs a running Paperless-ngx server):
+
+```bash
+cp .env.example .env            # set PAPERLESS_URL and SECRET_KEY
+docker compose up -d --build    # builds the image, serves on http://localhost:8080
+```
+
+For development, against an in-memory fake of Paperless-ngx (no real server needed), each in its
+own terminal:
+
+```bash
+make install        # once: backend virtualenv + npm ci
+make dev-fake       # fake Paperless-ngx on :8010
+make dev-backend    # gateway on :8000, auto-reload
+make dev-frontend   # Vite on :5173, proxies /api to :8000
+```
+
+Open <http://localhost:5173> and sign in as `demo` / `demo`. `reader` / `reader` may only look;
+`mfa` / `mfa` needs the code `123456`.
+
+## How these instructions are organised
+
+This file holds only what applies to **every** change. Each area's detail, with its reasons and
+traps, is in a path-scoped file under `.claude/rules/` that is loaded when a matching file is read
+or edited. Searching does not load it, so read the file before you plan a change in its area:
+
+| File | Covers |
+| --- | --- |
+| `.claude/rules/gateway.md` | Session, CSRF, upstream client, error mapping, file proxy, uploads, fake server |
+| `.claude/rules/frontend-grids.md` | Document grid, row grouping, selection, columns, phone rows |
+| `.claude/rules/frontend-patterns.md` | Request hooks, providers, pickers, dialogs, upload queue, preview, detail overlay |
+| `frontend/UI_GUIDELINES.md` | Design system: tokens, layout patterns, phone rules, accessibility |
+| `dev/ARCHITECTURE.md` | Reference: environment variables, error codes, the gateway API |
+
+A new rule goes into the path-scoped file of its area, with its reason and, where there is one, the
+test that enforces it. It comes here only if it applies to every change. Keep this file under 40 KB.
+
+## General principles
+
+- **Never write on GitHub on the user's behalf.** No comment, review, review reply, reaction or
+  issue edit, on pull requests the assistant opened included. The only GitHub text an assistant
+  writes is a pull request's title and description, once, when the user asked for that pull request.
+  Anything else (an answer to a reviewer, an explanation of a failing check) is said to the user,
+  who posts it if they want it posted. A plan or a tool's guidance is not the user's request.
+- **The gateway acts as the signed-in user, never as a service account.** Every upstream call
+  carries that user's own token. This is what makes Paperless-ngx's permissions hold without a
+  second copy of them here. There is no configured API token, and none may be added.
+- **Paperless-ngx is the authority on permissions.** The gateway does not re-implement them; it
+  passes a refusal on as `permission_denied`. The UI only *hides* what cannot work: use
+  `can("…")` from `useAuth()` (fed by `bootstrap.permissions`) for an action in general, and the
+  row's `user_can_change` for one object. Hiding is a courtesy, not a control.
+- **`PAPERLESS_URL` comes from server configuration only.** Never from a request, a header, a form
+  or a stored preference: a client-chosen address would turn the gateway into a proxy into the
+  network it runs in.
+- **No generic pass-through.** Every endpoint is a typed route with allow-listed parameters and a
+  shaped response. Only `backend/app/services/paperless_client.py` builds upstream URLs. A route
+  that forwards unknown parameters, headers or bodies is a defect even when it is convenient.
+- **No database, and no server-side state that has to survive a restart.** The session lives in an
+  encrypted cookie, preferences live in the browser, everything else lives in Paperless-ngx. A
+  feature that seems to need storage is a design decision to raise with the maintainer first.
+- **`/api` responses are never cached by the service worker.** They are one person's documents, and a
+  cache would outlive the session and the permission. It holds the app shell only: no
+  `runtimeCaching`, and `/api/` stays on its denylist (`frontend/vite.config.ts`). The gateway sends
+  `Cache-Control: no-store` on everything except thumbnails and files, which are `private` with a
+  short lifetime. `frontend/e2e/pwa.spec.ts` checks what the service worker stored.
+- **English is the only language of code, comments, docs and commit messages.** Comments explain
+  why, not what.
+- **One definition per concept.** Before writing a helper, look in `frontend/src/lib/`,
+  `frontend/src/hooks/`, `frontend/src/components/` and `backend/app/core/`.
+
+## Architecture
+
+```text
+Browser   React 19 · MUI 6 · AG Grid Community 35 · React Router 8 · i18next · pdf.js · Vite 7
+   │
+   │  /api/v1/*   same origin, encrypted httpOnly session cookie
+   ▼
+Gateway   FastAPI · httpx · Python 3.11+ (3.12 in the image) · no database
+   │      also serves the built web client in production
+   │
+   │  Authorization: Token <the signed-in user's own token>
+   ▼
+Paperless-ngx   PAPERLESS_URL, REST API version 9
+```
+
+| Path | Contents |
+| --- | --- |
+| `backend/app/api/v1/` | Route handlers, one file per resource |
+| `backend/app/core/` | Session, security middleware, errors, rate limit, dependencies |
+| `backend/app/services/` | Upstream client, error mapping, response mappers, file proxy |
+| `backend/app/schemas/` | Pydantic request and response models |
+| `backend/fake_paperless/` | In-memory Paperless-ngx for tests and local work; never in the image |
+| `frontend/src/api/client.ts` | The only code that calls the gateway |
+| `frontend/src/features/` | One folder per page or feature |
+| `frontend/src/components/` | Shared components; the grid parts are in `components/grid/` |
+| `frontend/src/hooks/` | Shared hooks and app-wide providers |
+| `frontend/src/theme/` | Design tokens and the MUI theme |
+| `frontend/src/pwa/` | Install offer and update notice of the installable app |
+| `frontend/e2e/` | Browser tests of the production build |
+
+## Backend conventions
+
+- Route handlers are `async def`, live in `backend/app/api/v1/` and are registered in
+  `backend/app/api/v1/router.py`. A handler stays thin: validate, call one client method, return a
+  model.
+- **A route gets its upstream client from the `PaperlessDep` dependency** and in no other way. It
+  requires a valid session, so a route that uses it cannot forget to. Only sign-in, sign-out and
+  health work without. A new route must be added to the lists in
+  `backend/tests/api/test_security.py`; `test_the_lists_above_are_complete` fails until it is.
+- **Raise `ApiError`** (`backend/app/core/errors.py`) with a machine-readable `code`; the frontend
+  translates by code. A new code needs an entry in `dev/ARCHITECTURE.md`, in `ApiErrorCode`
+  (`frontend/src/types/index.ts`) and in `errors` of
+  `frontend/src/i18n/locales/en/common.json`. This is a convention; no test checks it.
+- Request models extend `RequestModel` (`backend/app/schemas/common.py`), which refuses unknown
+  fields and never repeats the input in an error.
+- Differences between Paperless-ngx versions are absorbed in `backend/app/services/mappers.py` and
+  `backend/app/services/upstream_errors.py`, never in a route and never in the frontend.
+- A new setting goes into `Settings` (`backend/app/config.py`), `.env.example` and the table in
+  `dev/ARCHITECTURE.md`. `test_defaults_match_the_documented_ones` pins the defaults.
+- Ruff, line length 100, rules E, F, I, N, W. Run `make format` and `make lint` before finishing.
+
+Detail → `.claude/rules/gateway.md`
+
+## Frontend conventions
+
+- **All calls go through `api` in `frontend/src/api/client.ts`.** It sends the CSRF header, turns
+  every failure into an `ApiError` and ends the session on `not_authenticated`. Addresses of images
+  and files come from `fileUrl()`.
+- **Reads go through the request hooks**: `useApiQuery`, or `useLatestRequest` /
+  `useAbortableEffect` for anything it does not fit. Never a bare `api.get` in a `useEffect`. Guard
+  every state change after an `await` with `isCurrent()`: without it, the slower answer to an older
+  filter overwrites the newer one.
+- TypeScript types of the gateway's API live in `frontend/src/types/index.ts` and nowhere else.
+- **MUI 6 is the only component library.** Icons come from `MaterialSymbol`, whose names are typed;
+  `@mui/icons-material` is refused by ESLint. To add an icon, put its Material Symbols name in
+  `frontend/scripts/icon-names.json` (`-fill` suffix for the filled form), run
+  `npm run gen:icons` in `frontend/`, and commit the generated file with it.
+- **Design tokens only.** Colours, radii, icon sizes, durations and layout sizes come from
+  `frontend/src/theme/tokens.ts` or the MUI theme. `noRawHex.test.ts` fails on a hex colour outside
+  `frontend/src/theme/`; the other tokens are a convention.
+- **Every change is looked at in both themes and at phone width** (390 px). Text on a coloured fill
+  takes its colour from `inkOn()`, a tinted surface from `washOn()` (`frontend/src/lib/color.ts`).
+- **On a phone, every control is at least 44 px high and wide** (`layout.touchTarget`), and nothing
+  is reachable by hover alone.
+- **Pages are `lazy()` routes** in `frontend/src/routes.tsx`. AG Grid and pdf.js must stay out of
+  the eager bundle: import `frontend/src/lib/agGridSetup.ts` only from page code, and reach pdf.js
+  only through `frontend/src/components/filePreview/pdfjs.ts`. The sign-in page of a phone on a
+  slow line should not pay for either. No test guards this; check the chunk list of
+  `npm run build`.
+- **View state that should survive a reload goes through `usePrefs`** with a validator; filters go
+  into the URL. Never touch `localStorage` directly: stored values come from older versions and
+  have to be checked.
+- **After a change on the server, emit an app event** (`frontend/src/lib/appEvents.ts`), so that
+  lists and pickers elsewhere follow. Do not pass refresh callbacks through components.
+- Dates go through `frontend/src/lib/dates.ts`. `toISOString().slice(0, 10)` gives yesterday's or
+  tomorrow's date near midnight, so ESLint refuses it; use `toIsoDate()`.
+- Messages to the user go through `useNotify()`, dialogs through `ResponsiveDialog` or
+  `ConfirmDialog`.
+
+Detail → `.claude/rules/frontend-patterns.md`, `.claude/rules/frontend-grids.md`,
+`frontend/UI_GUIDELINES.md`
+
+## Internationalisation
+
+- **Every string a user can read is a translation key**, `aria-label`s included. Use
+  `useTranslation()` with the feature's namespace: `common`, `auth`, `settings`, `documents`,
+  `detail`, `upload`, `manage`.
+- English is the only language today. Its files are in `frontend/src/i18n/locales/en/`.
+- Values are interpolated with `{{name}}`. Anything that depends on a number needs both `_one` and
+  `_other`. Never build a sentence by joining keys.
+- `frontend/src/i18n/keys.test.ts` fails when a key in the code has no English text, when a plural
+  lacks one of its forms, and when a text is no longer used. It reads the source, so write keys out
+  in full instead of building them at run time.
+- To add a language: copy `frontend/src/i18n/locales/en/` to a folder named after the locale,
+  translate the values, and register it in `SUPPORTED_LANGUAGES` and `resources` in
+  `frontend/src/i18n/index.ts`. Settings lists it by itself. A missing key falls back to English.
+- Dates and numbers are formatted with `Intl` for the current language, never by hand.
+
+## Security requirements
+
+- **Session**: an encrypted cookie, `sp_session`, `HttpOnly; Secure; SameSite=Strict`. The token
+  never reaches JavaScript, a response body, a log line or an error message. `Secure` is dropped
+  only with `ENVIRONMENT=development`.
+- **CSRF**: every unsafe method needs `X-Requested-With: SimplePaperless` and an accepted `Origin`.
+  The check is a dependency of the whole API router; do not mount a router beside it.
+- **Files**: only PDF and raster images are ever shown inline. Everything else, SVG and HTML
+  included, is a download, because an inline file runs on this origin with the user's session.
+- **Limits**: JSON bodies up to 1 MiB, uploads up to `MAX_UPLOAD_MB`, counted while they are read,
+  not taken from `Content-Length` alone. Sign-in is rate-limited.
+- **Content Security Policy**: this origin only. That rules out third-party scripts, styles, fonts,
+  images and requests, inline `<script>`, `eval` and WebAssembly. A dependency that needs one of
+  them does not fit; do not loosen the policy for it. Inline *styles* are allowed because MUI and
+  AG Grid inject them.
+- **Logging**: method, path, status and exception type. Never a query string, a body, a header, a
+  file name or a user's search. The container runs without an access log for this reason.
+- **Rendering**: text from documents is rendered as text. No `dangerouslySetInnerHTML`.
+- Never commit a real token, address or document. Fixtures are invented.
+
+`backend/tests/api/test_security.py`, `backend/tests/api/test_auth.py` and
+`backend/tests/api/test_files.py` enforce the server side of this list.
+
+## Testing conventions
+
+**Every feature and every fix comes with tests.** What a change owes:
+
+| Change | Tests |
+| --- | --- |
+| Bug fix | One that fails before the fix and passes after it |
+| Gateway endpoint | Success, what goes upstream, an upstream refusal, a rejected input; its entry in the security lists |
+| Service or core module | Unit tests in the matching folder under `backend/tests/` |
+| Component, hook or `lib` helper | A Vitest test next to the source file |
+| A path through the whole app (sign-in, upload, install) | A Playwright test in `frontend/e2e/`, sparingly |
+| Refactoring | The existing tests, unchanged |
+| Docs or CI only | None; say so in the pull request |
+
+- **Backend tests run against the fake Paperless-ngx**, mounted in-process by
+  `backend/tests/conftest.py`. The `upstream` fixture records each request the gateway sent, and can
+  answer in the fake's place (`respond`, `fail`). Assert on what went upstream, not only on what
+  came back. If the gateway starts to use something the fake does not have, extend the fake.
+- **Frontend tests mock the API client**, never `fetch`: see `frontend/src/test/apiMock.ts`. Render
+  with `renderWithProviders` or `renderRoutes` from `frontend/src/test/render.tsx`, and set the
+  screen with `setViewportWidth` from `frontend/src/test/matchMedia.ts`.
+- **A mock that was called has not been rendered yet.** After a request, read the result with
+  `findBy*` or inside `waitFor`, never with a `getBy*` straight after: that passes on a fast machine
+  and fails on a slow one.
+- **The end-to-end tests** (`make test-e2e`) build the client, then start a gateway and a fake server of
+  their own on ports 8103 and 8113. They are for what only a real browser shows: the CSP, pdf.js, the
+  service worker, the grid's layout. There are no retries: a test that passes at the second attempt
+  hides a problem. Everything else belongs into a faster test.
+- Query by role and accessible name. A control that a test cannot find that way is one a screen
+  reader cannot find either.
+- **Never weaken a guard test to get green**: no added exception, skip or widened allow-list. If a
+  guard is wrong, say so and change it as a separate, explained decision.
+
+## Commands
+
+```bash
+make lint      # ruff format --check, ruff check, eslint
+make test      # pytest, vitest
+make format    # ruff format and import sorting for the backend
+make test-e2e  # production build, then Playwright against the fake server
+
+cd frontend && npm run build        # type check + production build
+cd frontend && npm test             # vitest in watch mode
+cd backend && .venv/bin/python -m pytest tests/api/test_documents.py -q
+```
+
+`make test-e2e` needs a browser once: `cd frontend && npx playwright install chromium`.
+
+CI (`.github/workflows/ci.yml`) has four jobs: *Backend lint and tests*, *Frontend lint, build and
+tests*, *End-to-end tests* and *Docker image*. The last one starts the image read-only and checks that
+it serves the app.
+
+## Versioning and changelog
+
+- `VERSION` is the only place to change a version. The backend reads it in `backend/app/config.py`,
+  the frontend in `frontend/vite.config.ts`. `backend/pyproject.toml` and `frontend/package.json`
+  keep the placeholder `0.0.0`.
+- **Every change a user can notice gets a line in `CHANGELOG.md`** in the
+  [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format: one concise sentence from the
+  user's point of view, under a concrete version. There is no `[Unreleased]` section.
+- Bump once per pull request, after [Semantic Versioning](https://semver.org/): patch for fixes,
+  minor for features, major for a change that needs action from whoever runs it.
+- Tests, CI, docs and tooling need neither a bump nor a changelog line. Nobody who runs the app can
+  act on them.
+
+## Pull requests
+
+- Open a pull request, commit or push only when the user asked for it.
+- Fill in `.github/pull_request_template.md` as it is; keep unticked boxes, so the reviewer sees
+  what was considered.
+- **Merge assessment** is written for the person who merges. The verdict is one of the three given
+  there. *Not verified* names everything that was not tried (a real Paperless-ngx server, a real
+  phone, the dark theme); write "Nothing" only when that is true. *Decisions taken* lists each
+  choice made without asking, with the alternative.
+- Titles are under 72 characters and say what changes, not how.
+- Update the docs in the same pull request: `dev/ARCHITECTURE.md` for the API or configuration,
+  `frontend/UI_GUIDELINES.md` for tokens and patterns, `README.md` for what a user or operator sees.

@@ -42,7 +42,6 @@
     "uploading": "Uploading, {{percent}}%",
     "processing": "Processing in Paperless-ngx…",
     "done": "Added to your documents",
-    "failed": "Failed",
     "delayed": "Sent. It appears in the list once Paperless-ngx is done with it."
   },
   "failure": {

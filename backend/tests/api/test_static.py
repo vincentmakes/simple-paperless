@@ -10,9 +10,10 @@ async def spa(gateway, tmp_path):
     (tmp_path / "secret.txt").write_text("outside")
     root = tmp_path / "static"
     (root / "assets").mkdir(parents=True)
+    (root / "icons").mkdir()
+    (root / "icons" / "icon-192.png").write_bytes(b"\x89PNG")
     (root / "index.html").write_text("<html>app</html>")
     (root / "sw.js").write_text("// worker")
-    (root / "registerSW.js").write_text("// register")
     (root / "manifest.webmanifest").write_text("{}")
     (root / "favicon.svg").write_text("<svg/>")
     (root / "assets" / "app-1a2b.js").write_text("// app")
@@ -35,8 +36,8 @@ async def test_index_for_every_page(spa, path):
         ("/assets/app-1a2b.js", "text/javascript", "public, max-age=31536000, immutable"),
         ("/assets/pdf.worker-3c.mjs", "text/javascript", "public, max-age=31536000, immutable"),
         ("/sw.js", "text/javascript", "no-cache"),
-        ("/registerSW.js", "text/javascript", "no-cache"),
         ("/manifest.webmanifest", "application/manifest+json", "no-cache"),
+        ("/icons/icon-192.png", "image/png", "public, max-age=3600"),
         ("/favicon.svg", "image/svg+xml", "public, max-age=3600"),
     ],
 )
@@ -45,6 +46,11 @@ async def test_files(spa, path, content_type, cache):
     assert response.status_code == 200
     assert response.headers["content-type"].startswith(content_type)
     assert response.headers["cache-control"] == cache
+
+
+async def test_the_service_worker_runs_under_the_content_security_policy(spa):
+    policy = (await spa.get("/sw.js")).headers["content-security-policy"]
+    assert "script-src 'self';" in policy and "worker-src 'self'" in policy
 
 
 @pytest.mark.parametrize(

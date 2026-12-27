@@ -28,7 +28,7 @@ _IMMUTABLE = "public, max-age=31536000, immutable"
 _REVALIDATE = "no-cache"
 _SHORT = "public, max-age=3600"
 # These keep their name across releases, so a cached copy would pin users to an old version.
-_ENTRY_POINTS = frozenset({"index.html", "sw.js", "registerSW.js", "manifest.webmanifest"})
+_ENTRY_POINTS = frozenset({"index.html", "sw.js", "manifest.webmanifest"})
 
 
 def _find_file(root: Path, path: str) -> Path | None:

@@ -1,4 +1,4 @@
-import { formatDate, formatDateTime, formatRelative, parseDate, toIsoDate } from "./dates";
+import { formatDate, formatDateTime, parseDate, toIsoDate } from "./dates";
 import { formatBytes } from "./formatBytes";
 
 const originalTz = process.env.TZ;
@@ -24,23 +24,6 @@ it("shows a timestamp in the local zone", () => {
 it.each([null, undefined, "", "nonsense", "2026-02-31"])("answers '' for %s", (value) => {
   expect(formatDate(value)).toBe("");
   expect(formatDateTime(value)).toBe("");
-  expect(formatRelative(value)).toBe("");
-});
-
-it("describes the distance to now", () => {
-  const now = new Date(2026, 2, 10, 23, 30);
-  expect(formatRelative("2026-03-10", now)).toBe("today");
-  expect(formatRelative("2026-03-09", now)).toBe("yesterday");
-  expect(formatRelative("2026-03-11", now)).toBe("tomorrow");
-  expect(formatRelative("2025-03-10", now)).toBe("last year");
-  expect(formatRelative(new Date(now.getTime() - 3 * 3_600_000).toISOString(), now)).toBe("3 hours ago");
-  expect(formatRelative(now.toISOString(), now)).toBe("now");
-});
-
-it("counts calendar days across a clock change", () => {
-  process.env.TZ = "America/New_York";
-  // Clocks go forward on 2026-03-08.
-  expect(formatRelative("2026-03-08", new Date(2026, 2, 9, 12))).toBe("yesterday");
 });
 
 it("formats byte sizes", () => {

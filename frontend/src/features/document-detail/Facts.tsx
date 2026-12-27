@@ -1,6 +1,6 @@
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import TagChips from "@/components/TagChips";
 import { useReferenceName } from "@/hooks/useReferenceData";
@@ -25,6 +25,16 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
       </Typography>
     </Box>
   );
+}
+
+/** A file name that wraps after its separators rather than in the middle of a word. */
+function FileName({ name }: { name: string }) {
+  return name.split(/(?<=[-_.])/).map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ));
 }
 
 /** The document's details for someone who may not change them. */
@@ -63,7 +73,9 @@ export function FileFacts({ document }: { document: DocumentDetail }) {
       <Fact label={t("facts.added")}>{formatDateTime(document.added)}</Fact>
       <Fact label={t("facts.modified")}>{formatDateTime(document.modified)}</Fact>
       {document.original_file_name && (
-        <Fact label={t("facts.fileName")}>{document.original_file_name}</Fact>
+        <Fact label={t("facts.fileName")}>
+          <FileName name={document.original_file_name} />
+        </Fact>
       )}
       {typeText && <Fact label={t("facts.fileType")}>{typeText}</Fact>}
       {document.page_count !== null && (

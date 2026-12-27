@@ -11,6 +11,13 @@
     "title": "Language",
     "label": "Display language"
   },
+  "install": {
+    "title": "Install app",
+    "hint": "Opens from your home screen or dock, in a window of its own.",
+    "action": "Install",
+    "iosShare": "Tap Share in the browser’s toolbar.",
+    "iosAdd": "Choose “Add to Home Screen”."
+  },
   "about": {
     "title": "About",
     "version": "App version",

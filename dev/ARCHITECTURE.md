@@ -1,32 +1,55 @@
 # Simple Paperless — architecture and gateway API
 
 Simple Paperless is a web client for an existing [Paperless-ngx](https://docs.paperless-ngx.com/)
-server. It never stores documents or metadata of its own.
+server. It never stores documents or metadata of its own. This file is the reference for its
+configuration and API; the rules for changing it are in `CLAUDE.md` and `.claude/rules/gateway.md`.
 
-```
+```text
 Browser  (React 19, MUI 6, AG Grid Community, React Router, i18next, pdf.js, PWA)
    │  /api/v1/*   same origin, httpOnly session cookie
 FastAPI gateway  (Python 3.12, httpx, no database)  — also serves the built SPA
    │  Authorization: Token <the signed-in user's own token>
-Paperless-ngx  (PAPERLESS_URL, fixed in server configuration)
+Paperless-ngx  (PAPERLESS_URL, fixed in server configuration; REST API version 9)
 ```
+
+## Deliberately not here
+
+- *No database.* The session is in a cookie, view preferences in the browser, everything else in
+  Paperless-ngx.
+- *No service account.* Every upstream call is made with the token of the signed-in user, so
+  Paperless-ngx decides what they may see and do.
+- *No generic proxy.* Each endpoint below is a typed route; unknown parameters go nowhere.
+- *No offline copy of documents.* The service worker stores the app shell only and never touches
+  `/api/`.
 
 ## Configuration (environment variables)
 
+An empty value means the default. A wrong one stops the gateway at start with a message that names it.
+
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `PAPERLESS_URL` | — (required) | Base URL the gateway uses to reach Paperless-ngx. Never taken from a request. |
+| `PAPERLESS_URL` | — (required) | Base URL the gateway uses to reach Paperless-ngx. A path prefix is kept. Never taken from a request. |
 | `PAPERLESS_PUBLIC_URL` | `PAPERLESS_URL` | Base URL the *browser* uses for "Open in Paperless" links (differs when the gateway reaches Paperless over an internal network name). |
-| `SECRET_KEY` | — (required, ≥ 32 chars) | Derives the key that encrypts the session cookie. |
-| `ENVIRONMENT` | `production` | `development` drops the cookie's `Secure` flag and enables API docs. |
-| `SESSION_MAX_AGE_DAYS` | `30` | Lifetime of a session cookie. |
-| `MAX_UPLOAD_MB` | `100` | Largest file the gateway forwards. |
+| `SECRET_KEY` | — (required, ≥ 32 chars) | Derives the key that encrypts the session cookie. Changing it signs everybody out. |
+| `ENVIRONMENT` | `production` | `development` drops the cookie's `Secure` flag and HSTS, and serves API docs at `/api/docs`. |
+| `SESSION_MAX_AGE_DAYS` | `30` | Lifetime of a session cookie, 1–3650. |
+| `MAX_UPLOAD_MB` | `100` | Largest file the gateway forwards. A reverse proxy in front needs the same limit. |
 | `MAX_DOCUMENTS` | `10000` | How many documents the grid loads before it shows the "narrow your filters" notice. |
-| `ALLOWED_ORIGINS` | empty | Extra origins accepted by the CSRF origin check (comma-separated). The request's own host is always accepted. |
+| `ALLOWED_ORIGINS` | empty | Extra origins accepted by the CSRF origin check (comma-separated). The request's own host is always accepted, so this is needed only when a proxy changes `Host` without sending `X-Forwarded-Host`. |
 | `LOGIN_RATE_LIMIT` | `10/minute` | Per-client limit on `POST /auth/login`. |
 | `PAPERLESS_TIMEOUT_SECONDS` | `30` | Upstream request timeout. |
 | `PAPERLESS_CA_BUNDLE` | empty | Path to a CA bundle for a Paperless-ngx server with a private certificate. |
 | `STATIC_DIR` | `/app/static` | Where the built SPA lives; when the directory is absent the gateway serves the API only. |
+
+Two more variables are read by the tools around the gateway, not by its own settings:
+
+| Variable | Default | Read by | Meaning |
+| --- | --- | --- | --- |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | uvicorn | Addresses or networks of the reverse proxy whose `X-Forwarded-For` is believed. It decides which address the sign-in rate limit counts. Never `*` while the port can be reached directly. |
+| `PORT` | `8080` | Docker Compose | Port on the host. In the container it is always 8000. |
+
+Requests to Paperless-ngx ignore proxy variables such as `HTTPS_PROXY`, follow no redirects, and
+neither store nor send cookies: one connection pool serves all users.
 
 ## Session
 
@@ -34,10 +57,17 @@ Paperless-ngx  (PAPERLESS_URL, fixed in server configuration)
   username and an issued-at stamp are Fernet-encrypted into the cookie **`sp_session`**
   (`HttpOnly; Secure; SameSite=Strict; Path=/`). The browser never sees the token.
 - A cookie older than `SESSION_MAX_AGE_DAYS`, or one that does not decrypt, is no session (401).
-- Sign-out deletes the cookie. The Paperless token itself is not revoked.
+- Any `not_authenticated` answer deletes the cookie.
+- Sign-out deletes the cookie. The Paperless token itself is not revoked, because the user's other
+  clients share it.
 - **CSRF**: every `POST` / `PATCH` / `PUT` / `DELETE` must carry `X-Requested-With: SimplePaperless`
-  and, when the browser sends an `Origin`, it must match the request host or `ALLOWED_ORIGINS`.
-  Otherwise 403 `csrf_failed`.
+  and, when the browser sends an `Origin`, it must be the app's own or in `ALLOWED_ORIGINS`.
+  Otherwise 403 `csrf_failed`. The app's own origin is `X-Forwarded-Host` or `Host`, with the scheme
+  from `X-Forwarded-Proto` or the request. These headers are believed from any peer for this check
+  only, since a page of another site cannot set them. An `https` origin is accepted for a request
+  that looks like `http` (a TLS proxy that does not announce itself), not the reverse.
+- **Rate limit**: `LOGIN_RATE_LIMIT` counts every sign-in attempt per client address, in the memory of
+  the one process. Behind a proxy that is not in `FORWARDED_ALLOW_IPS`, all users share one count.
 
 ## Errors
 
@@ -59,16 +89,19 @@ Every error body is
 | 403 | `csrf_failed` | Missing custom header or foreign origin on an unsafe method. |
 | 403 | `permission_denied` | Paperless-ngx refused the action for this user. |
 | 404 | `not_found` | The object does not exist (or the user may not see it). |
-| 413 | `file_too_large` | Upload above `MAX_UPLOAD_MB`. |
+| 405 | `method_not_allowed` | The path exists, but not with this method. |
+| 413 | `file_too_large` | Upload above `MAX_UPLOAD_MB`, or a JSON body above 1 MiB. |
 | 422 | `invalid_request` | The request does not match the gateway's own schema. |
 | 429 | `rate_limited` | Too many sign-in attempts. |
+| 500 | `internal_error` | An error in the gateway itself. |
 | 502 | `paperless_unreachable` | The Paperless-ngx server did not answer. |
-| 502 | `paperless_error` | The Paperless-ngx server answered with an unexpected error. |
+| 502 | `paperless_error` | The Paperless-ngx server answered with an unexpected error, a redirect, or does not support the API version. |
 
 ## Gateway API — `/api/v1`
 
-All ids are integers. Dates are `YYYY-MM-DD`; timestamps are ISO 8601 with offset. Everything
-except `POST /auth/login` and `GET /health` needs a session.
+All ids are integers. Dates are `YYYY-MM-DD`; timestamps are ISO 8601 in UTC and end in
+`Z`. Everything except `POST /auth/login`, `POST /auth/logout` and `GET /health` needs a session. An
+unknown field in a request body is refused with 422.
 
 ### Auth and bootstrap
 
@@ -105,7 +138,7 @@ except `POST /auth/login` and `GET /health` needs a session.
 | --- | --- | --- |
 | `page` | int ≥ 1, default 1 | |
 | `page_size` | int 1–500, default 250 | |
-| `ordering` | one of `created`, `added`, `modified`, `title`, `archive_serial_number`, `correspondent__name`, `document_type__name`, `page_count`, each optionally prefixed `-`; default `-created` | Ignored by Paperless-ngx relevance ranking only when the caller omits it together with `query`. |
+| `ordering` | one of `created`, `added`, `modified`, `title`, `archive_serial_number`, `correspondent__name`, `document_type__name`, `page_count`, each optionally prefixed `-` | See below. |
 | `query` | string ≤ 500 | Full-text search. |
 | `tags_all`, `tags_any`, `tags_none` | comma-separated ids | Has every / at least one / none of these tags. |
 | `untagged` | bool | Only documents without any tag. |
@@ -113,6 +146,10 @@ except `POST /auth/login` and `GET /health` needs a session.
 | `no_correspondent`, `no_document_type` | bool | Only documents where it is not set. |
 | `created_from`, `created_to`, `added_from`, `added_to` | date | Inclusive range. |
 | `inbox` | bool | Only documents carrying an inbox tag. |
+
+**Order.** Without `query` the default is `-created`, and the gateway appends `,-id`, so that documents
+with the same date keep their place from page to page. With `query` the order is passed on as asked;
+without `ordering` the result comes by relevance.
 
 200 →
 
@@ -123,7 +160,7 @@ except `POST /auth/login` and `GET /health` needs a session.
     {
       "id": 41, "title": "Electricity bill March",
       "correspondent": 7, "document_type": 2, "tags": [1, 5],
-      "created": "2026-03-04", "added": "2026-03-06T09:12:44+00:00", "modified": "2026-03-06T09:13:02+00:00",
+      "created": "2026-03-04", "added": "2026-03-06T09:12:44Z", "modified": "2026-03-06T09:13:02Z",
       "archive_serial_number": null, "original_file_name": "scan_0041.pdf",
       "page_count": 2, "mime_type": "application/pdf", "user_can_change": true
     }
@@ -158,9 +195,18 @@ except `POST /auth/login` and `GET /health` needs a session.
 `GET /documents/{id}/preview` → the archived PDF (or the original when there is none), `inline`.
 `GET /documents/{id}/download?original=false` → `attachment` with the file name.
 
-File responses are streamed, carry `X-Content-Type-Options: nosniff` and
-`Content-Security-Policy: sandbox`, are `Cache-Control: private`, and anything whose type is not a
-PDF or a raster image is sent as `attachment`.
+File responses are streamed and carry `X-Content-Type-Options: nosniff` and
+`Content-Security-Policy: sandbox`. Anything that is not a PDF or a raster image is sent as
+`application/octet-stream` and `attachment`. `Range`, `If-Range` and `If-None-Match` are supported.
+
+| Response | `Cache-Control` |
+| --- | --- |
+| Thumbnail | `private`, 24 hours; `Vary: Cookie` |
+| Preview, download | `private`, 5 minutes; `Vary: Cookie` |
+| Everything else under `/api` | `no-store` |
+| `index.html`, `sw.js`, `manifest.webmanifest` | `no-cache` |
+| `/assets/*` | 1 year, `immutable` (names carry a hash or version) |
+| Other static files | 1 hour |
 
 ### Upload
 
@@ -192,6 +238,32 @@ DocumentType  { "id": 2, "name": "Bill", "document_count": 77, "user_can_change"
 `POST` (201) and `PATCH /{id}` (200) take `{ "name" }` — plus `"color"` (`#rrggbb`) and
 `"is_inbox_tag"` for a tag — and return the object. `DELETE /{id}` → 204.
 
+`last_correspondence` is the date of the newest document of that correspondent.
+
+## Web client
+
+### Addresses
+
+| Path | Page |
+| --- | --- |
+| `/documents` | Document list |
+| `/documents/{id}` | A document, over the list; keeps the list's query string |
+| `/manage/tags`, `/manage/correspondents`, `/manage/document-types` | Manage |
+| `/settings` | Settings |
+| `/login?next=…` | Sign-in; `next` accepts a path inside the app only |
+
+The document list keeps its search and filters in the query string, under the names of the gateway's
+parameters: `query`, `tags_all`, `tags_any`, `tags_none`, `untagged`, `correspondents`,
+`document_types`, `no_correspondent`, `no_document_type`, `created_from`, `created_to`, `added_from`,
+`added_to`, `inbox`. A value that is not valid is ignored. Grouping, sorting and columns are not in the
+address; they are preferences, stored in the browser under `simplepaperless.documents`.
+
+### Assets of pdf.js
+
+Character maps, standard fonts and JavaScript image decoders are served from
+`/assets/pdfjs/<version>/`. A plugin in `frontend/vite.config.ts` copies them out of the package. The
+Content Security Policy allows no other origin and no WebAssembly.
+
 ## Local development
 
 `backend/fake_paperless/` is an in-memory stand-in for Paperless-ngx with a seeded demo archive.
@@ -202,3 +274,26 @@ make dev-fake      # fake Paperless-ngx on :8010   (users: demo/demo, reader/rea
 make dev-backend   # gateway on :8000, PAPERLESS_URL=http://localhost:8010
 make dev-frontend  # Vite on :5173, proxies /api to :8000
 ```
+
+| User | Password | May |
+| --- | --- | --- |
+| `demo` | `demo` | Everything on documents, tags, correspondents and document types |
+| `reader` | `reader` | Only look |
+| `mfa` | `mfa`, code `123456` | Everything (superuser) |
+
+Each start begins with the same archive. Its "today" is 2026-12-15.
+
+**Trouble on request.** Start the fake with `FAKE_TROUBLE=<mode>`, or switch it while it runs with
+`curl -X POST http://localhost:8010/__fake__/trouble/<mode>`:
+
+| Mode | Paperless-ngx … |
+| --- | --- |
+| `down` | breaks the connection |
+| `slow` | takes 3 seconds for every answer |
+| `error` | answers 500 with an HTML page |
+| `revoked` | no longer accepts any token |
+| `none` | is well again |
+
+**File names with a meaning** when uploading: one that ends in `.exe` or `.zip` is refused at once, one
+that contains `fail` fails during processing. Any other becomes a document after 1.5 seconds and gets
+the inbox tag.

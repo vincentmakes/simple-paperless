@@ -2,6 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
+import { VitePWA } from "vite-plugin-pwa";
+import { surface } from "./src/theme/tokens";
 
 /** The repository's VERSION file is the single source of the app version. */
 function readVersion(): string {
@@ -52,14 +54,74 @@ function pdfjsAssets(): Plugin {
   };
 }
 
+/** The colour of the browser's bar until the app has started; see ThemeModeProvider. */
+function themeColor(): Plugin {
+  return {
+    name: "theme-color",
+    transformIndexHtml: () => [
+      { tag: "meta", attrs: { name: "theme-color", content: surface.light.paper }, injectTo: "head" },
+    ],
+  };
+}
+
+/**
+ * The installable app: manifest and service worker.
+ *
+ * SECURITY: documents are private, and what a service worker stores outlives
+ * a sign-out. So it holds the app shell and nothing else. Never add
+ * `runtimeCaching`, and keep `/api/` on the denylist: a request to `/api/` is
+ * never answered from a cache nor written to one. `e2e/pwa.spec.ts` checks it.
+ */
+const pwa = VitePWA({
+  // The new version waits until the user agrees; see src/pwa/UpdateNotice.tsx.
+  registerType: "prompt",
+  // Registered from the bundle: the Content-Security-Policy forbids inline scripts.
+  injectRegister: false,
+  // A sign-on proxy in front may want its cookie for the manifest as well.
+  useCredentials: true,
+  manifest: {
+    id: "/",
+    name: "Simple Paperless",
+    short_name: "Paperless",
+    description: "A simple client for your Paperless-ngx documents.",
+    lang: "en",
+    display: "standalone",
+    start_url: "/",
+    scope: "/",
+    theme_color: surface.light.paper,
+    background_color: surface.light.default,
+    icons: [
+      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
+  },
+  // The globs below find the icons already.
+  includeManifestIcons: false,
+  workbox: {
+    globPatterns: ["**/*.{html,js,css,woff2,svg,png}"],
+    // pdf.js is large and of no use without a document: fetched when needed.
+    globIgnores: ["assets/pdfjs/**", "assets/pdfjs-*.js", "assets/pdf.worker*.js"],
+    navigateFallback: "/index.html",
+    navigateFallbackDenylist: [/^\/api\b/],
+    cleanupOutdatedCaches: true,
+    // One file to serve and to keep fresh.
+    inlineWorkboxRuntime: true,
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), pdfjsAssets()],
+  plugins: [react(), pdfjsAssets(), themeColor(), pwa],
   define: { __APP_VERSION__: JSON.stringify(readVersion()) },
   resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
   // The app is served under a self-only Content-Security-Policy: never inline
   // an asset as a `data:` URL.
   build: {
     assetsInlineLimit: 0,
+    // AG Grid is 1.1 MB in one piece and pdf.js 1.2 MB. Both load on demand and
+    // cannot be split, so the default limit would warn on every build. A new
+    // chunk above this one is worth a look.
+    chunkSizeWarningLimit: 1300,
     rollupOptions: {
       output: {
         // Libraries that change rarely keep their cached files across releases.
@@ -67,6 +129,9 @@ export default defineConfig({
           if (/node_modules\/(react|react-dom|react-router|scheduler)\//.test(id)) return "react";
           if (/node_modules\/(@emotion|@mui\/(system|styled-engine|utils))\//.test(id)) return "mui";
           if (/node_modules\/(i18next[^/]*|react-i18next)\//.test(id)) return "i18n";
+          if (/node_modules\/ag-grid-[^/]+\//.test(id)) return "ag-grid";
+          // The service worker leaves this one out by its name.
+          if (/node_modules\/pdfjs-dist\//.test(id)) return "pdfjs";
         },
       },
     },

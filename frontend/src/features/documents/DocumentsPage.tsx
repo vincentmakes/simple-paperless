@@ -74,8 +74,12 @@ export default function DocumentsPage() {
   };
   const documents = useDocuments(params, limits.max_documents, belongs);
   const { rows, total, phase, error, stale } = documents;
-  useAppEvent("documentsChanged", ({ ids }) => {
-    if (ids) documents.refreshRows(ids);
+  useAppEvent("documentsChanged", ({ ids, deleted }) => {
+    if (deleted) {
+      documents.removeRows(ids);
+      // Others move up into a capped list, and into the pages still to come.
+      if (documents.capped || phase !== "idle") documents.refresh();
+    } else if (ids) documents.refreshRows(ids);
     else documents.refresh();
     // The counts beside tags and correspondents changed with them.
     void refreshReferenceData();
@@ -103,7 +107,7 @@ export default function DocumentsPage() {
     store.clear();
     setSelecting(false);
   }, [store]);
-  const bulk = useBulkEdit(documents.removeRows);
+  const bulk = useBulkEdit();
   // Nothing may be edited that is not in the list any more.
   useEffect(() => {
     if (phase !== "idle" || stale) return;

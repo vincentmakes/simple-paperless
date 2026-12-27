@@ -5,6 +5,7 @@ import Typography from "@mui/material/Typography";
 import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import MaterialSymbol from "@/components/MaterialSymbol";
+import NotifyHost from "@/hooks/NotifyHost";
 import { iconSize, radius } from "@/theme";
 
 export interface BottomSheetProps {
@@ -79,6 +80,7 @@ export default function BottomSheet({ open, onClose, title, headerAction, footer
           {footer}
         </Box>
       )}
+      <NotifyHost open={open} />
     </Drawer>
   );
 }

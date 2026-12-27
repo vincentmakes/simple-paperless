@@ -20,7 +20,6 @@
     "switchToLight": "Switch to light theme"
   },
   "actions": {
-    "back": "Back",
     "cancel": "Cancel",
     "close": "Close",
     "confirm": "Confirm",
@@ -42,10 +41,6 @@
   "crash": {
     "title": "This page stopped working",
     "hint": "Reloading usually helps. Your documents are safe on the server."
-  },
-  "comingSoon": {
-    "title": "Nothing here yet",
-    "hint": "This part of the app is still being built."
   },
   "tags": {
     "label": "Tags",
@@ -90,5 +85,8 @@
     "network_error": "The server cannot be reached. Check your connection.",
     "http_error": "The server answered with an error (HTTP {{status}}).",
     "unexpected": "Something unexpected happened. Please try again."
+  },
+  "update": {
+    "available": "A new version is available."
   }
 }

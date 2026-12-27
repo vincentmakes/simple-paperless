@@ -18,7 +18,7 @@ export interface BulkEdit {
 }
 
 /** Change many documents at once and tell the app about it. */
-export function useBulkEdit(onDeleted: (ids: readonly number[]) => void): BulkEdit {
+export function useBulkEdit(): BulkEdit {
   const { t } = useTranslation("documents");
   const notify = useNotify();
   const [busy, setBusy] = useState(false);
@@ -39,13 +39,10 @@ export function useBulkEdit(onDeleted: (ids: readonly number[]) => void): BulkEd
       }
       setBusy(false);
       if (done.length > 0) {
-        if (action.action === "delete") {
-          onDeleted(done);
-          // Asking for each deleted document would only collect "not found".
-          appEvents.emit("documentsChanged");
-        } else {
-          appEvents.emit("documentsChanged", { ids: done });
-        }
+        appEvents.emit(
+          "documentsChanged",
+          action.action === "delete" ? { ids: done, deleted: true } : { ids: done },
+        );
       }
       if (failure) {
         notify.apiError(failure);
@@ -57,7 +54,7 @@ export function useBulkEdit(onDeleted: (ids: readonly number[]) => void): BulkEd
       );
       return true;
     },
-    [notify, onDeleted, t],
+    [notify, t],
   );
   return { busy, run };
 }

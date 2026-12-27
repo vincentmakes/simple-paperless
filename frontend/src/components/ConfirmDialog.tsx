@@ -6,6 +6,7 @@ import DialogContentText from "@mui/material/DialogContentText";
 import DialogTitle from "@mui/material/DialogTitle";
 import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import NotifyHost from "@/hooks/NotifyHost";
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -63,6 +64,7 @@ export default function ConfirmDialog({
           {confirmLabel ?? (destructive ? t("actions.delete") : t("actions.confirm"))}
         </Button>
       </DialogActions>
+      <NotifyHost open={open} />
     </Dialog>
   );
 }

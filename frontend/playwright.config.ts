@@ -1,0 +1,57 @@
+import fs from "node:fs";
+import path from "node:path";
+import { defineConfig, devices } from "@playwright/test";
+
+/**
+ * Smoke tests against the real thing: the production build in `dist/`, served
+ * by the gateway, in front of the fake Paperless-ngx with its demo archive.
+ * `npm run test:e2e` builds first; `npx playwright test` takes what is there.
+ */
+const GATEWAY = 8103;
+const FAKE = 8113;
+
+const root = path.resolve(import.meta.dirname, "..");
+const venv = path.join(root, "backend/.venv/bin/python");
+const python = fs.existsSync(venv) ? venv : "python";
+// A server left running by someone else would test the wrong build.
+const server = { cwd: path.join(root, "backend"), reuseExistingServer: false, timeout: 60_000 };
+
+export default defineConfig({
+  testDir: "e2e",
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  // A test that passes at the second attempt hides a problem.
+  retries: 0,
+  workers: process.env.CI ? 2 : 4,
+  timeout: 45_000,
+  expect: { timeout: 10_000 },
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  use: {
+    ...devices["Desktop Chrome"],
+    baseURL: `http://localhost:${GATEWAY}`,
+    locale: "en-US",
+    trace: "off",
+    screenshot: "only-on-failure",
+  },
+  webServer: [
+    {
+      ...server,
+      command: `"${python}" -m fake_paperless --port ${FAKE}`,
+      port: FAKE,
+    },
+    {
+      ...server,
+      command: `"${python}" -m uvicorn --factory app.main:create_app --port ${GATEWAY} --log-level warning`,
+      url: `http://localhost:${GATEWAY}/`,
+      env: {
+        // The session cookie works over plain http in development only.
+        ENVIRONMENT: "development",
+        PAPERLESS_URL: `http://localhost:${FAKE}`,
+        SECRET_KEY: "end-to-end-tests-only-not-a-secret",
+        // Every test signs in, all of them from one address.
+        LOGIN_RATE_LIMIT: "1000/minute",
+        STATIC_DIR: path.join(import.meta.dirname, "dist"),
+      },
+    },
+  ],
+});

@@ -1,12 +1,15 @@
 import Alert, { type AlertColor } from "@mui/material/Alert";
 import Button from "@mui/material/Button";
+import IconButton from "@mui/material/IconButton";
 import Snackbar from "@mui/material/Snackbar";
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ApiError, isAbortError } from "@/api/client";
+import MaterialSymbol from "@/components/MaterialSymbol";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
-import { layout } from "@/theme";
-import { NotifyContext, type Notify, type NotifyOptions } from "./useNotify";
+import { iconSize, layout } from "@/theme";
+import { NotifyContext, NotifyHostContext, type Notify, type NotifyOptions } from "./useNotify";
 
 interface Message extends NotifyOptions {
   id: number;
@@ -19,11 +22,30 @@ const HIDE_LONG_AFTER_MS = 8000;
 
 let nextId = 0;
 
+function hideAfter({ severity, action, persistent }: Message): number | null {
+  if (persistent) return null;
+  return severity === "error" || action ? HIDE_LONG_AFTER_MS : HIDE_AFTER_MS;
+}
+
 export default function NotifyProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [queue, setQueue] = useState<Message[]>([]);
-  const [closing, setClosing] = useState(false);
-  const message: Message | undefined = queue[0];
+  // The message that is fading out. It keeps its place until it is gone.
+  const [closing, setClosing] = useState<number | null>(null);
+  const message: Message | undefined =
+    queue.find((m) => m.id === closing) ?? queue.find((m) => !m.persistent) ?? queue[0];
+
+  // A message appears in the dialog that is open at that moment, else on the
+  // page, and stays there: only a dialog that closes hands it on.
+  const [hosts, setHosts] = useState<readonly HTMLElement[]>([]);
+  const [place, setPlace] = useState<{ id?: number; host: HTMLElement | null }>({ host: null });
+  if (place.id !== message?.id || (place.host && !hosts.includes(place.host))) {
+    setPlace({ id: message?.id, host: hosts.at(-1) ?? null });
+  }
+  const registerHost = useCallback((host: HTMLElement) => {
+    setHosts((all) => [...all, host]);
+    return () => setHosts((all) => all.filter((h) => h !== host));
+  }, []);
 
   const notify = useMemo<Notify>(() => {
     const push = (severity: AlertColor, text: string, options?: NotifyOptions) =>
@@ -44,44 +66,41 @@ export default function NotifyProvider({ children }: { children: ReactNode }) {
     };
   }, [t]);
 
-  const close = () => setClosing(true);
+  const close = () => setClosing(message?.id ?? null);
 
-  return (
-    <NotifyContext.Provider value={notify}>
-      {children}
-      <Snackbar
-        key={message?.id ?? "idle"}
-        open={message !== undefined && !closing}
-        autoHideDuration={
-          message?.severity === "error" || message?.action ? HIDE_LONG_AFTER_MS : HIDE_AFTER_MS
-        }
-        onClose={(_, reason) => {
-          if (reason !== "clickaway") close();
-        }}
-        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-        slotProps={{
-          transition: {
-            onExited: () => {
-              setClosing(false);
-              setQueue((q) => q.slice(1));
-            },
+  const snackbar = (
+    <Snackbar
+      key={message?.id ?? "idle"}
+      open={message !== undefined && message.id !== closing}
+      autoHideDuration={message ? hideAfter(message) : null}
+      onClose={(_, reason) => {
+        if (reason !== "clickaway") close();
+      }}
+      anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+      slotProps={{
+        transition: {
+          onExited: () => {
+            setClosing(null);
+            setQueue((q) => q.filter((m) => m !== message));
           },
-        }}
-        sx={(theme) => ({
-          [theme.breakpoints.down("sm")]: {
-            bottom: `calc(${layout.bottomNavHeight + 8}px + env(safe-area-inset-bottom))`,
-          },
-        })}
-      >
-        {message && (
-          <Alert
-            severity={message.severity}
-            variant="filled"
-            onClose={close}
-            closeText={t("actions.close")}
-            sx={{ width: "100%", boxShadow: 6, alignItems: "center" }}
-            action={
-              message.action && (
+        },
+      }}
+      sx={(theme) => ({
+        [theme.breakpoints.down("sm")]: {
+          bottom: `calc(${layout.bottomNavHeight + 8}px + env(safe-area-inset-bottom))`,
+        },
+      })}
+    >
+      {message && (
+        <Alert
+          severity={message.severity}
+          variant="filled"
+          onClose={close}
+          closeText={t("actions.close")}
+          sx={{ width: "100%", boxShadow: 6, alignItems: "center" }}
+          action={
+            message.action && (
+              <>
                 <Button
                   color="inherit"
                   size="small"
@@ -92,13 +111,30 @@ export default function NotifyProvider({ children }: { children: ReactNode }) {
                 >
                   {message.action.label}
                 </Button>
-              )
-            }
-          >
-            {message.text}
-          </Alert>
-        )}
-      </Snackbar>
+                {message.persistent && (
+                  <IconButton
+                    color="inherit"
+                    size="small"
+                    aria-label={t("actions.close")}
+                    onClick={close}
+                  >
+                    <MaterialSymbol icon="close" size={iconSize.sm} />
+                  </IconButton>
+                )}
+              </>
+            )
+          }
+        >
+          {message.text}
+        </Alert>
+      )}
+    </Snackbar>
+  );
+
+  return (
+    <NotifyContext.Provider value={notify}>
+      <NotifyHostContext.Provider value={registerHost}>{children}</NotifyHostContext.Provider>
+      {createPortal(snackbar, place.host ?? document.body)}
     </NotifyContext.Provider>
   );
 }

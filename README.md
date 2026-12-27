@@ -1,1 +1,176 @@
-# simple-paperless
+# Simple Paperless
+
+A clean, mobile-friendly web client for your existing
+[Paperless-ngx](https://docs.paperless-ngx.com/) server. It shows the archive as one fast list that you
+can search, filter and group by tag, correspondent, type or date, and it works as well on a phone as on
+a desktop. It runs beside Paperless-ngx, uses its accounts and permissions, and stores no documents of
+its own.
+
+**Status**: 0.1.0, the first version. It has been tested against the simulated Paperless-ngx server in
+this repository, not yet against a real one.
+
+![Document list grouped by tag, with the filter sidebar on the left](docs/screenshots/documents-by-tag.png)
+
+| Phone: documents | Phone: filters |
+| --- | --- |
+| <img src="docs/screenshots/phone-documents.png" width="300" alt="Document list on a phone, with thumbnails and tags"> | <img src="docs/screenshots/phone-filters.png" width="300" alt="Filter sheet on a phone, with a button that shows 319 documents"> |
+
+<details>
+<summary>More screenshots: a document, upload, dark theme</summary>
+
+![A document with its preview on the left and its editable details on the right](docs/screenshots/document-detail.png)
+
+![Upload dialog with two files and optional details](docs/screenshots/upload.png)
+
+![Document list in the dark theme](docs/screenshots/documents-dark.png)
+
+</details>
+
+## Features
+
+- **Document list** with sortable, movable and hideable columns
+- **Grouping** by tag, correspondent, document type, year or month; a document with several tags is in
+  each of their groups
+- **Search and filters** that are part of the address, so you can bookmark them
+- **Preview** of PDFs and images, with the extracted text beside it
+- **Editing** of one document, or of many at once
+- **Upload** by button, drag and drop, or phone camera
+- **Management** of tags, correspondents and document types
+- **Installable** on phones and computers, with a light and a dark theme
+
+The interface is in English. It is prepared for other languages.
+
+## Requirements
+
+- A running Paperless-ngx server that supports **version 9 of its REST API**. The app asks for exactly
+  this version and says so if the server refuses it.
+- Docker with Compose.
+- HTTPS for anything but a test on your own computer, see [Reverse proxy](#reverse-proxy).
+
+## Quick start
+
+There is no published image; Compose builds it from this repository.
+
+```bash
+cp .env.example .env
+openssl rand -base64 48          # a value for SECRET_KEY
+```
+
+Set two values in `.env`:
+
+```ini
+PAPERLESS_URL=https://paperless.example.com
+SECRET_KEY=<the generated value>
+```
+
+Then start it, and open <http://localhost:8080>:
+
+```bash
+docker compose up -d --build
+```
+
+Sign in with your Paperless-ngx account. To update, get the new source and run the same command again.
+
+If Paperless-ngx runs in Docker on the same host, the app can join its network and reach it by its
+service name; `docker-compose.yml` has an example. Set `PAPERLESS_PUBLIC_URL` as well then, so that
+"Open in Paperless-ngx" leads to an address your browser knows.
+
+## Configuration
+
+The most common settings of `.env`. The complete list is in
+[`dev/ARCHITECTURE.md`](dev/ARCHITECTURE.md#configuration-environment-variables).
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PAPERLESS_URL` | required | Where the app reaches Paperless-ngx |
+| `SECRET_KEY` | required | Encrypts the sessions; at least 32 characters |
+| `PAPERLESS_PUBLIC_URL` | `PAPERLESS_URL` | Where your browser reaches Paperless-ngx |
+| `PORT` | `8080` | Port on the host |
+| `SESSION_MAX_AGE_DAYS` | `30` | Days until you have to sign in again |
+| `MAX_UPLOAD_MB` | `100` | Largest file for upload |
+| `MAX_DOCUMENTS` | `10000` | Documents the list loads before it asks to narrow the filters |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Address of your reverse proxy |
+
+## Reverse proxy
+
+**Use HTTPS.** The session cookie is marked `Secure`, so a browser does not keep it on a plain `http://`
+address, and you are asked to sign in again right after signing in. Most browsers make an exception for
+`localhost`.
+
+The app speaks HTTP and expects a proxy such as nginx, Caddy or Traefik in front. The proxy should
+
+- pass on the `Host` header, or send `X-Forwarded-Host`,
+- send `X-Forwarded-For` and `X-Forwarded-Proto`,
+- allow request bodies as large as `MAX_UPLOAD_MB`.
+
+For nginx:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    client_max_body_size 101m;
+}
+```
+
+Set `FORWARDED_ALLOW_IPS` to the address the proxy has *as the container sees it*, usually the gateway of
+the Docker network. Until then, all users share one limit for sign-in attempts. The app needs a host name
+of its own; it cannot run under a path such as `/simple-paperless/`.
+
+## Sign-in and data
+
+You sign in with your Paperless-ngx account. The app exchanges the password for your API token, and from
+then on acts as you: you see and change what Paperless-ngx allows you, and nothing else.
+
+| What | Where |
+| --- | --- |
+| Password | Nowhere; it is used once, to get the token |
+| API token | In a cookie, encrypted with `SECRET_KEY`; scripts in the browser cannot read it |
+| View settings (theme, columns, grouping) | In your browser |
+| Documents, tags and everything else | In Paperless-ngx only |
+
+Signing out deletes the cookie on that device. The token stays valid, because Paperless-ngx has one per
+user and your other apps share it. If a device is lost, delete or renew the token in Paperless-ngx;
+that ends every session of that user.
+
+## Security
+
+- The server address is fixed in the configuration. A browser cannot make the app call another one.
+- Changes need a header and an origin that other sites cannot send.
+- The page loads nothing from other servers, enforced by a Content Security Policy.
+- Only PDFs and pictures are shown in the browser. Every other file type is a download.
+- Sign-in attempts are limited per client address.
+- The container runs without root, on a read-only file system, and writes no access log.
+
+The installed app keeps its own program files on the device, but no documents.
+
+## Development
+
+Needs Python 3.11 or later and Node.js 22. No Paperless-ngx server is needed: the repository has a
+simulated one with a sample archive.
+
+```bash
+make install         # once
+make dev-fake        # terminal 1: simulated Paperless-ngx on :8010
+make dev-backend     # terminal 2: gateway on :8000
+make dev-frontend    # terminal 3: web client on :5173
+```
+
+Open <http://localhost:5173> and sign in as `demo` / `demo`.
+
+| Command | Does |
+| --- | --- |
+| `make lint` | Checks format and style of both parts |
+| `make test` | Runs the backend and frontend tests |
+| `make test-e2e` | Builds the client and tests it in a browser; needs `npx playwright install chromium` in `frontend/` once |
+| `make format` | Formats the backend |
+| `make demo` | Serves the built client with the simulated server on :8000; run `npm run build` in `frontend/` first |
+
+| Document | For |
+| --- | --- |
+| [`CLAUDE.md`](CLAUDE.md) | Conventions for every change; start here |
+| [`dev/ARCHITECTURE.md`](dev/ARCHITECTURE.md) | Configuration, errors and API of the gateway |
+| [`frontend/UI_GUIDELINES.md`](frontend/UI_GUIDELINES.md) | Design system |
+| [`CHANGELOG.md`](CHANGELOG.md) | What changed |
