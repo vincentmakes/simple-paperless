@@ -4,6 +4,13 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-27
+
+### Added
+
+- Quick preview: the eye beside a title shows the document in a panel next to the list. The panel follows
+  as you click other rows or use the arrow keys; Enter, a double click or *Open* opens the document.
+
 ## [0.1.0] - 2026-12-27
 
 ### Added

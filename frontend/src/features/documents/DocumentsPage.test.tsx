@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType, MouseEvent, ReactNode } from "react";
 import { api, ApiError } from "@/api/client";
 import { UploadProvider } from "@/features/upload/UploadProvider";
 import { appEvents } from "@/lib/appEvents";
@@ -11,6 +11,10 @@ import DocumentsPage from "./DocumentsPage";
 import { makePage, makeRow, REFERENCE } from "./testRows";
 
 vi.mock("@/api/client", async (original) => (await import("@/test/apiMock")).mockClient(original));
+
+vi.mock("@/components/filePreview/FilePreview", () => ({
+  default: ({ url, kind }: { url: string; kind: string }) => <p>{`${kind} ${url}`}</p>,
+}));
 
 /**
  * The grid as a plain list. The real one needs a layout, which jsdom has not;
@@ -33,31 +37,53 @@ interface StubProps {
   rowSelection?: { checkboxes: boolean; isRowSelectable: (node: { data: DocumentRow }) => boolean };
   fullWidthCellRenderer: ComponentType<{ data: unknown }>;
   onCellClicked: (event: unknown) => void;
+  onCellDoubleClicked: (event: unknown) => void;
+  onCellKeyDown: (event: unknown) => void;
 }
 
 function GridStub(props: StubProps): ReactNode {
-  const { rowData, columnDefs, rowSelection, fullWidthCellRenderer: Header, onCellClicked } = props;
+  const { rowData, columnDefs, rowSelection, fullWidthCellRenderer: Header } = props;
   const columns = columnDefs.filter((c) => !c.hide);
   const sorted = columnDefs.find((c) => c.sort);
-  const click = (colId: string, data: DocumentRow) =>
-    onCellClicked({ column: { getColId: () => colId }, data, node: { selectable: true, isSelected: () => false } });
+  const event = (colId: string, data: DocumentRow, mouse?: MouseEvent) => ({
+    column: { getColId: () => colId },
+    data,
+    event: mouse?.nativeEvent,
+    node: { selectable: true, isSelected: () => false },
+  });
+  /** The keys of the real grid move its own focus; here one button per row does. */
+  const press = (key: string, index: number) =>
+    props.onCellKeyDown({
+      api: {
+        getFocusedCell: () => ({ rowIndex: index }),
+        getDisplayedRowAtIndex: (i: number) => ({ data: rowData[i] }),
+      },
+      data: rowData[index],
+      event: new KeyboardEvent("keydown", { key }),
+    });
   return (
     <div data-testid="grid" data-sort={sorted ? `${sorted.colId} ${sorted.sort}` : ""}>
       <p data-testid="headings">{columns.map((c) => c.headerName).join("|")}</p>
-      {rowData.map((data) => (
+      {rowData.map((data, index) => (
         <div key={data.__rowId ?? data.id} data-testid={data.__group ? "group" : "row"}>
           {data.__group ? (
             <Header data={data} />
           ) : (
             <>
               {rowSelection?.checkboxes && rowSelection.isRowSelectable({ data }) && (
-                <button onClick={() => click("ag-Grid-SelectionColumn", data)}>tick {data.id}</button>
+                <button onClick={() => props.onCellClicked(event("ag-Grid-SelectionColumn", data))}>tick {data.id}</button>
               )}
+              <button onClick={() => press("ArrowDown", index)}>arrow to {data.id}</button>
+              <button onClick={() => press("Enter", index)}>enter on {data.id}</button>
               {columns.map(({ colId, field, cellRenderer: Cell, valueFormatter }) => {
                 const value = data[field];
                 const text = valueFormatter?.({ value }) ?? "";
                 return (
-                  <div key={colId} onClick={() => click(colId, data)}>
+                  <div
+                    key={colId}
+                    onClick={(mouse) => props.onCellClicked(event(colId, data, mouse))}
+                    onDoubleClick={(mouse) => props.onCellDoubleClicked(event(colId, data, mouse))}
+                  >
                     {Cell ? <Cell data={data} value={value} valueFormatted={text} /> : text}
                   </div>
                 );
@@ -362,8 +388,126 @@ describe("bulk actions", () => {
   });
 });
 
+describe("the preview", () => {
+  const rowOf = (title: string) =>
+    within(screen.getAllByText(title).map((x) => x.closest<HTMLElement>("[data-testid=row]")).find(Boolean)!);
+  const eye = (title: string) => rowOf(title).getByRole("button", { name: "Preview" });
+  const panel = () => screen.queryByRole("complementary", { name: "Document preview" });
+  const file = (id: number) => screen.findByText(new RegExp(`^pdf .*/documents/${id}/preview$`));
+
+  async function openPreview(options?: RenderOptions) {
+    const view = setup(options);
+    await screen.findByText("Water bill");
+    await view.user.click(eye("Water bill"));
+    expect(within(panel()!).getByRole("heading", { name: "Water bill" })).toBeInTheDocument();
+    return view;
+  }
+
+  it("opens and closes with the eye, and leaves the list where it is", async () => {
+    const { user, router } = await openPreview();
+    await file(1);
+    expect(eye("Water bill")).toHaveAttribute("aria-pressed", "true");
+    expect(eye("Tax letter")).toHaveAttribute("aria-pressed", "false");
+    expect(router.state.location.pathname).toBe("/documents");
+    await user.click(eye("Water bill"));
+    await waitFor(() => expect(panel()).not.toBeInTheDocument());
+  });
+
+  it("follows a click and the arrow keys while it is open", async () => {
+    const { user, router } = await openPreview();
+    await user.click(screen.getByText("Tax letter"));
+    expect(within(panel()!).getByRole("heading", { name: "Tax letter" })).toBeInTheDocument();
+    await file(2);
+    await user.click(screen.getByRole("button", { name: "arrow to 3" }));
+    expect(within(panel()!).getByRole("heading", { name: "Old scan" })).toBeInTheDocument();
+    await file(3);
+    expect(router.state.location.pathname).toBe("/documents");
+  });
+
+  it("does not open by itself when the arrow keys move", async () => {
+    const { user } = setup();
+    await screen.findByText("Water bill");
+    await user.click(screen.getByRole("button", { name: "arrow to 2" }));
+    expect(panel()).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["Enter", "enter on 2", "/documents/2"],
+    ["its button", "Open", "/documents/1"],
+  ])("opens the document with %s", async (_how, name, path) => {
+    const { user, router } = await openPreview();
+    await user.click(screen.getByRole("button", { name }));
+    expect(router.state.location.pathname).toBe(path);
+  });
+
+  it("opens the document with a double click, and stays on it", async () => {
+    const { user, router } = await openPreview();
+    await user.dblClick(screen.getByText("Tax letter"));
+    expect(router.state.location.pathname).toBe("/documents/2");
+    expect(within(panel()!).getByRole("heading", { name: "Tax letter" })).toBeInTheDocument();
+  });
+
+  it("closes on Escape, but not while a document covers the list", async () => {
+    const { user, router } = await openPreview();
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    await user.keyboard("{Escape}");
+    expect(panel()).toBeInTheDocument();
+    await act(() => router.navigate("/documents"));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(panel()).not.toBeInTheDocument());
+  });
+
+  it("closes when its document is deleted", async () => {
+    await openPreview();
+    act(() => appEvents.emit("documentsChanged", { ids: [1], deleted: true }));
+    await waitFor(() => expect(panel()).not.toBeInTheDocument());
+    expect(screen.getByText("Tax letter")).toBeInTheDocument();
+  });
+
+  it("closes when a filter takes its document away, but only once the answer is there", async () => {
+    const { user } = await openPreview();
+    let answer!: (page: ReturnType<typeof makePage>) => void;
+    get.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await user.click(screen.getByRole("checkbox", { name: /^Bank/ }));
+    await waitFor(() => expect(lastListCall()).toContain("tags_any=2"));
+    expect(panel()).toBeInTheDocument();
+    await act(async () => answer(makePage([ROWS[1]])));
+    await waitFor(() => expect(panel()).not.toBeInTheDocument());
+    expect(screen.getByText("Tax letter")).toBeInTheDocument();
+  });
+
+  it("shows an archived picture as the PDF it is", async () => {
+    const scan = { mime_type: "image/jpeg", original_file_name: "1.jpg" };
+    get.mockResolvedValue(makePage([{ ...ROWS[0], ...scan, archived_file_name: "1.pdf" }]));
+    await openPreview();
+    await file(1);
+  });
+
+  it("marks a document in every group it is in", async () => {
+    localStorage.setItem("simplepaperless.documents", JSON.stringify({ groupBy: "tags" }));
+    const { user } = setup();
+    const eyes = () => screen.getAllByRole("button", { name: "Preview", pressed: true });
+    await screen.findAllByText("Water bill");
+    await user.click(eye("Water bill"));
+    await waitFor(() => expect(eyes()).toHaveLength(2));
+  });
+
+  it("keeps the selection and its bar apart", async () => {
+    const { user } = await openPreview();
+    await user.click(screen.getByRole("button", { name: "tick 2" }));
+    expect(await screen.findByRole("toolbar", { name: "1 selected" })).toBeInTheDocument();
+    expect(within(panel()!).getByRole("heading", { name: "Water bill" })).toBeInTheDocument();
+  });
+});
+
 describe("on a phone", () => {
   beforeEach(() => setViewportWidth(390));
+
+  it("has no eye: a tap opens the document on its preview", async () => {
+    setup();
+    await screen.findByText("Water bill");
+    expect(screen.queryByRole("button", { name: "Preview" })).not.toBeInTheDocument();
+  });
 
   it("shows one composite row per document", async () => {
     setup();

@@ -1,5 +1,6 @@
 import type {
   CellClickedEvent,
+  CellDoubleClickedEvent,
   CellKeyDownEvent,
   FullWidthCellKeyDownEvent,
   GetRowIdParams,
@@ -31,6 +32,9 @@ import {
 import SelectAllHeader from "./SelectAllHeader";
 import StickyGroupBars, { STICKY_RANGE_CLASS } from "./StickyGroupBars";
 
+/** How a row was activated. A double click comes after its two clicks. */
+export type Activation = "click" | "doubleClick" | "enter";
+
 export interface RowGroupingOptions<T extends { id: number }> {
   rows: readonly T[];
   /** `null`: not grouped. Must be memoised, like `rows` and `collapsed`. */
@@ -48,8 +52,10 @@ export interface RowGroupingOptions<T extends { id: number }> {
   isSelectable?: (row: T) => boolean;
   headerHeight: number;
   rowHeight: number | ((row: T) => number);
-  /** A row was clicked, or Enter pressed on it. */
-  onActivate: (row: T) => void;
+  /** A row was clicked or double-clicked, or Enter pressed on it. */
+  onActivate: (row: GroupedRow<T>, how: Activation) => void;
+  /** The keyboard moved the focus to a cell of this row. The mouse does not count. */
+  onKeyboardFocus?: (row: GroupedRow<T>) => void;
 }
 
 /**
@@ -65,6 +71,15 @@ const sx = {
 
 const isOwnColumn = (colId: string) => colId.startsWith("ag-Grid-");
 const selectEveryRow = () => true;
+
+const MOVES_FOCUS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"]);
+
+/**
+ * A click or key on a control inside a cell is that control's. It cannot keep
+ * the event to itself: the grid listens below the point where React does.
+ */
+const isOnControl = (event: Event | null | undefined) =>
+  event?.target instanceof Element && event.target.closest("button, a, input") !== null;
 
 /**
  * Grouping, selection and row activation for an AG Grid Community instance:
@@ -121,8 +136,14 @@ export function useRowGrouping<T extends { id: number }>(options: RowGroupingOpt
   }, [api, selection, rowData]);
 
   const gridProps = useMemo(() => {
-    const activate = (row: GroupedRow<T> | undefined) => {
-      if (row && !row.__group) latest.current.onActivate(row);
+    const activate = (row: GroupedRow<T> | undefined, how: Activation) => {
+      if (row && !row.__group) latest.current.onActivate(row, how);
+    };
+    // The grid has already moved the focus when it reports the key.
+    const reportFocus = (api: GridApi) => {
+      const cell = api.getFocusedCell();
+      const row = cell && api.getDisplayedRowAtIndex(cell.rowIndex)?.data;
+      if (row && !row.__group) latest.current.onKeyboardFocus?.(row);
     };
     return {
       getRowId: ({ data }: GetRowIdParams<GroupedRow<T>>) => gridRowId(data),
@@ -145,20 +166,29 @@ export function useRowGrouping<T extends { id: number }>(options: RowGroupingOpt
         api.forEachNode((node) => nodes.push(node));
         store.set(selectionFromNodes(nodes, store.get()));
       },
-      onCellClicked: ({ column, node, data }: CellClickedEvent<GroupedRow<T>>) => {
+      onCellClicked: ({ column, node, data, event }: CellClickedEvent<GroupedRow<T>>) => {
+        const own = isOwnColumn(column.getColId());
+        if (!own && isOnControl(event)) return;
         // Beside the checkbox is a near miss, not a wish to open the row.
-        if (!isOwnColumn(column.getColId())) activate(data);
+        if (!own) activate(data, "click");
         else if (node.selectable) latest.current.selection?.toggle([data!.id], !node.isSelected());
       },
-      onCellKeyDown: ({ data, event }: CellKeyDownEvent | FullWidthCellKeyDownEvent) => {
+      onCellDoubleClicked: ({ column, data, event }: CellDoubleClickedEvent<GroupedRow<T>>) => {
+        if (!isOwnColumn(column.getColId()) && !isOnControl(event)) activate(data, "doubleClick");
+      },
+      onCellKeyDown: ({ api, data, event }: CellKeyDownEvent | FullWidthCellKeyDownEvent) => {
         if (!(event instanceof KeyboardEvent)) return;
-        const info = (data as GroupedRow<T> | undefined)?.__group;
-        if (!info) {
-          if (event.key === "Enter") activate(data);
+        if (MOVES_FOCUS.has(event.key)) {
+          reportFocus(api);
           return;
         }
-        // A key pressed on a control inside the header is that control's.
-        if (event.target instanceof Element && event.target.closest("button, input")) return;
+        // A key pressed on a control is that control's.
+        if (isOnControl(event)) return;
+        const info = (data as GroupedRow<T> | undefined)?.__group;
+        if (!info) {
+          if (event.key === "Enter") activate(data, "enter");
+          return;
+        }
         const { selection: store } = latest.current;
         if (event.key === "Enter") toggleGroup(info.key);
         else if (event.key === " " && store) {

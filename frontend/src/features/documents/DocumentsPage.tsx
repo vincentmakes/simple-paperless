@@ -3,18 +3,23 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import LinearProgress from "@mui/material/LinearProgress";
 import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { visuallyHidden } from "@mui/utils";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { GroupedRow } from "@/components/grid/rowGrouping";
+import { displayedNode, positionOf } from "@/components/grid/rowNeighbours";
 import { createSelectionStore, useSelectedIds } from "@/components/grid/selection";
 import { useRowGrouping } from "@/components/grid/useRowGrouping";
+import { useRowNeighbours } from "@/components/grid/useRowNeighbours";
 import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
 import MaterialSymbol from "@/components/MaterialSymbol";
 import { useUpload } from "@/features/upload/UploadProvider";
 import { useAppEvent } from "@/hooks/useAppEvent";
 import { useAuth, useBootstrap } from "@/hooks/useAuth";
+import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { usePrefs } from "@/hooks/usePrefs";
 import { useReferenceData } from "@/hooks/useReferenceData";
 import { useIsCompact, useIsPhone } from "@/hooks/useViewport";
@@ -33,6 +38,8 @@ import type { ListControls } from "./listControls";
 import { PhoneListContext } from "./phoneListContext";
 import { phoneRowHeight } from "./phoneRowHeight";
 import PhoneToolbar from "./PhoneToolbar";
+import { PreviewContext } from "./previewContext";
+import PreviewPanel from "./PreviewPanel";
 import {
   AXIS_KEYS,
   DEFAULT_PREFS,
@@ -50,6 +57,8 @@ import { useGroupAxes } from "./useGroupAxes";
 /** What floats over the end of the list must not hide the last row. */
 const ROOM_FOR_FAB = 88;
 const ROOM_FOR_BULK_BAR = 80;
+/** The bulk bar with icons only, and a little air. With less it goes over the preview. */
+const BULK_BAR_MIN_WIDTH = 340;
 
 const canChangeRow = (row: DocumentRow) => row.user_can_change;
 
@@ -58,7 +67,7 @@ export default function DocumentsPage() {
   const { can } = useAuth();
   const { limits } = useBootstrap();
   const { openUpload } = useUpload();
-  const { openDocument } = useDocumentNavigation();
+  const { openId, openDocument } = useDocumentNavigation();
   const { tags, refresh: refreshReferenceData } = useReferenceData();
   const isPhone = useIsPhone();
   const isCompact = useIsCompact();
@@ -76,6 +85,7 @@ export default function DocumentsPage() {
   const { rows, total, phase, error, stale } = documents;
   useAppEvent("documentsChanged", ({ ids, deleted }) => {
     if (deleted) {
+      if (preview && ids.includes(preview.row.id)) setPreview(null);
       documents.removeRows(ids);
       // Others move up into a capped list, and into the pages still to come.
       if (documents.capped || phase !== "idle") documents.refresh();
@@ -84,6 +94,30 @@ export default function DocumentsPage() {
     // The counts beside tags and correspondents changed with them.
     void refreshReferenceData();
   });
+
+  // ── Preview ────────────────────────────────────────────────────────────
+  // The row itself stays as well: a reload may be without it for a moment.
+  const [preview, setPreview] = useState<{ row: DocumentRow; rowId: string } | null>(null);
+  const showPreview = useCallback(
+    (row: GroupedRow<DocumentRow>) => setPreview({ row, rowId: positionOf(row).rowId }),
+    [],
+  );
+  const listed = useMemo(() => rows.find((row) => row.id === preview?.row.id), [rows, preview]);
+  useEffect(() => {
+    if (phase === "idle" && !stale && !listed) setPreview(null);
+  }, [phase, stale, listed]);
+  // The rows of other filters are not shown beside an error.
+  const showsRows = rows.length > 0 && !(error && stale);
+  const previewed = preview && !isPhone && showsRows ? (listed ?? preview.row) : null;
+  const previewedId = previewed?.id ?? null;
+  const previewActions = useMemo(
+    () => ({
+      shownId: previewedId,
+      toggle: (row: GroupedRow<DocumentRow>) =>
+        row.id === previewedId ? setPreview(null) : showPreview(row),
+    }),
+    [previewedId, showPreview],
+  );
 
   // ── Order ──────────────────────────────────────────────────────────────
   // A search starts out by relevance; an order chosen meanwhile lasts as long
@@ -137,13 +171,49 @@ export default function DocumentsPage() {
     isSelectable: canChangeRow,
     headerHeight: isPhone ? layout.touchTarget : layout.gridGroupHeaderHeight,
     rowHeight: isPhone ? (row) => phoneRowHeight(row, gridWidth) : layout.gridRowHeight,
-    onActivate: (row) => {
+    onActivate: (row, how) => {
+      // Without a preview, the first of the two clicks has opened the document.
+      if (how === "doubleClick" && !previewed) return;
       if (longPressed.current) longPressed.current = false;
+      else if (previewed && how === "click") showPreview(row);
       else if (!isPhone || !selecting) openDocument(row.id);
       else if (canChangeRow(row)) store.toggle([row.id], !store.get().has(row.id));
     },
+    onKeyboardFocus: (row) => {
+      if (previewed) showPreview(row);
+    },
   });
   const { api } = grouping;
+  const position = useMemo(
+    () => preview && { id: preview.row.id, rowId: preview.rowId },
+    [preview],
+  );
+  const { previous, next } = useRowNeighbours<DocumentRow>(api, previewed && position);
+  const stepTo = (row: GroupedRow<DocumentRow>) => {
+    showPreview(row);
+    const index = api && displayedNode(api, positionOf(row))?.rowIndex;
+    if (!api || index == null) return;
+    // With a neighbour on either side, neither the pinned group header nor the
+    // bulk bar covers it.
+    const last = api.getDisplayedRowCount() - 1;
+    for (const i of [index + 2, index - 1, index]) {
+      api.ensureIndexVisible(Math.min(Math.max(i, 0), last));
+    }
+  };
+  const panel = useRef<HTMLDivElement>(null);
+  const closePreview = () => {
+    // The panel takes its focus with it: go on at the row it showed.
+    if (api && position && panel.current?.contains(document.activeElement)) {
+      const index = displayedNode(api, position)?.rowIndex;
+      if (index != null) api.setFocusedCell(index, "title");
+    }
+    setPreview(null);
+  };
+  // An open document has an Escape of its own.
+  useEscapeKey(previewed !== null && openId === null, closePreview);
+  const wide = useMediaQuery(useTheme().breakpoints.up("lg"), { noSsr: true });
+  const previewWidth = previewed ? layout.previewPanelWidth[wide ? "lg" : "sm"] : 0;
+  const barBeside = gridWidth - previewWidth >= BULK_BAR_MIN_WIDTH;
   useEffect(() => {
     if (isPhone && api && !api.isDestroyed()) api.resetRowHeights();
   }, [api, isPhone, gridWidth]);
@@ -194,7 +264,7 @@ export default function DocumentsPage() {
     onRefresh: documents.refresh,
     countText,
   };
-  const panel = {
+  const filterPanel = {
     filters,
     onChange: setFilters,
     openSections: prefs.openSections,
@@ -207,7 +277,6 @@ export default function DocumentsPage() {
     Object.keys(prefs.columnWidths).length > 0;
 
   // ── Content ────────────────────────────────────────────────────────────
-  const showsRows = rows.length > 0 && !(error && stale);
   const bulkBar = (isPhone && selecting) || selectedList.length > 0;
 
   const content = () => {
@@ -234,6 +303,7 @@ export default function DocumentsPage() {
                 ? can("add_document") && !bulkBar ? ROOM_FOR_FAB : 0
                 : bulkBar ? ROOM_FOR_BULK_BAR : 0
             }
+            thumbnails={!previewed}
             onWidthChange={setGridWidth}
           />
         </Box>
@@ -320,11 +390,29 @@ export default function DocumentsPage() {
           aria-label={t("common:states.loading")}
           variant={phase === "appending" && total ? "determinate" : "indeterminate"}
           value={total ? (100 * rows.length) / Math.min(total, limits.max_documents) : 0}
-          sx={{ position: "absolute", top: 0, left: 0, right: 0, height: 2, zIndex: 4 }}
+          sx={{ position: "absolute", top: 0, left: 0, right: 0, height: 2, zIndex: 5 }}
         />
       )}
-      {content()}
-      {!isPhone && bulkBar && <BulkBar ids={selectedList} bulk={bulk} onClear={endSelection} />}
+      <PreviewContext.Provider value={previewActions}>{content()}</PreviewContext.Provider>
+      {!isPhone && (
+        <PreviewPanel
+          ref={panel}
+          row={previewed}
+          onPrevious={previous ? () => stepTo(previous) : undefined}
+          onNext={next ? () => stepTo(next) : undefined}
+          onOpen={() => previewed && openDocument(previewed.id)}
+          onClose={closePreview}
+          paddingBottom={bulkBar && !barBeside ? ROOM_FOR_BULK_BAR : 0}
+        />
+      )}
+      {!isPhone && bulkBar && (
+        <BulkBar
+          ids={selectedList}
+          bulk={bulk}
+          onClear={endSelection}
+          insetEnd={barBeside ? previewWidth : 0}
+        />
+      )}
     </Box>
   );
 
@@ -353,7 +441,7 @@ export default function DocumentsPage() {
           {surface}
           {bulkBar && <BulkBar ids={selectedList} bulk={bulk} onClear={endSelection} />}
           <FilterSheet
-            {...panel}
+            {...filterPanel}
             open={filtersOpen}
             onClose={() => setFiltersOpen(false)}
             total={stale ? null : total}
@@ -366,7 +454,7 @@ export default function DocumentsPage() {
     <Box sx={{ display: "flex", height: "100%" }}>
       {heading}
       <FilterSidebar
-        {...panel}
+        {...filterPanel}
         open={sidebarOpen}
         onOpenChange={(open) => setPrefs({ sidebarOpen: open })}
       />

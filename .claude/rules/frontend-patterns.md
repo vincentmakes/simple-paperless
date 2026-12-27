@@ -126,6 +126,8 @@ open. The document is an overlay, a child route of the list.
   unmounting. It keeps its layout, scroll position, loaded rows and selection.
 - Navigate with `useDocumentNavigation`, which keeps the query string, and with it the filters.
 - Closing returns the focus to the row. Escape closes, except from a field or an open dialog.
+- **Escape goes through `useEscapeKey`** (`frontend/src/hooks/`) for every surface that is not a dialog. It has the
+  exceptions and prevents the default, so that one key press closes one thing (`useEscapeKey.test.tsx`).
 
 Enforced by `frontend/src/features/documents/DocumentsLayout.test.tsx`.
 
@@ -178,7 +180,7 @@ production builds only; tests use `frontend/src/test/pwaRegister.ts` in its plac
   shown again, at most once an hour.
 - `frontend/src/pwa/install.ts` keeps the browser's install offer for the button in Settings. iOS has no
   such offer, so Settings explains the two steps there. Where neither applies, the section is absent.
-- The app icons are made by `npm run gen:app-icons`.
+- The app icons and `docs/logo.svg` are made by `npm run gen:app-icons`.
 - `index.html`, `sw.js` and the manifest are served with `no-cache` by `backend/app/static.py`. A cached
   `sw.js` would keep an old version alive.
 

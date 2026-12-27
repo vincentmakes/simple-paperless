@@ -40,6 +40,14 @@
     "unchecked": "not selected",
     "sortHint": "Press Enter to sort"
   },
+  "preview": {
+    "show": "Preview",
+    "panel": "Document preview",
+    "previous": "Previous document",
+    "next": "Next document",
+    "open": "Open",
+    "close": "Close preview"
+  },
   "search": {
     "label": "Search documents",
     "placeholder": "Search documents",

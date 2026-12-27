@@ -130,6 +130,8 @@ export const layout = {
   bottomNavHeight: 60,
   sidebarWidth: 288,
   sidebarCollapsedWidth: 52,
+  /** Preview over the right part of the document list, by breakpoint. */
+  previewPanelWidth: { sm: 560, lg: 640 },
   /** Reading width of settings-like pages. */
   contentMaxWidth: 760,
   touchTarget: 44,

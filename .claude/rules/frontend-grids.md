@@ -45,6 +45,35 @@ grid; `frontend/src/components/grid/useRowGrouping.tsx` connects it to AG Grid.
 
 Enforced by `rowGrouping.test.ts` and `useRowGrouping.test.tsx` in `frontend/src/components/grid/`.
 
+## Activating a row
+
+- `onActivate(row, how)` says `click`, `doubleClick` or `enter`. **A double click comes after its two clicks**,
+  so the handler of a click has to be harmless when a second one follows.
+- `onKeyboardFocus(row)` reports the row a navigation key went to. It reads the focused cell after the key,
+  which the grid has handled by then. Do not use the grid's focus event: it fires for the mouse as well,
+  and ticking a checkbox would count as a move.
+- **Clicks and keys on a `button`, `a` or `input` in a cell are ignored here**, and nowhere else.
+  `stopPropagation` in the cell comes too late, since the grid listens below React's root. Tab, Enter and the
+  space bar additionally need `suppressKeyboardEvent` on the column (`useColumns.tsx`), or the
+  grid moves on or selects the row.
+- `rowNeighbours.ts` finds the previous and next row. It relies on nothing but displayed rows without
+  `__group`, and starts from the exact instance (`RowPosition`), not from the first row with that id.
+
+Enforced by `useRowGrouping.test.tsx` and `rowNeighbours.test.ts`.
+
+## Preview panel
+
+- **It lives inside the list's frame in `DocumentsPage.tsx`.** So it is hidden and `inert` together with the
+  list under an open document, is still there afterwards, is clipped by the frame, and cannot cover the app bar.
+- Which document it shows is component state: neither in the URL nor in the preferences.
+- The eye reaches the page through `PreviewContext`. **The row is marked by CSS**, with
+  `.ag-row:has(button[aria-pressed="true"])` in `DocumentGrid.tsx`. That marks every instance and needs no refresh
+  of the grid. A second toggle button in a row would break it.
+- It closes when its document is not listed any more *and* the load is settled (`idle`, not `stale`), or at
+  once when the document is deleted.
+
+Enforced by `DocumentsPage.test.tsx`, `PreviewPanel.test.tsx` and `frontend/e2e/documents.spec.ts`.
+
 ## Pinned group headers
 
 `frontend/src/components/grid/StickyGroupBars.tsx` keeps the header of the current group at the top.
@@ -64,6 +93,9 @@ handler that could lag behind.
   4. Collapsing from the pinned bar leaves the bar where it is.
   5. The selectors in `useRowGrouping.tsx` and `DocumentGrid.tsx` that start with `.ag-`.
   6. The selection event sources in `selection.ts`; the type check catches renamed ones.
+  7. The mark of the previewed row, also while it is selected and hovered: the grid paints both in
+     `.ag-row::before`, and the bar is in `::after`.
+  8. The grid still moves the focus before it reports the key (`onKeyboardFocus`).
 
 ## Selection
 

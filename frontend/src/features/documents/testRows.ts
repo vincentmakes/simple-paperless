@@ -13,6 +13,7 @@ export const makeRow = (id: number, overrides: Partial<DocumentRow> = {}): Docum
   modified: "2026-01-20T10:00:00Z",
   archive_serial_number: null,
   original_file_name: `${id}.pdf`,
+  archived_file_name: null,
   page_count: 1,
   mime_type: "application/pdf",
   user_can_change: true,

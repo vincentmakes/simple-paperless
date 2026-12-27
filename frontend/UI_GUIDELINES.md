@@ -174,6 +174,7 @@ See section 8.
 | `layout.bottomNavHeight` | 60 | Bottom navigation, without the safe area |
 | `layout.sidebarWidth` | 288 | Filter sidebar |
 | `layout.sidebarCollapsedWidth` | 52 | Filter sidebar as a rail |
+| `layout.previewPanelWidth` | 560, 640 from 1200 px | Preview over the right part of the document list |
 | `layout.contentMaxWidth` | 760 | Settings and similar reading pages |
 | `layout.touchTarget` | 44 | Smallest control on a phone |
 | `layout.gridRowHeight` | 44 | Grid row |
@@ -334,7 +335,12 @@ scrolls sideways, and the button's touch area reaches out of the chip to 44 × 4
   rest.
 - Pointing at a title for 450 ms shows a thumbnail, 220 px wide. It is an extra: nothing depends on
   it, and it does not exist on touch screens.
-- A click on a row opens the document. A click beside the checkbox selects, since it was most likely
+- **The eye** before the file icon shows the document in the preview panel (5.8), and closes the panel when
+  it is the one shown. It is 28 px large with a wider hit area, `text.secondary`, and in the primary colour
+  while pressed. It has its own tooltip, so the thumbnail stays away. Phone rows have none: a tap there
+  opens the document on its preview.
+- A click on a row opens the document; while the preview panel is open, it shows the document there
+  instead. Enter always opens it. A click beside the checkbox selects, since it was most likely
   aimed at the box.
 
 ### 5.5 Group headers
@@ -370,6 +376,25 @@ icons only. On phones it is docked at the bottom, with actions at least 48 px hi
 | Failed | What went wrong and "Try again" |
 | Broke off in the middle | The rows that arrived, and "The list is not complete" |
 | Too many | The first 10,000 (by default), and a request to narrow the filters |
+
+### 5.8 Preview panel
+
+`PreviewPanel.tsx`. A document beside the list it was picked from.
+
+- It slides in over the right part of the grid, inside the grid's frame. There is no backdrop and no focus
+  trap; the grid keeps its width and stays in use. It is never wider than the frame.
+- A left border and `shadow.high` lift it. The border does the work in the dark theme.
+- Header: title on up to two lines, "correspondent · date", tags; Previous, Next, Open, Close. All of it comes
+  from the row. Previous and Next follow the order on screen and are disabled at its ends.
+- Body: the same preview as in the open document.
+- **It follows the row** you click or reach with the arrow keys. A double click, Enter and *Open* open the
+  document, and closing that leads back to the list with the panel as it was.
+- The title changes at once, the file 150 ms later, so that going through the rows does not download each one.
+- The row shown has a primary tint and a bar of 3 px at its left edge. The bar tells it from a selected
+  row, whose tint is much the same. Under several tags it is marked in each group.
+- The bulk bar moves into the part of the grid that is free. With less than 340 px there, it floats over
+  the panel, which keeps room for it.
+- Escape closes the panel, and so does the disappearance of its document from the list.
 
 ---
 

@@ -77,6 +77,8 @@ export interface DocumentRow {
   modified: string;
   archive_serial_number: number | null;
   original_file_name: string | null;
+  /** Set when Paperless-ngx keeps a PDF beside the original. */
+  archived_file_name: string | null;
   page_count: number | null;
   mime_type: string | null;
   user_can_change: boolean;
@@ -91,7 +93,6 @@ export interface DocumentNote {
 
 export interface DocumentDetail extends DocumentRow {
   content: string;
-  archived_file_name: string | null;
   owner: number | null;
   notes: DocumentNote[];
 }

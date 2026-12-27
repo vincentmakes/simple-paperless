@@ -24,10 +24,12 @@ export interface BulkBarProps {
   bulk: BulkEdit;
   /** Clear the selection; on a phone also leave selection mode. */
   onClear: () => void;
+  /** Pixels at the end of the list that something else covers. Not on phones. */
+  insetEnd?: number;
 }
 
 /** What can be done with the selected documents, and the dialogs for it. */
-export default function BulkBar({ ids, bulk, onClear }: BulkBarProps) {
+export default function BulkBar({ ids, bulk, onClear, insetEnd = 0 }: BulkBarProps) {
   const { t } = useTranslation("documents");
   const { can } = useAuth();
   const isPhone = useIsPhone();
@@ -59,6 +61,7 @@ export default function BulkBar({ ids, bulk, onClear }: BulkBarProps) {
         title={t("bulk.selected", { count })}
         clearLabel={t("bulk.clear")}
         onClear={onClear}
+        insetEnd={insetEnd}
         disabled={count === 0}
         actions={actions.map((action) => ({ ...action, onClick: () => setDialog(action.name) }))}
       />
@@ -82,15 +85,16 @@ interface BarProps {
   title: string;
   clearLabel: string;
   onClear: () => void;
+  insetEnd: number;
   disabled: boolean;
   actions: { name: DialogName; icon: IconName; label: string; onClick: () => void }[];
 }
 
 /** Floats over the lower edge of the list, so nothing moves when it appears. */
-function DesktopBar({ title, clearLabel, onClear, actions }: BarProps) {
+function DesktopBar({ title, clearLabel, onClear, insetEnd, actions }: BarProps) {
   return (
     <Box
-      sx={{ position: "absolute", left: 0, right: 0, bottom: 16, display: "grid", justifyItems: "center", px: 2, pointerEvents: "none", zIndex: 3, containerType: "inline-size" }}
+      sx={{ position: "absolute", left: 0, right: insetEnd, bottom: 16, display: "grid", justifyItems: "center", px: 2, pointerEvents: "none", zIndex: 4, containerType: "inline-size" }}
     >
       <Paper
         role="toolbar"
