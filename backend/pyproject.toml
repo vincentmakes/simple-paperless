@@ -1,0 +1,47 @@
+[project]
+name = "simple-paperless-backend"
+version = "0.0.0" # Placeholder: the real version is read from /VERSION at runtime
+description = "Simple Paperless: gateway between the web client and a Paperless-ngx server"
+requires-python = ">=3.11"
+# The image installs straight from this file, without a lockfile. The caps keep a
+# breaking major out of a rebuild; raise one deliberately, after running the suite.
+dependencies = [
+    "fastapi>=0.115.0,<1",
+    "uvicorn>=0.32.0,<1",
+    "httpx>=0.28.0,<1",
+    "pydantic>=2.10.0,<3",
+    "pydantic-settings>=2.6.0,<3",
+    "cryptography>=43.0.0,<52",
+    "python-multipart>=0.0.18,<1",
+    "slowapi>=0.1.9,<0.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0,<10",
+    "pytest-asyncio>=0.24.0,<2",
+    "ruff>=0.8.0,<1",
+    # Only the fake Paperless-ngx server needs these: it draws its own PDFs and images.
+    "fpdf2>=2.8.0,<3",
+    "Pillow>=11.0.0,<14",
+]
+
+[build-system]
+requires = ["setuptools>=75.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W"]

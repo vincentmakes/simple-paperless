@@ -1,0 +1,94 @@
+{
+  "appName": "Simple Paperless",
+  "nav": {
+    "primary": "Main navigation",
+    "skipToContent": "Skip to content",
+    "documents": "Documents",
+    "manage": "Manage",
+    "settings": "Settings",
+    "upload": "Upload",
+    "uploadDocuments": "Upload documents"
+  },
+  "userMenu": {
+    "open": "Open user menu for {{name}}",
+    "openPaperless": "Open Paperless-ngx",
+    "signOut": "Sign out",
+    "version": "Version {{version}}"
+  },
+  "theme": {
+    "switchToDark": "Switch to dark theme",
+    "switchToLight": "Switch to light theme"
+  },
+  "actions": {
+    "back": "Back",
+    "cancel": "Cancel",
+    "close": "Close",
+    "confirm": "Confirm",
+    "delete": "Delete",
+    "reload": "Reload",
+    "retry": "Try again",
+    "save": "Save",
+    "signInAgain": "Sign in again"
+  },
+  "states": {
+    "loading": "Loading…",
+    "errorTitle": "Something went wrong"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "hint": "The address may be mistyped, or the page has moved.",
+    "action": "Go to documents"
+  },
+  "crash": {
+    "title": "This page stopped working",
+    "hint": "Reloading usually helps. Your documents are safe on the server."
+  },
+  "comingSoon": {
+    "title": "Nothing here yet",
+    "hint": "This part of the app is still being built."
+  },
+  "tags": {
+    "label": "Tags",
+    "placeholder": "Add a tag",
+    "noOptions": "No matching tags",
+    "more": "+{{count}}",
+    "moreLabel_one": "{{count}} more tag: {{names}}",
+    "moreLabel_other": "{{count}} more tags: {{names}}"
+  },
+  "picker": {
+    "correspondents": {
+      "label": "Correspondent",
+      "noOptions": "No matching correspondents"
+    },
+    "documentTypes": {
+      "label": "Document type",
+      "noOptions": "No matching document types"
+    },
+    "none": "None",
+    "clear": "Clear",
+    "open": "Show options",
+    "create": "Create “{{name}}”",
+    "created": "“{{name}}” created",
+    "unknown": "Unknown (#{{id}})",
+    "documentCount_one": "{{count}} document",
+    "documentCount_other": "{{count}} documents"
+  },
+  "errors": {
+    "validation_error": "The server refused these values.",
+    "validation_error_details": "The server refused these values: {{details}}",
+    "not_authenticated": "Your session has ended. Please sign in again.",
+    "invalid_credentials": "The username or password is wrong.",
+    "mfa_required": "This account needs a one-time code.",
+    "csrf_failed": "The request was blocked for security reasons. Reload the page and try again.",
+    "permission_denied": "You do not have permission to do this.",
+    "not_found": "This item no longer exists, or you cannot see it.",
+    "file_too_large": "The file is too large.",
+    "invalid_request": "The request was not valid.",
+    "rate_limited": "Too many attempts. Wait a minute and try again.",
+    "paperless_unreachable": "The Paperless-ngx server is not answering.",
+    "paperless_error": "The Paperless-ngx server reported an error.",
+    "network_error": "The server cannot be reached. Check your connection.",
+    "http_error": "The server answered with an error (HTTP {{status}}).",
+    "unexpected": "Something unexpected happened. Please try again."
+  }
+}

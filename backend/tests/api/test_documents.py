@@ -1,0 +1,285 @@
+from __future__ import annotations
+
+import json
+
+import httpx
+import pytest
+
+from tests.conftest import assert_error
+
+DOCUMENTS = "/api/v1/documents"
+ROW_KEYS = {
+    "id", "title", "correspondent", "document_type", "tags", "created", "added", "modified",
+    "archive_serial_number", "original_file_name", "page_count", "mime_type", "user_can_change",
+}  # fmt: skip
+
+
+async def test_list_shape_and_paging(client, store):
+    body = (await client.get(DOCUMENTS)).json()
+    total = len(store.documents)
+    assert (body["count"], body["page"], body["page_size"], body["has_next"]) == (
+        total, 1, 250, True,
+    )  # fmt: skip
+    assert len(body["results"]) == 250
+    assert set(body["results"][0]) == ROW_KEYS
+    assert body["results"][0]["created"] == "2026-12-14"
+
+    second = (await client.get(DOCUMENTS, params={"page": 2})).json()
+    assert second["has_next"] is False
+    ids = [row["id"] for row in body["results"] + second["results"]]
+    assert sorted(ids) == sorted(store.documents)
+
+
+async def test_list_asks_upstream_for_the_row_fields_only(client, upstream):
+    await client.get(DOCUMENTS)
+    params = upstream.last.url.params
+    assert set(params["fields"].split(",")) == ROW_KEYS
+    assert set(params) == {"fields", "page", "page_size", "ordering"}
+
+
+async def test_every_parameter_is_translated_and_nothing_else_is_forwarded(client, upstream):
+    response = await client.get(
+        DOCUMENTS,
+        params={
+            "page": 1, "page_size": 10, "ordering": "-added", "query": " power & light ",
+            "tags_all": "1,2", "tags_any": "3", "tags_none": "4", "untagged": "true",
+            "correspondents": "5,6", "document_types": "7", "no_correspondent": "true",
+            "no_document_type": "true", "created_from": "2024-01-01", "created_to": "2024-12-31",
+            "added_from": "2024-02-01", "added_to": "2024-11-30", "inbox": "true",
+            "owner__id": "1", "fields": "content", "full_perms": "true",
+        },
+    )  # fmt: skip
+    assert response.status_code == 200
+    params = dict(upstream.last.url.params)
+    del params["fields"]
+    assert params == {
+        "page": "1", "page_size": "10", "ordering": "-added", "query": "power & light",
+        "tags__id__all": "1,2", "tags__id__in": "3", "tags__id__none": "4", "is_tagged": "false",
+        "correspondent__id__in": "5,6", "document_type__id__in": "7",
+        "correspondent__isnull": "true", "document_type__isnull": "true",
+        "created__date__gte": "2024-01-01", "created__date__lte": "2024-12-31",
+        "added__date__gte": "2024-02-01", "added__date__lte": "2024-11-30", "is_in_inbox": "true",
+    }  # fmt: skip
+
+
+async def test_false_and_empty_filters_are_not_sent(client, upstream):
+    await client.get(DOCUMENTS, params={"untagged": "false", "inbox": "false", "query": " "})
+    assert set(upstream.last.url.params) == {"fields", "page", "page_size", "ordering"}
+
+
+@pytest.mark.parametrize(
+    ("params", "ordering"),
+    [
+        ({}, "-created,-id"),
+        ({"ordering": "title"}, "title,-id"),
+        ({"query": "bill"}, None),  # ranked by relevance
+        ({"query": "bill", "ordering": "title"}, "title"),
+    ],
+)
+async def test_ordering(client, upstream, params, ordering):
+    assert (await client.get(DOCUMENTS, params=params)).status_code == 200
+    assert upstream.last.url.params.get("ordering") == ordering
+
+
+async def test_filters_select_the_right_documents(client, store):
+    async def rows(**params):
+        response = await client.get(DOCUMENTS, params={"page_size": 500, **params})
+        return response.json()["results"]
+
+    assert all({2, 13} <= set(row["tags"]) for row in await rows(tags_all="2,13"))
+    assert all(row["tags"] == [] for row in await rows(untagged=True))
+    assert {row["correspondent"] for row in await rows(correspondents="1,2")} == {1, 2}
+    assert {row["correspondent"] for row in await rows(no_correspondent=True)} == {None}
+    year = await rows(created_from="2024-01-01", created_to="2024-12-31")
+    assert year and {row["created"][:4] for row in year} == {"2024"}
+    hits = await rows(query="washing machine")
+    assert {row["title"] for row in hits} == {"Washing machine", "Washing machine operating manual"}
+    assert set(hits[0]) == ROW_KEYS
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"ordering": "content"}, {"ordering": "created,owner"}, {"ordering": "--created"},
+        {"page_size": 0}, {"page_size": 501}, {"page": 0}, {"tags_all": "1,"},
+        {"tags_all": "1 OR 1"}, {"correspondents": "٣"}, {"created_from": "yesterday"},
+        {"query": "x" * 501}, {"inbox": "perhaps"},
+    ],
+)  # fmt: skip
+async def test_rejected_list_parameters(client, upstream, params):
+    detail = assert_error(await client.get(DOCUMENTS, params=params), 422, "invalid_request")
+    assert next(iter(params)) in detail["message"]
+    assert upstream.requests == []
+
+
+async def test_page_past_the_end(client):
+    assert_error(await client.get(DOCUMENTS, params={"page": 99}), 404, "not_found")
+
+
+async def test_detail(client, store):
+    noted = next(document for document in store.documents.values() if document.notes)
+    body = (await client.get(f"{DOCUMENTS}/{noted.id}")).json()
+    assert set(body) == ROW_KEYS | {"content", "archived_file_name", "owner", "notes"}
+    assert body["content"] == noted.content
+    assert set(body["notes"][0]) == {"id", "note", "created", "user"}
+    assert body["notes"][0]["user"] == "demo"
+
+
+async def test_unknown_document(client):
+    for method, suffix in (("GET", ""), ("DELETE", ""), ("GET", "/thumb"), ("GET", "/preview")):
+        response = await client.request(method, f"{DOCUMENTS}/999999{suffix}")
+        assert_error(response, 404, "not_found")
+    assert_error(await client.patch(f"{DOCUMENTS}/999999", json={"title": "x"}), 404, "not_found")
+
+
+@pytest.mark.parametrize("path", ["abc", "0", "-1", "99999999999", "1%2F..%2F..%2Fusers"])
+async def test_document_id_must_be_a_plain_number(client, upstream, path):
+    response = await client.get(f"{DOCUMENTS}/{path}")
+    assert response.status_code in (404, 422)
+    assert upstream.requests == []
+
+
+async def test_patch_forwards_exactly_what_was_sent(client, upstream, store):
+    changes = {
+        "title": " New title ", "correspondent": None, "document_type": 3, "tags": [2, 1],
+        "created": "2025-05-06", "archive_serial_number": 4711,
+    }  # fmt: skip
+    response = await client.patch(f"{DOCUMENTS}/10", json=changes)
+    assert response.status_code == 200
+    assert json.loads(upstream.last.content) == {**changes, "title": "New title"}
+    assert response.json()["title"] == "New title"
+    assert response.json()["correspondent"] is None
+    assert "content" in response.json()
+
+    await client.patch(f"{DOCUMENTS}/10", json={"correspondent": None})
+    assert json.loads(upstream.last.content) == {"correspondent": None}
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"owner": 2}, {"title": ""}, {"title": None}, {"title": "x" * 129}, {"tags": None},
+        {"tags": ["x"]}, {"created": "06.05.2025"}, {"created": None}, {"correspondent": 0},
+        {"archive_serial_number": -1},
+    ],
+)  # fmt: skip
+async def test_rejected_patch(client, upstream, changes):
+    response = await client.patch(f"{DOCUMENTS}/10", json=changes)
+    assert_error(response, 422, "invalid_request")
+    assert upstream.requests == []
+
+
+async def test_patch_refused_by_paperless(client):
+    response = await client.patch(f"{DOCUMENTS}/10", json={"correspondent": 999})
+    assert "correspondent" in assert_error(response, 400, "validation_error")["fields"]
+
+
+async def test_delete(client, store):
+    response = await client.delete(f"{DOCUMENTS}/10")
+    assert response.status_code == 204 and response.content == b""
+    assert 10 not in store.documents
+
+
+async def test_bulk_edit(client, store):
+    async def edit(**body):
+        response = await client.post(f"{DOCUMENTS}/bulk-edit", json={"documents": [1, 2], **body})
+        assert response.status_code == 204, response.text
+
+    await edit(action="modify_tags", add_tags=[14], remove_tags=store.documents[1].tags[:])
+    assert store.documents[1].tags == [14] and 14 in store.documents[2].tags
+    await edit(action="modify_tags", remove_tags=[14])
+    assert store.documents[1].tags == []
+    await edit(action="set_correspondent", correspondent=5)
+    assert {store.documents[i].correspondent for i in (1, 2)} == {5}
+    await edit(action="set_document_type", document_type=4)
+    assert {store.documents[i].document_type for i in (1, 2)} == {4}
+    await edit(action="set_correspondent", correspondent=None)
+    await edit(action="set_document_type", document_type=None)
+    assert store.documents[2].correspondent is None and store.documents[2].document_type is None
+    await edit(action="delete")
+    assert not {1, 2} & set(store.documents)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"documents": [], "action": "delete"},
+        {"documents": list(range(1, 1002)), "action": "delete"},
+        {"documents": [1], "action": "reprocess"},
+        {"documents": [1]},
+        {"documents": [1], "action": "delete", "correspondent": 1},
+        {"documents": [1], "action": "set_correspondent"},
+        {"documents": ["x"], "action": "delete"},
+    ],
+)
+async def test_rejected_bulk_edit(client, upstream, body):
+    response = await client.post(f"{DOCUMENTS}/bulk-edit", json=body)
+    assert_error(response, 422, "invalid_request")
+    assert upstream.requests == []
+
+
+async def test_bulk_edit_accepts_a_thousand_documents(client, upstream):
+    upstream.respond(200, json={"result": "OK"})
+    body = {"documents": list(range(1, 1001)), "action": "delete"}
+    assert (await client.post(f"{DOCUMENTS}/bulk-edit", json=body)).status_code == 204
+    sent = json.loads(upstream.last.content)
+    assert (len(sent["documents"]), sent["method"], sent["parameters"]) == (1000, "delete", {})
+
+
+async def test_a_reader_cannot_write(reader, store):
+    before = store.documents[1].title
+    responses = [
+        await reader.patch(f"{DOCUMENTS}/1", json={"title": "x"}),
+        await reader.delete(f"{DOCUMENTS}/1"),
+        await reader.post(f"{DOCUMENTS}/bulk-edit", json={"documents": [1], "action": "delete"}),
+        await reader.post(f"{DOCUMENTS}/upload", files={"file": ("a.pdf", b"x")}),
+    ]
+    for response in responses:
+        assert_error(response, 403, "permission_denied")
+    assert store.documents[1].title == before
+    row = (await reader.get(DOCUMENTS, params={"page_size": 1})).json()["results"][0]
+    assert row["user_can_change"] is False
+
+
+@pytest.mark.parametrize(
+    "error", [httpx.ConnectError, httpx.ReadTimeout, httpx.RemoteProtocolError]
+)
+async def test_paperless_does_not_answer(client, upstream, error):
+    upstream.fail(error)
+    for path in ("", "/1", "/1/preview"):
+        assert_error(await client.get(f"{DOCUMENTS}{path}"), 502, "paperless_unreachable")
+
+
+async def test_paperless_answers_with_an_error(client, store):
+    store.trouble = "error"
+    for path in ("", "/1", "/1/preview"):
+        response = await client.get(f"{DOCUMENTS}{path}")
+        assert_error(response, 502, "paperless_error")
+        assert "Server Error" not in response.text
+
+
+@pytest.mark.parametrize(
+    "body", [[], {}, {"count": 1}, {"count": 1, "next": None, "results": [{"title": "no id"}]}]
+)
+async def test_paperless_answers_with_an_unknown_shape(client, upstream, body):
+    upstream.respond(200, json=body)
+    assert_error(await client.get(DOCUMENTS), 502, "paperless_error")
+
+
+async def test_unsupported_server_version(client, upstream):
+    upstream.respond(406, json={"detail": "Invalid version"})
+    detail = assert_error(await client.get(DOCUMENTS), 502, "paperless_error")
+    assert "not supported" in detail["message"]
+
+
+async def test_redirects_are_not_followed(client, upstream):
+    upstream.respond(302, headers={"Location": "https://elsewhere.example/"})
+    assert_error(await client.get(DOCUMENTS), 502, "paperless_error")
+    assert len(upstream.requests) == 1
+
+
+async def test_a_path_prefix_in_paperless_url_is_kept(gateway, upstream):
+    client = await gateway(paperless_url="http://paperless.internal/docs")
+    upstream.fail()
+    await client.post("/api/v1/auth/login", json={"token": "abc"})
+    assert str(upstream.last.url) == "http://paperless.internal/docs/api/ui_settings/"

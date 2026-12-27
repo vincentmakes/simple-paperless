@@ -1,0 +1,26 @@
+{
+  "title": "Settings",
+  "appearance": {
+    "title": "Appearance",
+    "hint": "System follows the setting of your device.",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "language": {
+    "title": "Language",
+    "label": "Display language"
+  },
+  "about": {
+    "title": "About",
+    "version": "App version",
+    "server": "Paperless-ngx server",
+    "serverVersion": "Paperless-ngx version",
+    "user": "Signed in as",
+    "unknown": "Unknown"
+  },
+  "session": {
+    "title": "Session",
+    "hint": "Signs you out of this app on this device."
+  }
+}

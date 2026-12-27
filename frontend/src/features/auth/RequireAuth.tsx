@@ -1,0 +1,45 @@
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Link, Navigate, useLocation } from "react-router";
+import ErrorState from "@/components/ErrorState";
+import LoadingState from "@/components/LoadingState";
+import { useAuth } from "@/hooks/useAuth";
+import { loginPath } from "@/lib/returnPath";
+
+/** Shows its children to a signed-in user; anyone else goes to sign in. */
+export default function RequireAuth({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  const { status, error, retry, signedOutReason } = useAuth();
+  const location = useLocation();
+  const here = location.pathname + location.search + location.hash;
+
+  switch (status) {
+    case "signedIn":
+      return children;
+    case "loading":
+      return (
+        <Box sx={{ height: "100dvh" }}>
+          <LoadingState />
+        </Box>
+      );
+    case "error":
+      return (
+        <Box sx={{ height: "100dvh" }}>
+          <ErrorState
+            error={error}
+            onRetry={retry}
+            action={
+              <Button component={Link} to={loginPath(here)}>
+                {t("actions.signInAgain")}
+              </Button>
+            }
+          />
+        </Box>
+      );
+    case "signedOut":
+      // Someone who signed out on purpose is not sent back to where they were.
+      return <Navigate to={loginPath(signedOutReason === "signedOut" ? null : here)} replace />;
+  }
+}

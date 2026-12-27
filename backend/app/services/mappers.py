@@ -1,0 +1,127 @@
+"""From Paperless-ngx objects to the gateway's own response models.
+
+Paperless-ngx adds, renames and drops fields between versions. Everything that tolerates such a
+difference lives here, so the rest of the gateway and the client see one shape.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from collections.abc import Mapping
+from typing import Any
+
+from app.schemas.documents import DocumentDetail, DocumentRow, Note, Task
+from app.schemas.metadata import Correspondent, DocumentType, Tag
+
+Raw = Mapping[str, Any]
+
+
+def _date(value: Any) -> dt.date | None:
+    """A date from ``YYYY-MM-DD`` or from an ISO timestamp, as older servers send."""
+    return dt.date.fromisoformat(value[:10]) if isinstance(value, str) and value else None
+
+
+def _row_fields(raw: Raw) -> dict[str, Any]:
+    return {
+        "id": raw["id"],
+        "title": raw.get("title") or "",
+        "correspondent": raw.get("correspondent"),
+        "document_type": raw.get("document_type"),
+        "tags": raw.get("tags") or [],
+        "created": _date(raw.get("created")),
+        "added": raw.get("added"),
+        "modified": raw.get("modified"),
+        "archive_serial_number": raw.get("archive_serial_number"),
+        "original_file_name": raw.get("original_file_name"),
+        "page_count": raw.get("page_count"),
+        "mime_type": raw.get("mime_type"),
+        # Absent on servers that do not compute it; Paperless-ngx still decides on every write.
+        "user_can_change": raw.get("user_can_change", True),
+    }
+
+
+def document_row(raw: Raw) -> DocumentRow:
+    return DocumentRow(**_row_fields(raw))
+
+
+def document_detail(raw: Raw) -> DocumentDetail:
+    return DocumentDetail(
+        **_row_fields(raw),
+        content=raw.get("content") or "",
+        archived_file_name=raw.get("archived_file_name"),
+        owner=raw.get("owner"),
+        notes=[_note(note) for note in raw.get("notes") or []],
+    )
+
+
+def _note(raw: Raw) -> Note:
+    user = raw.get("user")
+    return Note(
+        id=raw["id"],
+        note=raw.get("note") or "",
+        created=raw.get("created"),
+        # Older servers send the bare user id, which means nothing to a reader.
+        user=user.get("username") if isinstance(user, Mapping) else None,
+    )
+
+
+_TASK_STATUS = {
+    "pending": "pending",
+    "started": "started",
+    "success": "success",
+    "failure": "failure",
+    "revoked": "failure",
+}
+
+
+def task(raw: Raw) -> Task:
+    """A consumption task, from either API generation.
+
+    API 9 has flat fields (``result``, ``related_document``, ``task_file_name``) and upper-case
+    states; API 10 nests them in ``result_data`` / ``input_data`` with lower-case states. A state
+    this version does not know counts as still running, so the client keeps polling.
+    """
+    result = raw.get("result_data") or {}
+    related = raw.get("related_document_ids") or []
+    document_id = raw.get("related_document") or result.get("document_id")
+    if document_id is None and related:
+        document_id = related[0]
+    message = raw.get("result") or result.get("reason") or result.get("error_message")
+    return Task(
+        task_id=str(raw["task_id"]),
+        status=_TASK_STATUS.get(str(raw.get("status")).lower(), "pending"),  # type: ignore[arg-type]
+        message=str(message) if message else None,
+        document_id=document_id,
+        file_name=raw.get("task_file_name") or (raw.get("input_data") or {}).get("filename"),
+    )
+
+
+def tag(raw: Raw) -> Tag:
+    return Tag(
+        id=raw["id"],
+        name=raw["name"],
+        color=raw.get("color") or "#a6cee3",
+        text_color=raw.get("text_color") or "#000000",
+        is_inbox_tag=bool(raw.get("is_inbox_tag")),
+        document_count=raw.get("document_count") or 0,
+        user_can_change=raw.get("user_can_change", True),
+    )
+
+
+def correspondent(raw: Raw) -> Correspondent:
+    return Correspondent(
+        id=raw["id"],
+        name=raw["name"],
+        document_count=raw.get("document_count") or 0,
+        last_correspondence=_date(raw.get("last_correspondence")),
+        user_can_change=raw.get("user_can_change", True),
+    )
+
+
+def document_type(raw: Raw) -> DocumentType:
+    return DocumentType(
+        id=raw["id"],
+        name=raw["name"],
+        document_count=raw.get("document_count") or 0,
+        user_can_change=raw.get("user_can_change", True),
+    )

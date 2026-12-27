@@ -1,0 +1,327 @@
+"""The only module that talks to Paperless-ngx.
+
+Every upstream path is written out here and relative to ``PAPERLESS_URL``; callers pass typed
+ids and allow-listed parameters, never a path or a URL.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from enum import StrEnum
+from http.cookiejar import CookieJar, DefaultCookiePolicy
+from typing import Any, BinaryIO, Generic, TypeVar
+from uuid import UUID
+
+import httpx
+
+from app.config import Settings
+from app.core.errors import ApiError, not_found, paperless_error
+from app.schemas.documents import DocumentDetail, DocumentPage, Task
+from app.schemas.metadata import Correspondent, DocumentType, Tag
+from app.services import mappers
+from app.services.upstream_errors import error_from, json_body
+
+ItemT = TypeVar("ItemT", Tag, Correspondent, DocumentType)
+T = TypeVar("T")
+
+logger = logging.getLogger(__name__)
+
+API_VERSION = 9
+_ACCEPT_JSON = f"application/json; version={API_VERSION}"
+
+# What a grid row needs. `content` (the full text) is by far the largest field and stays out.
+_ROW_FIELDS = (
+    "id,title,correspondent,document_type,tags,created,added,modified,"
+    "archive_serial_number,original_file_name,page_count,mime_type,user_can_change"
+)
+_LIST_PAGE_SIZE = 1000
+_MAX_LIST_PAGES = 1000
+
+
+@dataclass(frozen=True, slots=True)
+class Collection(Generic[ItemT]):
+    """One kind of metadata. Paperless-ngx exposes all three in the same way."""
+
+    path: str
+    mapper: Callable[[Mapping[str, Any]], ItemT]
+    list_params: Mapping[str, str] = field(default_factory=dict)
+
+
+TAGS = Collection("tags", mappers.tag)
+# The last correspondence is computed only on request.
+CORRESPONDENTS = Collection(
+    "correspondents", mappers.correspondent, {"last_correspondence": "true"}
+)
+DOCUMENT_TYPES = Collection("document_types", mappers.document_type)
+
+
+class FileVariant(StrEnum):
+    THUMB = "thumb"
+    PREVIEW = "preview"
+    DOWNLOAD = "download"
+
+
+@dataclass(frozen=True, slots=True)
+class UiSettings:
+    """Who the token belongs to, and what the server says about itself."""
+
+    user: dict[str, Any]
+    permissions: list[str]
+    version: str | None
+
+
+def create_http_client(
+    settings: Settings, transport: httpx.AsyncBaseTransport | None = None
+) -> httpx.AsyncClient:
+    """The one connection pool, shared by all users.
+
+    Shared means it must not remember anything about a user: the cookie jar refuses every
+    cookie, or one user's Paperless-ngx session cookie would be sent with the next user's
+    request. ``trust_env`` is off so that a proxy variable meant for something else cannot
+    redirect tokens.
+    """
+    return httpx.AsyncClient(
+        base_url=settings.paperless_url,
+        timeout=settings.paperless_timeout_seconds,
+        follow_redirects=False,
+        verify=settings.tls_verify(),
+        trust_env=False,
+        cookies=CookieJar(policy=DefaultCookiePolicy(allowed_domains=[])),
+        headers={"User-Agent": "simple-paperless"},
+        transport=transport,
+    )
+
+
+async def obtain_token(
+    http: httpx.AsyncClient, username: str, password: str, code: str | None
+) -> str:
+    """Exchange credentials for the user's API token."""
+    body = {"username": username, "password": password}
+    if code:
+        body["code"] = code
+    request = http.build_request("POST", "/api/token/", json=body, headers={"Accept": _ACCEPT_JSON})
+    response = await _send(http, request)
+    if response.status_code == 400:
+        reasons = str(json_body(response)).lower()
+        if "mfa code" in reasons:
+            raise ApiError(401, "mfa_required", "A valid one-time code is required.")
+        raise ApiError(401, "invalid_credentials", "Wrong username or password.")
+    if response.status_code in (401, 403):
+        raise ApiError(401, "invalid_credentials", "Wrong username or password.")
+    if response.status_code == 404:
+        raise paperless_error("No Paperless-ngx server answers at PAPERLESS_URL.")
+    answer = _json(_checked(response))
+    token = answer.get("token") if isinstance(answer, dict) else None
+    if not isinstance(token, str) or not token:
+        raise paperless_error("Paperless-ngx did not return a token.")
+    return token
+
+
+class PaperlessClient:
+    """Paperless-ngx as one user sees it. Answers come back as the gateway's own models."""
+
+    def __init__(self, http: httpx.AsyncClient, token: str) -> None:
+        self._http = http
+        self._auth = {"Authorization": f"Token {token}"}
+
+    async def ui_settings(self) -> UiSettings:
+        try:
+            response = await self._request("GET", "/api/ui_settings/")
+        except ApiError as exc:
+            if exc.code == "not_found":
+                raise paperless_error("No Paperless-ngx server answers at PAPERLESS_URL.") from None
+            if exc.code == "permission_denied":
+                # Paperless-ngx's own web client cannot start without this permission either.
+                raise ApiError(
+                    403,
+                    "permission_denied",
+                    "Your Paperless-ngx account needs the permission to view UI settings.",
+                ) from None
+            raise
+        body = _json(response)
+        if not isinstance(body, dict) or not isinstance(body.get("user"), dict):
+            raise paperless_error("Paperless-ngx did not say who is signed in.")
+        version = (body.get("settings") or {}).get("version") or response.headers.get("x-version")
+        return UiSettings(body["user"], body.get("permissions") or [], version)
+
+    # ── Documents ────────────────────────────────────────────────────────────
+
+    async def list_documents(
+        self, filters: dict[str, str], *, page: int, page_size: int
+    ) -> DocumentPage:
+        """One page of documents. ``filters`` has upstream names, built from validated input."""
+        params = {**filters, "page": page, "page_size": page_size, "fields": _ROW_FIELDS}
+        body = _json(await self._request("GET", "/api/documents/", params=params))
+        return _mapped(
+            lambda raw: DocumentPage(
+                count=raw["count"],
+                page=page,
+                page_size=page_size,
+                has_next=bool(raw["next"]),
+                results=[mappers.document_row(row) for row in raw["results"]],
+            ),
+            body,
+        )
+
+    async def get_document(self, document_id: int) -> DocumentDetail:
+        response = await self._request("GET", f"/api/documents/{document_id:d}/")
+        return _mapped(mappers.document_detail, _json(response))
+
+    async def update_document(self, document_id: int, changes: dict[str, Any]) -> DocumentDetail:
+        response = await self._request("PATCH", f"/api/documents/{document_id:d}/", json=changes)
+        return _mapped(mappers.document_detail, _json(response))
+
+    async def delete_document(self, document_id: int) -> None:
+        await self._request("DELETE", f"/api/documents/{document_id:d}/")
+
+    async def bulk_edit(self, documents: list[int], method: str, parameters: dict) -> None:
+        body = {"documents": documents, "method": method, "parameters": parameters}
+        await self._request("POST", "/api/documents/bulk_edit/", json=body)
+
+    async def open_file(
+        self,
+        document_id: int,
+        variant: FileVariant,
+        *,
+        original: bool = False,
+        headers: dict[str, str] | None = None,
+    ) -> httpx.Response:
+        """Start a file download. The caller must close the returned response.
+
+        Success also means 304 (not modified) and 416 (range not satisfiable): both are answers
+        to a conditional header the browser sent, not failures.
+        """
+        request = self._http.build_request(
+            "GET",
+            f"/api/documents/{document_id:d}/{variant}/",
+            params={"original": "true"} if original else None,
+            # `identity`: ranges and lengths must refer to the bytes the browser will get.
+            headers={
+                **(headers or {}),
+                **self._auth,
+                "Accept": "*/*",
+                "Accept-Encoding": "identity",
+            },
+        )
+        response = await _send(self._http, request, stream=True)
+        if response.is_success or response.status_code in (304, 416):
+            return response
+        try:
+            await response.aread()
+        except httpx.RequestError as exc:
+            raise _unreachable(exc) from exc
+        finally:
+            await response.aclose()
+        raise error_from(response)
+
+    # ── Upload ───────────────────────────────────────────────────────────────
+
+    async def upload_document(
+        self, file_name: str, file: BinaryIO, metadata: dict[str, str | list[str]]
+    ) -> str:
+        """Hand a file to the consumer. Returns the id of the task that processes it."""
+        response = await self._request(
+            "POST",
+            "/api/documents/post_document/",
+            data=metadata,
+            # Paperless-ngx looks at the content itself; the browser's guess is not passed on.
+            files={"document": (file_name, file, "application/octet-stream")},
+        )
+        task_id = _json(response)
+        try:
+            return str(UUID(task_id))
+        except (ValueError, TypeError, AttributeError):
+            raise paperless_error("Paperless-ngx did not return a task id.") from None
+
+    async def get_task(self, task_id: UUID) -> Task:
+        body = _json(await self._request("GET", "/api/tasks/", params={"task_id": str(task_id)}))
+        # A bare list up to API version 9, a page object from 10 on.
+        tasks = body.get("results") if isinstance(body, dict) else body
+        if not tasks:
+            raise not_found("Paperless-ngx does not know this task (yet).")
+        return _mapped(lambda raw: mappers.task(raw[0]), tasks)
+
+    # ── Tags, correspondents, document types ─────────────────────────────────
+
+    async def list_items(self, collection: Collection[ItemT]) -> list[ItemT]:
+        """The whole collection, page by page, sorted by name.
+
+        ``next`` only tells whether there is another page. Its URL is never fetched: the
+        upstream server builds it from a host name that need not be ``PAPERLESS_URL``.
+        """
+        items: list[ItemT] = []
+        for page in range(1, _MAX_LIST_PAGES + 1):
+            params = {**collection.list_params, "page": page, "page_size": _LIST_PAGE_SIZE}
+            response = await self._request("GET", f"/api/{collection.path}/", params=params)
+            results, has_next = _mapped(
+                lambda raw: ([collection.mapper(item) for item in raw["results"]], raw.get("next")),
+                _json(response),
+            )
+            items += results
+            if not has_next:
+                break
+        return sorted(items, key=lambda item: (item.name.casefold(), item.id))
+
+    async def create_item(self, collection: Collection[ItemT], values: dict[str, Any]) -> ItemT:
+        response = await self._request("POST", f"/api/{collection.path}/", json=values)
+        return _mapped(collection.mapper, _json(response))
+
+    async def update_item(
+        self, collection: Collection[ItemT], item_id: int, values: dict[str, Any]
+    ) -> ItemT:
+        response = await self._request("PATCH", f"/api/{collection.path}/{item_id:d}/", json=values)
+        return _mapped(collection.mapper, _json(response))
+
+    async def delete_item(self, collection: Collection[Any], item_id: int) -> None:
+        await self._request("DELETE", f"/api/{collection.path}/{item_id:d}/")
+
+    async def _request(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
+        request = self._http.build_request(
+            method, path, headers={**self._auth, "Accept": _ACCEPT_JSON}, **kwargs
+        )
+        return _checked(await _send(self._http, request))
+
+
+async def _send(
+    http: httpx.AsyncClient, request: httpx.Request, *, stream: bool = False
+) -> httpx.Response:
+    try:
+        return await http.send(request, stream=stream)
+    except httpx.RequestError as exc:
+        raise _unreachable(exc) from exc
+
+
+def _unreachable(exc: httpx.RequestError) -> ApiError:
+    logger.warning("Paperless-ngx did not answer: %s", type(exc).__name__)
+    return ApiError(502, "paperless_unreachable", "The Paperless-ngx server did not answer.")
+
+
+def _checked(response: httpx.Response) -> httpx.Response:
+    if response.is_success:
+        return response
+    if response.status_code >= 500:
+        logger.warning(
+            "Paperless-ngx answered %s %s with HTTP %s",
+            response.request.method,
+            response.request.url.path,
+            response.status_code,
+        )
+    raise error_from(response)
+
+
+def _json(response: httpx.Response) -> Any:
+    body = json_body(response)
+    if body is None:
+        raise paperless_error("Paperless-ngx did not answer with JSON. Check PAPERLESS_URL.")
+    return body
+
+
+def _mapped(mapper: Callable[[Any], T], raw: Any) -> T:
+    """Apply a mapper; an answer it cannot read is the server's error, not a crash of ours."""
+    try:
+        return mapper(raw)
+    except (KeyError, IndexError, TypeError, ValueError, AttributeError) as exc:
+        logger.warning("Paperless-ngx sent an answer of an unknown shape: %s", type(exc).__name__)
+        raise paperless_error("Paperless-ngx sent an answer the gateway cannot read.") from None

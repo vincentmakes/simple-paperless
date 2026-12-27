@@ -1,0 +1,568 @@
+"""The fake's HTTP surface: the part of the Paperless-ngx API that the gateway uses."""
+
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import hashlib
+import os
+import re
+from collections.abc import Awaitable, Callable
+from typing import Annotated, Any
+from urllib.parse import quote
+
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
+from starlette.datastructures import UploadFile
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from fake_paperless.files import original_file, thumbnail
+from fake_paperless.seed import Document
+from fake_paperless.store import USERS, ConsumeTask, Item, Store, User
+
+SERVER_VERSION = "2.20.3"
+API_VERSION = 9
+TROUBLES = ("", "down", "slow", "error", "revoked")
+SLOW_SECONDS = 3.0
+
+_PERMISSION_MODEL = {
+    "tags": "tag",
+    "correspondents": "correspondent",
+    "document_types": "documenttype",
+}
+
+
+class UpstreamError(Exception):
+    """An error answer in one of the shapes the real server uses."""
+
+    def __init__(self, status_code: int, body: Any) -> None:
+        self.status_code = status_code
+        self.body = body
+
+
+def create_app(store: Store | None = None) -> FastAPI:
+    app = FastAPI(title="Fake Paperless-ngx", openapi_url=None)
+    app.state.store = store or Store(trouble=os.environ.get("FAKE_TROUBLE", ""))
+
+    @app.exception_handler(UpstreamError)
+    async def handle_error(_: Request, exc: UpstreamError) -> Response:
+        if isinstance(exc.body, str):
+            return PlainTextResponse(exc.body, exc.status_code)
+        return JSONResponse(exc.body, exc.status_code)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def handle_http(_: Request, exc: StarletteHTTPException) -> Response:
+        return JSONResponse({"detail": str(exc.detail)}, exc.status_code)
+
+    @app.middleware("http")
+    async def surroundings(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        """Simulated trouble, API versioning and the background worker."""
+        store: Store = app.state.store
+        if request.url.path.startswith("/api/"):
+            if store.trouble == "down":
+                return _BrokenConnection()
+            if store.trouble == "slow":
+                await asyncio.sleep(SLOW_SECONDS)
+            if store.trouble == "error":
+                return Response("<h1>Server Error (500)</h1>", 500, media_type="text/html")
+            version = re.search(r"version=(\d+)", request.headers.get("accept", ""))
+            if version and int(version[1]) != API_VERSION:
+                return JSONResponse({"detail": 'Invalid version in "Accept" header.'}, 406)
+        store.advance_tasks()
+        response = await call_next(request)
+        if "authorization" in request.headers and response.status_code != 401:
+            response.headers["X-Version"] = SERVER_VERSION
+            response.headers["X-Api-Version"] = "10"
+        return response
+
+    @app.post("/__fake__/trouble/{mode}")
+    async def set_trouble(mode: str) -> dict[str, str]:
+        """`down`, `slow`, `error`, `revoked`, or `none` to recover."""
+        mode = "" if mode == "none" else mode
+        if mode not in TROUBLES:
+            raise HTTPException(404)
+        app.state.store.trouble = mode
+        return {"trouble": mode}
+
+    _add_session_routes(app)
+    _add_document_routes(app)
+    _add_task_routes(app)
+    for collection in _PERMISSION_MODEL:
+        _add_collection_routes(app, collection)
+    return app
+
+
+class _BrokenConnection(Response):
+    """Promises a body and never sends it, so uvicorn drops the connection."""
+
+    async def __call__(self, scope, receive, send) -> None:  # noqa: ANN001
+        headers = [(b"content-length", b"10")]
+        await send({"type": "http.response.start", "status": 200, "headers": headers})
+
+
+# ── Users ────────────────────────────────────────────────────────────────────
+
+
+def _get_store(request: Request) -> Store:
+    return request.app.state.store
+
+
+def _get_user(request: Request) -> User:
+    header = request.headers.get("authorization", "")
+    revoked = _get_store(request).trouble == "revoked"
+    for user in USERS:
+        if header == f"Token {user.token}" and not revoked:
+            return user
+    raise UpstreamError(401, {"detail": "Invalid token."})
+
+
+StoreDep = Annotated[Store, Depends(_get_store)]
+UserDep = Annotated[User, Depends(_get_user)]
+
+
+def _require(user: User, permission: str) -> None:
+    if not user.is_superuser and permission not in user.permissions:
+        raise UpstreamError(403, "Insufficient permissions")
+
+
+def _add_session_routes(app: FastAPI) -> None:
+    @app.post("/api/token/")
+    async def obtain_token(request: Request) -> dict[str, str]:
+        body = await request.json()
+        for user in USERS:
+            if (user.username, user.password) == (body.get("username"), body.get("password")):
+                if user.code and not body.get("code"):
+                    raise UpstreamError(400, {"non_field_errors": ["MFA code is required"]})
+                if user.code and body["code"] != user.code:
+                    raise UpstreamError(400, {"non_field_errors": ["Invalid MFA code"]})
+                return {"token": user.token}
+        message = "Unable to log in with provided credentials."
+        raise UpstreamError(400, {"non_field_errors": [message]})
+
+    @app.get("/api/ui_settings/")
+    async def ui_settings(user: UserDep) -> dict[str, Any]:
+        info: dict[str, Any] = {
+            "id": user.id,
+            "username": user.username,
+            "is_staff": user.is_superuser,
+            "is_superuser": user.is_superuser,
+            "groups": [],
+        }
+        if user.first_name:
+            info |= {"first_name": user.first_name, "last_name": user.last_name}
+        return {
+            "user": info,
+            "settings": {"version": SERVER_VERSION, "app_title": None},
+            "permissions": list(user.permissions),
+        }
+
+
+# ── Documents ────────────────────────────────────────────────────────────────
+
+
+def _document_json(document: Document, user: User) -> dict[str, Any]:
+    return {
+        "id": document.id,
+        "correspondent": document.correspondent,
+        "document_type": document.document_type,
+        "storage_path": None,
+        "title": document.title,
+        "content": document.content,
+        "tags": document.tags,
+        "created": document.created.isoformat(),
+        "created_date": document.created.isoformat(),
+        "modified": document.modified.isoformat(),
+        "added": document.added.isoformat(),
+        "archive_serial_number": document.archive_serial_number,
+        "original_file_name": document.original_file_name,
+        "archived_file_name": _public_name(document, archive=True)
+        if document.mime_type == "application/pdf"
+        else None,
+        "owner": document.owner,
+        "user_can_change": user.is_superuser or "change_document" in user.permissions,
+        "notes": document.notes,
+        "page_count": document.page_count,
+        "mime_type": document.mime_type,
+    }
+
+
+def _public_name(document: Document, *, archive: bool = False) -> str:
+    extension = "pdf" if archive else document.original_file_name.rpartition(".")[2]
+    return f"{document.created} {document.title}.{extension}"
+
+
+def _ids(value: str) -> set[int]:
+    return {int(part) for part in value.split(",")}
+
+
+def _filter_documents(store: Store, params: dict[str, str]) -> list[Document]:
+    inbox = {tag.id for tag in store.items["tags"].values() if tag.is_inbox_tag}
+    correspondents = store.items["correspondents"]
+
+    def matches_text(document: Document, query: str) -> bool:
+        sender = correspondents.get(document.correspondent or 0)
+        text = f"{document.title} {document.content} {sender.name if sender else ''}".lower()
+        return all(word in text for word in query.lower().split())
+
+    def day(value: str) -> dt.date:
+        return dt.date.fromisoformat(value)
+
+    tests: dict[str, Callable[[Document, str], bool]] = {
+        "query": matches_text,
+        "tags__id__all": lambda d, v: _ids(v) <= set(d.tags),
+        "tags__id__in": lambda d, v: bool(_ids(v) & set(d.tags)),
+        "tags__id__none": lambda d, v: not _ids(v) & set(d.tags),
+        "is_tagged": lambda d, v: bool(d.tags) == (v == "true"),
+        "is_in_inbox": lambda d, v: bool(inbox & set(d.tags)) == (v == "true"),
+        "correspondent__id__in": lambda d, v: d.correspondent in _ids(v),
+        "correspondent__isnull": lambda d, v: (d.correspondent is None) == (v == "true"),
+        "document_type__id__in": lambda d, v: d.document_type in _ids(v),
+        "document_type__isnull": lambda d, v: (d.document_type is None) == (v == "true"),
+        "created__date__gte": lambda d, v: d.created >= day(v),
+        "created__date__lte": lambda d, v: d.created <= day(v),
+        "added__date__gte": lambda d, v: d.added.date() >= day(v),
+        "added__date__lte": lambda d, v: d.added.date() <= day(v),
+    }
+    active = [(tests[name], value) for name, value in params.items() if name in tests]
+    return [doc for doc in store.documents.values() if all(test(doc, v) for test, v in active)]
+
+
+def _sort_documents(store: Store, documents: list[Document], ordering: str) -> list[Document]:
+    """Sort like the database behind the real server: an empty value counts as the largest."""
+
+    def sort_key(document: Document, name: str) -> tuple[bool, Any]:
+        if name in ("correspondent__name", "document_type__name"):
+            attribute = name.removesuffix("__name")
+            item = store.items[f"{attribute}s"].get(getattr(document, attribute) or 0)
+            value = item.name if item else None
+        else:
+            value = getattr(document, name)
+        return value is None, value.casefold() if isinstance(value, str) else value
+
+    # Python's sort is stable, so sorting by the least significant key first is enough.
+    for key in reversed(ordering.split(",")):
+        name = key.lstrip("-")
+        documents = sorted(
+            documents, key=lambda doc: sort_key(doc, name), reverse=key.startswith("-")
+        )
+    return documents
+
+
+def _page(request: Request, items: list[Any], default_size: int = 25) -> tuple[list[Any], dict]:
+    page = int(request.query_params.get("page", 1))
+    size = int(request.query_params.get("page_size", default_size))
+    start = (page - 1) * size
+    if page > 1 and start >= len(items):
+        raise UpstreamError(404, {"detail": "Invalid page."})
+    # Deliberately a host the gateway cannot reach: it must not follow this URL.
+    link = "http://unreachable.invalid/api/?page="
+    envelope = {
+        "count": len(items),
+        "next": f"{link}{page + 1}" if start + size < len(items) else None,
+        "previous": f"{link}{page - 1}" if page > 1 else None,
+    }
+    return items[start : start + size], envelope
+
+
+def _find(store: Store, document_id: int) -> Document:
+    document = store.documents.get(document_id)
+    if document is None:
+        raise UpstreamError(404, {"detail": "No Document matches the given query."})
+    return document
+
+
+def _check_references(store: Store, changes: dict[str, Any]) -> None:
+    for name, collection in (
+        ("correspondent", "correspondents"),
+        ("document_type", "document_types"),
+    ):
+        value = changes.get(name)
+        if value is not None and value not in store.items[collection]:
+            message = f'Invalid pk "{value}" - object does not exist.'
+            raise UpstreamError(400, {name: [message]})
+    for tag in changes.get("tags", []):
+        if tag not in store.items["tags"]:
+            raise UpstreamError(400, {"tags": [f'Invalid pk "{tag}" - object does not exist.']})
+
+
+def _add_document_routes(app: FastAPI) -> None:
+    @app.get("/api/documents/")
+    async def list_documents(request: Request, store: StoreDep, user: UserDep) -> dict[str, Any]:
+        _require(user, "view_document")
+        params = dict(request.query_params)
+        documents = _filter_documents(store, params)
+        documents = _sort_documents(store, documents, params.get("ordering", "-created"))
+        rows, envelope = _page(request, documents)
+        results = [_document_json(document, user) for document in rows]
+        if fields := params.get("fields"):
+            wanted = set(fields.split(","))
+            results = [{k: v for k, v in row.items() if k in wanted} for row in results]
+        if "query" in params:
+            for rank, row in enumerate(results):
+                row["__search_hit__"] = {"score": 1.0, "highlights": "", "rank": rank}
+        return {**envelope, "results": results}
+
+    @app.post("/api/documents/post_document/")
+    async def post_document(request: Request, store: StoreDep, user: UserDep) -> str:
+        _require(user, "add_document")
+        form = await request.form()
+        file = form.get("document")
+        if not isinstance(file, UploadFile):
+            raise UpstreamError(400, {"document": ["No file was submitted."]})
+        name = file.filename or "document"
+        if name.lower().endswith((".exe", ".zip")):
+            raise UpstreamError(400, {"document": ["File type application/zip not supported"]})
+        metadata: dict[str, Any] = {"tags": [int(tag) for tag in form.getlist("tags")]}
+        for key in ("correspondent", "document_type"):
+            if form.get(key):
+                metadata[key] = int(form[key])
+        _check_references(store, metadata)
+        metadata["title"] = form.get("title")
+        if created := form.get("created"):
+            metadata["created"] = dt.date.fromisoformat(str(created))
+        return store.enqueue(name, await file.read(), metadata)
+
+    @app.post("/api/documents/bulk_edit/")
+    async def bulk_edit(request: Request, store: StoreDep, user: UserDep) -> dict[str, str]:
+        body = await request.json()
+        method, parameters = body["method"], body["parameters"]
+        _require(user, "delete_document" if method == "delete" else "change_document")
+        if any(number not in store.documents for number in body["documents"]):
+            message = "Some documents in documents don't exist or were specified twice."
+            raise UpstreamError(400, {"documents": [message]})
+        if method == "modify_tags" and not {"add_tags", "remove_tags"} <= parameters.keys():
+            raise UpstreamError(400, {"non_field_errors": ["add_tags not specified"]})
+        for number in body["documents"]:
+            _bulk_edit_one(store, store.documents[number], method, parameters)
+        return {"result": "OK"}
+
+    @app.get("/api/documents/{document_id}/")
+    async def get_document(document_id: int, store: StoreDep, user: UserDep) -> dict[str, Any]:
+        _require(user, "view_document")
+        return _document_json(_find(store, document_id), user)
+
+    @app.patch("/api/documents/{document_id}/")
+    async def update_document(
+        document_id: int, request: Request, store: StoreDep, user: UserDep
+    ) -> dict[str, Any]:
+        _require(user, "change_document")
+        document = _find(store, document_id)
+        changes = await request.json()
+        _check_references(store, changes)
+        number = changes.get("archive_serial_number")
+        if number is not None and any(
+            other.archive_serial_number == number and other is not document
+            for other in store.documents.values()
+        ):
+            message = "document with this archive serial number already exists."
+            raise UpstreamError(400, {"archive_serial_number": [message]})
+        if "created" in changes:
+            changes["created"] = dt.date.fromisoformat(changes["created"])
+        for name, value in changes.items():
+            setattr(document, name, value)
+        document.modified = store.now()
+        return _document_json(document, user)
+
+    @app.delete("/api/documents/{document_id}/", status_code=204)
+    async def delete_document(document_id: int, store: StoreDep, user: UserDep) -> None:
+        _require(user, "delete_document")
+        del store.documents[_find(store, document_id).id]
+
+    @app.get("/api/documents/{document_id}/thumb/")
+    async def thumb(document_id: int, request: Request, store: StoreDep, user: UserDep) -> Response:
+        _require(user, "view_document")
+        return _serve(request, thumbnail(_find(store, document_id)), "image/webp", "")
+
+    @app.get("/api/documents/{document_id}/preview/")
+    async def preview(
+        document_id: int, request: Request, store: StoreDep, user: UserDep
+    ) -> Response:
+        return _serve_file(request, _find(store, document_id), user, "inline")
+
+    @app.get("/api/documents/{document_id}/download/")
+    async def download(
+        document_id: int, request: Request, store: StoreDep, user: UserDep
+    ) -> Response:
+        return _serve_file(request, _find(store, document_id), user, "attachment")
+
+
+def _bulk_edit_one(store: Store, document: Document, method: str, parameters: dict) -> None:
+    if method == "delete":
+        del store.documents[document.id]
+        return
+    if method == "modify_tags":
+        tags = set(document.tags) - set(parameters["remove_tags"]) | set(parameters["add_tags"])
+        document.tags = sorted(tags)
+    elif method == "set_correspondent":
+        document.correspondent = parameters["correspondent"]
+    elif method == "set_document_type":
+        document.document_type = parameters["document_type"]
+    else:
+        raise UpstreamError(400, {"method": ["Unsupported method."]})
+    document.modified = store.now()
+
+
+def _serve_file(request: Request, document: Document, user: User, disposition: str) -> Response:
+    _require(user, "view_document")
+    # There is one version of a demo PDF, so only the name shows whether the original was asked for.
+    archive = (
+        document.mime_type == "application/pdf" and request.query_params.get("original") != "true"
+    )
+    name = _public_name(document, archive=archive)
+    ascii_name = name.encode("ascii", "ignore").decode().replace('"', "")
+    header = f"{disposition}; filename=\"{ascii_name}\"; filename*=utf-8''{quote(name)}"
+    return _serve(request, original_file(document), document.mime_type, header)
+
+
+def _serve(request: Request, data: bytes, media_type: str, disposition: str) -> Response:
+    """A file with an ETag and support for a single byte range."""
+    headers = {"ETag": f'"{hashlib.md5(data).hexdigest()}"', "Accept-Ranges": "bytes"}
+    if request.headers.get("if-none-match") == headers["ETag"]:
+        return Response(status_code=304, headers=headers)
+    if disposition:
+        headers["Content-Disposition"] = disposition
+    match = re.fullmatch(r"bytes=(\d*)-(\d*)", request.headers.get("range", ""))
+    if not match or match.group(0) == "bytes=-":
+        return Response(data, media_type=media_type, headers=headers)
+    if match[1]:
+        start, end = int(match[1]), min(int(match[2] or len(data) - 1), len(data) - 1)
+    else:
+        start, end = max(len(data) - int(match[2]), 0), len(data) - 1
+    if start > end:
+        return Response(status_code=416, headers={"Content-Range": f"bytes */{len(data)}"})
+    headers["Content-Range"] = f"bytes {start}-{end}/{len(data)}"
+    return Response(data[start : end + 1], 206, media_type=media_type, headers=headers)
+
+
+# ── Tasks ────────────────────────────────────────────────────────────────────
+
+
+def _task_json(task: ConsumeTask) -> dict[str, Any]:
+    done = task.status in ("SUCCESS", "FAILURE")
+    return {
+        "id": task.id,
+        "task_id": task.task_id,
+        "task_name": "consume_file",
+        "task_file_name": task.file_name,
+        "date_created": task.created_at.isoformat(),
+        "date_done": task.created_at.isoformat() if done else None,
+        "type": "manual_task",
+        "status": task.status,
+        "result": task.result,
+        "acknowledged": False,
+        "related_document": str(task.document_id) if task.document_id else None,
+    }
+
+
+def _add_task_routes(app: FastAPI) -> None:
+    @app.get("/api/tasks/")
+    async def list_tasks(store: StoreDep, _: UserDep, task_id: str = "") -> list[dict[str, Any]]:
+        return [
+            _task_json(task)
+            for task in store.tasks.values()
+            if not task_id or task.task_id == task_id
+        ]
+
+
+# ── Tags, correspondents, document types ─────────────────────────────────────
+
+
+def _text_color(color: str) -> str:
+    red, green, blue = (int(color[start : start + 2], 16) for start in (1, 3, 5))
+    return "#000000" if red * 299 + green * 587 + blue * 114 > 128_000 else "#ffffff"
+
+
+def _item_json(
+    store: Store, collection: str, item: Item, user: User, *, with_last: bool = False
+) -> dict[str, Any]:
+    documents = store.documents_with(collection, item.id)
+    change = f"change_{_PERMISSION_MODEL[collection]}"
+    result: dict[str, Any] = {
+        "id": item.id,
+        "slug": item.name.lower().replace(" ", "-"),
+        "name": item.name,
+        "match": "",
+        "matching_algorithm": 6,
+        "is_insensitive": True,
+        "document_count": len(documents),
+        "owner": 1,
+        "user_can_change": user.is_superuser or change in user.permissions,
+    }
+    if collection == "tags":
+        result |= {
+            "color": item.color,
+            "text_color": _text_color(item.color),
+            "is_inbox_tag": item.is_inbox_tag,
+            "parent": None,
+            "children": [],
+        }
+    if with_last:
+        last = max((document.created for document in documents), default=None)
+        result["last_correspondence"] = last.isoformat() if last else None
+    return result
+
+
+def _check_name(store: Store, collection: str, name: str, own_id: int | None = None) -> None:
+    """The real server reports a taken name in different shapes; take turns with them."""
+    taken = any(
+        item.name == name and item.id != own_id for item in store.items[collection].values()
+    )
+    if not taken:
+        return
+    shapes: list[dict[str, Any]] = [
+        {"error": "Object violates owner / name unique constraint"},
+        {"name": ["tag with this name already exists: names must be unique."]},
+        {"non_field_errors": ["The fields owner, name must make a unique set."]},
+    ]
+    store.name_conflicts += 1
+    raise UpstreamError(400, shapes[(store.name_conflicts - 1) % len(shapes)])
+
+
+def _add_collection_routes(app: FastAPI, collection: str) -> None:
+    model = _PERMISSION_MODEL[collection]
+    path = f"/api/{collection}/"
+
+    def find(store: Store, item_id: int) -> Item:
+        item = store.items[collection].get(item_id)
+        if item is None:
+            raise UpstreamError(404, {"detail": "Not found."})
+        return item
+
+    @app.get(path)
+    async def list_items(request: Request, store: StoreDep, user: UserDep) -> dict[str, Any]:
+        _require(user, f"view_{model}")
+        # As on the real server, the date is computed only when it is asked for.
+        with_last = collection == "correspondents" and "last_correspondence" in request.query_params
+        items, envelope = _page(request, list(store.items[collection].values()))
+        results = [_item_json(store, collection, i, user, with_last=with_last) for i in items]
+        return {**envelope, "results": results}
+
+    @app.post(path, status_code=201)
+    async def create_item(request: Request, store: StoreDep, user: UserDep) -> dict[str, Any]:
+        _require(user, f"add_{model}")
+        body = await request.json()
+        _check_name(store, collection, body["name"])
+        items = store.items[collection]
+        item = Item(id=max(items, default=0) + 1, **body)
+        items[item.id] = item
+        return _item_json(store, collection, item, user)
+
+    @app.patch(path + "{item_id}/")
+    async def update_item(
+        item_id: int, request: Request, store: StoreDep, user: UserDep
+    ) -> dict[str, Any]:
+        _require(user, f"change_{model}")
+        item = find(store, item_id)
+        body = await request.json()
+        if "name" in body:
+            _check_name(store, collection, body["name"], own_id=item_id)
+        for name, value in body.items():
+            setattr(item, name, value)
+        return _item_json(store, collection, item, user)
+
+    @app.delete(path + "{item_id}/", status_code=204)
+    async def delete_item(item_id: int, store: StoreDep, user: UserDep) -> None:
+        _require(user, f"delete_{model}")
+        store.delete_item(collection, find(store, item_id).id)

@@ -1,0 +1,133 @@
+"""Configuration, read once from environment variables when the process starts."""
+
+from __future__ import annotations
+
+import ssl
+from pathlib import Path
+from typing import Literal
+from urllib.parse import urlsplit
+
+from limits import parse as parse_rate_limit
+from pydantic import Field, ValidationError, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+MIN_SECRET_KEY_LENGTH = 32
+
+
+def _read_version() -> str:
+    """Read the VERSION file from the repository root, or from the image's /app."""
+    here = Path(__file__).resolve().parent
+    for candidate in (here.parent.parent / "VERSION", here.parent / "VERSION"):
+        if candidate.is_file():
+            return candidate.read_text().strip()
+    return "0.0.0-dev"
+
+
+APP_VERSION = _read_version()
+
+
+def _http_url(value: str) -> str:
+    """Validate a base URL and drop its trailing slash."""
+    value = value.strip().rstrip("/")
+    try:
+        parts = urlsplit(value)
+        valid = parts.scheme in ("http", "https") and bool(parts.hostname)
+        _ = parts.port  # raises on a port that is not a number
+    except ValueError:
+        valid = False
+    if not valid:
+        raise ValueError("must be an http:// or https:// URL")
+    if "@" in parts.netloc or parts.query or parts.fragment:
+        raise ValueError("must not contain credentials, a query string or a fragment")
+    return value
+
+
+class Settings(BaseSettings):
+    # `hide_input_in_errors`: a start-up error must not print the secret key.
+    # `env_ignore_empty`: `NAME=` in an .env file means "use the default".
+    model_config = SettingsConfigDict(
+        extra="ignore", hide_input_in_errors=True, env_ignore_empty=True, frozen=True
+    )
+
+    paperless_url: str
+    paperless_public_url: str = ""
+    secret_key: str = Field(min_length=MIN_SECRET_KEY_LENGTH, repr=False)
+    environment: Literal["production", "development"] = "production"
+    session_max_age_days: int = Field(default=30, ge=1, le=3650)
+    max_upload_mb: int = Field(default=100, ge=1)
+    max_documents: int = Field(default=10_000, ge=1)
+    allowed_origins: str = ""
+    login_rate_limit: str = "10/minute"
+    paperless_timeout_seconds: float = Field(default=30, gt=0)
+    paperless_ca_bundle: Path | None = None
+    static_dir: Path = Path("/app/static")
+
+    @field_validator("paperless_url")
+    @classmethod
+    def _check_paperless_url(cls, value: str) -> str:
+        return _http_url(value)
+
+    @field_validator("paperless_public_url")
+    @classmethod
+    def _check_public_url(cls, value: str) -> str:
+        # The browser renders this as a link, so it must never be e.g. `javascript:`.
+        return _http_url(value) if value.strip() else ""
+
+    @field_validator("allowed_origins")
+    @classmethod
+    def _check_allowed_origins(cls, value: str) -> str:
+        return ",".join(_http_url(origin) for origin in value.split(",") if origin.strip())
+
+    @field_validator("login_rate_limit")
+    @classmethod
+    def _check_login_rate_limit(cls, value: str) -> str:
+        try:
+            parse_rate_limit(value)
+        except ValueError:
+            raise ValueError('must be a rate such as "10/minute"') from None
+        return value
+
+    @model_validator(mode="after")
+    def _check_ca_bundle(self) -> Settings:
+        if self.paperless_ca_bundle and not self.paperless_ca_bundle.is_file():
+            raise ValueError(f"PAPERLESS_CA_BUNDLE: no such file: {self.paperless_ca_bundle}")
+        return self
+
+    @property
+    def is_development(self) -> bool:
+        return self.environment == "development"
+
+    @property
+    def public_url(self) -> str:
+        return self.paperless_public_url or self.paperless_url
+
+    @property
+    def extra_origins(self) -> tuple[str, ...]:
+        return tuple(origin for origin in self.allowed_origins.split(",") if origin)
+
+    @property
+    def session_max_age_seconds(self) -> int:
+        return self.session_max_age_days * 24 * 60 * 60
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return self.max_upload_mb * 1024 * 1024
+
+    def tls_verify(self) -> ssl.SSLContext | bool:
+        """The CA bundle for Paperless-ngx, or the default trust store."""
+        if self.paperless_ca_bundle is None:
+            return True
+        return ssl.create_default_context(cafile=str(self.paperless_ca_bundle))
+
+
+def load_settings() -> Settings:
+    """Read the environment, or stop the process with a message an operator can act on."""
+    try:
+        return Settings()  # type: ignore[call-arg]
+    except ValidationError as exc:
+        problems = [
+            f"  - {'.'.join(str(part) for part in error['loc']).upper() or 'configuration'}: "
+            f"{'is required' if error['type'] == 'missing' else error['msg']}"
+            for error in exc.errors(include_input=False, include_url=False)
+        ]
+        raise SystemExit("Invalid configuration:\n" + "\n".join(problems)) from None

@@ -1,0 +1,214 @@
+/** Shapes of the gateway API (`/api/v1`). Every shared interface lives here. */
+
+// ── Session ──────────────────────────────────────────────────────────────
+
+export type PermissionAction = "view" | "add" | "change" | "delete";
+export type PermissionObject = "document" | "tag" | "correspondent" | "documenttype";
+export type Permission = `${PermissionAction}_${PermissionObject}`;
+
+export interface SessionUser {
+  id: number;
+  username: string;
+  display_name: string;
+  is_superuser: boolean;
+}
+
+export interface PaperlessServer {
+  /** Base URL for "Open in Paperless" links. */
+  url: string;
+  host: string;
+  version: string | null;
+}
+
+export interface Bootstrap {
+  version: string;
+  user: SessionUser;
+  permissions: Permission[];
+  paperless: PaperlessServer;
+  limits: { max_upload_mb: number; max_documents: number };
+}
+
+export type LoginRequest =
+  | { username: string; password: string; code?: string }
+  | { token: string };
+
+// ── Errors ───────────────────────────────────────────────────────────────
+
+/** Codes the gateway sends, plus the ones the client itself produces. */
+export type ApiErrorCode =
+  | "validation_error"
+  | "not_authenticated"
+  | "invalid_credentials"
+  | "mfa_required"
+  | "csrf_failed"
+  | "permission_denied"
+  | "not_found"
+  | "file_too_large"
+  | "invalid_request"
+  | "rate_limited"
+  | "paperless_unreachable"
+  | "paperless_error"
+  /** Client side: the gateway itself did not answer. */
+  | "network_error"
+  /** Client side: an error response without the gateway's error body. */
+  | "http_error";
+
+export type FieldErrors = Record<string, string[]>;
+
+// ── Documents ────────────────────────────────────────────────────────────
+
+export interface DocumentRow {
+  id: number;
+  title: string;
+  correspondent: number | null;
+  document_type: number | null;
+  tags: number[];
+  /** `YYYY-MM-DD` */
+  created: string;
+  /** ISO 8601 with offset */
+  added: string;
+  /** ISO 8601 with offset */
+  modified: string;
+  archive_serial_number: number | null;
+  original_file_name: string | null;
+  page_count: number | null;
+  mime_type: string | null;
+  user_can_change: boolean;
+}
+
+export interface DocumentNote {
+  id: number;
+  note: string;
+  created: string;
+  user: string | null;
+}
+
+export interface DocumentDetail extends DocumentRow {
+  content: string;
+  archived_file_name: string | null;
+  owner: number | null;
+  notes: DocumentNote[];
+}
+
+export interface DocumentPage {
+  count: number;
+  page: number;
+  page_size: number;
+  has_next: boolean;
+  results: DocumentRow[];
+}
+
+export type DocumentOrderingField =
+  | "created"
+  | "added"
+  | "modified"
+  | "title"
+  | "archive_serial_number"
+  | "correspondent__name"
+  | "document_type__name"
+  | "page_count";
+export type DocumentOrdering = DocumentOrderingField | `-${DocumentOrderingField}`;
+
+/** Query parameters of `GET /documents`; id lists are sent comma-separated. */
+export interface DocumentQuery {
+  page?: number;
+  page_size?: number;
+  ordering?: DocumentOrdering;
+  query?: string;
+  tags_all?: number[];
+  tags_any?: number[];
+  tags_none?: number[];
+  untagged?: boolean;
+  correspondents?: number[];
+  document_types?: number[];
+  no_correspondent?: boolean;
+  no_document_type?: boolean;
+  created_from?: string;
+  created_to?: string;
+  added_from?: string;
+  added_to?: string;
+  inbox?: boolean;
+}
+
+export interface DocumentPatch {
+  title?: string;
+  correspondent?: number | null;
+  document_type?: number | null;
+  tags?: number[];
+  created?: string;
+  archive_serial_number?: number | null;
+}
+
+export type BulkEditRequest = { documents: number[] } & (
+  | { action: "modify_tags"; add_tags: number[]; remove_tags: number[] }
+  | { action: "set_correspondent"; correspondent: number | null }
+  | { action: "set_document_type"; document_type: number | null }
+  | { action: "delete" }
+);
+
+// ── Upload ───────────────────────────────────────────────────────────────
+
+export interface UploadAccepted {
+  task_id: string;
+}
+
+export type UploadTaskStatus = "pending" | "started" | "success" | "failure";
+
+export interface UploadTask {
+  task_id: string;
+  status: UploadTaskStatus;
+  message: string | null;
+  document_id: number | null;
+  file_name: string | null;
+}
+
+// ── Reference data ───────────────────────────────────────────────────────
+
+export interface Tag {
+  id: number;
+  name: string;
+  /** `#rrggbb` */
+  color: string;
+  text_color: string;
+  is_inbox_tag: boolean;
+  document_count: number;
+  user_can_change: boolean;
+}
+
+export interface Correspondent {
+  id: number;
+  name: string;
+  document_count: number;
+  last_correspondence: string | null;
+  user_can_change: boolean;
+}
+
+export interface DocumentType {
+  id: number;
+  name: string;
+  document_count: number;
+  user_can_change: boolean;
+}
+
+export interface TagInput {
+  name: string;
+  color?: string;
+  is_inbox_tag?: boolean;
+}
+
+export interface NamedInput {
+  name: string;
+}
+
+export interface ListResponse<T> {
+  results: T[];
+}
+
+export interface ReferenceItems {
+  tags: Tag;
+  correspondents: Correspondent;
+  documentTypes: DocumentType;
+}
+export type ReferenceKind = keyof ReferenceItems;
+export type ReferenceLists = { [K in ReferenceKind]: ReferenceItems[K][] };
+export type ReferenceMaps = { [K in ReferenceKind]: ReadonlyMap<number, ReferenceItems[K]> };
