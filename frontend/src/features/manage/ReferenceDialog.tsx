@@ -11,15 +11,23 @@ import ResponsiveDialog from "@/components/ResponsiveDialog";
 import TagChip from "@/components/TagChip";
 import TagParentPicker from "@/components/TagParentPicker";
 import { useNotify } from "@/hooks/useNotify";
-import { REFERENCE_PATHS, useReferenceName } from "@/hooks/useReferenceData";
+import { REFERENCE_PATHS, useReferenceData, useReferenceName } from "@/hooks/useReferenceData";
 import { useTagTree } from "@/hooks/useTagTree";
 import { appEvents } from "@/lib/appEvents";
 import { listNames } from "@/lib/listNames";
+import { joinName, splitFolder, type StoragePathNode } from "@/lib/storagePathTree";
 import { brand, categoricalColor, radius } from "@/theme";
-import type { ReferenceKind, StoragePathInput, TagInput } from "@/types";
+import type { ReferenceKind, StoragePath, StoragePathInput, TagInput } from "@/types";
 import ColorField from "./ColorField";
+import FolderField from "./FolderField";
 import PathTemplateField from "./PathTemplateField";
 import type { ReferenceItem } from "./referenceRows";
+import {
+  MAX_NAME_LENGTH,
+  renamesInside,
+  useNameProblem,
+  useRenameStoragePaths,
+} from "./storagePathRename";
 import { normalizeColor } from "./tagColor";
 
 interface Props {
@@ -27,19 +35,22 @@ interface Props {
   kind: ReferenceKind;
   /** The entry to edit, or `null` to create one. */
   item: ReferenceItem | null;
+  /** The place of the storage path to edit among the folders. */
+  node?: StoragePathNode;
+  /** Where a new storage path begins. */
+  folder?: string;
   /** How many there are: a new tag starts with a colour its neighbours lack. */
   count: number;
   onClose: () => void;
 }
 
-/** The limits of Paperless-ngx itself. */
-const MAX_NAME_LENGTH = 128;
+/** The limit of Paperless-ngx itself. */
 const MAX_PATH_LENGTH = 4000;
 
-type Field = "name" | "color" | "path" | "parent";
+type Field = "name" | "folder" | "color" | "path" | "parent";
 
 /** Create or edit one entry. Mount it anew for each use. */
-export default function ReferenceDialog({ open, kind, item, count, onClose }: Props) {
+export default function ReferenceDialog({ open, kind, item, node, folder: startIn = "", count, onClose }: Props) {
   const { t, i18n } = useTranslation("manage");
   const notify = useNotify();
   const inboxId = useId();
@@ -47,7 +58,13 @@ export default function ReferenceDialog({ open, kind, item, count, onClose }: Pr
   const isTag = kind === "tags";
   const isPath = kind === "storagePaths";
 
-  const [name, setName] = useState(item?.name ?? "");
+  const before = !isPath
+    ? { folder: "", label: item?.name ?? "" }
+    : item
+      ? splitFolder(item.name)
+      : { folder: startIn, label: "" };
+  const [folder, setFolder] = useState(before.folder);
+  const [name, setName] = useState(before.label);
   const [color, setColor] = useState(() => tag?.color ?? categoricalColor(count));
   const [inbox, setInbox] = useState(tag?.is_inbox_tag ?? false);
   const [parent, setParent] = useState(tag?.parent ?? null);
@@ -64,11 +81,27 @@ export default function ReferenceDialog({ open, kind, item, count, onClose }: Pr
       ? tree.withAbove([parent]).filter((id) => !tree.above(tag.id).includes(id))
       : [];
 
+  const { storagePaths } = useReferenceData();
+  const problemOf = useNameProblem();
+  const renameInside = useRenameStoragePaths();
+  const named = joinName("", name) !== "";
+  // Left alone, a name is sent as it is: "Finance / Bank" too, which would be written differently.
+  const sameName = item !== null && folder === before.folder && name === before.label;
+  const fullName = sameName ? item.name : !isPath ? name.trim() : named ? joinName(folder, name) : "";
+  // What is inside goes along, as in a file manager, unless another storage path is the same folder.
+  const takesInside = !sameName && fullName !== item?.name && node?.own.length === 1;
+
   const save = async () => {
-    const body: TagInput & Partial<StoragePathInput> = { name: name.trim() };
+    const body: TagInput & Partial<StoragePathInput> = { name: fullName };
+    const inside = isPath && node && body.name && takesInside ? renamesInside(node, body.name) : [];
     const problems: typeof errors = {};
     if (!body.name) problems.name = t("form.nameRequired");
-    else if (body.name.length > MAX_NAME_LENGTH) {
+    else if (isPath) {
+      if (!sameName) {
+        const check = { name: body.name, item: item as StoragePath | null, renames: inside, all: storagePaths, node };
+        Object.assign(problems, problemOf({ ...check, folderChanged: folder !== before.folder }));
+      }
+    } else if (body.name.length > MAX_NAME_LENGTH) {
       problems.name = t("form.nameTooLong", { max: MAX_NAME_LENGTH });
     }
     if (isTag) {
@@ -92,6 +125,11 @@ export default function ReferenceDialog({ open, kind, item, count, onClose }: Pr
       const saved = item
         ? await api.patch<ReferenceItem>(`${address}/${item.id}`, body)
         : await api.post<ReferenceItem>(address, body);
+      if (inside.length > 0) {
+        await renameInside(inside, 1);
+        onClose();
+        return;
+      }
       // The reference data listens to this and loads the list again.
       appEvents.emit("referenceDataChanged", { kind });
       if (given.length > 0) appEvents.emit("documentsChanged");
@@ -102,7 +140,7 @@ export default function ReferenceDialog({ open, kind, item, count, onClose }: Pr
     } catch (err) {
       setBusy(false);
       const fields = err instanceof ApiError ? err.fields : undefined;
-      const refused = {
+      const refused: typeof errors = {
         name: fields?.name?.join(" "),
         color: fields?.color?.join(" "),
         path: fields?.path?.join(" "),
@@ -141,17 +179,31 @@ export default function ReferenceDialog({ open, kind, item, count, onClose }: Pr
     >
       {({ autoFocus }) => (
         <Stack spacing={2.5}>
+          {isPath && (
+            <FolderField
+              value={folder}
+              onChange={(value) => {
+                setFolder(value);
+                setErrors((current) => ({ ...current, folder: undefined, name: undefined }));
+              }}
+              node={node}
+              savedAs={fullName}
+              moves={takesInside ? "inside" : undefined}
+              error={errors.folder}
+              disabled={busy}
+            />
+          )}
           <TextField
             label={t("form.name")}
             value={name}
             onChange={(event) => {
               setName(event.target.value);
-              setErrors((current) => ({ ...current, name: undefined }));
+              setErrors((current) => ({ ...current, folder: undefined, name: undefined }));
             }}
             autoFocus={autoFocus}
             disabled={busy}
             error={Boolean(errors.name)}
-            helperText={errors.name ?? (isPath && t("form.pathNameHint"))}
+            helperText={errors.name}
             slotProps={{ htmlInput: { autoComplete: "off" } }}
           />
           {isPath && (

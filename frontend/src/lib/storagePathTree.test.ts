@@ -1,7 +1,11 @@
 import { makeStoragePath } from "@/test/fixtures";
 import {
   buildStoragePathTree,
+  isInside,
+  joinName,
+  renamedInside,
   searchTree,
+  splitFolder,
   splitName,
   summarizeSelection,
   type StoragePathNode,
@@ -24,6 +28,62 @@ it.each([
   ["/", ["/"]],
 ])("splits %j", (name, parts) => {
   expect(splitName(name)).toEqual(parts);
+});
+
+it.each([
+  ["Finance/Taxes/2025", { folder: "Finance/Taxes", label: "2025" }],
+  ["Car", { folder: "", label: "Car" }],
+  ["/", { folder: "", label: "/" }],
+])("takes the folder off %j", (name, parts) => {
+  expect(splitFolder(name)).toEqual(parts);
+});
+
+it.each([
+  ["Finance", "Taxes", "Finance/Taxes"],
+  ["", "Car", "Car"],
+  [" Finance / Bank/", " Cards ", "Finance/Bank/Cards"],
+  ["", "Finance/Taxes", "Finance/Taxes"],
+  ["", " / ", ""],
+])("puts together %j and %j", (folder, label, name) => {
+  expect(joinName(folder, label)).toBe(name);
+});
+
+describe("a folder that gets another name", () => {
+  const items = [
+    path(1, "Finance/Bank"),
+    path(2, "Finance / Bank / Cards"),
+    path(3, "finance/Bank/Old/2020"),
+    path(4, "Home"),
+  ];
+  const [finance, home] = buildStoragePathTree(items, "en");
+  const bank = finance.children[0];
+  const names = (node: StoragePathNode, name: string) =>
+    renamedInside(node, name).map((r) => [r.item.id, r.name]);
+
+  it("renames what is inside it, not itself", () => {
+    expect(names(bank, "Finance/Banks")).toEqual([[2, "Finance/Banks/Cards"], [3, "Finance/Banks/Old/2020"]]);
+    expect(names(home, "House")).toEqual([]);
+  });
+
+  it("moves it into another folder, and to the top", () => {
+    expect(names(finance, "Home/Money")).toEqual([
+      [1, "Home/Money/Bank"],
+      [2, "Home/Money/Bank/Cards"],
+      [3, "Home/Money/Bank/Old/2020"],
+    ]);
+    expect(names(bank, "Bank")).toEqual([[2, "Bank/Cards"], [3, "Bank/Old/2020"]]);
+  });
+
+  it("begins with the ones further out, so that a name is free before it is given again", () => {
+    const [a] = buildStoragePathTree([path(1, "A/A/A/x"), path(2, "A/A/x")]);
+    expect(names(a.children[0], "A")).toEqual([[2, "A/x"], [1, "A/A/x"]]);
+  });
+
+  it("knows what would be inside it", () => {
+    expect(isInside(finance, "finance / Old")).toBe(true);
+    expect(isInside(finance, "Finance")).toBe(false);
+    expect(isInside(finance, "Finances/Old")).toBe(false);
+  });
 });
 
 it("makes folders of the names, sorted, with what is below them", () => {

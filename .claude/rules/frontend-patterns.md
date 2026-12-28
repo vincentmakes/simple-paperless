@@ -102,6 +102,26 @@ Every bulk edit goes through `useBulkEdit`. It answers with a `task_id`.
 
 Enforced by `frontend/src/features/documents/bulk/useBulkEdit.test.tsx` and `frontend/src/lib/followTask.test.ts`.
 
+## Folders of storage paths
+
+Paperless-ngx has no folders: they are read from the "/" in the names of storage paths.
+
+- **How a name becomes folders, and back, is known to `frontend/src/lib/storagePathTree.ts` alone**: `splitName`,
+  `splitFolder`, `joinName`, `renamedInside`. Do not split or join a name at "/" anywhere else
+  (`storagePathTree.test.ts`).
+- **A name that was not touched is sent as it is.** "Finance / Bank" is a valid name, and taking it apart and putting it
+  together again would rename it when only the template was edited (`ManagePage.test.tsx`).
+- **Renaming a folder is one request per storage path, one after the other** (`storagePathRename.ts`), and not atomic.
+  Everything that can be known is refused before the first request: a name that is empty, too long or taken. At the
+  first failure it stops, loads the list again and says how many were renamed, where it stopped and why. Never go on
+  after a failure, never report more than was confirmed, and do not say that the one it stopped at was not renamed: if
+  only the answer was lost, it was (`ManagePage.test.tsx`).
+- `renamedInside` begins with the storage paths further out. In another order, one can be given a name that the next one
+  still has (`storagePathTree.test.ts`).
+- **The rows of a tree in Manage come from `referenceRows.ts`**, with the lines beside them: which line goes on depends
+  on the siblings that are left after the search and the sort (`referenceRows.test.ts`). `TreeLines` draws them; its row
+  needs `treeRow`, or the lines have a gap at each divider (`frontend/e2e/storage-paths.spec.ts`).
+
 ## Preferences
 
 `usePrefs(key, defaults, validate)` stores an object under `simplepaperless.<key>`. The validator
@@ -114,8 +134,8 @@ browser. What refers to objects that not every user sees has the user's id in it
 ## Pickers
 
 - **`EntityPicker` for a correspondent or document type, `TagPicker` for tags**, and `TagAdder` to add one tag at a time
-  from a popover, `TagParentPicker` for the parent of a tag. Do not build an
-  `Autocomplete` by hand.
+  from a popover, `TagParentPicker` for the parent of a tag, and `FolderField` (Manage) for the folder of a storage
+  path. Do not build an `Autocomplete` by hand.
 - Both can create what was typed if the user may add it. The new entry is saved at once, before the
   form around it is.
 - **Both keep an id they do not know.** The list may be out of date or partly invisible to this
