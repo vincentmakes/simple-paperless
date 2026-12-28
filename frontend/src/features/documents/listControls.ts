@@ -15,6 +15,8 @@ export interface ListControls {
   onCollapseAll: () => void;
   /** The order on screen; `null` is the server's, by relevance. */
   sort: SortChoice | null;
+  /** The list only fell back to `sort`: choosing just that is a change, too. */
+  sortIsFallback: boolean;
   /** The list is too long to be sorted here: only what the server can sort by is offered. */
   serverSorted: boolean;
   /**

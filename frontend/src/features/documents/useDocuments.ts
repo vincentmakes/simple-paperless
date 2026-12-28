@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef } from "react";
 import { api, ApiError, isAbortError } from "@/api/client";
 import { useLatestRequest } from "@/hooks/useLatestRequest";
 import type { DocumentDetail, DocumentOrdering, DocumentPage, DocumentRow } from "@/types";
+import { movesRow } from "./views/viewOrder";
 
 export const PAGE_SIZE = 500;
 /** More changed documents than this are cheaper to reload with the list. */
@@ -88,18 +89,23 @@ const isLong = ({ whole, max }: ListRequest, count: number) => !whole && count >
 /** An operator may set the limit below the size of a page. */
 const pageSize = ({ max }: ListRequest) => Math.min(PAGE_SIZE, max);
 
+const sameRequest = (a: ListRequest, b: ListRequest) =>
+  a.params === b.params && a.max === b.max && a.ordering === b.ordering && a.whole === b.whole;
+
 /**
  * Whether the rows need no other request than the one they came with. A list that is loaded
  * whole is sorted and grouped in the browser, so it serves every order.
  */
-function serves({ loaded, asked, long, total }: State, request: ListRequest): boolean {
-  if (loaded === request) return true;
+function serves({ loaded, asked, long, capped, total }: State, request: ListRequest): boolean {
+  // Before the first answer there are no rows, and after another question others are on their way.
+  if (!loaded || asked?.params !== request.params) return false;
+  if (sameRequest(loaded, request) && sameRequest(asked, request)) return true;
   return (
-    loaded?.params === request.params &&
-    // Else the rows of other filters are on their way.
-    asked?.params === request.params &&
+    loaded.params === request.params &&
     loaded.max === request.max &&
     !long &&
+    // `total` alone does not tell: edits count it down, also below the limit.
+    !capped &&
     total !== null &&
     total <= request.max
   );
@@ -257,10 +263,7 @@ export function useDocuments(
   const { max, whole } = options;
   // A list loaded whole is sorted in the browser.
   const ordering = whole ? null : options.ordering;
-  const request = useMemo<ListRequest>(
-    () => ({ params, max, ordering, whole }),
-    [params, max, ordering, whole],
-  );
+  const request: ListRequest = { params, max, ordering, whole };
   const [state, dispatch] = useReducer(reducer, INITIAL);
   const { run } = useLatestRequest();
   const latest = useRef({ state, request, belongs });
@@ -268,10 +271,13 @@ export function useDocuments(
   useLayoutEffect(() => {
     latest.current = { state, request, belongs };
   });
+  // A run in flight, known at once: `state` says so only after the next render.
+  const running = useRef(false);
 
   const load = useCallback(
     (firstPage: number, request: ListRequest) =>
       void run(async ({ signal, isCurrent }) => {
+        running.current = true;
         dispatch({ type: "start", phase: firstPage === 1 ? "loading" : "appending", request });
         try {
           let long = firstPage > 1 && latest.current.state.long;
@@ -287,6 +293,9 @@ export function useDocuments(
           }
         } catch (err) {
           if (isCurrent() && !isAbortError(err)) dispatch({ type: "failed", error: err as Error });
+        } finally {
+          // A run that was given up must not end the one that took its place.
+          if (isCurrent()) running.current = false;
         }
       }),
     [run],
@@ -303,6 +312,7 @@ export function useDocuments(
     // As many as there are now, or the place on screen might be gone.
     const pages = Math.max(nextPage - 1, 1);
     void run(async ({ signal, isCurrent }) => {
+      running.current = true;
       dispatch({ type: "start", phase: "refreshing", request });
       try {
         let rows: DocumentRow[] = [];
@@ -322,6 +332,8 @@ export function useDocuments(
         }
       } catch (err) {
         if (isCurrent() && !isAbortError(err)) dispatch({ type: "failed", error: err as Error });
+      } finally {
+        if (isCurrent()) running.current = false;
       }
     });
   }, [run, load]);
@@ -329,17 +341,15 @@ export function useDocuments(
   // Also when an answer to an older request turns out to be a long list: its order is the old one.
   const served = serves(state, request);
   useEffect(() => {
-    if (!served) load(1, request);
-  }, [served, request, load]);
+    if (!served) load(1, { params, max, ordering, whole });
+  }, [served, params, max, ordering, whole, load]);
 
-  const askedFrom = useRef<State | null>(null);
   const loadMore = useCallback(() => {
     const { state, request } = latest.current;
-    const { loaded, hasMore, phase, error, nextPage } = state;
-    if (loaded !== request || !hasMore || phase !== "idle" || error) return;
-    // The grid may report the end several times before the next render.
-    if (askedFrom.current === state) return;
-    askedFrom.current = state;
+    const { hasMore, phase, error, nextPage } = state;
+    // The grid may report the end several times before the next render, or right after `refresh`.
+    if (running.current || phase !== "idle") return;
+    if (!hasMore || error || !serves(state, request)) return;
     load(nextPage, request);
   }, [load]);
 
@@ -382,24 +392,31 @@ export function useDocuments(
       Promise.all(ids.map(fetchOne))
         .then((answers) => {
           if (signal.aborted) return;
-          const { long, hasMore, phase } = latest.current.state;
-          const listed = new Set(latest.current.state.rows.map((row) => row.id));
+          const { state, request } = latest.current;
+          const { long, capped } = state;
+          const listed = new Map(state.rows.map((row) => [row.id, row]));
           const changed: DocumentRow[] = [];
           const removed: number[] = [];
           let askServer = false;
+          let moved = false;
           for (const answer of answers) {
             if (!answer) continue;
             const { id, row } = answer;
+            const before = listed.get(id);
             const fits = row === null ? false : latest.current.belongs(row);
             if (row === null || fits === false) removed.push(id);
             // A new row has its place in a long list from the server.
-            else if (listed.has(id) || (fits && !long)) changed.push(row);
-            else askServer = true;
+            else if (before || (fits && !long)) {
+              changed.push(row);
+              moved ||= long && before !== undefined && movesRow(before, row, request.ordering);
+            } else askServer = true;
           }
           dispatch({ type: "patch", changed, removed });
-          // A row that drops out moves the others up, past a page still to come.
-          const shifted = (phase !== "idle" || hasMore) && removed.some((id) => listed.has(id));
-          if (askServer || shifted) refresh();
+          // A row that drops out or moves in the server's order moves others as well, past a page
+          // still to come. Into a capped list, one from beyond its end moves up.
+          const unfinished = state.phase !== "idle" || state.hasMore;
+          const droppedOut = removed.some((id) => listed.has(id));
+          if (askServer || (unfinished && moved) || ((unfinished || capped) && droppedOut)) refresh();
         })
         .catch((err: unknown) => {
           if (!signal.aborted && !isAbortError(err)) refresh();

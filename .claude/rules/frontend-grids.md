@@ -289,7 +289,8 @@ Everything read from the URL or from storage is validated, and what is not valid
 ## Loading
 
 `frontend/src/features/documents/useDocuments.ts` shows the first page at once. What follows depends on how many
-documents match (`count` of the first page), on the limit (`limits.max_documents`) and on the grouping:
+documents match (`count`), on the limit (`limits.max_documents`) and on the grouping. Every page and every refresh brings
+a `count` and decides again, since the list may have grown or shrunk meanwhile:
 
 | List | Loading | Sorted by |
 | --- | --- | --- |
@@ -299,7 +300,8 @@ documents match (`count` of the first page), on the limit (`limits.max_documents
 
 A page has `min(500, max)` documents, so that a low limit also means small pages.
 
-**Up to the limit** a sort never asks the server again: everything is there.
+**Up to the limit** a sort never asks the server again once the first page has answered: everything is there, or comes
+by itself. Before that nobody knows how long the list is, so another sort sends the request again.
 
 **Long:**
 
@@ -315,11 +317,20 @@ A page has `min(500, max)` documents, so that a low limit also means small pages
 - **A refresh fetches as many pages as were loaded** and replaces them together, so the scroll position holds.
 - **A row that is deleted or drops out while the server has more starts a refresh.** The rows after it move to other
   pages, and the next page would leave some of them out.
+- **So does an edit of what the list is sorted by** (`movesRow` in `views/viewOrder.ts`). It moves the row on the server,
+  and the rows after its old place with it: patched in place only, the next page would leave a document out.
+  `modified` changes with every edit, so a list sorted by it is refreshed after each.
+- **`loadMore` does nothing while a run is in flight**, which a ref knows at once. The state knows it only after the next
+  render, and a scroll in between would cancel a refresh that has just started.
 - **An error while loading more is not retried by scrolling**, only by "Try again". Otherwise each movement would send
   another request to a server that is in trouble.
 
 **Longer, grouped:** groups need the whole list in the browser, so it stops at the limit and a notice says so. It is asked
 for without `ordering`: without a search it then holds the newest documents, whatever the sort.
+
+- **A capped list is never taken for a whole one** (`serves`), whatever `total` says. That is an estimate, which edits
+  count down, also below the limit; without the grouping, the list would then stay cut off without a word.
+- **A row that is deleted or drops out starts a refresh**, since another one moves up from beyond the limit.
 
 For every list:
 

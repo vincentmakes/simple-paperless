@@ -1,6 +1,7 @@
 import type { DocumentOrdering } from "@/types";
 import { COLUMN_IDS } from "../prefs";
-import { canServerSort, fromOrdering, orderOfView, sameSort, toOrdering } from "./viewOrder";
+import { makeRow } from "../testRows";
+import { canServerSort, fromOrdering, movesRow, orderOfView, sameSort, toOrdering } from "./viewOrder";
 
 const NEWEST = { column: "created", direction: "desc" } as const;
 
@@ -22,6 +23,16 @@ it("has no word for the others, nor for relevance", () => {
     expect(toOrdering({ column, direction: "asc" })).toBeNull();
   }
   expect(toOrdering(null)).toBeNull();
+});
+
+it("knows which edits give a row another place", () => {
+  const row = makeRow(1);
+  const typed = makeRow(1, { document_type: 6 });
+  expect(movesRow(row, typed, "-document_type__name")).toBe(true);
+  expect(movesRow(row, typed, "title")).toBe(false);
+  // Without an ordering the gateway sorts by the date of the document.
+  expect(movesRow(row, typed, null)).toBe(false);
+  expect(movesRow(row, makeRow(1, { created: "2020-01-01" }), null)).toBe(true);
 });
 
 it("reads an order it does not know as the one a list starts with", () => {

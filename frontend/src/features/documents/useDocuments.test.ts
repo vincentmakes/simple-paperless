@@ -6,6 +6,17 @@ import { MAX_SINGLE_FETCHES, useDocuments } from "./useDocuments";
 
 vi.mock("@/api/client", async (original) => (await import("@/test/apiMock")).mockClient(original));
 
+/** React may drop what `useMemo` keeps. With `drops` it always does. */
+const memo = vi.hoisted(() => ({ drops: false }));
+vi.mock("react", async (original) => {
+  const react = await original<typeof import("react")>();
+  const useMemo: typeof react.useMemo = (make, deps) => {
+    const kept = react.useMemo(make, deps);
+    return memo.drops ? make() : kept;
+  };
+  return { ...react, useMemo };
+});
+
 const get = vi.mocked(api.get);
 const range = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, i) => makeRow(from + i));
@@ -19,6 +30,7 @@ interface Call {
 let calls: Call[];
 
 beforeEach(() => {
+  memo.drops = false;
   calls = [];
   get.mockReset().mockImplementation(
     (path, options) =>
@@ -78,6 +90,35 @@ it("stops at the cap of a list that has to be whole, and says so", async () => {
   expect(result.current).toMatchObject({ phase: "idle", capped: true, long: false, hasMore: false, total: 9 });
   expect(idsOf(result.current.rows)).toEqual([1, 2, 3]);
   expect(calls).toHaveLength(2);
+});
+
+describe("a list that ends at the cap", () => {
+  /** Four of five documents, grouped. Document 1 does not match any more. */
+  async function capped() {
+    const hook = setup(4, (row) => row.id !== 1, { whole: true });
+    await answer(0, makePage(range(1, 4), { count: 5, has_next: true }));
+    expect(hook.result.current).toMatchObject({ phase: "idle", capped: true });
+    return hook;
+  }
+
+  it("is refreshed when a document drops out, for others move up into it", async () => {
+    const { result } = await capped();
+    act(() => result.current.refreshRows([1]));
+    await answer(1, makeRow(1));
+    expect(result.current.phase).toBe("refreshing");
+    await answer(2, makePage(range(2, 5)));
+    expect(result.current).toMatchObject({ phase: "idle", capped: false, total: 4 });
+    expect(idsOf(result.current.rows)).toEqual([2, 3, 4, 5]);
+  });
+
+  it("is not taken for a whole one, however few documents are said to be left", async () => {
+    const { result, rerender } = await capped();
+    act(() => result.current.removeRows([1]));
+    expect(result.current).toMatchObject({ capped: true, total: 4 });
+    rerender({ whole: false });
+    expect(calls).toHaveLength(2);
+    expect(calls[1].path).toContain("page=1&");
+  });
 });
 
 it("cancels when the filters change and keeps the old rows, marked stale", async () => {
@@ -312,6 +353,48 @@ describe("a list that is too long to be loaded whole", () => {
     expect(calls[1].signal?.aborted).toBe(false);
   });
 
+  it("does not load more during a refresh, nor in the moment one starts", async () => {
+    const { result } = await long();
+    act(() => {
+      result.current.refresh();
+      result.current.loadMore();
+    });
+    act(() => result.current.loadMore());
+    expect(calls).toHaveLength(2);
+    expect(calls[1].path).toContain("page=1&");
+    expect(calls[1].signal?.aborted).toBe(false);
+    await answer(1, pageOf(1));
+    act(() => result.current.loadMore());
+    expect(calls[2].path).toContain("page=2&");
+  });
+
+  it("does not take the end of a run that was given up for the end of the refresh after it", async () => {
+    const { result } = await long();
+    // All before the next render.
+    await act(async () => {
+      result.current.loadMore();
+      result.current.refresh();
+      calls[1].resolve(pageOf(2));
+      await new Promise((resolve) => setTimeout(resolve));
+      result.current.loadMore();
+    });
+    expect(calls).toHaveLength(3);
+    expect(calls[2].path).toContain("page=1&");
+    expect(calls[2].signal?.aborted).toBe(false);
+  });
+
+  it("keeps its place when React forgets what was memoised", async () => {
+    const { result, rerender } = await long(2, { ordering: "title" });
+    memo.drops = true;
+    rerender({ ordering: "title" });
+    expect(calls).toHaveLength(2);
+    act(() => result.current.loadMore());
+    rerender({ ordering: "title" });
+    expect(calls).toHaveLength(3);
+    expect(calls[2].path).toContain("page=3&");
+    expect(calls[2].signal?.aborted).toBe(false);
+  });
+
   it("never loads more of a list that comes by itself", async () => {
     const { result } = setup();
     await answer(0, makePage(range(1, 2), { count: 3, has_next: true }));
@@ -424,6 +507,17 @@ describe("a list that is too long to be loaded whole", () => {
       expect(calls[3].path).toContain("ordering=added&page=1&");
     });
 
+    it("loads an order again that was left before the answer to the next", async () => {
+      const { result, rerender } = await long(2, { ordering: "title" });
+      rerender({ ordering: "added" });
+      rerender({ ordering: "title" });
+      expect(calls[2].signal?.aborted).toBe(true);
+      expect(calls[3].path).toContain("ordering=title&page=1&");
+      await answer(3, pageOf(1));
+      expect(result.current).toMatchObject({ phase: "idle", hasMore: true });
+      expect(calls).toHaveLength(4);
+    });
+
     it("loads other filters again that were left before their answer", async () => {
       const { result, rerender } = await loaded();
       rerender({ params: "query=b" });
@@ -507,6 +601,68 @@ describe("a list that is too long to be loaded whole", () => {
       await answer(1, makeRow(1));
       expect(result.current.phase).toBe("refreshing");
       expect(calls[2].path).toContain("page=1&");
+    });
+
+    /** Six documents, two on each page, in the order the server has them in now. */
+    const pageFrom = (rows: DocumentRow[], page: number) =>
+      makePage(rows.slice(2 * page - 2, 2 * page), { count: 6, page, has_next: page < 3 });
+
+    it("starts a refresh when an edit moves a document, and leaves none out", async () => {
+      const { result } = setup(MAX, undefined, { ordering: "title" });
+      await answer(0, pageFrom(range(1, 6), 1));
+      const renamed = makeRow(1, { title: "Z" });
+      const server = [...range(2, 6), renamed];
+      act(() => result.current.refreshRows([1]));
+      await answer(1, renamed);
+      expect(result.current.phase).toBe("refreshing");
+      await answer(2, pageFrom(server, 1));
+      for (const page of [2, 3]) {
+        act(() => result.current.loadMore());
+        await answer(page + 1, pageFrom(server, page));
+      }
+      expect(idsOf(result.current.rows)).toEqual([2, 3, 4, 5, 6, 1]);
+      expect(result.current).toMatchObject({ hasMore: false, total: 6 });
+    });
+
+    it.each<[DocumentOrdering | null, Partial<DocumentRow>, "refreshing" | "idle"]>([
+      ["title", { correspondent: 4 }, "idle"],
+      ["-correspondent__name", { correspondent: 4 }, "refreshing"],
+      ["-modified", { modified: "2026-02-01T10:00:00Z" }, "refreshing"],
+      // The gateway's own order.
+      [null, { title: "Z" }, "idle"],
+      [null, { created: "2020-01-01" }, "refreshing"],
+    ])("sorted by %s, after an edit of %o, is %s", async (ordering, edit, phase) => {
+      const { result } = await long(1, { ordering });
+      act(() => result.current.refreshRows([1]));
+      await answer(1, makeRow(1, edit));
+      expect(result.current.phase).toBe(phase);
+      expect(result.current.rows[0]).toMatchObject(edit);
+    });
+
+    it("starts the refresh over when the edit falls into one", async () => {
+      const { result } = await long(1, { ordering: "title" });
+      act(() => result.current.refresh());
+      act(() => result.current.refreshRows([1]));
+      await answer(2, makeRow(1, { title: "Z" }));
+      expect(calls[1].signal?.aborted).toBe(true);
+      expect(calls[3].path).toContain("page=1&");
+    });
+
+    it("moves nothing in a list that is there to its end, nor in one loaded whole", async () => {
+      const { result } = setup(MAX, undefined, { ordering: "title" });
+      await answer(0, makePage(range(1, 4), { count: 5, has_next: true }));
+      act(() => result.current.loadMore());
+      await answer(1, makePage([makeRow(5)], { count: 5, page: 2 }));
+      act(() => result.current.refreshRows([1]));
+      await answer(2, makeRow(1, { title: "Z" }));
+      expect(result.current).toMatchObject({ phase: "idle", long: true });
+
+      const whole = setup(MAX, undefined, { ordering: "title" });
+      await answer(3, makePage(range(1, 2)));
+      act(() => whole.result.current.refreshRows([1]));
+      await answer(4, makeRow(1, { title: "Z" }));
+      expect(whole.result.current.phase).toBe("idle");
+      expect(calls).toHaveLength(5);
     });
 
     it("leaves the place of a new document to the server", async () => {

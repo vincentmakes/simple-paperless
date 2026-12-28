@@ -347,6 +347,7 @@ export default function DocumentsPage() {
     onExpandAll: grouping.expandAll,
     onCollapseAll: grouping.collapseAll,
     sort: shownSort,
+    sortIsFallback: unavailableSort !== null,
     serverSorted: long,
     relevance: !searching ? null : shownSort ? "available" : "active",
     onSortByRelevance: order.sortByRelevance,
@@ -514,8 +515,9 @@ export default function DocumentsPage() {
       {phase !== "idle" && rows.length > 0 && (
         <LinearProgress
           aria-label={t("common:states.loading")}
-          variant={phase === "appending" && total ? "determinate" : "indeterminate"}
-          value={total ? (100 * rows.length) / (long ? total : Math.min(total, limits.max_documents)) : 0}
+          // One page of a long list is no measurable part of it.
+          variant={phase === "appending" && total && !long ? "determinate" : "indeterminate"}
+          value={total ? (100 * rows.length) / Math.min(total, limits.max_documents) : 0}
           sx={{ position: "absolute", top: 0, left: 0, right: 0, height: 2, zIndex: 5 }}
         />
       )}

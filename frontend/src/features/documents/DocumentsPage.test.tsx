@@ -30,6 +30,8 @@ interface StubColumn {
   cellRenderer?: ComponentType<{ data: DocumentRow; value: unknown; valueFormatted: string }>;
   valueFormatter?: (params: { value: unknown }) => string;
   field: keyof DocumentRow;
+  sortable?: boolean;
+  comparator?: (a: unknown, b: unknown) => number;
 }
 interface StubProps {
   rowData: (DocumentRow & { __group?: unknown; __rowId?: string })[];
@@ -45,6 +47,9 @@ interface StubProps {
 
 /** Whether the grid has an api, which only the neighbours of the previewed document need. */
 let withApi = false;
+
+/** The columns the grid was given last. */
+let gridColumns: StubColumn[] = [];
 
 /** What the page asks the grid about the rows it was given. */
 function useStubApi({ rowData, onGridReady }: StubProps) {
@@ -85,6 +90,9 @@ const atTheEnd = (count: number) => ({
 function GridStub(props: StubProps): ReactNode {
   useStubApi(props);
   const { rowData, columnDefs, rowSelection, fullWidthCellRenderer: Header } = props;
+  useEffect(() => {
+    gridColumns = columnDefs;
+  }, [columnDefs]);
   const columns = columnDefs.filter((c) => !c.hide);
   const sorted = columnDefs.find((c) => c.sort);
   const event = (colId: string, data: DocumentRow, mouse?: MouseEvent) => ({
@@ -387,6 +395,10 @@ describe("a list longer than the limit", () => {
     expect(listCalls()).toEqual(["/documents?ordering=-created&page=1&page_size=3"]);
     expect(screen.getByTestId("grid")).toHaveAttribute("data-sort", "created desc");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    // The grid leaves the rows as they came.
+    const column = (id: string) => gridColumns.find(({ colId }) => colId === id);
+    expect(column("title")?.comparator?.("A", "B")).toBe(0);
+    expect(column("tags")).toMatchObject({ sortable: false });
     await user.click(screen.getByRole("button", { name: "scroll to the end" }));
     expect(await screen.findByText("5 documents")).toBeInTheDocument();
     expect(screen.getByText("Document 5")).toBeInTheDocument();
@@ -420,6 +432,49 @@ describe("a list longer than the limit", () => {
     await user.click(sheet.getByRole("button", { name: "Title" }));
     await waitFor(() => expect(listCalls().at(-1)).toContain("&ordering=title&page=1&"));
     await waitFor(() => expect(screen.queryByText(NOTICE)).not.toBeInTheDocument());
+  });
+
+  it.each([
+    ["Created", { column: "created", direction: "desc" }],
+    ["Descending", { column: "created", direction: "desc" }],
+    ["Ascending", { column: "created", direction: "asc" }],
+  ])("takes a tap on %s for a choice, although the list has fallen back to that order", async (name, sort) => {
+    setViewportWidth(390);
+    store({ sort: { column: "tags", direction: "asc" } });
+    const { user } = setup(UP_TO_3);
+    expect(await screen.findByText(NOTICE)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "View" }));
+    await user.click(sheet.getByRole("button", { name }));
+    await waitFor(() => expect(screen.queryByText(NOTICE)).not.toBeInTheDocument());
+    expect(JSON.parse(localStorage.getItem("simplepaperless.documents")!)).toMatchObject({ sort });
+  });
+
+  it("has a progress line without an end, unlike a list that comes by itself", async () => {
+    const pages = [makePage(ROWS, { count: 5, has_next: true }), new Promise<never>(() => {})];
+    get.mockImplementation(async (path) => (path.includes("page=1&") ? pages[0] : pages[1]));
+    const { user, unmount } = setup(UP_TO_3);
+    await user.click(await screen.findByRole("button", { name: "scroll to the end" }));
+    const line = await screen.findByRole("progressbar", { name: "Loading…" });
+    expect(line).not.toHaveAttribute("aria-valuenow");
+    unmount();
+    setup();
+    await waitFor(() =>
+      expect(screen.getByRole("progressbar", { name: "Loading…" })).toHaveAttribute("aria-valuenow", "60"),
+    );
+  });
+
+  it("is not cut off for a grouping that the user may not see", async () => {
+    store({ groupBy: "storage_path" });
+    setup({
+      bootstrap: {
+        ...UP_TO_3.bootstrap,
+        permissions: ALL_PERMISSIONS.filter((p) => p !== "view_storagepath"),
+      },
+    });
+    expect(await screen.findByText("Loaded 3 of 5")).toBeInTheDocument();
+    expect(screen.queryByText(/documents are grouped/)).not.toBeInTheDocument();
+    expect(listCalls()).toEqual(["/documents?ordering=-created&page=1&page_size=3"]);
   });
 
   it("falls back to relevance in a search", async () => {
