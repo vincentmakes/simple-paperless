@@ -13,7 +13,13 @@ set -euo pipefail
 
 REPO="${REPO:-vincentmakes/simple-paperless}"
 
-for bin in gh jq; do
+required=(gh jq)
+# Only the table is laid out with column, so --json does not ask for it.
+if [[ "${1:-}" != "--json" ]]; then
+  required+=(column)
+fi
+
+for bin in "${required[@]}"; do
   if ! command -v "$bin" >/dev/null 2>&1; then
     echo "error: '$bin' is required but not installed." >&2
     exit 1

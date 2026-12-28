@@ -22,9 +22,6 @@ on:
   schedule:
     # Weekly snapshot so the latest list is always one click away.
     - cron: "0 7 * * 1"
-  # TEMPORARY: workflow_dispatch needs this file on main. Removed before the pull request.
-  push:
-    branches: [claude/ecstatic-feynman-ujf5if]
 
 permissions:
   contents: read
