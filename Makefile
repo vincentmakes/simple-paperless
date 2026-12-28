@@ -1,4 +1,4 @@
-.PHONY: help install dev-fake dev-backend dev-frontend demo lint format test test-e2e
+.PHONY: help install dev-fake dev-backend dev-frontend demo lint format test coverage test-e2e
 
 PYTHON ?= python3
 VENV := $(CURDIR)/backend/.venv
@@ -48,6 +48,10 @@ format: $(VENV) ## Format the backend
 test: $(VENV) ## Backend and frontend tests
 	cd backend && $(BIN)/python -m pytest -q
 	cd frontend && npm run test:run
+
+coverage: $(VENV) ## Both test suites again, with how much of the code they reach
+	cd backend && $(BIN)/python -m pytest -q --cov
+	cd frontend && npm run coverage
 
 test-e2e: $(VENV) ## Build, then browser tests against the fake (once: npx playwright install chromium)
 	cd frontend && npm run test:e2e

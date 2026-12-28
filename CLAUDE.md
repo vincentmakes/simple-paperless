@@ -257,6 +257,7 @@ Detail → `.claude/rules/frontend-patterns.md`, `.claude/rules/frontend-grids.m
 ```bash
 make lint      # ruff format --check, ruff check, eslint
 make test      # pytest, vitest
+make coverage  # both again, with how much of the code they reach
 make format    # ruff format and import sorting for the backend
 make test-e2e  # production build, then Playwright against the fake server
 
@@ -277,6 +278,12 @@ A path it does not know runs everything, so a new file needs no rule. What does 
 a test that reads a file outside its own area, as the error-code tests read `dev/ARCHITECTURE.md`. Without
 it, a change to that file skips the test. A job that was skipped did not pass: say so in the pull request
 instead of counting it as green.
+
+On `main`, the job *Coverage* runs both suites once more with measuring (`make coverage` does the same), and
+*Coverage badges* writes the two figures to the branch `coverage`, which the badges in `README.md` read through
+shields.io. That branch holds the two files and nothing else: never merge it, and never delete it. What is
+measured is set in `backend/pyproject.toml` (the gateway, lines and branches) and `frontend/vitest.config.ts`
+(every file of the client, lines). There is no floor that fails a build; a figure that drops is a reason to look.
 
 Security findings (Dependabot, code scanning, secret scanning) are listed as
 `.github/SECURITY_PIPELINE.md` describes; follow it when asked to check vulnerabilities. A session
