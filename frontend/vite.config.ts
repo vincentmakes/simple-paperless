@@ -54,6 +54,83 @@ function pdfjsAssets(): Plugin {
   };
 }
 
+/** Listed by Vite, then turned into `licences.txt` by the plugin below. */
+const LICENCE_LIST = "licences.json";
+
+/**
+ * `licences.txt`: the licence texts of everything in the built client. Their
+ * licences ask for it, and minifying drops the headers. Vite collects the
+ * packages in the bundle; this adds what it cannot see there.
+ */
+function licenceTexts(): Plugin {
+  interface Licence {
+    name: string;
+    version: string;
+    identifier?: string;
+    text?: string;
+  }
+  const directory = (name: string) => path.resolve(__dirname, "node_modules", name);
+  const textOf = (name: string) => {
+    const file = fs.readdirSync(directory(name)).find((f) => /^licen[cs]e/i.test(f));
+    // Fail here rather than ship a part without its licence.
+    if (!file) throw new Error(`No licence text in the package ${name}`);
+    return fs.readFileSync(path.join(directory(name), file), "utf-8").trim();
+  };
+  const fromPackage = (name: string): Licence => {
+    const { version, license } = JSON.parse(
+      fs.readFileSync(path.join(directory(name), "package.json"), "utf-8"),
+    ) as { version: string; license: string };
+    return { name, version, identifier: license, text: textOf(name) };
+  };
+  const unseen = [
+    // Copied into src/components/icons.generated.ts.
+    "@material-symbols/svg-400",
+    // The service worker is built separately, after the bundle.
+    "workbox-core",
+    "workbox-precaching",
+    "workbox-routing",
+    "workbox-strategies",
+    // Its code that registers the service worker is a virtual module.
+    "vite-plugin-pwa",
+  ];
+  return {
+    name: "licence-texts",
+    apply: "build",
+    generateBundle: {
+      order: "post",
+      handler(_, bundle) {
+        const list = bundle[LICENCE_LIST];
+        if (list?.type !== "asset") throw new Error(`Vite did not write ${LICENCE_LIST}`);
+        delete bundle[LICENCE_LIST];
+        const licences = [
+          ...(JSON.parse(String(list.source)) as Licence[]),
+          ...unseen.map(fromPackage),
+          // pdf.js brings polyfills of core-js along, without their licence.
+          // This package is from the same project and has the same text.
+          {
+            name: "core-js",
+            version: "in pdfjs-dist",
+            identifier: "MIT",
+            text: textOf("core-js-compat"),
+          },
+        ].sort((a, b) => a.name.localeCompare(b.name, "en"));
+        const sections = licences.map(
+          // Vite misses the text of a package with a second package.json inside, such as AG Grid.
+          ({ name, version, identifier, text = textOf(name) }) =>
+            `## ${name} - ${version} (${identifier})\n\n${text}\n`,
+        );
+        const source = [
+          "# Open-source licences\n",
+          "This app contains the packages below. The licences of the character maps, fonts and\n" +
+            "image decoders that come with pdf.js are beside those files, below /assets/pdfjs/.\n",
+          ...sections,
+        ].join("\n");
+        this.emitFile({ type: "asset", fileName: "licences.txt", source });
+      },
+    },
+  };
+}
+
 /** The colour of the browser's bar until the app has started; see ThemeModeProvider. */
 function themeColor(): Plugin {
   return {
@@ -103,7 +180,8 @@ const pwa = VitePWA({
     // pdf.js is large and of no use without a document: fetched when needed.
     globIgnores: ["assets/pdfjs/**", "assets/pdfjs-*.js", "assets/pdf.worker*.js"],
     navigateFallback: "/index.html",
-    navigateFallbackDenylist: [/^\/api\b/],
+    // The licences are a page to open, not a part of the app, and not stored either.
+    navigateFallbackDenylist: [/^\/api\b/, /^\/licences\.txt$/],
     cleanupOutdatedCaches: true,
     // One file to serve and to keep fresh.
     inlineWorkboxRuntime: true,
@@ -111,13 +189,14 @@ const pwa = VitePWA({
 });
 
 export default defineConfig({
-  plugins: [react(), pdfjsAssets(), themeColor(), pwa],
+  plugins: [react(), pdfjsAssets(), licenceTexts(), themeColor(), pwa],
   define: { __APP_VERSION__: JSON.stringify(readVersion()) },
   resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
   // The app is served under a self-only Content-Security-Policy: never inline
   // an asset as a `data:` URL.
   build: {
     assetsInlineLimit: 0,
+    license: { fileName: LICENCE_LIST },
     // AG Grid is 1.1 MB in one piece and pdf.js 1.2 MB. Both load on demand and
     // cannot be split, so the default limit would warn on every build. A new
     // chunk above this one is worth a look.

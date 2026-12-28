@@ -24,6 +24,10 @@ it("lists the versions, the server and the user", () => {
     "href",
     "https://paperless.example.com",
   );
+  expect(screen.getByRole("link", { name: "Open-source licences" })).toHaveAttribute(
+    "href",
+    "/licences.txt",
+  );
   expect(screen.getByRole("combobox", { name: "Display language" })).toHaveTextContent("English");
   expect(document.title).toBe("Settings · Simple Paperless");
 });

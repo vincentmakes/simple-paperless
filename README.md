@@ -11,42 +11,62 @@
 </p>
 
 <p align="center">
-  <a href="https://codespaces.new/vincentmakes/simple-paperless"><img src="https://github.com/codespaces/badge.svg" alt="Open in GitHub Codespaces"></a>
+  <a href="https://codespaces.new/vincentmakes/simple-paperless"><img src="https://github.com/codespaces/badge.svg" height="20" alt="Open in GitHub Codespaces"></a>
+  <a href="https://github.com/vincentmakes/simple-paperless/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/vincentmakes/simple-paperless/actions/workflows/ci.yml/badge.svg?branch=main" height="20" alt="CI status of the main branch"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-0f766e" height="20" alt="Licence: MIT"></a>
 </p>
 
 It shows the archive as one fast list that you can search, filter and group by tag, correspondent, type,
-storage path or date, and it works as well on a phone as on a desktop. It runs beside Paperless-ngx, uses its accounts
+storage path or date, on a phone as well as on a desktop. It runs beside Paperless-ngx, uses its accounts
 and permissions, and stores no documents of its own.
 
-**Status**: 0.4.2, an early version. It has been tested against the simulated Paperless-ngx server in
+This is an independent project, not affiliated with or endorsed by the Paperless-ngx project.
+
+**Status**: 0.4.3, an early version. It has been tested against the simulated Paperless-ngx server in
 this repository, not yet against a real one.
 
 ![Document list grouped by tag, with the filter sidebar on the left](docs/screenshots/documents-by-tag.png)
 
-![Preview of an invoice in a panel on the right, with its title, tags and details to edit above the file, beside the document list](docs/screenshots/quick-preview.png)
-
-![Documents grouped by storage path, shown as folders inside each other, with the same folders in the filter sidebar](docs/screenshots/storage-paths.png)
-
-![The tab with the saved views in the sidebar; the list differs from the open view, which offers Update and Reset](docs/screenshots/saved-views.png)
-
-| Phone: documents | Phone: filters |
-| --- | --- |
-| <img src="docs/screenshots/phone-documents.png" width="300" alt="Document list on a phone, with thumbnails and tags"> | <img src="docs/screenshots/phone-filters.png" width="300" alt="Filter sheet on a phone, with a button that shows 319 documents"> |
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top"><img src="docs/screenshots/quick-preview.png" alt="Preview of an invoice in a panel on the right, with its title, tags and details to edit above the file, beside the document list"><br>Preview and edit beside the list</td>
+    <td width="50%" align="center" valign="top"><img src="docs/screenshots/storage-paths.png" alt="Documents grouped by storage path, shown as folders inside each other, with the same folders in the filter sidebar"><br>Storage paths as folders</td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top"><img src="docs/screenshots/phone-documents.png" width="160" alt="Document list on a phone, with thumbnails and tags"><br>Phone: documents</td>
+    <td width="50%" align="center" valign="top"><img src="docs/screenshots/phone-filters.png" width="160" alt="Filter sheet on a phone, with a button that shows 319 documents"><br>Phone: filters</td>
+  </tr>
+</table>
 
 <details>
-<summary>More screenshots: a document, upload, dark theme</summary>
+<summary>More pictures: saved views, a document, upload, dark theme</summary>
+<br>
 
-![A document with its preview on the left and its editable details on the right](docs/screenshots/document-detail.png)
-
-![Upload dialog with two files and optional details](docs/screenshots/upload.png)
-
-![Document list in the dark theme](docs/screenshots/documents-dark.png)
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top"><img src="docs/screenshots/saved-views.png" alt="The tab with the saved views in the sidebar; the list differs from the open view, which offers Update and Reset"><br>Saved views</td>
+    <td width="50%" align="center" valign="top"><img src="docs/screenshots/document-detail.png" alt="A document with its preview on the left and its editable details on the right"><br>A document with its details</td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top"><img src="docs/screenshots/upload.png" alt="Upload dialog with two files and optional details"><br>Upload</td>
+    <td width="50%" align="center" valign="top"><img src="docs/screenshots/documents-dark.png" alt="Document list in the dark theme"><br>Dark theme</td>
+  </tr>
+</table>
 
 </details>
 
+## Contents
+
+- **Look at it**: [Try the demo](#try-the-demo) · [Features](#features)
+- **Run it**: [Requirements](#requirements) · [Quick start](#quick-start) · [Configuration](#configuration) ·
+  [Reverse proxy](#reverse-proxy) · [Running without https](#running-without-https)
+- **Trust it**: [Sign-in and data](#sign-in-and-data) · [Security](#security)
+- **Work on it**: [Development](#development) · [In a codespace](#in-a-codespace) ·
+  [Documentation](#documentation) · [Licence](#licence)
+
 ## Try the demo
 
-The button above opens the app in [GitHub Codespaces](https://docs.github.com/en/codespaces), with a
+The Codespaces button at the top opens the app in [GitHub Codespaces](https://docs.github.com/en/codespaces), with a
 simulated Paperless-ngx server and an archive of about 300 invented documents. There is nothing to
 install or to configure; you need a GitHub account, and the time counts towards its Codespaces quota.
 
@@ -68,20 +88,19 @@ upload real documents. The port is private by default, which means that only you
 open it. "Open in Paperless-ngx" leads nowhere here, because there is no real server. Delete the codespace on
 [github.com/codespaces](https://github.com/codespaces) when you are done.
 
-The codespace is also a complete [development environment](#in-a-codespace).
-
 ## Features
 
-- **Document list** with sortable, movable and hideable columns
+- **Document list** with columns you can sort, move, resize and hide
 - **Grouping** by tag, correspondent, document type, storage path, year or month; a document with several tags is in
   each of their groups
-- **Storage paths as folders** inside each other, in the list and in the filter, see [below](#storage-paths-as-folders)
+- **Storage paths as folders** inside each other, in the filter and in the list, see [below](#storage-paths-as-folders)
 - **Search and filters** that are part of the address, so you can bookmark them
 - **Saved views** for a search, filters and an order, shared with Paperless-ngx, see [below](#saved-views)
+- **Thumbnail** of a document when you point at its title or at the eye beside it
 - **Quick preview** beside the list, which follows as you click or move through the rows with the arrow keys
-- **Preview** of PDFs and images, with the extracted text beside it
-- **Editing** of one document, or of many at once; in the quick preview, title, tags and the other details are saved
-  as you change them, with *Undo*
+- **Editing in the quick preview**: title, tags and the other details are saved as you change them, with *Undo*
+- **Editing of many documents** at once
+- **Full page** for a document, with a preview of PDFs and images and the extracted text
 - **Upload** by button, drag and drop, or phone camera
 - **Management** of tags, correspondents, document types and storage paths
 - **Installable** on phones and computers, with a light and a dark theme
@@ -275,19 +294,13 @@ Open <http://localhost:5173> and sign in as `demo` / `demo`.
 | `make format` | Formats the backend |
 | `make demo` | Serves the built client with the simulated server on <http://localhost:8989>, configured as in production; run `npm run build` in `frontend/` first |
 
-The app icons, the header of this page and the picture shown with links to this project are generated from
-`frontend/src/components/logo.ts` and the design tokens. After a change to either, run in `frontend/`:
-
-| Command | Writes |
-| --- | --- |
-| `npm run gen:app-icons` | The icons in `frontend/public/`, `docs/logo.svg` and `docs/logo-dark.svg` |
-| `npm run gen:social-preview` | `docs/social-preview.png`, with photographs of the app; `make demo` has to be running |
-
-GitHub does not take the social picture from the repository: upload `docs/social-preview.png` by hand under
-*Settings → General → Social preview*.
-
 Safari does not keep the session cookie of `make demo`, because the address is not `https://`. Use
 `SESSION_COOKIE_SECURE=false make demo` there.
+
+The logo is defined in `frontend/src/components/logo.ts`. After a change to it or to the design tokens, run
+`npm run gen:app-icons` in `frontend/`, which draws the app icons and the logos in `docs/` again, and with
+`make demo` running `npm run gen:social-preview`, which makes the picture for links to this project. GitHub does
+not take that one from the repository: upload `docs/social-preview.png` under *Settings → General → Social preview*.
 
 ### In a codespace
 
@@ -305,9 +318,17 @@ Changes show up on port 5173 at once. The demo on port 8989 keeps the client it 
 `bash scripts/demo.sh start` restarts its servers. `make test-e2e` needs a browser first: run
 `npx playwright install --with-deps chromium` in `frontend/`.
 
+## Documentation
+
 | Document | For |
 | --- | --- |
 | [`CLAUDE.md`](CLAUDE.md) | Conventions for every change; start here |
 | [`dev/ARCHITECTURE.md`](dev/ARCHITECTURE.md) | Configuration, errors and API of the gateway |
 | [`frontend/UI_GUIDELINES.md`](frontend/UI_GUIDELINES.md) | Design system |
 | [`CHANGELOG.md`](CHANGELOG.md) | What changed |
+
+## Licence
+
+[MIT](LICENSE). The fonts, icons and libraries in the app have licences of their own, listed in
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). The app itself shows their texts under
+*Settings → About → Open-source licences*.

@@ -1,6 +1,8 @@
 # Send only what the image is built from.
 *
 !VERSION
+!LICENSE
+!THIRD_PARTY_NOTICES.md
 !backend/pyproject.toml
 !backend/app
 !frontend

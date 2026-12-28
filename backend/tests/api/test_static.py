@@ -15,6 +15,7 @@ async def spa(gateway, tmp_path):
     (root / "index.html").write_text("<html>app</html>")
     (root / "sw.js").write_text("// worker")
     (root / "manifest.webmanifest").write_text("{}")
+    (root / "licences.txt").write_text("MIT")
     (root / "favicon.svg").write_text("<svg/>")
     (root / "assets" / "app-1a2b.js").write_text("// app")
     (root / "assets" / "pdf.worker-3c.mjs").write_text("// worker")
@@ -38,6 +39,7 @@ async def test_index_for_every_page(spa, path):
         ("/sw.js", "text/javascript", "no-cache"),
         ("/manifest.webmanifest", "application/manifest+json", "no-cache"),
         ("/icons/icon-192.png", "image/png", "public, max-age=3600"),
+        ("/licences.txt", "text/plain", "public, max-age=3600"),
         ("/favicon.svg", "image/svg+xml", "public, max-age=3600"),
     ],
 )

@@ -155,6 +155,8 @@ jobs:
           curl -fsS http://localhost:8000/ | grep -q '<div id="root">'
           curl -fsSI http://localhost:8000/sw.js | grep -qi '^cache-control: no-cache'
           curl -fsS http://localhost:8000/manifest.webmanifest | grep -q '"display":"standalone"'
+          curl -fsS http://localhost:8000/licences.txt | grep -c 'SIL OPEN FONT LICENSE'
+          docker exec app ls LICENSE THIRD_PARTY_NOTICES.md
           test "$(docker exec app id -u)" != "0"
       - name: Container log
         if: failure()

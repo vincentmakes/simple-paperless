@@ -19,7 +19,7 @@ RUN python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml
     && pip install --no-cache-dir -r /tmp/requirements.txt \
     && rm /tmp/requirements.txt
 
-COPY VERSION ./
+COPY VERSION LICENSE THIRD_PARTY_NOTICES.md ./
 COPY backend/app ./app
 COPY --from=frontend /build/frontend/dist ./static
 
