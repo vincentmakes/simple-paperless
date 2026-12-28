@@ -13,7 +13,8 @@ paths:
 
 - **Read with `useApiQuery(path, { select })`.** It aborts the previous request, keeps the last data
   while the next loads and gives `data`, `loading`, `error` and `refetch`. A `null` path means
-  "not yet".
+  "not yet". After `refetch()`, no answer to an earlier request is taken, not even one that arrives before the new
+  request is sent (`requests.test.ts`).
 - **For everything it does not fit, use `useLatestRequest`** (started by an event) **or
   `useAbortableEffect`** (started by a dependency), both in
   `frontend/src/hooks/useLatestRequest.ts`. Pass on their `signal`, and ask `isCurrent()` after
@@ -71,7 +72,8 @@ Reference data and uploads are mounted inside, for signed-in users only.
 - After a deletion pass `deleted: true` with the ids, so that nobody asks the server for documents
   that are gone. The type allows `deleted` only together with ids.
 - `savedViewsChanged` carries the view that was saved, or the id that was deleted. `useSavedViews` shows that at once and
-  loads the list again: a new view is open before the list has it.
+  loads the list again: a new view is open before the list has it. A change is given up only for a list that was
+  requested after it (`useSavedViews.test.tsx`).
 - Emit after the server has confirmed, not before.
 
 ## Changes to many documents
@@ -93,7 +95,9 @@ Enforced by `frontend/src/features/documents/bulk/useBulkEdit.test.tsx` and `fro
 `usePrefs(key, defaults, validate)` stores an object under `simplepaperless.<key>`. The validator
 gets whatever is stored, perhaps by an older version, and returns only what is still valid; the rest
 falls back to the defaults (`usePrefs.test.ts`). Define the validator outside the component. Nothing
-from a document or about a session belongs in there.
+from a document or about a session belongs in there. Preferences are shared by everyone who signs in with this
+browser. What refers to objects that not every user sees has the user's id in its key, like
+`documentViews.<user id>`: otherwise the clean-up for one user removes entries of another (`savedViews.test.tsx`).
 
 ## Pickers
 

@@ -1,6 +1,6 @@
 /**
  * How this browser shows a saved view: what Paperless-ngx has no place for that
- * this app could use. Kept per id of the view.
+ * this app could use. Kept per user of the browser and id of the view.
  */
 import { AXIS_KEYS, isRecord, validatePrefs, type DocumentPrefs } from "../prefs";
 
@@ -45,10 +45,19 @@ export function validateDisplays(raw: Record<string, unknown>): Partial<ViewDisp
   return { byView: Object.fromEntries(entries) };
 }
 
-/** Without the entries of views that are gone; the same object when there are none. */
-export function keepExisting(displays: ViewDisplays, ids: readonly number[]): ViewDisplays {
+/**
+ * Without the entries of views that are gone; the same object when there are none.
+ * An entry that is not in `seen` is newer than the ids, and stays.
+ */
+export function keepExisting(
+  displays: ViewDisplays,
+  ids: readonly number[],
+  seen = displays,
+): ViewDisplays {
   const existing = new Set(ids.map(String));
-  const kept = Object.entries(displays.byView).filter(([id]) => existing.has(id));
+  const kept = Object.entries(displays.byView).filter(
+    ([id]) => existing.has(id) || !(id in seen.byView),
+  );
   if (kept.length === Object.keys(displays.byView).length) return displays;
   return { byView: Object.fromEntries(kept) };
 }

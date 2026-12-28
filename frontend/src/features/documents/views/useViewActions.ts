@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "@/api/client";
+import { useBootstrap } from "@/hooks/useAuth";
 import { usePrefs } from "@/hooks/usePrefs";
 import { appEvents } from "@/lib/appEvents";
 import type { SavedView, SavedViewInput } from "@/types";
@@ -78,16 +79,24 @@ export function useViewActions({
 }: Options): ViewActions {
   const { t } = useTranslation("documents");
   const { filters, viewId, goTo } = address;
-  const [displays, setDisplays] = usePrefs("documentViews", NO_DISPLAYS, validateDisplays);
+  // Per user: the views that one does not see are not gone for the others.
+  const { user } = useBootstrap();
+  const [displays, setDisplays] = usePrefs(
+    `documentViews.${user.id}`,
+    NO_DISPLAYS,
+    validateDisplays,
+  );
   const [updating, setUpdating] = useState(false);
 
-  const { listedIds, views } = list;
+  const { views } = list;
   useEffect(() => {
-    if (!listedIds || keepExisting(displays, listedIds) === displays) return;
-    setDisplays((current) => keepExisting(current, listedIds));
-    // Only a list from the server says which are gone: one just saved is not in the last.
+    if (!views) return;
+    const ids = views.map(({ id }) => id);
+    if (keepExisting(displays, ids) === displays) return;
+    setDisplays((current) => keepExisting(current, ids, displays));
+    // Only a change of the views can tell that one is gone, not a change of the entries.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listedIds]);
+  }, [views]);
   // A view that was deleted, or that this user cannot see: its filters still work.
   const missing = viewId !== null && views !== undefined && active === null;
   useEffect(() => {

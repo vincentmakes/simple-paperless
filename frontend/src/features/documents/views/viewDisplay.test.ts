@@ -45,3 +45,9 @@ it("forgets views that are gone", () => {
   expect(keepExisting(displays, [4, 9])).toEqual({ byView: { 4: DISPLAY } });
   expect(keepExisting(displays, [3, 4])).toBe(displays);
 });
+
+it("keeps a view that was saved after the ids were looked up", () => {
+  const seen = { byView: { 3: DISPLAY, 4: DISPLAY } };
+  const now = { byView: { ...seen.byView, 9: DISPLAY } };
+  expect(keepExisting(now, [4], seen)).toEqual({ byView: { 4: DISPLAY, 9: DISPLAY } });
+});

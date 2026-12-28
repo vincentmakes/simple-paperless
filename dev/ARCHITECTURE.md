@@ -392,7 +392,7 @@ Views. The parts are in `frontend/src/features/documents/views/`.
 | What | Where it is kept |
 | --- | --- |
 | Name, search, filters, order | Paperless-ngx, through `/saved-views` |
-| Grouping, folders, visible columns and their order | This browser, `simplepaperless.documentViews`, by the id of the view |
+| Grouping, folders, visible columns and their order | This browser, `simplepaperless.documentViews.<user id>`, by the id of the view |
 | Which view is open | The address |
 | An order chosen while a view is open | Nowhere; it ends with the view, or is saved by Update |
 

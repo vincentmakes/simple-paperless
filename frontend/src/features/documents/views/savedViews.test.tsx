@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { api, ApiError } from "@/api/client";
 import { UploadProvider } from "@/features/upload/UploadProvider";
-import { ALL_PERMISSIONS, makeSavedView } from "@/test/fixtures";
+import { appEvents } from "@/lib/appEvents";
+import { ALL_PERMISSIONS, makeBootstrap, makeSavedView } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
 import { renderWithProviders } from "@/test/render";
 import type { Permission, SavedView, SavedViewInput } from "@/types";
@@ -76,7 +77,7 @@ beforeEach(() => {
   });
 });
 
-const setup = (search = "", without: Permission[] = []) => {
+const setup = (search = "", without: Permission[] = [], userId = 3) => {
   const view = renderWithProviders(
     <UploadProvider>
       <DocumentsPage />
@@ -84,7 +85,10 @@ const setup = (search = "", without: Permission[] = []) => {
     {
       route: `/documents${search}`,
       reference: REFERENCE,
-      bootstrap: { permissions: ALL_PERMISSIONS.filter((p) => !without.includes(p)) },
+      bootstrap: {
+        user: { ...makeBootstrap().user, id: userId },
+        permissions: ALL_PERMISSIONS.filter((p) => !without.includes(p)),
+      },
     },
   );
   return { ...view, search: () => view.router.state.location.search };
@@ -500,12 +504,77 @@ describe("grouping and columns", () => {
   });
 
   it("are forgotten with the view", async () => {
-    const KEY = "simplepaperless.documentViews";
+    const KEY = "simplepaperless.documentViews.3";
     localStorage.setItem(KEY, JSON.stringify({ byView: { 7: { groupBy: "tags" }, 99: { groupBy: "year" } } }));
     const page = setup();
     await openTab(page);
     await viewButton("Home");
     await waitFor(() => expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ byView: { 7: { groupBy: "tags" } } }));
+  });
+
+  it("are kept for each user of the browser, whatever the others may see", async () => {
+    const mine = setup("?tags_any=3&view=7");
+    await screen.findByRole("button", { name: "Leave view Home" });
+    await groupBy(mine, "Tags");
+    await openTab(mine);
+    await menuItem(mine, "Home", "Update to current list");
+    await screen.findByText("View updated");
+    await groupBy(mine, "None");
+    mine.unmount();
+
+    const all = stored;
+    stored = [TAXES];
+    const theirs = setup("", [], 4);
+    await openTab(theirs);
+    await viewButton("Taxes");
+    expect(screen.queryByRole("button", { name: "Home" })).not.toBeInTheDocument();
+    theirs.unmount();
+
+    stored = all;
+    const again = setup();
+    await openTab(again);
+    expect(await grid()).toHaveAttribute("data-groups", "0");
+    await again.user.click(await viewButton("Home"));
+    await waitFor(async () => expect(await grid()).toHaveAttribute("data-groups", "2"));
+  });
+
+  it("stay with a new view when an older list arrives after it", async () => {
+    const page = setup("?tags_any=3");
+    await openTab(page);
+    await viewButton("Home");
+    await groupBy(page, "Tags");
+
+    // The list is asked for, and then a view is saved.
+    const before = { count: 2, results: [...stored] };
+    const answer = get.getMockImplementation()!;
+    let answerOlder = () => {};
+    get.mockImplementation((path, options) => {
+      if (path !== "/saved-views") return answer(path, options);
+      get.mockImplementation(answer);
+      return new Promise((resolve) => (answerOlder = () => resolve(before)));
+    });
+    await page.user.click(screen.getByRole("button", { name: "Refresh" }));
+    await page.user.click(screen.getByRole("button", { name: "Save current view" }));
+    await page.user.type(await screen.findByRole("textbox", { name: "Name" }), "New");
+    let save = () => {};
+    const create = post.getMockImplementation()!;
+    post.mockImplementation(async (...request) => {
+      await new Promise<void>((resolve) => (save = resolve));
+      return create(...request);
+    });
+    await page.user.click(screen.getByRole("button", { name: "Save" }));
+    // The older answer comes at the worst moment: before anything was asked again.
+    const off = appEvents.on("savedViewsChanged", () => answerOlder());
+    await act(async () => save());
+    off();
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await viewButton("New")).toHaveAttribute("aria-current", "true");
+    expect(page.search()).toBe("?tags_any=3&view=9");
+    await groupBy(page, "None");
+    await page.user.click(await viewButton("Home"));
+    await page.user.click(await viewButton("New"));
+    await waitFor(async () => expect(await grid()).toHaveAttribute("data-groups", "2"));
   });
 });
 

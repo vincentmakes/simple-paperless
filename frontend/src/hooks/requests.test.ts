@@ -96,6 +96,20 @@ describe("useApiQuery", () => {
     expect(result.current).toMatchObject({ data: "b", loading: false });
   });
 
+  it("takes no answer to a request from before a refetch, not even at once", async () => {
+    const [before, after] = [deferred<string>(), deferred<string>()];
+    get.mockReturnValueOnce(before.promise).mockReturnValueOnce(after.promise);
+    const { result } = renderHook(() => useApiQuery<string>("/a"));
+    await act(async () => {
+      result.current.refetch();
+      // It arrives before React has rendered, and so before the second request.
+      before.resolve("before");
+    });
+    expect(result.current).toMatchObject({ data: undefined, loading: true });
+    await act(async () => after.resolve("after"));
+    expect(result.current).toMatchObject({ data: "after", loading: false });
+  });
+
   it("keeps the last data beside an error, and recovers on refetch", async () => {
     get.mockResolvedValueOnce([1, 2]);
     const { result } = renderHook(() =>
