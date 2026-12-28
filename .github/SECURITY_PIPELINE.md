@@ -4,12 +4,13 @@ To "check vulnerabilities and code scanning findings", work through *Listing the
 
 ## What scans this repository
 
-All of it is switched on in the repository settings; there is no workflow file for any of it.
+All of it is managed by GitHub; there is no workflow file for any of it.
 
 | Scanner | Covers | Results |
 | --- | --- | --- |
 | CodeQL, default setup | Actions, JavaScript/TypeScript and Python; on pushes to `main`, on pull requests and weekly | Security tab, *Code scanning*; the *CodeQL* check of a pull request |
 | Code scanning AI findings | Pull requests | Review comments by `github-advanced-security[bot]` |
+| AI security scan, job *Run AI Scan* | Seen on a push to `main` (first on 2026-12-28) | Its analyses are listed in the report (tool `AI Scan`, category `security-generic`); no finding of it seen yet |
 | Dependabot alerts | Dependencies with a known vulnerability | Security tab, *Dependabot* |
 | Dependabot security updates | The same; there is no `dependabot.yml` | Pull requests |
 | Secret scanning, with push protection | Committed secrets; a push that contains one is refused | Security tab, *Secret scanning* |
@@ -43,9 +44,9 @@ and the recent analyses. It runs weekly; start it for a current list:
 gh api -X POST repos/vincentmakes/simple-paperless/actions/workflows/code-scanning-report.yml/dispatches -f ref=main
 ```
 
-A dispatch from a cloud session reaches GitHub (tried on 2026-12-28 against `ci.yml`: GitHub itself
-answered 422, no `workflow_dispatch` trigger there). This one could not be tried before it was on
-`main`; if it is refused, read the newest weekly run or ask the maintainer to press *Run workflow*.
+This works from a Claude Code cloud session (verified on 2026-12-28). The call prints nothing; the run
+shows up within seconds, with the event `workflow_dispatch`. If it is ever refused, read the newest
+weekly run or ask the maintainer to press *Run workflow*.
 
 With a normal `gh`, `gh workflow run code-scanning-report.yml` does the same, as does *Run workflow*
 in the Actions tab. Then find the run, its job, and read the job's log, or download the run's artifact:
@@ -100,9 +101,11 @@ decision. So fix or dismiss a finding rather than letting it sit.
 - **Dependabot**: when the lockfile on `main` no longer holds a vulnerable version.
 - **CodeQL**: when the next analysis of `main` in the same category (one per language, such as
   `/language:python`) no longer reports it. The report shows a fix only after the merge and that
-  analysis. Before the merge, the results per language of the pull request's analyses (ref
-  `refs/pull/<n>/head`; `main` is `refs/heads/main`) show whether its code still triggers a rule: PR
-  #11 had 2 for javascript-typescript on its first commit, 0 on its second.
+  analysis. After a merge, wait until the *CodeQL* run of the push to `main` has completed (a minute
+  or two) before starting the report; otherwise it still shows the state before the merge. Before the
+  merge, the results per language of the pull request's analyses (ref `refs/pull/<n>/head`; `main` is
+  `refs/heads/main`) show whether its code still triggers a rule: PR #11 had 2 for
+  javascript-typescript on its first commit, 0 on its second.
 - **False positive**: the maintainer dismisses it in the Security tab, with a reason. An assistant
   does not write on GitHub (see `CLAUDE.md`).
 
