@@ -4,8 +4,8 @@ import { expect, expectRenderedPdf, listReady, makePdf, openList, test, unique }
 test("lists the archive", async ({ page }) => {
   await openList(page);
   const count = await page.getByText(/^[\d,]+ documents$/).innerText();
-  // Other tests add and delete a few of the 319 it starts with.
-  expect(parseInt(count, 10)).toBeGreaterThan(300);
+  // Other tests add and delete a few of the 375 it starts with.
+  expect(parseInt(count, 10)).toBeGreaterThan(350);
   const row = page.getByRole("row", { name: /Letter from the housing association/ });
   await expect(row).toBeVisible();
   // The app's words, not the grid's own.
@@ -16,13 +16,15 @@ test("groups by tag, and folds a group", async ({ page }) => {
   await openList(page);
   await page.getByRole("button", { name: "Group by" }).click();
   await page.getByRole("menuitemradio", { name: "Tags" }).click();
-  const car = page.getByRole("button", { name: "Collapse Car" });
+  // The filter in the sidebar has the same tree.
+  const car = page.getByRole("treegrid").getByRole("button", { name: "Collapse Car", exact: true });
+  const closed = page.getByRole("treegrid").getByRole("button", { name: "Expand Car", exact: true });
   await expect(car).toBeVisible();
   await page.getByRole("button", { name: "Collapse all" }).click();
-  await expect(page.getByRole("button", { name: "Expand Car" })).toBeVisible();
+  await expect(closed).toBeVisible();
   const cells = page.getByRole("treegrid").getByRole("gridcell", { name: "Car" });
   await expect(cells).toHaveCount(0);
-  await page.getByRole("button", { name: "Expand Car" }).click();
+  await closed.click();
   await expect(car).toBeVisible();
   await expect(cells.first()).toBeVisible();
   await car.click();
@@ -368,7 +370,7 @@ test.describe("editing in the preview", () => {
       await expect(row.getByText("Health", { exact: true })).toHaveCount(0);
       await row.getByRole("button", { name: "Preview" }).click();
       await panel.getByRole("button", { name: "Add tag" }).click();
-      await page.getByRole("dialog", { name: "Add tag" }).getByRole("option", { name: /^Car/ }).click();
+      await page.getByRole("dialog", { name: "Add tag" }).getByRole("option", { name: /^Car \d/ }).click();
       await expect(row.getByText("Car", { exact: true })).toBeVisible();
       await expect(row.getByText("Health", { exact: true })).toBeVisible();
       const stored = await (await page.request.get(`/api/v1/documents/${id}`)).json();
@@ -408,7 +410,7 @@ test.describe("editing in the preview", () => {
       const panel = panelOf(page);
       await panel.getByRole("button", { name: "Add tag" }).click();
       const picker = page.getByRole("dialog", { name: "Add tag" });
-      await picker.getByRole("option", { name: /^Car/ }).click();
+      await picker.getByRole("option", { name: /^Car \d/ }).click();
       // The panel has it too, behind the picker, where roles do not reach.
       await expect(page.getByLabel("Remove tag Car")).toBeVisible();
       await expect(row.getByText("Car", { exact: true })).toBeVisible();

@@ -99,11 +99,13 @@ async def test_filters_select_the_right_documents(client, store):
     assert {row["storage_path"] for row in await rows(no_storage_path=True)} == {None}
     # Leaving out some storage paths keeps the documents that have none.
     others = {row["storage_path"] for row in await rows(storage_paths_none="1,4")}
-    assert others == {None, 2, 3, 5, 6, 7, 8, 9, 10}
+    assert others == {None, *store.items["storage_paths"]} - {1, 4}
     year = await rows(created_from="2024-01-01", created_to="2024-12-31")
     assert year and {row["created"][:4] for row in year} == {"2024"}
     hits = await rows(query="washing machine")
-    assert {row["title"] for row in hits} == {"Washing machine", "Washing machine operating manual"}
+    assert {row["title"] for row in hits} == {
+        "Washing machine", "Washing machine operating manual", "Washing machine door seal repair",
+    }  # fmt: skip
     assert set(hits[0]) == ROW_KEYS
 
 

@@ -34,8 +34,8 @@ DEMO = [
     {"id": 5, "name": "Contracts with a notice period (made in Paperless-ngx)",
      "filters": {"tags_all": [9]}, "ordering": "-created",
      "unsupported": 1, "owner": 1, "user_can_change": True},
-    {"id": 3, "name": "Finance", "filters": {"storage_paths": [1, 2, 3]}, "ordering": "-created",
-     "unsupported": 0, "owner": 1, "user_can_change": True},
+    {"id": 3, "name": "Finance", "filters": {"storage_paths": [1, 2, 3, 11, 12, 13, 14]},
+     "ordering": "-created", "unsupported": 0, "owner": 1, "user_can_change": True},
     {"id": 1, "name": "Inbox", "filters": {"tags_any": [1]}, "ordering": "-added",
      "unsupported": 0, "owner": 1, "user_can_change": True},
     {"id": 2, "name": "Invoices this year",
@@ -294,4 +294,4 @@ async def test_every_seeded_view_opens_a_list_with_documents(gateway, name):
             "/api/v1/documents", params={**params, "ordering": view["ordering"]}
         )
         counts[view["id"]] = response.json()["count"]
-    assert counts == ({1: 7, 2: 33, 3: 73, 4: 36, 5: 7} if name == "demo" else {3: 73})
+    assert counts == ({1: 8, 2: 34, 3: 101, 4: 52, 5: 8} if name == "demo" else {3: 101})

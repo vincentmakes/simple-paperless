@@ -8,9 +8,9 @@
   "features": {
     "ghcr.io/devcontainers/features/node:2": { "version": "22" }
   },
-  // Once, when the container is created. No browser for the end-to-end tests here: it would make
+  // Once, when the container is created. The demo's build has the sign-in filled in. No browser for the end-to-end tests here: it would make
   // everybody who only wants the demo wait for it.
-  "postCreateCommand": "make install && npm --prefix frontend run build",
+  "postCreateCommand": "make install && npm --prefix frontend run build:demo",
   // At every start of the container. Returns as soon as the demo answers.
   "postStartCommand": "bash scripts/demo.sh start",
   "forwardPorts": [8989],

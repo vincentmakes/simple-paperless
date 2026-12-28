@@ -28,14 +28,28 @@ def test_every_storage_path_has_documents_and_some_documents_have_none():
     assert list(names.values()) == [
         "Finance/Bank", "Finance/Taxes", "Finance/Insurance", "Home/Utilities", "Home/Contracts",
         "Home", "Car", "Health", "Work/Invoices", "Work/Travel/Receipts",
+        "Finance/Bank/Cards", "Finance/Taxes/2024", "Finance/Taxes/2025",
+        "Finance/Taxes/2025/Receipts", "Home/Utilities/Power", "Home/Utilities/Water",
+        "Home/Devices", "Home/Devices/Manuals", "Work/Clients/Brightside Studio",
+        "Work/Clients/Brightside Studio/Invoices", "Work/Clients/Orchard & Finch/Invoices",
+        "Work/Clients/Meridian Publishing/Invoices", "Car/Service", "Car/Parking",
     ]  # fmt: skip
     used = [document.storage_path for document in store.documents.values()]
     assert set(used) == {*names, None}
-    assert len(used) == 319
+    assert len(used) == 375
     assert 0.1 < used.count(None) / len(used) < 0.2
     statement = next(d for d in store.documents.values() if d.title.startswith("Account statement"))
     assert names[statement.storage_path] == "Finance/Bank"
     assert seed_documents() == seed_documents()
+    # Folders inside each other, four deep. Several are a storage path as well.
+    assert max(name.count("/") for name in names.values()) == 3
+    folders = {name.rsplit("/", 1)[0] for name in names.values() if "/" in name}
+    assert folders & set(names.values()) == {
+        "Car", "Finance/Bank", "Finance/Taxes", "Finance/Taxes/2025", "Home", "Home/Devices",
+        "Home/Utilities", "Work/Clients/Brightside Studio",
+    }  # fmt: skip
+    # The deep ones look used as well.
+    assert min(used.count(number) for number in list(names)[10:]) >= 5
 
 
 async def test_one_storage_path_is_hidden_from_the_reader(fake):
@@ -137,7 +151,7 @@ async def test_new_rules_replace_all_and_a_rename_none(fake):
     assert await patch({"filter_rules": [rule]}) == [rule]
 
 
-def test_the_tags_form_two_branches_and_documents_have_the_parents():
+def test_the_tags_form_four_branches_and_documents_have_the_parents():
     store = Store()
     tags = store.items["tags"]
     names = {tag.id: tag.name for tag in tags.values()}
@@ -145,22 +159,33 @@ def test_the_tags_form_two_branches_and_documents_have_the_parents():
     assert parents == TAG_PARENTS
     tree = store.tag_tree()
     assert [names[tag] for tag in tree.above(4)] == ["Taxes", "Money"]
+    assert set(parents.values()) - set(parents) == {"Car", "Home", "Money", "Work"}
+    # One less than the server allows, so that nesting can be tried by hand below any tag.
+    deepest = {parents[names[tag]] for tag in names if len(tree.above(tag)) == 3}
+    assert deepest == {"Tax 2025", "Brightside Studio"}
+    assert max(len(tree.above(tag)) for tag in names) == 3
     for document in store.documents.values():
         assert tree.with_above(document.tags) == set(document.tags)
     counts = {names[tag]: len(store.documents_with("tags", tag)) for tag in names}
     # "Home" has documents that are in none of the tags below it; "Money" has none.
     assert counts["Home"] > counts["Utilities"] + counts["Devices"]
-    assert counts["Money"] == counts["Bank"] + counts["Taxes"] == 76
+    below = {tag for tag in names if parents.get(names[tag]) == "Money"}
+    in_money = [document for document in store.documents.values() if below & set(document.tags)]
+    assert counts["Money"] == len(in_money) == 141
+    # Every tag of the branches has more than a token document.
+    assert min(counts[name] for name in parents) >= 4
 
 
 async def test_the_list_has_every_tag_at_the_top_and_children_once_more(fake):
     body = (await fake().get("/api/tags/?page_size=5", headers=_headers("demo"))).json()
     assert len(body["results"]) == 5
-    assert body["count"] == body["display_count"] == len(body["all"]) == 18
+    assert body["count"] == body["display_count"] == len(body["all"]) == 36
     money = (await fake().get("/api/tags/?page_size=99", headers=_headers("demo"))).json()
     money = next(tag for tag in money["results"] if tag["name"] == "Money")
-    assert [tag["name"] for tag in money["children"]] == ["Bank", "Taxes"]
-    assert [tag["name"] for tag in money["children"][1]["children"]] == ["Tax 2024", "Tax 2025"]
+    assert [tag["name"] for tag in money["children"]] == ["Bank", "Insurance", "Taxes"]
+    taxes = money["children"][2]["children"]
+    assert [tag["name"] for tag in taxes] == ["Tax 2024", "Tax 2025"]
+    assert [tag["name"] for tag in taxes[1]["children"]] == ["Deductions", "Prepayments"]
 
 
 @pytest.mark.parametrize("version", [None, "3.4.2"])

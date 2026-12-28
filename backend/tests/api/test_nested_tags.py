@@ -33,14 +33,14 @@ async def test_every_tag_is_listed_once_with_its_parent(client, store, ids):
     assert len(found) == len(store.items["tags"])
     assert found["Tax 2024"] == {
         "id": ids["Tax 2024"], "name": "Tax 2024", "color": "#b15928", "text_color": "#ffffff",
-        "is_inbox_tag": False, "parent": ids["Taxes"], "document_count": 19,
+        "is_inbox_tag": False, "parent": ids["Taxes"], "document_count": 23,
         "user_can_change": True,
     }  # fmt: skip
     assert found["Taxes"]["parent"] == ids["Money"]
     assert found["Money"]["parent"] is None
     # Documents have the parents of their tags, so the count of a parent covers what is below.
-    assert found["Money"]["document_count"] == 76
-    assert found["Taxes"]["document_count"] == 39
+    assert found["Money"]["document_count"] == 141
+    assert found["Taxes"]["document_count"] == 54
 
 
 async def test_a_parent_the_user_may_not_see_is_still_named(reader, store, ids):
@@ -117,7 +117,10 @@ async def test_rejected_parent(client, upstream, parent):
 async def test_deleting_a_tag_deletes_those_below_it(client, store, ids):
     documents = len(store.documents)
     assert (await client.delete(f"{URL}/{ids['Money']}")).status_code == 204
-    gone = {"Money", "Bank", "Taxes", "Tax 2024", "Tax 2025"}
+    gone = {
+        "Money", "Bank", "Statements", "Cards", "Insurance", "Household", "Motor",
+        "Taxes", "Tax 2024", "Tax 2025", "Deductions", "Prepayments",
+    }  # fmt: skip
     assert set(ids) - set(await tags(client)) == gone
     assert len(store.documents) == documents
     left = {tag for document in store.documents.values() for tag in document.tags}
@@ -162,7 +165,7 @@ async def test_a_bulk_edit_follows_the_tree(client, store, ids):
 
     added = {ids["Tax 2024"], ids["Taxes"]}
     assert await modify(add_tags=[ids["Tax 2024"]]) == before | added
-    removed = added | {ids["Money"], ids["Bank"]}
+    removed = added | {ids["Money"], ids["Bank"], ids["Statements"]}
     assert await modify(remove_tags=[ids["Money"]]) == before - removed
 
 

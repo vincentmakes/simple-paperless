@@ -5,6 +5,10 @@
 #   scripts/demo.sh start   in the background; does nothing if it is running already
 #   scripts/demo.sh stop    ends what `start` started
 #
+# It serves whatever is in frontend/dist. `npm run build:demo` in frontend/ makes the client meant
+# for it, whose sign-in page has an account filled in and names the others. An ordinary build
+# works as well, without that.
+#
 # The dev container calls `start`. Everything is configured here on purpose: a variable that
 # happens to be set, such as a PAPERLESS_URL among someone's Codespaces secrets, must not point
 # the demo at a real server. Only these are read:
@@ -44,7 +48,7 @@ run() {
     exit 1
   fi
   if [[ ! -f "$root/frontend/dist/index.html" ]]; then
-    echo "The web client is not built: run 'npm run build' in frontend/ first." >&2
+    echo "The web client is not built: run 'npm run build:demo' in frontend/ first." >&2
     exit 1
   fi
 

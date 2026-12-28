@@ -30,14 +30,15 @@ test("filters by a folder of storage paths, in the address too", async ({ page }
   await openList(page);
   await openSection(page);
   await page.getByRole("checkbox", { name: /^Finance, / }).click();
-  await expect(page).toHaveURL(/\/documents\?storage_paths=1,3,2$/);
+  await expect(page).toHaveURL(/\/documents\?storage_paths=1,11,3,2,12,13,14$/);
   const chips = page.getByRole("group", { name: "Active filters" });
   await expect(chips.getByRole("button", { name: /^Remove filter/ })).toHaveAccessibleName("Remove filter Finance");
-  await expect(page.getByText("73 documents", { exact: true })).toBeVisible();
+  await expect(page.getByText("101 documents", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Expand Finance" }).click();
+  // It is a storage path and a folder, with "Cards" inside: both go.
   await page.getByRole("checkbox", { name: /^Finance\/Bank, / }).click();
-  await expect(page.getByText("36 documents", { exact: true })).toBeVisible();
+  await expect(page.getByText("48 documents", { exact: true })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: /^Finance, / })).toHaveAttribute("data-indeterminate", "true");
   await page.reload();
   await expect(chips.getByRole("button", { name: /^Remove filter/ })).toHaveCount(2);
@@ -50,7 +51,7 @@ test("groups by storage path, in folders, and remembers which are closed", async
   await groupByStoragePath(page);
   await page.getByRole("button", { name: "Collapse all" }).click();
   const top = ["1 Car", "1 Finance", "1 Health", "1 Home", "1 Work", "1 No storage path"];
-  const workOpen = [...top.slice(0, -1), "2 Work/Invoices", "2 Work/Travel", "1 No storage path"];
+  const workOpen = [...top.slice(0, -1), "2 Work/Clients", "2 Work/Invoices", "2 Work/Travel", "1 No storage path"];
   await expect.poll(() => headers(page)).toEqual(top);
 
   // The arrow keys open and close it; what is inside is moved in.
@@ -86,8 +87,13 @@ test("shows full names when the folders are switched off, and remembers it", asy
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Collapse all" }).click();
   const list = [
-    "No storage path", "Car", "Finance/Bank", "Finance/Insurance", "Finance/Taxes", "Health", "Home",
-    "Home/Contracts", "Home/Utilities", "Work/Invoices", "Work/Travel/Receipts",
+    "No storage path", "Car", "Car/Parking", "Car/Service", "Finance/Bank", "Finance/Bank/Cards",
+    "Finance/Insurance", "Finance/Taxes", "Finance/Taxes/2024", "Finance/Taxes/2025",
+    "Finance/Taxes/2025/Receipts", "Health", "Home", "Home/Contracts", "Home/Devices",
+    "Home/Devices/Manuals", "Home/Utilities", "Home/Utilities/Power", "Home/Utilities/Water",
+    "Work/Clients/Brightside Studio", "Work/Clients/Brightside Studio/Invoices",
+    "Work/Clients/Meridian Publishing/Invoices", "Work/Clients/Orchard & Finch/Invoices",
+    "Work/Invoices", "Work/Travel/Receipts",
   ];
   await expect.poll(names).toEqual(list);
   await page.reload();
@@ -223,7 +229,7 @@ test("sets the storage path of several documents while Paperless-ngx queues the 
   try {
     await tick();
     await dialog.getByRole("combobox", { name: "Storage path" }).click();
-    await page.getByRole("option", { name: /^Car/ }).click();
+    await page.getByRole("option", { name: /^Car \d/ }).click();
     await dialog.getByRole("button", { name: "Apply" }).click();
     // Accepted, not done: the dialog waits, and the rows behind it are still there.
     await expect(dialog.getByRole("button", { name: "Apply" })).toBeDisabled();
@@ -300,7 +306,7 @@ test.describe("on a phone", () => {
     await page.getByRole("button", { name: "Close" }).click();
     await expect.poll(async () => (await headers(page))[0]).toBe("1 Car");
     // Past rows the grid has never drawn, whose heights it only guesses, to the header of Home.
-    await page.locator(".ag-body-viewport").evaluate((node) => node.scrollTo({ top: node.scrollHeight * 0.42 }));
+    await page.locator(".ag-body-viewport").evaluate((node) => node.scrollTo({ top: node.scrollHeight * 0.46 }));
     const top = (selector: string) =>
       page.locator(selector).evaluate((node) => Math.round(node.getBoundingClientRect().top));
     const home = '.ag-full-width-row[row-id$=":/home"]';
@@ -343,16 +349,17 @@ test.describe("on a phone", () => {
     await openSection(page);
     expect(await touchSize(page.getByRole("button", { name: "Expand Work" }))).toBeGreaterThanOrEqual(44);
     await page.getByRole("checkbox", { name: /^Work, / }).click();
-    await page.getByRole("button", { name: "Show 63 documents" }).click();
+    await page.getByRole("button", { name: "Show 72 documents" }).click();
 
-    await expect.poll(async () => (await headers(page)).slice(0, 2)).toEqual(["1 Work", "2 Work/Invoices"]);
+    await expect.poll(async () => (await headers(page)).slice(0, 2)).toEqual(["1 Work", "2 Work/Clients"]);
     const collapse = (name: string) => page.getByRole("button", { name: `Collapse ${name}`, exact: true });
-    const [outer, inner] = [await collapse("Work").boundingBox(), await collapse("Work/Invoices").boundingBox()];
+    const [outer, inner] = [await collapse("Work").boundingBox(), await collapse("Work/Clients").boundingBox()];
     expect(inner!.x - outer!.x).toBe(12);
+    await collapse("Work/Clients").tap();
     await collapse("Work/Invoices").tap();
     await expect
       .poll(() => headers(page))
-      .toEqual(["1 Work", "2 Work/Invoices", "2 Work/Travel", "3 Work/Travel/Receipts"]);
+      .toEqual(["1 Work", "2 Work/Clients", "2 Work/Invoices", "2 Work/Travel", "3 Work/Travel/Receipts"]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   });
 });

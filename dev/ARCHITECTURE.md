@@ -478,7 +478,7 @@ It backs the gateway's test suite (mounted in-process) and local UI work:
 make dev-fake      # fake Paperless-ngx on :8010   (users: demo/demo, reader/reader, mfa/mfa + code 123456)
 make dev-backend   # gateway on :8000, PAPERLESS_URL=http://localhost:8010
 make dev-frontend  # Vite on :5173, proxies /api to :8000
-make demo          # built client + gateway on :8989 and the fake on :8010, configured as in production
+make demo          # built client (npm run build:demo) + gateway on :8989 and the fake on :8010, configured as in production
 ```
 
 | User | Password | May |
@@ -487,22 +487,32 @@ make demo          # built client + gateway on :8989 and the fake on :8010, conf
 | `reader` | `reader` | Only look, and not at the storage path "Health" |
 | `mfa` | `mfa`, code `123456` | Everything (superuser) |
 
-Each start begins with the same archive of 319 documents. Its "today" is 2026-12-15.
+Each start begins with the same archive of 375 documents. Its "today" is 2026-12-15.
 
-Its ten storage paths have names that nest at `/`, up to three levels (`Work/Travel/Receipts`); `Home` is
-both a folder and a storage path. 49 documents have none. The 27 documents in `Health` are visible to
+Its 24 storage paths have names that nest at `/`, up to four levels (`Finance/Taxes/2025/Receipts`). Eight,
+such as `Home` and `Finance/Taxes`, are both a folder and a storage path. 47 documents have none. The 27 documents in `Health` are visible to
 `reader`, so that user sees documents with a storage path missing from the list. Two of the five photos have
 an archived PDF.
 
-Its eighteen tags have two branches, and as on a real server each document has the parents of its tags:
+Its 36 tags have four branches, up to four levels deep (Paperless-ngx allows five), and as on a real server
+each document has the parents of its tags. `Inbox`, `Invoice`, `Receipt`, `Contract`, `Warranty`, `Health` and
+`To do` stand alone.
 
 ```text
-Money ─┬─ Bank                      Home ─┬─ Utilities
-       └─ Taxes ─┬─ Tax 2024              └─ Devices
-                 └─ Tax 2025
+Money ─┬─ Bank ─┬─ Statements                     Home ─┬─ Utilities ─┬─ Power
+       │        └─ Cards                                │             ├─ Water
+       ├─ Insurance ─┬─ Household                       │             └─ Internet
+       │             └─ Motor                           └─ Devices ─┬─ Kitchen
+       └─ Taxes ─┬─ Tax 2024                                        └─ Laundry
+                 └─ Tax 2025 ─┬─ Deductions
+                              └─ Prepayments      Car ─┬─ Service
+                                                       └─ Parking
+Work ─── Clients ─┬─ Brightside Studio ─── Website relaunch
+                  ├─ Orchard & Finch
+                  └─ Meridian Publishing
 ```
 
-`Home` also has documents that are in neither tag below it.
+`Home`, `Work` and `Car` also have documents that are in no tag below them; `Money` has none.
 
 `demo` has five saved views: "Inbox", "Invoices this year", "Finance", "Bank statements, oldest first", and
 "Contracts with a notice period (made in Paperless-ngx)", which has a rule on a custom field that this app
@@ -512,9 +522,14 @@ cannot show. "Finance" is shared with `reader`, read-only.
 
 `scripts/demo.sh` is the one definition of the demo: `run` in the foreground (`make demo`), `start` and
 `stop` in the background, with the log in `.demo/demo.log`. `.devcontainer/devcontainer.json` installs and
-builds once, and calls `start` at every start of the container. In a codespace the fake is therefore
+builds the client once (`npm run build:demo`), and calls `start` at every start of the container. In a codespace the fake is therefore
 running already: `make dev-backend` and `make dev-frontend` are enough.
 
+- `npm run build:demo` builds with the Vite mode `demo`: `frontend/.env.demo` sets `VITE_DEMO_ACCOUNTS`, with
+  which the sign-in page has `demo` filled in and names the other accounts. It is a matter of the build, not a
+  setting of the gateway, so no server can be configured to show it. An ordinary build leaves the page's part
+  out, and `.dockerignore` keeps the file out of the image. The demo runs with an ordinary build too, without
+  the hint.
 - The gateway runs in production mode, with a new random `SECRET_KEY` at each start. The script sets
   every setting that matters itself, so that a `PAPERLESS_URL` in the environment cannot point the demo at a
   real server.
@@ -530,7 +545,7 @@ running already: `make dev-backend` and `make dev-frontend` are enough.
 - The editor's embedded preview cannot show the app (`frame-ancestors 'none'`, `SameSite=Strict`).
 
 `scripts/check-demo.sh` signs in with each header shape the forwarder may send; CI runs it against a demo
-started by the dev container's own commands.
+built and started by the dev container's own commands. It also checks that the sign-in page names the accounts.
 
 ### Trouble on request
 

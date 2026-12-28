@@ -22,7 +22,7 @@ async def test_list(client, upstream, store):
     assert len(results) == len(store.items["storage_paths"])
     assert results[0] == {
         "id": 7, "name": "Car", "path": "car/{{ created_year }}/{{ title }}",
-        "document_count": 21, "user_can_change": True,
+        "document_count": 6, "user_can_change": True,
     }  # fmt: skip
     names = [item["name"].casefold() for item in results]
     assert names == sorted(names)
@@ -36,7 +36,7 @@ async def test_create(client, upstream):
     response = await client.post(URL, json=body)
     assert response.status_code == 201
     assert response.json() == {
-        "id": 11, "name": "Travel/Hotels", "path": "travel/{{ title }}",
+        "id": 25, "name": "Travel/Hotels", "path": "travel/{{ title }}",
         "document_count": 0, "user_can_change": True,
     }  # fmt: skip
     expected = {"name": "Travel/Hotels", "path": "travel/{{ title }}"}

@@ -34,7 +34,7 @@ async def test_list(client, store, collection):
 async def test_last_correspondence_is_asked_for(client):
     results = (await client.get("/api/v1/correspondents")).json()["results"]
     dates = {item["name"]: item["last_correspondence"] for item in results}
-    assert dates["Harbour Bank"] == "2026-12-01"
+    assert dates["Harbour Bank"] == "2026-12-08"
 
 
 async def test_the_whole_list_is_collected_page_by_page(client, upstream, store):
