@@ -543,12 +543,14 @@ def _check_template(path: Any) -> str:
     if not isinstance(path, str) or not path.strip():
         raise UpstreamError(400, {"path": ["This field may not be blank."]})
     path = re.sub(r"(?<!\{)\{(\w*)\}(?!\})", r"{{ \1 }}", path.strip())
-    expressions = re.findall(r"\{\{(.*?)\}\}", path)
-    roots = {
-        re.split(r"[|.\[(\s]", expression.strip(), maxsplit=1)[0] for expression in expressions
-    }
+    # Not a regex: one that looks for the closing braces scans to the end of the text from every
+    # opening pair without them, which takes minutes for a long hostile template.
+    expressions = [piece.partition("}}") for piece in path.split("{{")[1:]]
+    roots = {re.split(r"[|.\[(\s]", text.strip(), maxsplit=1)[0] for text, _, _ in expressions}
+    # An expression has to end before the next one begins, and on the line it began on.
+    malformed = any(not end or "\n" in text for text, end, _ in expressions)
     unsafe = path.startswith("/") or ".." in path.split("/")
-    if roots - _TEMPLATE_VARIABLES or unsafe or path.count("{{") != len(expressions):
+    if roots - _TEMPLATE_VARIABLES or unsafe or malformed:
         raise UpstreamError(400, {"path": ["Invalid variable detected."]})
     return path
 

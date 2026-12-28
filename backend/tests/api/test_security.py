@@ -160,33 +160,45 @@ async def test_security_headers_on_every_kind_of_response(client, gateway, tmp_p
     assert all(response.headers["cache-control"] == "no-store" for response in responses[:4])
 
 
+def directives(response) -> dict[str, str]:
+    policy = response.headers["content-security-policy"]
+    return dict(part.split(" ", 1) for part in policy.split("; "))
+
+
+NORMAL_POLICY = {
+    "default-src": "'self'",
+    "script-src": "'self'",
+    "style-src": "'self' 'unsafe-inline'",
+    "img-src": "'self' data:",
+    "font-src": "'self'",
+    "connect-src": "'self'",
+    "worker-src": "'self'",
+    "object-src": "'none'",
+    "base-uri": "'self'",
+    "form-action": "'self'",
+    "frame-ancestors": "'none'",
+}
+
+
 async def test_content_security_policy(client):
     """Whoever loosens it has to change this as well, and `dev/ARCHITECTURE.md`."""
-    policy = (await client.get("/api/v1/health")).headers["content-security-policy"]
-    assert dict(part.split(" ", 1) for part in policy.split("; ")) == {
-        "default-src": "'self'",
-        "script-src": "'self'",
-        "style-src": "'self' 'unsafe-inline'",
-        "img-src": "'self' data:",
-        "font-src": "'self'",
-        "connect-src": "'self'",
-        "worker-src": "'self'",
-        "object-src": "'none'",
-        "base-uri": "'self'",
-        "form-action": "'self'",
-        "frame-ancestors": "'none'",
-    }
+    assert directives(await client.get("/api/v1/health")) == NORMAL_POLICY
 
 
 async def test_development_has_docs_and_no_hsts_and_production_has_neither(gateway):
     development = await gateway(environment="development")
     page = await development.get("/api/docs")
     assert page.status_code == 200 and "swagger" in page.text.lower()
-    assert "cdn.jsdelivr.net" in page.headers["content-security-policy"]
+    assert directives(page) == {
+        "default-src": "'self'",
+        "script-src": "'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+        "style-src": "'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+        "img-src": "'self' data: https:",
+        "frame-ancestors": "'none'",
+    }
     assert "strict-transport-security" not in page.headers
     assert (await development.get("/api/openapi.json")).status_code == 200
-    health = await development.get("/api/v1/health")
-    assert "cdn.jsdelivr.net" not in health.headers["content-security-policy"]
+    assert directives(await development.get("/api/v1/health")) == NORMAL_POLICY
 
     production = await gateway()
     for path in ("/api/docs", "/api/openapi.json", "/docs", "/redoc", "/openapi.json"):

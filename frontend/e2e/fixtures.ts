@@ -1,3 +1,5 @@
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
 
 export { expect };
@@ -38,6 +40,33 @@ export async function openList(page: Page, { user = "demo", search = "" } = {}):
     await page.goto(`/documents?${search}`);
     await listReady(page);
   }
+}
+
+type StandInHandler = (
+  path: string,
+  request: http.IncomingMessage,
+  response: http.ServerResponse,
+) => void;
+
+/** A server of a test's own, on a free port of this machine. `handler` is given paths only. */
+export async function startStandIn(handler: StandInHandler) {
+  const server = http.createServer((request, response) => {
+    const { url: path = "/" } = request;
+    // A path on this host and nothing else: no `//host`, no full address.
+    if (!/^\/(?!\/)/.test(path)) {
+      response.writeHead(400).end();
+      return;
+    }
+    handler(path, request, response);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return {
+    url: `http://localhost:${(server.address() as AddressInfo).port}`,
+    close: () => {
+      server.closeAllConnections();
+      server.close();
+    },
+  };
 }
 
 /** A name no other test, and no other run against the same server, uses. */

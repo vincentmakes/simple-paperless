@@ -270,6 +270,11 @@ CI (`.github/workflows/ci.yml`) has five jobs: *Backend lint and tests*, *Fronte
 tests*, *End-to-end tests*, *Codespaces demo* and *Docker image*. The last one starts the image read-only and checks that
 it serves the app.
 
+Security findings (Dependabot, code scanning, secret scanning) are listed as
+`.github/SECURITY_PIPELINE.md` describes; follow it when asked to check vulnerabilities. A session
+cannot read code scanning alerts directly: they come from the log of the *Code Scanning Report*
+workflow.
+
 ## Versioning and changelog
 
 - `VERSION` is the only place to change a version. The backend reads it in `backend/app/config.py`,

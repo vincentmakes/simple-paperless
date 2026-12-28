@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import re
+import time
+
 import httpx
 import pytest
 
-from fake_paperless.app import create_app
+from fake_paperless.app import UpstreamError, _check_template, create_app
 from fake_paperless.seed import TAG_PARENTS, seed_documents
 from fake_paperless.store import USERS, Store
 
@@ -213,3 +216,68 @@ async def test_a_tag_cannot_get_above_itself(fake):
     assert (answer.status_code, answer.json()["id"], answer.json()["parent"]) == (200, below, top)
     answer = await send("POST", "/api/tags/", {"name": "other", "id": top})
     assert (answer.status_code, answer.json()["id"]) == (201, below + 1)
+
+
+def test_each_user_has_a_token_that_looks_real():
+    tokens = [user.token for user in USERS]
+    assert all(re.fullmatch("[0-9a-f]{40}", token) for token in tokens)
+    assert len(set(tokens)) == len(USERS)
+
+
+@pytest.mark.parametrize(
+    ("template", "stored"),
+    [
+        ("plain/folder", "plain/folder"),
+        (" travel/{{ title }} ", "travel/{{ title }}"),
+        ("car/{{ created_year }}/{{ title }}", "car/{{ created_year }}/{{ title }}"),
+        ("{{title}}{{asn}}", "{{title}}{{asn}}"),
+        ("{{ title }} / {{ asn|upper }}", "{{ title }} / {{ asn|upper }}"),
+        ("{{ document.title }}", "{{ document.title }}"),
+        ("{{ tag_list[0] }}", "{{ tag_list[0] }}"),
+        # A line break may surround the template, but not stand inside an expression.
+        ("\n{{ title }}\n", "{{ title }}"),
+        ("{{ title }}\n{{ asn }}", "{{ title }}\n{{ asn }}"),
+        ("{{ title\r}}", "{{ title\r}}"),
+        # The old style.
+        ("{created_year}/{title}", "{{ created_year }}/{{ title }}"),
+        ("{title}/{{ asn }}", "{{ title }}/{{ asn }}"),
+        # Braces that belong to no expression are text.
+        ("{{title}}}}", "{{title}}}}"),
+        ("{{title}}}", "{{title}}}"),
+        ("}}{{ title }}", "}}{{ title }}"),
+        ("{ title }", "{ title }"),
+        ("{", "{"),
+        ("}}", "}}"),
+        ("{{ title }}{", "{{ title }}{"),
+        ("a/..b", "a/..b"),
+    ],
+)
+def test_a_template_that_is_accepted(template, stored):
+    assert _check_template(template) == stored
+
+
+@pytest.mark.parametrize(
+    "template",
+    [
+        "{{ nonsense }}/x", "{nonsense}", "{{ title }} / {{ b|upper }}",
+        "{{}}", "{{ }}", "{}", "{{ |upper }}",
+        "{{", "{{ title", "{{ title }", "{{ title }}/{{ asn", "{{ title {{ asn }}",
+        "{{{{title}}}}", "{{{{ title }}", "{{{title}}", "{{{title}}}", "{{{{}}", "{{{",
+        "{{ title\n}}", "{{\ntitle }}", "{{ title\n{{ asn }}", "{{ title }}{{ asn\n}}",
+        "/etc/{{ title }}", "../{{ title }}", "{{ title }}/../x", "..",
+    ],
+)  # fmt: skip
+def test_a_template_that_is_refused(template):
+    with pytest.raises(UpstreamError) as refusal:
+        _check_template(template)
+    assert refusal.value.status_code == 400
+    assert refusal.value.body == {"path": ["Invalid variable detected."]}
+
+
+def test_a_hostile_template_is_refused_quickly():
+    """Looking for the end again at every opening brace took minutes for this one."""
+    started = time.perf_counter()
+    with pytest.raises(UpstreamError):
+        _check_template("{{{{a" * 40_000)
+    # Milliseconds are normal. The bound leaves room for a slow machine.
+    assert time.perf_counter() - started < 2
