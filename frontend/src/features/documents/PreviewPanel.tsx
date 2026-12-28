@@ -4,7 +4,7 @@ import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
 import Portal from "@mui/material/Portal";
 import Tooltip from "@mui/material/Tooltip";
-import { useState, type Ref } from "react";
+import { useMemo, useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { fileUrl } from "@/api/client";
 import FilePreview from "@/components/filePreview/FilePreview";
@@ -13,14 +13,12 @@ import PreviewSkeleton from "@/components/filePreview/PreviewSkeleton";
 import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
 import { useAuth } from "@/hooks/useAuth";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useLookUpDocuments } from "@/hooks/useReferenceData";
 import { iconSize, layout } from "@/theme";
 import type { DocumentRow } from "@/types";
 import PreviewDetails from "./preview/PreviewDetails";
 import PreviewTitle from "./preview/PreviewTitle";
-import { useQuickEdit, type QuickEdit } from "./preview/useQuickEdit";
-
-/** Going through the rows does not start a download for each of them. */
-const FILE_DELAY_MS = 150;
+import { SETTLE_DELAY_MS, useQuickEdit, type QuickEdit } from "./preview/useQuickEdit";
 
 export interface PreviewPanelProps {
   /** `null`: closed. */
@@ -35,7 +33,7 @@ export interface PreviewPanelProps {
   /** The part of the details that can be folded away. */
   detailsOpen: boolean;
   onDetailsOpenChange: (open: boolean) => void;
-  /** The document was changed in the panel; this is what the server made of it. */
+  /** The panel has news of the document: what the server made of a change, or had before the list. */
   onSaved: (document: DocumentRow) => void;
   /** Room at the lower edge for what floats over the panel. */
   paddingBottom?: number;
@@ -60,7 +58,10 @@ export default function PreviewPanel({
   const [shown, setShown] = useState(row);
   if (row && row !== shown) setShown(row);
   // Here, not in the content: requests may still be running when the panel closes.
-  const edit = useQuickEdit(shown, onSaved);
+  const edit = useQuickEdit(shown, onSaved, { open: row !== null, covered });
+  // The server may name a tag that is newer than the lists.
+  const document = edit?.document;
+  useLookUpDocuments(useMemo(() => (document ? [document] : []), [document]));
   return (
     <Portal>
       <Drawer
@@ -103,7 +104,7 @@ function Content({ edit, detailsOpen, onDetailsOpenChange, ...actions }: Content
   const { t } = useTranslation("documents");
   const { onPrevious, onNext, onOpen, onClose } = actions;
   const { document } = edit;
-  const [fileOf, pending] = useDebouncedValue(document.id, FILE_DELAY_MS);
+  const [fileOf, pending] = useDebouncedValue(document.id, SETTLE_DELAY_MS);
   const { can } = useAuth();
   const editable = document.user_can_change && can("change_document");
   const path = `/documents/${fileOf}`;

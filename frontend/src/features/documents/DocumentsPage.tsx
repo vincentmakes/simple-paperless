@@ -69,8 +69,10 @@ const BULK_BAR_MIN_WIDTH = 340;
 interface Previewed {
   row: DocumentRow;
   rowId: string;
-  /** The filters it was edited under, in the panel. */
+  /** The filters under which the panel had news of it, from an edit or from the server. */
   editedIn?: string;
+  /** The order of the list in which it was changed, see `useRowNeighbours`. */
+  movedIn?: string;
 }
 
 const canChangeRow = (row: DocumentRow) => row.user_can_change;
@@ -106,8 +108,10 @@ export default function DocumentsPage() {
       documents.removeRows(ids);
       // Others move up into a capped list, and into the pages still to come.
       if (documents.capped || phase !== "idle") documents.refresh();
-    } else if (ids) documents.refreshRows(ids);
-    else documents.refresh();
+    } else if (ids) {
+      setPreview((shown) => (shown && ids.includes(shown.row.id) ? { ...shown, movedIn: listOrder } : shown));
+      documents.refreshRows(ids);
+    } else documents.refresh();
     // The counts beside tags and correspondents changed with them.
     void refreshReferenceData();
   });
@@ -212,7 +216,12 @@ export default function DocumentsPage() {
     () => preview && { id: preview.row.id, rowId: preview.rowId },
     [preview],
   );
-  const { previous, next } = useRowNeighbours<DocumentRow>(api, previewed && position);
+  const listOrder = [params, axis?.key, axis?.nested, sort?.column, sort?.direction].join("|");
+  const { previous, next } = useRowNeighbours<DocumentRow>(
+    api,
+    previewed && position,
+    preview?.movedIn === listOrder,
+  );
   const stepTo = (row: GroupedRow<DocumentRow>) => {
     showPreview(row);
     const index = api && displayedNode(api, positionOf(row))?.rowIndex;

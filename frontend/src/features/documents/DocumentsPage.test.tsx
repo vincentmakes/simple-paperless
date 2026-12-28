@@ -102,13 +102,17 @@ const ROWS = [
   makeRow(3, { title: "Old scan", created: "2024-03-01", user_can_change: false }),
 ];
 
+/** `/documents/<id>` */
+const rowAt = (path: string) => ROWS.find(({ id }) => path === `/documents/${id}`);
+
 const get = vi.mocked(api.get);
 const post = vi.mocked(api.post);
 const lastListCall = () =>
   get.mock.calls.map(([path]) => path).filter((path) => path.startsWith("/documents?")).at(-1);
 
 beforeEach(() => {
-  get.mockReset().mockResolvedValue(makePage(ROWS));
+  // One of the rows for the preview, which reads its document; the page for all else.
+  get.mockReset().mockImplementation(async (path) => rowAt(path) ?? makePage(ROWS));
   post.mockReset().mockResolvedValue({ task_id: null });
 });
 
@@ -494,16 +498,24 @@ describe("the preview", () => {
     expect(screen.getByText("Tax letter")).toBeInTheDocument();
   });
 
-  it("keeps a document that an edit in the panel takes out of the list, until the filter changes", async () => {
+  /** The gateway with one document that others change too. */
+  function serve(document: DocumentRow, listed: (path: string) => DocumentRow[]) {
+    const server = { document };
     get.mockImplementation(async (path) =>
-      path.startsWith("/documents?")
-        ? makePage(path.includes("2") ? [ROWS[1]] : ROWS)
-        : { ...ROWS[0], tags: [3] },
+      path.startsWith("/documents?") ? makePage(listed(path)) : server.document,
     );
-    vi.mocked(api.patch).mockReset().mockResolvedValue({ ...ROWS[0], tags: [3] });
+    vi.mocked(api.patch).mockReset().mockImplementation(async (_path, body) => {
+      server.document = { ...server.document, ...(body as object) };
+      return server.document as never;
+    });
+    return server;
+  }
+
+  it("keeps a document that an edit in the panel takes out of the list, until the filter changes", async () => {
+    serve(ROWS[0], (path) => (path.includes("2") ? [ROWS[1]] : ROWS));
     const { user } = await openPreview({ route: "/documents?tags_any=1" });
     await user.click(screen.getByRole("button", { name: "Remove tag Inbox" }));
-    expect(api.patch).toHaveBeenCalledWith("/documents/1", { tags: [3] });
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/documents/1", { tags: [3] }));
     // The list follows: the row is gone from it, the title in the panel is the only one left.
     await waitFor(() => expect(screen.getAllByText("Water bill")).toHaveLength(1));
     expect(within(panel()!).getByRole("heading", { name: "Water bill" })).toBeInTheDocument();
@@ -514,10 +526,7 @@ describe("the preview", () => {
 
   it("keeps the last document of the list too, but not once it is deleted", async () => {
     let inbox = [ROWS[0]];
-    get.mockImplementation(async (path) =>
-      path.startsWith("/documents?") ? makePage(inbox) : { ...ROWS[0], tags: [3] },
-    );
-    vi.mocked(api.patch).mockReset().mockResolvedValue({ ...ROWS[0], tags: [3] });
+    serve(ROWS[0], () => inbox);
     const { user } = await openPreview({ route: "/documents?tags_any=1" });
     inbox = [];
     await user.click(screen.getByRole("button", { name: "Remove tag Inbox" }));
@@ -527,6 +536,51 @@ describe("the preview", () => {
     expect(within(panel()!).getByRole("heading", { name: "Water bill" })).toBeInTheDocument();
     act(() => appEvents.emit("documentsChanged", { ids: [1], deleted: true }));
     await waitFor(() => expect(panel()).not.toBeInTheDocument());
+  });
+
+  const lastPatch = () => vi.mocked(api.patch).mock.calls.at(-1)?.[1];
+  const addTag = async (user: Awaited<ReturnType<typeof openPreview>>["user"], name: RegExp) => {
+    await user.click(screen.getByRole("button", { name: "Add tag" }));
+    await user.click(await screen.findByRole("option", { name }));
+    await user.keyboard("{Escape}");
+  };
+
+  it("does not remove a tag that was added elsewhere after the list was loaded", async () => {
+    const server = serve({ ...ROWS[0], tags: [3] }, () => [{ ...ROWS[0], tags: [3] }]);
+    const { user } = await openPreview();
+    server.document = { ...server.document, tags: [3, 2] };
+    await addTag(user, /^Inbox/);
+    await waitFor(() => expect(lastPatch()).toEqual({ tags: [3, 2, 1] }));
+  });
+
+  it("keeps what the full page saved for a document that is not in the list any more", async () => {
+    let inbox = [ROWS[0]];
+    const server = serve(ROWS[0], () => inbox);
+    const { user, router } = await openPreview({ route: "/documents?tags_any=1" });
+    inbox = [];
+    await user.click(screen.getByRole("button", { name: "Remove tag Inbox" }));
+    await screen.findByText("No documents match");
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    server.document = { ...server.document, tags: [3, 2] };
+    act(() => appEvents.emit("documentsChanged", { ids: [1] }));
+    await act(() => router.navigate("/documents?tags_any=1"));
+    expect(await screen.findByRole("button", { name: "Remove tag Bank" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Remove tag Home" }));
+    await waitFor(() => expect(lastPatch()).toEqual({ tags: [2] }));
+  });
+
+  it("closes when its document turns out to be gone", async () => {
+    let answer!: (err: Error) => void;
+    const gone = new Promise<never>((_, reject) => (answer = reject));
+    get.mockImplementation((path) =>
+      path.startsWith("/documents?") ? Promise.resolve(makePage(ROWS)) : gone,
+    );
+    await openPreview();
+    await waitFor(() => expect(get).toHaveBeenCalledWith("/documents/1"));
+    await act(async () => answer(new ApiError(404, "not_found", "Gone")));
+    await waitFor(() => expect(panel()).not.toBeInTheDocument());
+    expect(screen.queryByText("Water bill")).not.toBeInTheDocument();
+    expect(screen.getByText("Tax letter")).toBeInTheDocument();
   });
 
   it("remembers whether its details are folded", async () => {

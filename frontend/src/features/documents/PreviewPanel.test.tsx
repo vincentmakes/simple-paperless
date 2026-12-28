@@ -29,29 +29,49 @@ const actions = {
   onSaved: vi.fn(),
   onDetailsOpenChange: vi.fn(),
 };
+const get = vi.mocked(api.get);
 const patch = vi.mocked(api.patch);
+/** What the server has. */
+let stored: Map<number, DocumentRow>;
 beforeEach(() => {
   vi.clearAllMocks();
   files.shown = [];
-  patch.mockImplementation(async (_path, body) => ({ ...BILL, ...(body as object) }) as never);
+  stored = new Map();
+  const idOf = (path: string) => Number(path.split("/").at(-1));
+  get.mockImplementation(async (path) => stored.get(idOf(path)) as never);
+  patch.mockImplementation(async (path, body) => {
+    const id = idOf(path);
+    stored.set(id, { ...stored.get(id)!, ...(body as object) });
+    return stored.get(id) as never;
+  });
 });
 
-function setup(props: Partial<PreviewPanelProps> = {}, options: RenderOptions = {}) {
-  let setRow!: (row: DocumentRow | null) => void;
+async function setup(props: Partial<PreviewPanelProps> = {}, options: RenderOptions = {}) {
+  let show!: (row: DocumentRow | null) => void;
   function Host() {
     const [row, set] = useState<DocumentRow | null>(BILL);
-    setRow = set;
+    show = set;
     // As the page does it.
     useEscapeKey(row !== null, actions.onClose);
     return <PreviewPanel detailsOpen {...actions} {...props} row={row} />;
   }
+  stored.set(BILL.id, BILL);
   const view = renderWithProviders(<Host />, { reference: REFERENCE, ...options });
-  return { ...view, setRow: (row: DocumentRow | null) => setRow(row) };
+  const wasRead = async (id: number) => {
+    await waitFor(() => expect(get.mock.calls.at(-1)?.[0]).toBe(`/documents/${id}`));
+    await act(async () => {});
+  };
+  if (!props.covered) await wasRead(BILL.id);
+  const setRow = (row: DocumentRow | null) => {
+    if (row) stored.set(row.id, row);
+    show(row);
+  };
+  return { ...view, setRow, wasRead };
 }
 const panel = () => screen.getByRole("complementary", { name: "Document preview" });
 
-it("says what the list knows, and shows the file", () => {
-  setup({ detailsOpen: false });
+it("says what the list knows, and shows the file", async () => {
+  await setup({ detailsOpen: false });
   expect(within(panel()).getByRole("heading", { name: "Water bill" })).toBeInTheDocument();
   expect(panel()).toHaveTextContent("Aqua Water · Jan 15, 2026");
   expect(screen.getByTestId("file")).toHaveTextContent(
@@ -60,7 +80,7 @@ it("says what the list knows, and shows the file", () => {
 });
 
 it("has a button for each way on", async () => {
-  const { user } = setup();
+  const { user } = await setup();
   for (const [name, action] of [
     ["Previous document", actions.onPrevious],
     ["Next document", actions.onNext],
@@ -72,14 +92,14 @@ it("has a button for each way on", async () => {
   }
 });
 
-it("stops at the first and the last row", () => {
-  setup({ onPrevious: undefined, onNext: undefined });
+it("stops at the first and the last row", async () => {
+  await setup({ onPrevious: undefined, onNext: undefined });
   expect(screen.getByRole("button", { name: "Previous document" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Next document" })).toBeDisabled();
 });
 
 it("names each document at once, but fetches only the one you stay on", async () => {
-  const { setRow } = setup();
+  const { setRow } = await setup();
   for (const id of [2, 3, 4]) {
     act(() => setRow(makeRow(id)));
     expect(await screen.findByRole("heading", { name: `Document ${id}` })).toBeInTheDocument();
@@ -92,29 +112,29 @@ it("names each document at once, but fetches only the one you stay on", async ()
   ]);
 });
 
-it("is out of reach while something covers the window, and keeps its file", () => {
-  setup({ covered: true });
+it("is out of reach while something covers the window, and keeps its file", async () => {
+  await setup({ covered: true });
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
   expect(screen.getByTestId("file")).not.toBeVisible();
   expect(screen.getByTestId("file").closest("[inert]")).not.toBeNull();
 });
 
-it("is not part of the page around it", () => {
-  const { container } = setup();
+it("is not part of the page around it", async () => {
+  const { container } = await setup();
   expect(container).not.toContainElement(panel());
   // The list beside it stays in use, so nothing may be hidden for it.
   expect(container.closest("[aria-hidden]")).toBeNull();
 });
 
 it("is gone after it closed", async () => {
-  const { setRow } = setup();
+  const { setRow } = await setup();
   act(() => setRow(null));
   await waitFor(() => expect(screen.queryByRole("complementary")).not.toBeInTheDocument());
 });
 
-it("names the storage path, also a hidden one", () => {
-  const { setRow } = setup({ detailsOpen: false });
+it("names the storage path, also a hidden one", async () => {
+  const { setRow } = await setup({ detailsOpen: false });
   expect(panel()).not.toHaveTextContent("Finance/Bank");
   act(() => setRow(makeRow(2, { storage_path: 11 })));
   expect(panel()).toHaveTextContent("Jan 15, 2026 · Finance/Bank");
@@ -129,7 +149,7 @@ describe("the title", () => {
   const field = () => screen.getByRole("textbox", { name: "Title" });
 
   it.each(["click", "Enter", "F2"])("turns into a field with %s, and Enter saves", async (how) => {
-    const { user } = setup();
+    const { user } = await setup();
     const title = button("Water bill");
     expect(title).toHaveAccessibleDescription("Edit title");
     if (how === "click") await user.click(title);
@@ -146,7 +166,7 @@ describe("the title", () => {
   });
 
   it("saves when the field is left", async () => {
-    const { user } = setup();
+    const { user } = await setup();
     await user.click(button("Water bill"));
     await user.keyboard("Gas bill");
     await user.click(screen.getByTestId("file"));
@@ -154,8 +174,18 @@ describe("the title", () => {
     expect(button("Gas bill")).toBeInTheDocument();
   });
 
+  it("is not saved when nothing was typed, although it has changed on the server meanwhile", async () => {
+    const { user, setRow, wasRead } = await setup();
+    await user.click(button("Water bill"));
+    act(() => setRow({ ...BILL, title: "Water bill 2026" }));
+    await wasRead(1);
+    await user.click(screen.getByTestId("file"));
+    expect(button("Water bill 2026")).toBeInTheDocument();
+    expect(patch).not.toHaveBeenCalled();
+  });
+
   it("goes back with Escape, which leaves the panel open", async () => {
-    const { user } = setup();
+    const { user } = await setup();
     await user.click(button("Water bill"));
     await user.keyboard("Gas{Escape}");
     expect(button("Water bill")).toHaveFocus();
@@ -166,7 +196,7 @@ describe("the title", () => {
   });
 
   it("stays open while it is empty", async () => {
-    const { user } = setup();
+    const { user } = await setup();
     await user.click(button("Water bill"));
     await user.clear(field());
     await user.keyboard("{Enter}");
@@ -176,7 +206,7 @@ describe("the title", () => {
   });
 
   it("says below the title why it was refused", async () => {
-    const { user } = setup();
+    const { user } = await setup();
     patch.mockRejectedValue(new ApiError(422, "validation_error", "x", { title: ["it is taken."] }));
     await user.click(button("Water bill"));
     await user.keyboard("Taken{Enter}");
@@ -185,7 +215,7 @@ describe("the title", () => {
   });
 
   it("does not carry what is typed over to the next document", async () => {
-    const { user, setRow } = setup();
+    const { user, setRow } = await setup();
     await user.click(button("Water bill"));
     await user.keyboard("Half a na");
     act(() => setRow(makeRow(2)));
@@ -195,7 +225,7 @@ describe("the title", () => {
 });
 
 it("keeps the offer to undo when Escape leaves the title", async () => {
-  const { user } = setup();
+  const { user } = await setup();
   await user.click(button("Remove tag Inbox"));
   await screen.findByRole("button", { name: "Undo" });
   await user.click(button("Water bill"));
@@ -208,7 +238,7 @@ it("keeps the offer to undo when Escape leaves the title", async () => {
 
 describe("the tags", () => {
   it("go with their own button, and the focus stays near", async () => {
-    const { user } = setup();
+    const { user } = await setup();
     // Inbox first, as everywhere.
     const names = within(panel()).getAllByRole("button", { name: /^Remove tag/ });
     expect(names.map((x) => x.getAttribute("aria-label"))).toEqual(["Remove tag Inbox", "Remove tag Home"]);
@@ -220,7 +250,7 @@ describe("the tags", () => {
   });
 
   it("are added from a list that stays open for more", async () => {
-    const { user, setRow } = setup();
+    const { user, setRow } = await setup();
     act(() => setRow({ ...BILL, tags: [] }));
     await user.click(button("Add tag"));
     const picker = within(await screen.findByRole("dialog", { name: "Add tag" }));
@@ -228,9 +258,12 @@ describe("the tags", () => {
     await user.click(picker.getByRole("option", { name: /^Bank/ }));
     expect(sent().at(-1)).toEqual(["/documents/1", { tags: [2] }]);
     await waitFor(() => expect(picker.queryByRole("option", { name: /^Bank/ })).not.toBeInTheDocument());
-    await user.keyboard("hom{Enter}");
+    // In full: then the field has nothing left to fill in.
+    await user.keyboard("Home{Enter}");
     await waitFor(() => expect(sent().at(-1)).toEqual(["/documents/1", { tags: [2, 3] }]));
     expect(picker.getByRole("combobox")).toHaveValue("");
+    expect(picker.getByRole("combobox")).toHaveFocus();
+    expect(picker.getByRole("option", { name: /^Inbox/ })).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(actions.onClose).not.toHaveBeenCalled();
@@ -239,11 +272,16 @@ describe("the tags", () => {
 
   it("can be created on the way", async () => {
     vi.mocked(api.post).mockResolvedValue({ ...REFERENCE.tags[0], id: 50, name: "Garden" });
-    const { user } = setup();
+    const { user } = await setup();
     await user.click(button("Add tag"));
     await user.keyboard("Garden");
     await user.click(await screen.findByRole("option", { name: /Create/ }));
     await waitFor(() => expect(sent()).toEqual([["/documents/1", { tags: [3, 1, 50] }]]));
+    // Ready for the next one.
+    const field = screen.getByRole("combobox", { name: "Find a tag" });
+    expect(field).toHaveValue("");
+    expect(field).toHaveFocus();
+    expect(screen.getByRole("option", { name: /^Bank/ })).toBeInTheDocument();
   });
 });
 
@@ -255,7 +293,7 @@ describe("the fields", () => {
     ["Document type", "Invoice", { document_type: 6 }],
     ["Storage path", "Home/Contracts", { storage_path: 14 }],
   ])("save the %s that is picked", async (label, option, body) => {
-    const { user } = setup();
+    const { user } = await setup();
     await user.click(box(label));
     await user.click(await screen.findByRole("option", { name: new RegExp(`^${option}`) }));
     expect(sent()).toEqual([["/documents/1", body]]);
@@ -263,7 +301,7 @@ describe("the fields", () => {
   });
 
   it("do not take an emptied text for None, but take None and the clear button", async () => {
-    const { user } = setup();
+    const { user } = await setup();
     await user.click(box("Correspondent"));
     await user.clear(box("Correspondent"));
     expect(patch).not.toHaveBeenCalled();
@@ -276,7 +314,7 @@ describe("the fields", () => {
   });
 
   it("close their list with Escape, not the panel", async () => {
-    const { user } = setup();
+    const { user } = await setup();
     await user.click(box("Correspondent"));
     await screen.findByRole("listbox");
     await user.keyboard("{Escape}");
@@ -287,7 +325,7 @@ describe("the fields", () => {
   it("say why a value was refused, and show the stored one again", async () => {
     const reason = { storage_path: ["not for this type."] };
     patch.mockRejectedValue(new ApiError(422, "validation_error", "x", reason));
-    const { user } = setup();
+    const { user } = await setup();
     await user.click(box("Storage path"));
     await user.click(await screen.findByRole("option", { name: /^Finance\/Bank/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Not for this type.");
@@ -295,8 +333,8 @@ describe("the fields", () => {
     expect(box("Storage path")).not.toHaveValue("Finance/Bank");
   });
 
-  it("have no storage path for someone who may not see any", () => {
-    setup({}, { bootstrap: { permissions: ["view_document", "change_document"] } });
+  it("have no storage path for someone who may not see any", async () => {
+    await setup({}, { bootstrap: { permissions: ["view_document", "change_document"] } });
     expect(within(panel()).queryByRole("combobox", { name: "Storage path" })).not.toBeInTheDocument();
   });
 });
@@ -304,14 +342,14 @@ describe("the fields", () => {
 describe("the date", () => {
   const date = () => within(panel()).getByLabelText("Date created");
 
-  it("is saved at once from the calendar", () => {
-    setup();
+  it("is saved at once from the calendar", async () => {
+    await setup();
     fireEvent.change(date(), { target: { value: "2026-02-03" } });
     expect(sent()).toEqual([["/documents/1", { created: "2026-02-03" }]]);
   });
 
-  it("waits for the end of typing", () => {
-    setup();
+  it("waits for the end of typing", async () => {
+    await setup();
     fireEvent.keyDown(date(), { key: "2" });
     fireEvent.change(date(), { target: { value: "0002-01-15" } });
     fireEvent.change(date(), { target: { value: "2025-01-15" } });
@@ -320,8 +358,8 @@ describe("the date", () => {
     expect(sent()).toEqual([["/documents/1", { created: "2025-01-15" }]]);
   });
 
-  it("is refused when it is empty, and restored by Escape", () => {
-    setup();
+  it("is refused when it is empty, and restored by Escape", async () => {
+    await setup();
     fireEvent.keyDown(date(), { key: "Backspace" });
     fireEvent.change(date(), { target: { value: "" } });
     fireEvent.blur(date());
@@ -335,7 +373,7 @@ describe("the date", () => {
 });
 
 it("folds its details into one line", async () => {
-  const { user } = setup();
+  const { user } = await setup();
   expect(button("Hide details")).toHaveAttribute("aria-expanded", "true");
   await user.click(button("Hide details"));
   expect(actions.onDetailsOpenChange).toHaveBeenCalledWith(false);
@@ -344,9 +382,10 @@ it("folds its details into one line", async () => {
 it.each([
   ["the document may not be changed", { ...BILL, user_can_change: false }, undefined],
   ["the user may change none", BILL, READ_ONLY],
-])("only shows when %s", (_why, row, permissions) => {
-  const { setRow } = setup({}, permissions && { bootstrap: { permissions } });
+])("only shows when %s", async (_why, row, permissions) => {
+  const { setRow } = await setup({}, permissions && { bootstrap: { permissions } });
   act(() => setRow(row));
+  await waitFor(() => expect(within(panel()).queryByRole("combobox")).not.toBeInTheDocument());
   expect(within(panel()).getByRole("heading", { name: "Water bill" })).toBeInTheDocument();
   expect(panel()).toHaveTextContent("Aqua Water · Jan 15, 2026");
   expect(panel()).toHaveTextContent(/Inbox.*Home/);

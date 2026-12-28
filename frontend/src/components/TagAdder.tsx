@@ -41,12 +41,19 @@ export default function TagAdder({ chosen, onAdd, onClose, label }: TagAdderProp
 
   const pick = async (option: PickerOption | null) => {
     if (busy) return;
-    if (option?.kind === "item") onAdd(option.id);
+    // Here, not by `onInputChange`: that is not called when the field already says what was picked.
+    if (option?.kind === "item") {
+      setTyped("");
+      onAdd(option.id);
+    }
     if (option?.kind !== "create") return;
     setBusy(true);
     const tag = await create(option.name);
     setBusy(false);
-    if (tag) onAdd(tag.id);
+    if (!tag) return;
+    // Unless the next name is being typed already.
+    setTyped((now) => (now === typed ? "" : now));
+    onAdd(tag.id);
   };
 
   return (

@@ -108,8 +108,8 @@ Enforced by `useRowGrouping.test.tsx` and `rowNeighbours.test.ts`.
   of the grid. A second toggle button in a row would break it.
 - It closes when its document is not listed any more *and* the load is settled (`idle`, not `stale`), or at
   once when the document is deleted. **Not after an edit in the panel itself** (`editedIn`): that must not take the
-  document from under the user's hands. `useRowNeighbours` remembers the neighbours of a row that is gone, so
-  Previous and Next go on from there.
+  document from under the user's hands. `useRowNeighbours` remembers the neighbours of a row that is gone or that an
+  edit has moved, so Previous and Next go on from there.
 - How its edits are saved: "Quick edits in the preview" in `frontend-patterns.md`.
 
 Enforced by `DocumentsPage.test.tsx`, `PreviewPanel.test.tsx` and `frontend/e2e/documents.spec.ts`.

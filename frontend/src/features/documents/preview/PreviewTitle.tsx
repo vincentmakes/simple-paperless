@@ -26,6 +26,12 @@ export default function PreviewTitle({ edit, editable }: { edit: QuickEdit; edit
   const { t } = useTranslation("documents");
   const { title } = edit.document;
   const [draft, setDraft] = useState<string | null>(null);
+  /** What the field began with. The title may change on the server while it is open. */
+  const [began, setBegan] = useState(title);
+  const startEditing = () => {
+    setBegan(title);
+    setDraft(title);
+  };
   const button = useRef<HTMLButtonElement>(null);
   // Leaving by a key goes back to the title. Whoever clicked elsewhere is there already.
   const byKey = useRef(false);
@@ -50,9 +56,9 @@ export default function PreviewTitle({ edit, editable }: { edit: QuickEdit; edit
             <ButtonBase
               ref={button}
               disableRipple
-              onClick={() => setDraft(title)}
+              onClick={startEditing}
               onKeyDown={(event) => {
-                if (event.key === "F2") setDraft(title);
+                if (event.key === "F2") startEditing();
               }}
               sx={{
                 font: "inherit",
@@ -81,7 +87,7 @@ export default function PreviewTitle({ edit, editable }: { edit: QuickEdit; edit
   }
 
   const save = () => {
-    const accepted = edit.set("title", draft);
+    const accepted = draft === began || edit.set("title", draft);
     if (accepted) setDraft(null);
     return accepted;
   };

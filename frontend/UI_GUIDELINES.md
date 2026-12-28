@@ -438,7 +438,8 @@ icons only. On phones it is docked at the bottom, with actions at least 48 px hi
 - It lies over the end of the app bar, so Upload, the theme switch and the user menu are out of reach of the mouse
   until it closes. Dialogs, menus, tooltips and messages are above it, and so is the panel with the uploads.
 - A left border and the shadow of a modal drawer lift it. The border does the work in the dark theme.
-- Header: title on up to two lines; Previous, Next, Open, Close; below them the details. All of it comes from the row.
+- Header: title on up to two lines; Previous, Next, Open, Close; below them the details. The row gives all of it
+  at once; what the server says a moment later takes its place, since the list may be hours old.
   Previous and Next follow the order on screen and are disabled at its ends.
 - **Details, to be edited in place**: tags as chips, each with its own × and a dashed "Add tag" after the last, then
   correspondent, type, storage path and date as small fields, two in a row. The title has a pencil; a click, Enter or
@@ -458,8 +459,8 @@ icons only. On phones it is docked at the bottom, with actions at least 48 px hi
   the panel, which keeps room for it at its lower edge.
 - An open document takes its place. Going back shows it again as it was, page and zoom included.
 - Escape closes the panel; in a field or an open picker it only closes or restores that. When another filter takes the
-  document out of the list, the panel closes too. When an edit in the panel does, it stays, and Previous and Next
-  go on from where the document was.
+  document out of the list, the panel closes too. When an edit in the panel does, it stays. Previous and Next
+  then go on from where the document was, also when the edit has only moved its row.
 
 ---
 

@@ -9,16 +9,24 @@ import {
   type DocumentField,
 } from "@/features/document-detail/documentForm";
 import { problemText } from "@/features/document-detail/problemText";
+import { useAppEvent } from "@/hooks/useAppEvent";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useNotify } from "@/hooks/useNotify";
 import { useReferenceName } from "@/hooks/useReferenceData";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
-import { appEvents } from "@/lib/appEvents";
+import { appEvents, type AppEvents } from "@/lib/appEvents";
 import type { DocumentDetail, DocumentRow } from "@/types";
 import { toRow } from "../useDocuments";
 
 export type QuickField = Exclude<DocumentField, "archive_serial_number">;
 type SingleField = Exclude<QuickField, "tags">;
 type Errors = Partial<Record<QuickField, string>>;
+
+/** Going through the rows does not start a request for each of them. */
+export const SETTLE_DELAY_MS = 150;
+
+/** A panel can stay open for hours. What was known longer ago than this is read again before a change. */
+const KNOWN_FOR_MS = 10_000;
 
 /** One message at a time offers an Undo, and it is for the latest change. */
 const MESSAGE = "quick-edit";
@@ -36,21 +44,31 @@ interface Change {
 }
 
 interface Entry {
-  /** As the list has it. */
+  /** As the list has it, and perhaps has had it for hours: to look at, never to build a change on. */
   row: DocumentRow;
-  /** The server's answer to the latest change, and the row it is newer than. */
-  saved?: { document: DocumentRow; over: DocumentRow };
+  /** As the server has it, from the latest answer; and when that was. */
+  stored?: DocumentRow;
+  storedAt: number;
+  /** To be read again: not read yet, or changed elsewhere since. */
+  unread: boolean;
+  /** Whether the list has to hear of news from the next read. */
+  tellList: boolean;
   /** In the order they were made. The first one is on its way. */
   waiting: readonly Change[];
-  sending: boolean;
+  /** One request at a time, reads included: so no answer can be older than the one before it. */
+  busy: boolean;
 }
 
 const time = (document: DocumentRow) => Date.parse(document.modified);
 
-/** The latest confirmed state. The list learns of a change a moment after the panel. */
-function storedOf({ row, saved }: Pick<Entry, "row" | "saved">): DocumentRow {
-  return saved && (row === saved.over || time(row) < time(saved.document)) ? saved.document : row;
+/** What to show without the waiting changes: the list may be ahead for a moment, too. */
+function storedOf({ row, stored }: Pick<Entry, "row" | "stored">): DocumentRow {
+  return stored && time(row) <= time(stored) ? stored : row;
 }
+
+/** In what the panel shows. Not by `modified`: not every change on the server has to move it. */
+const differ = (a: DocumentRow, b: DocumentRow) =>
+  a.user_can_change !== b.user_can_change || Object.keys(changedFields(a, toValues(b))).length > 0;
 
 const shownOf = (entry: Entry) =>
   entry.waiting.reduce((document, change) => change.apply(document), storedOf(entry));
@@ -70,11 +88,17 @@ export interface QuickEdit {
 /**
  * Edits of the document in the preview, each saved as it is made: one field per request, and
  * one request after the other for the same document. A change shows at once and is taken back
- * when it fails. `onSaved` gets each confirmed state.
+ * when it fails. `onSaved` gets each state the list does not have yet.
+ *
+ * A change is built on the document as the server has it, which is read when the panel shows it.
+ * The tags are sent as a whole list, so one built on an old row would remove what was added since.
+ * What someone changes between that read and the request is still lost, as it is in the web
+ * interface of Paperless-ngx: its API has no way to say "only if nothing changed".
  */
 export function useQuickEdit(
   row: DocumentRow | null,
   onSaved: (document: DocumentRow) => void,
+  { open, covered }: { open: boolean; covered: boolean },
 ): QuickEdit | null {
   const { t } = useTranslation("documents");
   const notify = useNotify();
@@ -86,12 +110,29 @@ export function useQuickEdit(
   const lastChange = useRef<Change | null>(null);
   const id = row?.id;
 
-  const latest = useRef({ id, onSaved, nameOf });
+  const visible = open && !covered;
+  const latest = useRef({ id, visible, onSaved, nameOf });
+  const entryOf = useCallback(
+    (document: DocumentRow) => {
+      let entry = entries.get(document.id);
+      if (!entry) {
+        entry = { row: document, storedAt: 0, unread: true, tellList: false, waiting: [], busy: false };
+        entries.set(document.id, entry);
+      }
+      return entry;
+    },
+    [entries],
+  );
   useLayoutEffect(() => {
-    latest.current = { id, onSaved, nameOf };
-    const entry = row && entries.get(row.id);
-    if (entry) entry.row = row;
+    latest.current = { id, visible, onSaved, nameOf };
+    if (row) entryOf(row).row = row;
   });
+  useLayoutEffect(
+    () => () => {
+      latest.current = { ...latest.current, visible: false };
+    },
+    [],
+  );
 
   // What is said about one document must not be read as being about the next.
   useEffect(
@@ -108,13 +149,21 @@ export function useQuickEdit(
     setErrors((now) => ({ id: of, fields: { ...(now.id === of && now.fields), [field]: message } }));
   }, []);
 
+  /** Not a word would leave the user believing that it was saved. */
+  const notSaved = useCallback(
+    (entry: Entry, err: unknown) => {
+      if (err instanceof ApiError && err.code === "not_authenticated") return;
+      const { title } = storedOf(entry);
+      notify.error(t("preview.notSaved", { title, reason: apiErrorMessage(err, t) }));
+    },
+    [notify, t],
+  );
+
   const fail = useCallback(
     (entry: Entry, field: QuickField, err: unknown) => {
-      if (latest.current.id !== entry.row.id) {
-        // Not a word would leave the user believing that it was saved.
-        if (err instanceof ApiError && err.code === "not_authenticated") return;
-        const title = storedOf(entry).title;
-        notify.error(t("preview.notSaved", { title, reason: apiErrorMessage(err, t) }));
+      const { id: shown, visible: seen } = latest.current;
+      if (!seen || shown !== entry.row.id) {
+        notSaved(entry, err);
         return;
       }
       const refused = err instanceof ApiError && err.code === "validation_error";
@@ -123,17 +172,64 @@ export function useQuickEdit(
       if (message) setError(entry.row.id, field, message);
       if (rest || !message) notify.apiError(err);
     },
-    [notify, setError, t],
+    [notSaved, notify, setError],
   );
 
-  /** Send what is waiting for one document, one after the other. */
-  const send = useCallback(
+  /** Tells the others, without taking it for a change that was made elsewhere. */
+  const emitting = useRef(false);
+  const emit = useCallback((payload: AppEvents["documentsChanged"]) => {
+    emitting.current = true;
+    appEvents.emit("documentsChanged", payload);
+    emitting.current = false;
+  }, []);
+
+  /** `false`: it could not be read, and what was waiting for it is given up. */
+  const read = useCallback(
+    async (entry: Entry): Promise<boolean> => {
+      const { id: of } = entry.row;
+      const { tellList } = entry;
+      const asked = entry.waiting.length > 0;
+      // Before the request: a change elsewhere while it runs asks for another one.
+      entry.unread = false;
+      entry.tellList = false;
+      try {
+        entry.stored = toRow(await api.get<DocumentDetail>(`/documents/${of}`));
+        entry.storedAt = Date.now();
+      } catch (err) {
+        entry.unread = true;
+        const gone = err instanceof ApiError && err.status === 404;
+        // A change that was made while this ran has not had its try yet.
+        if (!asked && !gone) return entry.waiting.length > 0;
+        if (entry.waiting.length > 0) {
+          entry.waiting = [];
+          render();
+          notSaved(entry, err);
+        }
+        if (gone) emit({ ids: [of], deleted: true });
+        return false;
+      }
+      render();
+      if (tellList && !entry.unread && differ(entry.row, entry.stored)) {
+        latest.current.onSaved(entry.stored);
+        emit({ ids: [of] });
+      }
+      return true;
+    },
+    [emit, notSaved],
+  );
+
+  /** Read one document if need be, and send what is waiting for it, one after the other. */
+  const work = useCallback(
     async (entry: Entry, enqueue: (entry: Entry, change: Change) => void) => {
-      if (entry.sending) return;
-      entry.sending = true;
-      while (entry.waiting.length > 0) {
+      if (entry.busy) return;
+      entry.busy = true;
+      while (entry.unread || entry.waiting.length > 0) {
+        if (entry.unread || !entry.stored || Date.now() - entry.storedAt > KNOWN_FOR_MS) {
+          if (await read(entry)) continue;
+          break;
+        }
         const [change] = entry.waiting;
-        const before = storedOf(entry);
+        const before = entry.stored;
         const patch = changedFields(before, toValues(change.apply(before)));
         const done = () => {
           entry.waiting = entry.waiting.slice(1);
@@ -151,10 +247,11 @@ export function useQuickEdit(
           fail(entry, change.field, err);
           continue;
         }
-        entry.saved = { document: saved, over: entry.row };
+        entry.stored = saved;
+        entry.storedAt = Date.now();
         done();
         latest.current.onSaved(saved);
-        appEvents.emit("documentsChanged", { ids: [saved.id] });
+        emit({ ids: [saved.id] });
         if (latest.current.id !== saved.id || lastChange.current !== change) continue;
         const { revert } = change;
         notify.success(change.said(), {
@@ -173,9 +270,9 @@ export function useQuickEdit(
           },
         });
       }
-      entry.sending = false;
+      entry.busy = false;
     },
-    [fail, notify, t],
+    [emit, fail, notify, read, t],
   );
 
   const enqueue = useCallback(
@@ -184,21 +281,55 @@ export function useQuickEdit(
       notify.dismiss(MESSAGE);
       entry.waiting = [...entry.waiting, change];
       render();
-      void send(entry, enqueue);
+      void work(entry, enqueue);
     },
-    [notify, send],
+    [notify, work],
   );
+
+  const readAgain = useCallback(
+    (entry: Entry, tellList = false) => {
+      entry.unread = true;
+      entry.tellList = tellList;
+      void work(entry, enqueue);
+    },
+    [enqueue, work],
+  );
+
+  // When the panel has settled on a document, and when the full page above it is closed.
+  const [settledId] = useDebouncedValue(id, SETTLE_DELAY_MS);
+  const settled = visible && id !== undefined && settledId === id;
+  const wasCovered = useRef(false);
+  useEffect(() => {
+    const uncovered = wasCovered.current && !covered;
+    wasCovered.current = covered;
+    const entry = settled && entries.get(settledId!);
+    // The full page tells the list of its changes by itself.
+    if (entry) readAgain(entry, !uncovered);
+  }, [settled, settledId, covered, entries, readAgain]);
+
+  // A reload of the list may bring news as well.
+  useEffect(() => {
+    const entry = settled && row && entries.get(row.id);
+    if (!entry || !entry.stored || time(row) < time(entry.stored)) return;
+    if (differ(row, entry.stored)) readAgain(entry);
+  }, [settled, row, entries, readAgain]);
+
+  useAppEvent("documentsChanged", ({ ids, deleted }) => {
+    if (emitting.current || deleted) return;
+    for (const [of, entry] of entries) {
+      if (ids && !ids.includes(of)) continue;
+      if (settled && of === id) readAgain(entry);
+      // Read when it is shown, or before a change that is still waiting.
+      else entry.unread = true;
+    }
+  });
 
   // Bound to the document: a picker that creates an entry answers later, perhaps after the
   // panel has moved on, and means the document it was opened for.
   const actions = useMemo(() => {
     if (!row) return null;
-    const known = () => entries.get(row.id) ?? { row, waiting: [], sending: false };
-    const change = (next: Change) => {
-      const entry = known();
-      entries.set(row.id, entry);
-      enqueue(entry, next);
-    };
+    const known = () => entryOf(row);
+    const change = (next: Change) => enqueue(known(), next);
     const say = (field: QuickField, message?: string) => setError(row.id, field, message);
     const plus = (tag: number) => (document: DocumentRow) =>
       document.tags.includes(tag) ? document : { ...document, tags: [...document.tags, tag] };
@@ -245,7 +376,7 @@ export function useQuickEdit(
       change({ field: "tags", apply: minus(tag), said: message, revert: () => plus(tag) });
     };
     return { set, addTag, removeTag, clearError: (field: QuickField) => say(field) };
-  }, [row, entries, enqueue, setError, t]);
+  }, [row, entryOf, enqueue, setError, t]);
 
   if (!row || !actions) return null;
   const entry = entries.get(row.id);

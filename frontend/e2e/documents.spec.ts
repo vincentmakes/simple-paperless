@@ -297,36 +297,111 @@ test.describe("editing in the preview", () => {
   const panelOf = (page: Page) => page.getByRole("complementary", { name: "Document preview" });
   const HEADERS = { "X-Requested-With": "SimplePaperless" };
 
-  /** A document of its own for each test: the others look at those of the archive. */
-  async function withOwnDocument(page: Page, run: (title: string, row: Locator) => Promise<void>) {
-    const title = unique("Quick edit");
+  /** Documents of its own for each test: the others look at those of the archive. */
+  async function withOwnDocuments(
+    page: Page,
+    titles: { title: string; created: string }[],
+    run: (ids: number[]) => Promise<void>,
+  ) {
     await openList(page);
-    const file = { name: "quick.pdf", mimeType: "application/pdf", buffer: makePdf(title) };
     const headers = { ...HEADERS, Origin: new URL(page.url()).origin };
-    const created = "2020-05-06";
-    const answer = await page.request.post("/api/v1/documents/upload", {
-      headers,
-      multipart: { file, title, created },
-    });
-    expect(answer.ok()).toBe(true);
-    let id: number | undefined;
+    const ids: number[] = [];
+    const find = async (title: string) => {
+      const found = await page.request.get("/api/v1/documents", { params: { query: title } });
+      const { results } = (await found.json()) as { results: { id: number; title: string }[] };
+      return results.find((document) => document.title === title)?.id;
+    };
     try {
-      // The server takes a moment to read it.
-      await expect(async () => {
-        const found = await page.request.get("/api/v1/documents", { params: { query: title } });
-        id = (await found.json()).results[0]?.id;
-        expect(id).toBeDefined();
-      }).toPass();
+      for (const { title, created } of titles) {
+        const file = { name: "quick.pdf", mimeType: "application/pdf", buffer: makePdf(title) };
+        const answer = await page.request.post("/api/v1/documents/upload", {
+          headers,
+          multipart: { file, title, created },
+        });
+        expect(answer.ok()).toBe(true);
+      }
+      for (const { title } of titles) {
+        // The server takes a moment to read it.
+        await expect(async () => {
+          const id = await find(title);
+          expect(id).toBeDefined();
+          ids.push(id!);
+        }).toPass();
+      }
+      await run(ids);
+    } finally {
+      for (const id of ids) await page.request.delete(`/api/v1/documents/${id}`, { headers });
+    }
+  }
+
+  const rowOf = (page: Page, id: number) => page.locator(`.ag-center-cols-container [row-id="${id}"]`);
+
+  async function withOwnDocument(
+    page: Page,
+    run: (title: string, row: Locator, id: number) => Promise<void>,
+  ) {
+    const title = unique("Quick edit");
+    await withOwnDocuments(page, [{ title, created: "2020-05-06" }], async ([id]) => {
       await page.goto(`/documents?query=${encodeURIComponent(title)}`);
-      const row = page.locator(`.ag-center-cols-container [row-id="${id}"]`);
+      const row = rowOf(page, id);
       await row.getByRole("button", { name: "Preview" }).click();
       await expect(panelOf(page).getByRole("heading", { name: title })).toBeVisible();
       await expectRenderedPdf(page);
-      await run(title, row);
-    } finally {
-      if (id) await page.request.delete(`/api/v1/documents/${id}`, { headers });
-    }
+      await run(title, row, id);
+    });
   }
+
+  test("keeps a tag that was added elsewhere after the list was loaded", async ({ page }) => {
+    await withOwnDocument(page, async (_title, row, id) => {
+      const panel = panelOf(page);
+      await panel.getByRole("button", { name: "Close preview" }).click();
+      await expect(panel).toHaveCount(0);
+      const { results: tags } = await (await page.request.get("/api/v1/tags")).json();
+      const idOf = (name: string) => tags.find((tag: { name: string }) => tag.name === name).id;
+      const headers = { ...HEADERS, Origin: new URL(page.url()).origin };
+      const answer = await page.request.patch(`/api/v1/documents/${id}`, {
+        headers,
+        data: { tags: [idOf("Health")] },
+      });
+      expect(answer.ok()).toBe(true);
+      // The list knows nothing of it.
+      await expect(row.getByText("Health", { exact: true })).toHaveCount(0);
+      await row.getByRole("button", { name: "Preview" }).click();
+      await panel.getByRole("button", { name: "Add tag" }).click();
+      await page.getByRole("dialog", { name: "Add tag" }).getByRole("option", { name: /^Car/ }).click();
+      await expect(row.getByText("Car", { exact: true })).toBeVisible();
+      await expect(row.getByText("Health", { exact: true })).toBeVisible();
+      const stored = await (await page.request.get(`/api/v1/documents/${id}`)).json();
+      expect(new Set(stored.tags)).toEqual(new Set([idOf("Health"), idOf("Car")]));
+    });
+  });
+
+  test("goes on where it was after an edit has moved the row", async ({ page }) => {
+    const name = unique("In order");
+    const titles = [1, 2, 3, 4].map((n) => ({ title: `${name} ${n}`, created: `2020-05-0${9 - n}` }));
+    await withOwnDocuments(page, titles, async (ids) => {
+      await page.goto(`/documents?query=${encodeURIComponent(name)}`);
+      const [first, second, third, fourth] = ids.map((id) => rowOf(page, id));
+      // Newest first.
+      const byDate = page.getByRole("grid").getByRole("columnheader", { name: "Created" });
+      await expect(async () => {
+        await byDate.click();
+        await expect(byDate).toHaveAttribute("aria-sort", "descending", { timeout: 1000 });
+      }).toPass();
+      await expect(first).toHaveAttribute("row-index", "0");
+      await second.getByRole("button", { name: "Preview" }).click();
+      const panel = panelOf(page);
+      await panel.getByLabel("Date created").fill("2019-01-01");
+      await panel.getByLabel("Date created").press("Enter");
+      await expect(second).toHaveAttribute("row-index", "3");
+      await expect(fourth).toHaveAttribute("row-index", "2");
+      await panel.getByRole("button", { name: "Next document" }).click();
+      await expect(panel.getByRole("heading", { name: titles[2].title })).toBeVisible();
+      await expect(third.getByRole("button", { name: "Preview" })).toHaveAttribute("aria-pressed", "true");
+      await panel.getByRole("button", { name: "Previous document" }).click();
+      await expect(panel.getByRole("heading", { name: titles[0].title })).toBeVisible();
+    });
+  });
 
   test("adds a tag, which the row shows, and takes it back", async ({ page }) => {
     await withOwnDocument(page, async (_title, row) => {
