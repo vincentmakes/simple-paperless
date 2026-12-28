@@ -15,3 +15,9 @@ export function treeIndent(level: number) {
  * also where the levels do not count any more.
  */
 export const memberIndent = (level: number) => pixels(Math.min(level, max) + 1);
+
+/**
+ * For the element that is one row with `TreeLines`: they end at its border box. `overflow: hidden` would cut
+ * them at the padding box, which leaves a gap where the border between two rows is.
+ */
+export const treeRow = { clipPath: "inset(0)" } as const;

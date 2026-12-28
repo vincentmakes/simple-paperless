@@ -8,8 +8,8 @@ export const KINDS = [
   { kind: "storagePaths", slug: "storage-paths", filter: "storage_paths" },
 ] as const satisfies readonly { kind: ReferenceKind; slug: string; filter: string }[];
 
-/** The document list, narrowed to one tag, correspondent, type or storage path. */
-export function documentsWith(kind: ReferenceKind, id: number): string {
+/** The document list, narrowed to a tag, correspondent or type, or to one or more storage paths. */
+export function documentsWith(kind: ReferenceKind, ids: readonly number[]): string {
   const { filter } = KINDS.find((k) => k.kind === kind) as (typeof KINDS)[number];
-  return `/documents?${filter}=${id}`;
+  return `/documents?${filter}=${ids.join(",")}`;
 }
