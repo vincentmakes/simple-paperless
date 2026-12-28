@@ -37,6 +37,19 @@ function measure(api: GridApi, groups: readonly GroupInfo[]): Range[] {
   });
 }
 
+const sameRanges = (a: readonly Range[], b: readonly Range[]) =>
+  a.length === b.length &&
+  a.every((range, i) => {
+    const other = b[i];
+    return (
+      range.info === other.info &&
+      range.top === other.top &&
+      range.span === other.span &&
+      range.height === other.height &&
+      range.rowIndex === other.rowIndex
+    );
+  });
+
 /**
  * Keeps the header of the group you are scrolled into at the top of the grid.
  *
@@ -69,7 +82,9 @@ export default function StickyGroupBars({ api, groups }: { api: GridApi; groups:
 
   useEffect(() => {
     const update = () => {
-      if (!api.isDestroyed()) setRanges(measure(api, groups));
+      if (api.isDestroyed()) return;
+      const next = measure(api, groups);
+      setRanges((current) => (sameRanges(current, next) ? current : next));
     };
     const onScroll = () => {
       if (!api.isDestroyed()) setStep(Math.floor(api.getVerticalPixelRange().top / STEP));
@@ -77,10 +92,14 @@ export default function StickyGroupBars({ api, groups }: { api: GridApi; groups:
     update();
     onScroll();
     api.addEventListener("modelUpdated", update);
+    // The grid guesses the height of a row until it comes near, then moves all rows below it.
+    // It reports that in no other way than by the rows it draws next.
+    api.addEventListener("viewportChanged", update);
     api.addEventListener("bodyScroll", onScroll);
     return () => {
       if (api.isDestroyed()) return;
       api.removeEventListener("modelUpdated", update);
+      api.removeEventListener("viewportChanged", update);
       api.removeEventListener("bodyScroll", onScroll);
     };
   }, [api, groups]);

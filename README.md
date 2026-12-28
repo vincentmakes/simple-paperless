@@ -74,7 +74,7 @@ The codespace is also a complete [development environment](#in-a-codespace).
 - **Document list** with sortable, movable and hideable columns
 - **Grouping** by tag, correspondent, document type, storage path, year or month; a document with several tags is in
   each of their groups
-- **Storage paths as folders**, if you like, in the list and in the filter, see [below](#storage-paths-as-folders)
+- **Storage paths as folders** inside each other, in the list and in the filter, see [below](#storage-paths-as-folders)
 - **Search and filters** that are part of the address, so you can bookmark them
 - **Saved views** for a search, filters and an order, shared with Paperless-ngx, see [below](#saved-views)
 - **Quick preview** beside the list, which follows as you click or move through the rows with the arrow keys
@@ -89,7 +89,7 @@ The interface is in English. It is prepared for other languages.
 ### Storage paths as folders
 
 In Paperless-ngx, storage paths are a plain list: each has a name, and a template that decides where the
-files are kept. This app can show them as folders inside each other. The folders come from the **names**:
+files are kept. This app shows them as folders inside each other. The folders come from the **names**:
 
 | Storage path | Shown as |
 | --- | --- |
@@ -97,12 +97,14 @@ files are kept. This app can show them as folders inside each other. The folders
 | `Home`, `Home/Utilities` | *Utilities* in *Home*, next to the documents that are directly in *Home* |
 | `Car` | *Car*, at the top |
 
-So name your storage paths with a `/` wherever you want a folder. Then choose *Group by → Storage path* and
-turn on *Show as folders*, or use the button in the header of the storage path filter. Ticking a folder in
-the filter selects everything in it; while you search there, everything you see in it.
+So name your storage paths with a `/` wherever you want a folder. The folders are in the storage path filter, and in
+the list when you choose *Group by → Storage path*; on a phone, *Group by* is behind the sliders icon. Ticking a
+folder in the filter selects everything in it; while you search there, everything you see in it. If you prefer a
+plain list with the full names, turn off *Show as folders* under *Group by*, or with the button in the header of
+the filter.
 
 The folders are a view of this app. They say nothing about the folders on the disk of your server, which
-follow the template, and turning them on moves no file. Paperless-ngx does move files when you give a
+follow the template, and turning them on or off moves no file. Paperless-ngx does move files when you give a
 document another storage path, or change the template.
 
 ### Saved views

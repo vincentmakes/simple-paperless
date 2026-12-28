@@ -25,7 +25,7 @@ beforeEach(() => {
   paths = [makeStoragePath(11, "Finance/Bank")];
   rows = [makeRow(1, { storage_path: 11 })];
   answerPaths = null;
-  localStorage.setItem("simplepaperless.documents", JSON.stringify({ groupBy: "storage_path" }));
+  localStorage.setItem("simplepaperless.documents", JSON.stringify({ groupBy: "storage_path", storagePathFolders: false }));
   get.mockReset().mockImplementation(async (path) => {
     if (path.startsWith("/documents?")) return makePage(rows);
     if (path !== "/storage-paths") return { results: [] };

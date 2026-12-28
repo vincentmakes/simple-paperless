@@ -328,8 +328,8 @@ and has a button to clear it while it is active.
   a search field.
 - The number beside an entry is the number of documents in the whole archive, not in the current
   result.
-- **Storage path has a second form, a tree**, switched by the `account_tree` button in the header of its section
-  (`StoragePathTree.tsx`). A folder has an arrow (24 px, on phones 44 px), a checkbox with three states, a
+- **Storage path is a tree** (`StoragePathTree.tsx`), unless the `account_tree` button in the header of its section
+  turns it into a plain list of full names. A folder has an arrow (24 px, on phones 44 px), a checkbox with three states, a
   folder icon and the sum of what is in it. Each level moves in by `layout.treeIndent`. Entries without an
   arrow keep its room, so that the checkboxes of one level are in one line.
   - Ticking a folder ticks all storage paths below it; a click on a half ticked one ticks the rest.
@@ -386,7 +386,7 @@ on phones) on the page background, so that it stands back from the rows.
 - A click anywhere on the header, except on the checkbox, expands or collapses it. With the keyboard, Left
   collapses and Right expands.
 
-**Nested groups** ("Show as folders" for storage paths) have a folder icon, open or closed, and a neutral bold
+**Nested groups** ("Show as folders" for storage paths, on by default) have a folder icon, open or closed, and a neutral bold
 label in place of the pill: place and icon say what it is, and one colour per level would mean nothing.
 
 - Only the header moves in, by `layout.treeIndent` per level and for at most `max` levels. The checkboxes and

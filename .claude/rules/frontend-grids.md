@@ -117,6 +117,9 @@ handler that could lag behind.
 
 - The bar covers the real header row, which is made transparent but stays focusable and readable.
   The bar is hidden from assistive technology.
+- **The grid guesses row heights until a row comes near**, and moves the rows below when it knows better. It says
+  so only through `viewportChanged`, which is why the bars are measured again then. Without it they lie on
+  documents of another group, far off on a phone (`frontend/e2e/storage-paths.spec.ts`).
 - **This depends on AG Grid's DOM**, which is not a public interface. When you upgrade to another
   major version, check by hand, on a desktop and on a phone, in both themes:
   1. `.ag-full-width-container` and `.ag-full-width-row` still exist, and the first scrolls with

@@ -162,7 +162,7 @@ export default function DocumentsPage() {
   }, [rows, phase, stale, store]);
 
   // ── Grouping ───────────────────────────────────────────────────────────
-  const axes = useGroupAxes(rows, prefs.nestStoragePaths);
+  const axes = useGroupAxes(rows, prefs.storagePathFolders);
   const axis = axes.find((a) => a.key === prefs.groupBy) ?? null;
   const collapsedKeys = axis && prefs.collapsed[axis.key];
   const collapsed = useMemo(() => new Set(collapsedKeys ?? []), [collapsedKeys]);
@@ -268,8 +268,8 @@ export default function DocumentsPage() {
         axis: "storage_path",
         label: t("nesting.label"),
         hint: t("nesting.hint"),
-        checked: prefs.nestStoragePaths,
-        onChange: (nestStoragePaths: boolean) => setPrefs({ nestStoragePaths }),
+        checked: prefs.storagePathFolders,
+        onChange: (storagePathFolders: boolean) => setPrefs({ storagePathFolders }),
       }
     : undefined;
   const controls: ListControls = {
@@ -318,7 +318,7 @@ export default function DocumentsPage() {
           ? { name: activeView.name, changed: viewActions.changed, onLeave: () => viewActions.leave() }
           : undefined
       }
-      nestStoragePaths={prefs.nestStoragePaths}
+      storagePathFolders={prefs.storagePathFolders}
     />
   );
   const { columnOrder, hiddenColumns, columnWidths } = DEFAULT_PREFS;

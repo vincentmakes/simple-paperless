@@ -1,3 +1,4 @@
+import { loadPrefs } from "@/hooks/usePrefs";
 import { COLUMN_IDS, completeOrder, DEFAULT_PREFS, validatePrefs } from "./prefs";
 
 it("accepts what it wrote itself", () => {
@@ -46,10 +47,27 @@ it("puts columns a stored order lacks beside their neighbour", () => {
   expect(order.indexOf("added")).toBe(order.indexOf("created") + 1);
 });
 
-it("remembers whether storage paths are folders, as a yes or no only", () => {
-  expect(DEFAULT_PREFS.nestStoragePaths).toBe(false);
-  expect(validatePrefs({ nestStoragePaths: true }).nestStoragePaths).toBe(true);
-  expect(validatePrefs({ nestStoragePaths: "yes" }).nestStoragePaths).toBeUndefined();
+describe("storage paths as folders", () => {
+  const stored = (prefs: object) => {
+    localStorage.setItem("simplepaperless.test", JSON.stringify(prefs));
+    return loadPrefs("test", DEFAULT_PREFS, validatePrefs).storagePathFolders;
+  };
+
+  it("are the default, until they are switched off", () => {
+    expect(DEFAULT_PREFS.storagePathFolders).toBe(true);
+    expect(stored({ groupBy: "storage_path" })).toBe(true);
+    expect(stored({ storagePathFolders: false })).toBe(false);
+    expect(stored({ storagePathFolders: true })).toBe(true);
+    expect(stored({ storagePathFolders: "no" })).toBe(true);
+  });
+
+  it("are not switched off by what version 0.2.0 stored in every browser", () => {
+    const { storagePathFolders: _, ...before } = DEFAULT_PREFS;
+    expect(stored({ ...before, nestStoragePaths: false })).toBe(true);
+    expect(validatePrefs({ nestStoragePaths: false })).not.toHaveProperty("nestStoragePaths");
+    // Nor does it have a say once the choice is made.
+    expect(stored({ nestStoragePaths: true, storagePathFolders: false })).toBe(false);
+  });
 });
 
 it("keeps a column hidden that came with an update, but not one that was shown", () => {

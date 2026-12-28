@@ -6,7 +6,7 @@ import { AXIS_KEYS, isRecord, validatePrefs, type DocumentPrefs } from "../prefs
 
 export type ViewDisplay = Pick<
   DocumentPrefs,
-  "groupBy" | "nestStoragePaths" | "columnOrder" | "hiddenColumns"
+  "groupBy" | "storagePathFolders" | "columnOrder" | "hiddenColumns"
 >;
 
 export interface ViewDisplays {
@@ -18,18 +18,18 @@ export const NO_DISPLAYS: ViewDisplays = { byView: {} };
 
 export const displayOf = (prefs: DocumentPrefs): ViewDisplay => ({
   groupBy: prefs.groupBy,
-  nestStoragePaths: prefs.nestStoragePaths,
+  storagePathFolders: prefs.storagePathFolders,
   columnOrder: prefs.columnOrder,
   hiddenColumns: prefs.hiddenColumns,
 });
 
 function validateDisplay(raw: Record<string, unknown>): Partial<ViewDisplay> {
-  const { groupBy, nestStoragePaths, columnOrder, hiddenColumns } = validatePrefs(raw);
+  const { groupBy, storagePathFolders, columnOrder, hiddenColumns } = validatePrefs(raw);
   const known = raw.groupBy === null || AXIS_KEYS.some((key) => key === raw.groupBy);
   return {
     // Something unknown is no choice to show the list ungrouped.
     ...(known && { groupBy }),
-    ...(nestStoragePaths !== undefined && { nestStoragePaths }),
+    ...(storagePathFolders !== undefined && { storagePathFolders }),
     ...(columnOrder && { columnOrder }),
     ...(hiddenColumns && { hiddenColumns }),
   };

@@ -19,7 +19,7 @@ const setup = (
       onChange={onChange}
       onClearAll={onClearAll}
       view={view}
-      nestStoragePaths={nested}
+      storagePathFolders={nested}
     />,
     { reference: REFERENCE },
   );

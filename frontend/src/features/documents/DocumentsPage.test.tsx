@@ -613,7 +613,7 @@ describe("storage paths", () => {
   });
 
   it("groups by full name, with the hidden ones together at the end", async () => {
-    store({ groupBy: "storage_path" });
+    store({ groupBy: "storage_path", storagePathFolders: false });
     setup();
     await screen.findByText("Statement");
     expect(headers()).toEqual([
@@ -621,34 +621,43 @@ describe("storage paths", () => {
     ]);
   });
 
-  it("turns the groups and the filter into folders with one switch, and remembers it", async () => {
+  it("groups in folders by itself, also where version 0.2.0 has stored that it does not", async () => {
+    store({ groupBy: "storage_path", openSections: ["storagePath"], nestStoragePaths: false });
+    setup();
+    await screen.findByText("Statement");
+    expect(headers()).toEqual([
+      "No storage path1", "Finance1", "Bank1", "Home2", "Contracts1", "Not visible to you2",
+    ]);
+    expect(screen.getByRole("checkbox", { name: "Finance, 8 documents" })).toBeInTheDocument();
+  });
+
+  it("turns the folders of the groups and the filter off and on with one switch, and remembers it", async () => {
     store({ groupBy: "storage_path", openSections: ["storagePath"] });
     const { user, unmount } = setup();
     await screen.findByText("Statement");
+    expect(headers()).toContain("Contracts1");
     await user.click(screen.getByRole("button", { name: "Group by: Storage path" }));
     const item = await screen.findByRole("menuitemcheckbox", { name: "Show as folders" });
     expect(item).toHaveAccessibleDescription(/Files stay where they are/);
-    await user.click(item);
     expect(item).toBeChecked();
-    await waitFor(() =>
-      expect(headers()).toEqual([
-        "No storage path1", "Finance1", "Bank1", "Home2", "Contracts1", "Not visible to you2",
-      ]),
-    );
+    await user.click(item);
+    expect(item).not.toBeChecked();
+    await waitFor(() => expect(headers()).toContain("Home/Contracts1"));
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
-    expect(screen.getByRole("checkbox", { name: "Finance, 8 documents" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Finance/Bank, 3 documents" })).toBeInTheDocument();
     unmount();
 
     setup();
     await screen.findByText("Statement");
-    expect(headers()).toContain("Contracts1");
+    expect(headers()).toContain("Home/Contracts1");
     await user.click(screen.getByRole("button", { name: "Show as folders" }));
-    await waitFor(() => expect(headers()).toContain("Home/Contracts1"));
+    await waitFor(() => expect(headers()).toContain("Contracts1"));
+    expect(screen.getByRole("checkbox", { name: "Finance, 8 documents" })).toBeInTheDocument();
   });
 
   it("collapses a folder with everything in it, also at once for all", async () => {
-    store({ groupBy: "storage_path", nestStoragePaths: true });
+    store({ groupBy: "storage_path" });
     const { user } = setup();
     await user.click(await screen.findByRole("button", { name: "Collapse Home" }));
     await waitFor(() => expect(screen.queryByText("Lease")).not.toBeInTheDocument());
@@ -702,7 +711,7 @@ describe("storage paths", () => {
   });
 
   it("is absent everywhere without the permission", async () => {
-    store({ groupBy: "storage_path", nestStoragePaths: true, hiddenColumns: [] });
+    store({ groupBy: "storage_path", hiddenColumns: [] });
     const { user } = setup({
       bootstrap: { permissions: ALL_PERMISSIONS.filter((p) => p !== "view_storagepath") },
     });

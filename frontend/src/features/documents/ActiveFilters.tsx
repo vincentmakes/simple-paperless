@@ -21,7 +21,7 @@ export interface ActiveFiltersProps {
   /** The open view; `changed` when the list does not show it as it was saved. */
   view?: { name: string; changed: boolean; onLeave: () => void };
   /** Name a folder of storage paths that is selected as a whole by its own name. */
-  nestStoragePaths?: boolean;
+  storagePathFolders: boolean;
 }
 
 interface Item {
@@ -38,7 +38,7 @@ export default function ActiveFilters({
   onChange,
   onClearAll,
   view,
-  nestStoragePaths = false,
+  storagePathFolders,
 }: ActiveFiltersProps) {
   const { t } = useTranslation("documents");
   const { byId, storagePaths, statusOf } = useReferenceData();
@@ -76,7 +76,7 @@ export default function ActiveFilters({
     icon: "folder",
     change: { storage_paths: filters.storage_paths.filter((id) => !ids.includes(id)) },
   });
-  const folders = nestStoragePaths ? buildStoragePathTree(storagePaths) : [];
+  const folders = storagePathFolders ? buildStoragePathTree(storagePaths) : [];
   const inFolders = summarizeSelection(folders, new Set(filters.storage_paths)).flatMap((choice) =>
     choice.kind === "folder" ? [choice.node] : [],
   );

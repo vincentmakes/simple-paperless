@@ -1,11 +1,11 @@
 import { COLUMN_IDS, DEFAULT_PREFS } from "../prefs";
 import { displayOf, keepExisting, validateDisplays } from "./viewDisplay";
 
-const DISPLAY = displayOf({ ...DEFAULT_PREFS, groupBy: "tags", nestStoragePaths: true });
+const DISPLAY = displayOf({ ...DEFAULT_PREFS, groupBy: "tags", storagePathFolders: false });
 const validate = (byView: unknown) => validateDisplays({ byView }).byView;
 
 it("holds the display of the list and nothing else of its preferences", () => {
-  expect(Object.keys(DISPLAY).sort()).toEqual(["columnOrder", "groupBy", "hiddenColumns", "nestStoragePaths"]);
+  expect(Object.keys(DISPLAY).sort()).toEqual(["columnOrder", "groupBy", "hiddenColumns", "storagePathFolders"]);
 });
 
 it("accepts what it wrote itself", () => {
@@ -22,9 +22,16 @@ it("drops ids and entries that are none", () => {
 });
 
 it("leaves out the parts it does not know, so that they stay as they are", () => {
-  expect(validate({ 3: { groupBy: "owner", nestStoragePaths: "yes", hiddenColumns: ["added", "nope", "title"] } })).toEqual({
+  expect(validate({ 3: { groupBy: "owner", storagePathFolders: "yes", hiddenColumns: ["added", "nope", "title"] } })).toEqual({
     3: { hiddenColumns: ["added"] },
   });
+});
+
+it("does not bring back whether storage paths were folders from before that was the default", () => {
+  expect(validate({ 3: { groupBy: "storage_path", nestStoragePaths: false }, 4: { nestStoragePaths: false } })).toEqual({
+    3: { groupBy: "storage_path" },
+  });
+  expect(validate({ 3: { storagePathFolders: false } })).toEqual({ 3: { storagePathFolders: false } });
 });
 
 it("gives an old order the columns that came later", () => {

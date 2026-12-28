@@ -46,8 +46,14 @@ export interface DocumentPrefs {
   sidebarOpen: boolean | null;
   sidebarTab: SidebarTab;
   openSections: FilterSection[];
-  /** Show storage paths as folders, when grouping by them and in their filter. */
-  nestStoragePaths: boolean;
+  /**
+   * Show storage paths as folders, when grouping by them and in their filter.
+   *
+   * Version 0.2.0 had this as `nestStoragePaths`, off by default. All preferences are stored
+   * together, so its `false` is in every browser that used it, chosen or not. It says nothing
+   * about what the user wants, and is not read any more: do not go back to that name.
+   */
+  storagePathFolders: boolean;
 }
 
 export const DEFAULT_SORT: SortChoice = { column: "created", direction: "desc" };
@@ -62,7 +68,7 @@ export const DEFAULT_PREFS: DocumentPrefs = {
   sidebarOpen: null,
   sidebarTab: "filters",
   openSections: ["inbox", "tags", "correspondent"],
-  nestStoragePaths: false,
+  storagePathFolders: true,
 };
 
 const oneOf = <T extends string>(all: readonly T[], value: unknown): value is T =>
@@ -126,6 +132,7 @@ export function validatePrefs(raw: Record<string, unknown>): Partial<DocumentPre
     sidebarOpen: typeof raw.sidebarOpen === "boolean" ? raw.sidebarOpen : null,
     sidebarTab: oneOf(SIDEBAR_TABS, raw.sidebarTab) ? raw.sidebarTab : undefined,
     openSections: pick(Object.keys(FILTER_SECTIONS) as FilterSection[], raw.openSections),
-    nestStoragePaths: typeof raw.nestStoragePaths === "boolean" ? raw.nestStoragePaths : undefined,
+    storagePathFolders:
+      typeof raw.storagePathFolders === "boolean" ? raw.storagePathFolders : undefined,
   };
 }
