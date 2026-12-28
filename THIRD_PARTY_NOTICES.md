@@ -20,7 +20,8 @@ to one file, `licences.txt`. The running app serves it at `/licences.txt`, linke
 | Image decoders of pdf.js (OpenJPEG, JBIG2) | JPEG 2000 and JBIG2 pictures in PDFs | BSD 2-Clause (OpenJPEG), BSD 3-Clause and Apache 2.0 (JBIG2, from PDFium); the code around them BSD 2-Clause and Apache 2.0, Copyright Mozilla Foundation |
 | [core-js](https://github.com/zloirock/core-js), from pdf.js | What pdf.js needs in older browsers | MIT |
 
-The words "Simple Paperless" in the logo are drawn from the outlines of Inter.
+The words "Simple Paperless" in the logo and "Try the demo" on the button in the README are drawn from the
+outlines of Inter.
 
 The licence texts of the character maps, the fonts and the decoders of pdf.js are not in `licences.txt` but
 beside these files in the built client, below `assets/pdfjs/`.

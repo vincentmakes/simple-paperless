@@ -252,8 +252,8 @@ only failures. Run one worker: a second one has counters of its own. Behind a pr
 ## Fake Paperless-ngx
 
 `backend/fake_paperless/` is an in-memory server with a deterministic archive. It is the upstream of
-the test suite, of local development and of the demo (`scripts/demo.sh`, also the Codespaces button). It
-is not in the image.
+the test suite, of local development and of the demo (`scripts/demo.sh`, also behind the
+button "Try the demo" in `README.md`). It is not in the image.
 
 - **It copies the awkward parts on purpose**: varying error shapes, an unreachable `next`, 406 for
   another API version, tasks that take time. Do not simplify them away; each stands for something
