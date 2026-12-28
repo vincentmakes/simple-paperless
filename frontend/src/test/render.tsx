@@ -29,19 +29,25 @@ export function makeReferenceData(
   lists: Partial<ReferenceLists> = {},
   overrides: Partial<ReferenceDataValue> = {},
 ): ReferenceDataValue {
-  const { tags = [], correspondents = [], documentTypes = [] } = lists;
+  const { tags = [], correspondents = [], documentTypes = [], storagePaths = [] } = lists;
+  const byId = {
+    tags: new Map(tags.map((x) => [x.id, x])),
+    correspondents: new Map(correspondents.map((x) => [x.id, x])),
+    documentTypes: new Map(documentTypes.map((x) => [x.id, x])),
+    storagePaths: new Map(storagePaths.map((x) => [x.id, x])),
+  };
   return {
     tags,
     correspondents,
     documentTypes,
-    byId: {
-      tags: new Map(tags.map((x) => [x.id, x])),
-      correspondents: new Map(correspondents.map((x) => [x.id, x])),
-      documentTypes: new Map(documentTypes.map((x) => [x.id, x])),
-    },
+    storagePaths,
+    byId,
     loading: false,
     error: null,
     refresh: vi.fn(async () => {}),
+    statusOf: (kind, id) =>
+      byId[kind].has(id) ? "known" : overrides.loading ? "pending" : "missing",
+    lookUp: vi.fn(),
     ...overrides,
   };
 }

@@ -28,6 +28,8 @@
     "title": "Title",
     "correspondent": "Correspondent",
     "documentType": "Document type",
+    "storagePath": "Storage path",
+    "storagePathHint": "Paperless-ngx moves the file when this changes.",
     "created": "Date created",
     "tags": "Tags",
     "asn": "Archive serial number",

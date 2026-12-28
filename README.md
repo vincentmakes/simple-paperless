@@ -1,17 +1,30 @@
-# Simple Paperless
+<p align="center">
+  <img src="docs/logo.svg" width="112" alt="">
+</p>
 
-A clean, mobile-friendly web client for your existing
-[Paperless-ngx](https://docs.paperless-ngx.com/) server. It shows the archive as one fast list that you
-can search, filter and group by tag, correspondent, type or date, and it works as well on a phone as on
-a desktop. It runs beside Paperless-ngx, uses its accounts and permissions, and stores no documents of
-its own.
+<h1 align="center">Simple Paperless</h1>
 
-[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/vincentmakes/simple-paperless)
+<p align="center">
+  A clean, mobile-friendly web client for your existing
+  <a href="https://docs.paperless-ngx.com/">Paperless-ngx</a> server
+</p>
 
-**Status**: 0.1.0, the first version. It has been tested against the simulated Paperless-ngx server in
+<p align="center">
+  <a href="https://codespaces.new/vincentmakes/simple-paperless"><img src="https://github.com/codespaces/badge.svg" alt="Open in GitHub Codespaces"></a>
+</p>
+
+It shows the archive as one fast list that you can search, filter and group by tag, correspondent, type,
+storage path or date, and it works as well on a phone as on a desktop. It runs beside Paperless-ngx, uses its accounts
+and permissions, and stores no documents of its own.
+
+**Status**: 0.2.0, an early version. It has been tested against the simulated Paperless-ngx server in
 this repository, not yet against a real one.
 
 ![Document list grouped by tag, with the filter sidebar on the left](docs/screenshots/documents-by-tag.png)
+
+![Preview of an invoice in a panel on the right, as high as the window, beside the document list](docs/screenshots/quick-preview.png)
+
+![Documents grouped by storage path, shown as folders inside each other, with the same folders in the filter sidebar](docs/screenshots/storage-paths.png)
 
 | Phone: documents | Phone: filters |
 | --- | --- |
@@ -43,8 +56,8 @@ install or to configure; you need a GitHub account, and the time counts towards 
 
 | User | Password | May |
 | --- | --- | --- |
-| `demo` | `demo` | Everything on documents, tags, correspondents and document types |
-| `reader` | `reader` | Only look |
+| `demo` | `demo` | Everything on documents, tags, correspondents, document types and storage paths |
+| `reader` | `reader` | Only look, and not at the storage path "Health" |
 | `mfa` | `mfa`, then the code `123456` | Everything; shows the sign-in with a second factor |
 
 Try anything: every restart of the codespace brings the original archive back and signs you out. Do not
@@ -57,16 +70,37 @@ The codespace is also a complete [development environment](#in-a-codespace).
 ## Features
 
 - **Document list** with sortable, movable and hideable columns
-- **Grouping** by tag, correspondent, document type, year or month; a document with several tags is in
+- **Grouping** by tag, correspondent, document type, storage path, year or month; a document with several tags is in
   each of their groups
+- **Storage paths as folders**, if you like, in the list and in the filter, see [below](#storage-paths-as-folders)
 - **Search and filters** that are part of the address, so you can bookmark them
+- **Quick preview** beside the list, which follows as you click or move through the rows with the arrow keys
 - **Preview** of PDFs and images, with the extracted text beside it
 - **Editing** of one document, or of many at once
 - **Upload** by button, drag and drop, or phone camera
-- **Management** of tags, correspondents and document types
+- **Management** of tags, correspondents, document types and storage paths
 - **Installable** on phones and computers, with a light and a dark theme
 
 The interface is in English. It is prepared for other languages.
+
+### Storage paths as folders
+
+In Paperless-ngx, storage paths are a plain list: each has a name, and a template that decides where the
+files are kept. This app can show them as folders inside each other. The folders come from the **names**:
+
+| Storage path | Shown as |
+| --- | --- |
+| `Finance/Bank`, `Finance/Taxes` | *Bank* and *Taxes* in *Finance* |
+| `Home`, `Home/Utilities` | *Utilities* in *Home*, next to the documents that are directly in *Home* |
+| `Car` | *Car*, at the top |
+
+So name your storage paths with a `/` wherever you want a folder. Then choose *Group by → Storage path* and
+turn on *Show as folders*, or use the button in the header of the storage path filter. Ticking a folder in
+the filter selects everything in it; while you search there, everything you see in it.
+
+The folders are a view of this app. They say nothing about the folders on the disk of your server, which
+follow the template, and turning them on moves no file. Paperless-ngx does move files when you give a
+document another storage path, or change the template.
 
 ## Requirements
 
@@ -222,6 +256,17 @@ Open <http://localhost:5173> and sign in as `demo` / `demo`.
 | `make test-e2e` | Builds the client and tests it in a browser; needs `npx playwright install chromium` in `frontend/` once |
 | `make format` | Formats the backend |
 | `make demo` | Serves the built client with the simulated server on <http://localhost:8989>, configured as in production; run `npm run build` in `frontend/` first |
+
+The app icons, the logo above and the picture shown with links to this project are generated from
+`frontend/src/components/logo.ts` and the design tokens. After a change to either, run in `frontend/`:
+
+| Command | Writes |
+| --- | --- |
+| `npm run gen:app-icons` | The icons in `frontend/public/` and `docs/logo.svg` |
+| `npm run gen:social-preview` | `docs/social-preview.png`, with photographs of the app; `make demo` has to be running |
+
+GitHub does not take the social picture from the repository: upload `docs/social-preview.png` by hand under
+*Settings → General → Social preview*.
 
 Safari does not keep the session cookie of `make demo`, because the address is not `https://`. Use
 `SESSION_COOKIE_SECURE=false make demo` there.

@@ -95,6 +95,30 @@ Enforced by `test_csrf_header_is_required`, `test_origin_check` and
   (`test_every_parameter_is_translated_and_nothing_else_is_forwarded`). A new filter is a new typed
   parameter plus its line in that test.
 
+### Storage paths
+
+- **Never send `full_perms`**, not even `false`. Servers of the 2.16 line take any value for true and then
+  answer with `permissions` in place of `user_can_change`, and everything looks editable (`test_list` in
+  `backend/tests/api/test_storage_paths.py`).
+- **A document may carry the id of a storage path the user cannot see.** The list leaves it out, the
+  document still names it. Pass the id on as it is: turned into `null`, it would look like "not filed".
+  The fake hides one from `reader` for this
+  (`test_a_storage_path_the_reader_may_not_see_stays_on_the_document`).
+- **Return the template the server returned**, not the one sent: it rewrites the old `{title}` style.
+- **Do not check templates here, and do not match on the text of the refusal**, which is translated. The
+  error's place, `fields.path`, is the contract.
+- Only `name` and `path` are sent. Matching rules and the owner belong to Paperless-ngx's own interface;
+  sending a default would reset them (`test_update_sends_only_what_was_sent`).
+
+### Bulk edits
+
+Up to 3.4 Paperless-ngx has made the change when it answers. **From 3.5 on it queues every bulk edit** and
+adds a `task_id`, which the gateway passes on; without one it answers `null`. Do not wait for the task in the
+gateway: it would hold the request for as long as the queue is, and the client can poll `/tasks/{id}`.
+A 2xx whose body cannot be read is `null` as well, never an error: the change is made
+(`test_bulk_edit_that_succeeded_is_never_an_error`). Only a `task_id` that is no UUID is a 502.
+`test_a_queued_bulk_edit_is_done_when_its_task_is` covers it with the fake's switch.
+
 ### Ordering
 
 - Without a search the gateway appends `,-id`. Many documents share a date, and without a unique
@@ -195,6 +219,8 @@ is not in the image.
   curl -X POST http://localhost:8010/__fake__/trouble/slow
   curl -X POST http://localhost:8010/__fake__/trouble/none
   ```
+
+  `/__fake__/bulk/async` (or `FAKE_BULK_ASYNC=1`) queues bulk edits as Paperless-ngx 3.5 does.
 
   The modes and the special file names are listed in `dev/ARCHITECTURE.md`.
 - Passing against the fake is not the same as working with a real server. Say so in the pull

@@ -3,6 +3,7 @@ import Typography from "@mui/material/Typography";
 import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import TagChips from "@/components/TagChips";
+import { useAuth } from "@/hooks/useAuth";
 import { useReferenceName } from "@/hooks/useReferenceData";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import type { DocumentDetail } from "@/types";
@@ -40,12 +41,16 @@ function FileName({ name }: { name: string }) {
 /** The document's details for someone who may not change them. */
 export function ReadOnlyDetails({ document }: { document: DocumentDetail }) {
   const { t } = useTranslation("detail");
+  const { can } = useAuth();
   const nameOf = useReferenceName();
   return (
     <Box component="dl" sx={{ m: 0 }}>
       <Fact label={t("form.title")}>{document.title}</Fact>
       <Fact label={t("form.correspondent")}>{nameOf("correspondents", document.correspondent)}</Fact>
       <Fact label={t("form.documentType")}>{nameOf("documentTypes", document.document_type)}</Fact>
+      {can("view_storagepath") && (
+        <Fact label={t("form.storagePath")}>{nameOf("storagePaths", document.storage_path)}</Fact>
+      )}
       <Fact label={t("form.tags")}>
         {document.tags.length > 0 ? <TagChips tagIds={document.tags} wrap /> : null}
       </Fact>

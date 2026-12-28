@@ -1,0 +1,116 @@
+import {
+  allGroupKeys,
+  buildGroupedRows,
+  glueGroups,
+  gridRowId,
+  type GroupAxis,
+  type GroupedRow,
+} from "./rowGrouping";
+
+interface Row {
+  id: number;
+  title: string;
+  in: string[];
+}
+const row = (id: number, title: string, ...groups: string[]): Row => ({ id, title, in: groups });
+const rows = [
+  row(1, "d", "home"),
+  row(2, "c", "power"),
+  row(3, "b", "home"),
+  row(4, "a", "bank"),
+  row(5, "e"),
+  row(6, "f", "ghost"),
+  row(7, "g", "power"),
+];
+const axis: GroupAxis<Row> = {
+  key: "place",
+  label: "Place",
+  notSetLabel: "Nowhere",
+  nested: true,
+  groupKeysOf: (r) => r.in,
+  strayLabel: () => "Hidden",
+  vocab: [
+    { key: "finance", label: "Finance" },
+    { key: "bank", label: "Bank", parent: "finance" },
+    { key: "taxes", label: "Taxes", parent: "finance" },
+    { key: "home", label: "Home" },
+    { key: "utilities", label: "Utilities", parent: "home" },
+    { key: "power", label: "Power", parent: "utilities" },
+  ],
+};
+const build = (...collapsed: string[]) => buildGroupedRows(rows, axis, new Set(collapsed));
+/** Headers as "label", members as their id, both moved in by their level. */
+const outline = (list: GroupedRow<Row>[]) =>
+  list.map(({ __group: g, id }) => (g ? `${"  ".repeat(g.ancestors!.length)}${g.label} ${g.count}` : `${id}`));
+const header = (list: GroupedRow<Row>[], key: string) => list.find((r) => r.__group?.key === key)!.__group!;
+
+it("lists a folder's own rows before its sub-folders, and leaves empty ones out", () => {
+  expect(outline(build())).toEqual([
+    "Nowhere 1", "5",
+    "Finance 1", "  Bank 1", "4",
+    "Home 4", "1", "3", "  Utilities 2", "    Power 2", "2", "7",
+    "Hidden 1", "6",
+  ]);
+});
+
+it("tells each header where it is", () => {
+  const list = build();
+  expect(header(list, "power")).toMatchObject({
+    ancestors: [{ key: "home", label: "Home" }, { key: "utilities", label: "Utilities" }],
+    folder: true,
+  });
+  expect(header(list, "ghost")).toMatchObject({ ancestors: [], folder: false });
+  // Folders are told apart by their place, not by colour.
+  expect(list.every((r) => !r.__group?.color)).toBe(true);
+});
+
+it("hides everything below a collapsed folder, and keeps its count and ids", () => {
+  const list = build("home", "ghost");
+  expect(outline(list)).toEqual([
+    "Nowhere 1", "5", "Finance 1", "  Bank 1", "4", "Home 4", "Hidden 1",
+  ]);
+  expect(header(list, "home")).toMatchObject({ collapsed: true, selectableIds: [1, 3, 2, 7] });
+  expect(outline(build("utilities"))).not.toContain("    Power 2");
+});
+
+it("selects what can be selected below, each row once", () => {
+  const twice = [row(1, "a", "home", "power"), row(2, "b", "power")];
+  const list = buildGroupedRows(twice, axis, new Set(), (r) => r.id !== 2);
+  expect(header(list, "home")).toMatchObject({ count: 2, selectableIds: [1] });
+  expect(new Set(list.map(gridRowId)).size).toBe(list.length);
+});
+
+it("knows every group, those inside collapsed ones too", () => {
+  expect(allGroupKeys(rows, axis)).toEqual([
+    "__not_set__", "finance", "bank", "home", "utilities", "power", "ghost",
+  ]);
+  expect(allGroupKeys(rows, null)).toEqual([]);
+  expect(outline(build(...allGroupKeys(rows, axis)))).toEqual([
+    "Nowhere 1", "Finance 1", "Home 4", "Hidden 1",
+  ]);
+});
+
+it("hands out the same instances when a folder is collapsed", () => {
+  const find = (list: GroupedRow<Row>[]) => list.find((r) => gridRowId(r) === "power:2");
+  expect(find(build())).toBeDefined();
+  expect(find(build("finance"))).toBe(find(build()));
+});
+
+it("takes an entry whose parent is unknown for one at the top", () => {
+  const orphan = { ...axis, vocab: [{ key: "bank", label: "Bank", parent: "gone" }] };
+  expect(header(buildGroupedRows(rows, orphan, new Set()), "bank").ancestors).toEqual([]);
+});
+
+it.each([1, -1])("keeps the tree in order after a sort (direction %i)", (direction) => {
+  const nodes = build()
+    .map((data) => ({ data }))
+    .sort((a, b) => direction * a.data.title.localeCompare(b.data.title));
+  glueGroups(nodes);
+  const [home, power] = direction === 1 ? [["3", "1"], ["2", "7"]] : [["1", "3"], ["7", "2"]];
+  expect(outline(nodes.map((n) => n.data))).toEqual([
+    "Nowhere 1", "5",
+    "Finance 1", "  Bank 1", "4",
+    "Home 4", ...home, "  Utilities 2", "    Power 2", ...power,
+    "Hidden 1", "6",
+  ]);
+});

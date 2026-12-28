@@ -3,6 +3,7 @@
     "title": "Title",
     "correspondent": "Correspondent",
     "documentType": "Type",
+    "storagePath": "Storage path",
     "tags": "Tags",
     "created": "Created",
     "added": "Added",
@@ -15,11 +16,13 @@
     "tags": "Tags",
     "correspondent": "Correspondent",
     "documentType": "Document type",
+    "storagePath": "Storage path",
     "year": "Year",
     "month": "Month",
     "noTags": "No tags",
     "noCorrespondent": "No correspondent",
     "noDocumentType": "No document type",
+    "noStoragePath": "No storage path",
     "noDate": "No date"
   },
   "grid": {
@@ -39,6 +42,18 @@
     "checked": "selected",
     "unchecked": "not selected",
     "sortHint": "Press Enter to sort"
+  },
+  "nesting": {
+    "label": "Show as folders",
+    "hint": "Made from the names: “Finance/Taxes” is Taxes in Finance. Files stay where they are."
+  },
+  "preview": {
+    "show": "Preview",
+    "panel": "Document preview",
+    "previous": "Previous document",
+    "next": "Next document",
+    "open": "Open",
+    "close": "Close preview"
   },
   "search": {
     "label": "Search documents",
@@ -100,6 +115,9 @@
     "searchCorrespondents": "Find a correspondent",
     "documentType": "Document type",
     "searchDocumentTypes": "Find a document type",
+    "storagePath": "Storage path",
+    "searchStoragePaths": "Find a storage path",
+    "directlyIn": "Directly in {{folder}}",
     "noMatches": "Nothing found",
     "showAll_one": "Show {{count, number}}",
     "showAll_other": "Show all {{count, number}}",
@@ -134,10 +152,12 @@
     "tags": "Tags",
     "correspondent": "Correspondent",
     "documentType": "Type",
+    "storagePath": "Storage path",
     "delete": "Delete",
     "apply": "Apply",
     "removeCorrespondent": "Remove correspondent",
     "removeDocumentType": "Remove type",
+    "removeStoragePath": "Remove storage path",
     "tagsTitle_one": "Change tags of {{count, number}} document",
     "tagsTitle_other": "Change tags of {{count, number}} documents",
     "addTags": "Tags to add",
@@ -148,6 +168,9 @@
     "documentTypeTitle_one": "Set type of {{count, number}} document",
     "documentTypeTitle_other": "Set type of {{count, number}} documents",
     "documentTypeHint": "Choose one, or leave it at “None” to remove what is set now.",
+    "storagePathTitle_one": "Set storage path of {{count, number}} document",
+    "storagePathTitle_other": "Set storage path of {{count, number}} documents",
+    "storagePathHint": "Paperless-ngx moves the files when the storage path changes. “None” puts them in the default location.",
     "deleteTitle_one": "Delete {{count, number}} document?",
     "deleteTitle_other": "Delete {{count, number}} documents?",
     "deleteBody_one": "The document goes to the trash of Paperless-ngx, where it can be restored until the trash is emptied.",
@@ -155,7 +178,10 @@
     "updated_one": "{{count, number}} document updated",
     "updated_other": "{{count, number}} documents updated",
     "deleted_one": "{{count, number}} document moved to the trash",
-    "deleted_other": "{{count, number}} documents moved to the trash"
+    "deleted_other": "{{count, number}} documents moved to the trash",
+    "failed": "Paperless-ngx could not make this change.",
+    "failedBecause": "Paperless-ngx could not make this change: {{message}}",
+    "unconfirmed": "Paperless-ngx has accepted the change but not confirmed it. Refresh the list in a while to see it."
   },
   "empty": {
     "noMatchTitle": "No documents match",

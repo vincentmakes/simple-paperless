@@ -4,6 +4,25 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-27
+
+### Added
+
+- Quick preview: the eye beside a title shows the document in a panel next to the list. The panel follows
+  as you click other rows or use the arrow keys; Enter, a double click or *Open* opens the document.
+- Storage paths: see and change the storage path of a document, set it when uploading or for many documents
+  at once, filter and group by it, and show it as a column.
+- Storage paths as folders: with *Show as folders*, "Finance/Taxes" is shown as Taxes in Finance, in the
+  grouped list and in the filter.
+- Create, edit and delete storage paths under *Manage*.
+
+### Fixed
+
+- Tags, correspondents and document types that were created elsewhere after you signed in get their names by
+  themselves, and *Refresh* reloads these lists too, instead of showing "Unknown" until the page is reloaded.
+- Changing or deleting many documents at once with Paperless-ngx 3.5 or later: the list now waits until the
+  server has made the change, instead of showing the old values, and says so if it failed.
+
 ## [0.1.0] - 2026-12-27
 
 ### Added

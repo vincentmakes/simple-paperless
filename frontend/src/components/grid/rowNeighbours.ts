@@ -1,0 +1,55 @@
+import type { GridApi, IRowNode } from "ag-grid-community";
+import { gridRowId, type GroupedRow } from "./rowGrouping";
+
+/** One row on screen. A document in several groups has several of them. */
+export interface RowPosition {
+  id: number;
+  /** See `gridRowId`. */
+  rowId: string;
+}
+
+export const positionOf = (row: GroupedRow<{ id: number }>): RowPosition => ({
+  id: row.id,
+  rowId: gridRowId(row),
+});
+
+type Node<T> = IRowNode<GroupedRow<T>>;
+type Api = Pick<GridApi, "getRowNode" | "getDisplayedRowAtIndex" | "getDisplayedRowCount">;
+
+/**
+ * The displayed row at `position`. When that one is not displayed any more
+ * (grouped differently, its group collapsed), the first one with the same id.
+ */
+export function displayedNode<T extends { id: number }>(
+  api: Api,
+  position: RowPosition,
+): Node<T> | null {
+  const exact = api.getRowNode(position.rowId) as Node<T> | undefined;
+  if (exact && exact.rowIndex !== null && exact.data?.id === position.id) return exact;
+  const count = api.getDisplayedRowCount();
+  for (let i = 0; i < count; i += 1) {
+    const node = api.getDisplayedRowAtIndex(i) as Node<T> | undefined;
+    if (node?.data && !node.data.__group && node.data.id === position.id) return node;
+  }
+  return null;
+}
+
+/**
+ * The next row on screen in one direction that is not a group header, `null`
+ * at the end. It skips the same id under the next header: going there would
+ * look as if nothing had happened.
+ */
+export function neighbour<T extends { id: number }>(
+  api: Api,
+  position: RowPosition,
+  step: 1 | -1,
+): Node<T> | null {
+  const from = displayedNode<T>(api, position)?.rowIndex;
+  if (from == null) return null;
+  const count = api.getDisplayedRowCount();
+  for (let i = from + step; i >= 0 && i < count; i += step) {
+    const node = api.getDisplayedRowAtIndex(i) as Node<T> | undefined;
+    if (node?.data && !node.data.__group && node.data.id !== position.id) return node;
+  }
+  return null;
+}

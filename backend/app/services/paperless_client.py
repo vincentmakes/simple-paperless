@@ -19,11 +19,11 @@ import httpx
 from app.config import Settings
 from app.core.errors import ApiError, not_found, paperless_error
 from app.schemas.documents import DocumentDetail, DocumentPage, Task
-from app.schemas.metadata import Correspondent, DocumentType, Tag
+from app.schemas.metadata import Correspondent, DocumentType, StoragePath, Tag
 from app.services import mappers
 from app.services.upstream_errors import error_from, json_body
 
-ItemT = TypeVar("ItemT", Tag, Correspondent, DocumentType)
+ItemT = TypeVar("ItemT", Tag, Correspondent, DocumentType, StoragePath)
 T = TypeVar("T")
 
 logger = logging.getLogger(__name__)
@@ -33,8 +33,9 @@ _ACCEPT_JSON = f"application/json; version={API_VERSION}"
 
 # What a grid row needs. `content` (the full text) is by far the largest field and stays out.
 _ROW_FIELDS = (
-    "id,title,correspondent,document_type,tags,created,added,modified,"
-    "archive_serial_number,original_file_name,page_count,mime_type,user_can_change"
+    "id,title,correspondent,document_type,storage_path,tags,created,added,modified,"
+    "archive_serial_number,original_file_name,archived_file_name,page_count,mime_type,"
+    "user_can_change"
 )
 _LIST_PAGE_SIZE = 1000
 _MAX_LIST_PAGES = 1000
@@ -42,7 +43,7 @@ _MAX_LIST_PAGES = 1000
 
 @dataclass(frozen=True, slots=True)
 class Collection(Generic[ItemT]):
-    """One kind of metadata. Paperless-ngx exposes all three in the same way."""
+    """One kind of metadata. Paperless-ngx exposes all of them in the same way."""
 
     path: str
     mapper: Callable[[Mapping[str, Any]], ItemT]
@@ -55,6 +56,9 @@ CORRESPONDENTS = Collection(
     "correspondents", mappers.correspondent, {"last_correspondence": "true"}
 )
 DOCUMENT_TYPES = Collection("document_types", mappers.document_type)
+# Never with `full_perms`, not even `false`: servers of the 2.16 line take any value for true and
+# then leave out `user_can_change`.
+STORAGE_PATHS = Collection("storage_paths", mappers.storage_path)
 
 
 class FileVariant(StrEnum):
@@ -176,9 +180,22 @@ class PaperlessClient:
     async def delete_document(self, document_id: int) -> None:
         await self._request("DELETE", f"/api/documents/{document_id:d}/")
 
-    async def bulk_edit(self, documents: list[int], method: str, parameters: dict) -> None:
+    async def bulk_edit(
+        self, documents: list[int], method: str, parameters: dict[str, Any]
+    ) -> UUID | None:
+        """Change many documents at once.
+
+        Up to 3.4, Paperless-ngx has applied the change when it answers. From 3.5 on it queues
+        every bulk edit and answers with the id of the task.
+
+        A success without a readable task id is still a success: calling it a failure would invite
+        a second attempt at a change that is made.
+        """
         body = {"documents": documents, "method": method, "parameters": parameters}
-        await self._request("POST", "/api/documents/bulk_edit/", json=body)
+        response = await self._request("POST", "/api/documents/bulk_edit/", json=body)
+        answer = json_body(response)
+        task_id = answer.get("task_id") if isinstance(answer, dict) else None
+        return None if task_id is None else _task_id(task_id)
 
     async def open_file(
         self,
@@ -220,7 +237,7 @@ class PaperlessClient:
 
     async def upload_document(
         self, file_name: str, file: BinaryIO, metadata: dict[str, str | list[str]]
-    ) -> str:
+    ) -> UUID:
         """Hand a file to the consumer. Returns the id of the task that processes it."""
         response = await self._request(
             "POST",
@@ -229,11 +246,7 @@ class PaperlessClient:
             # Paperless-ngx looks at the content itself; the browser's guess is not passed on.
             files={"document": (file_name, file, "application/octet-stream")},
         )
-        task_id = _json(response)
-        try:
-            return str(UUID(task_id))
-        except (ValueError, TypeError, AttributeError):
-            raise paperless_error("Paperless-ngx did not return a task id.") from None
+        return _task_id(_json(response))
 
     async def get_task(self, task_id: UUID) -> Task:
         body = _json(await self._request("GET", "/api/tasks/", params={"task_id": str(task_id)}))
@@ -243,7 +256,7 @@ class PaperlessClient:
             raise not_found("Paperless-ngx does not know this task (yet).")
         return _mapped(lambda raw: mappers.task(raw[0]), tasks)
 
-    # ── Tags, correspondents, document types ─────────────────────────────────
+    # ── Tags, correspondents, document types, storage paths ──────────────────
 
     async def list_items(self, collection: Collection[ItemT]) -> list[ItemT]:
         """The whole collection, page by page, sorted by name.
@@ -316,6 +329,13 @@ def _json(response: httpx.Response) -> Any:
     if body is None:
         raise paperless_error("Paperless-ngx did not answer with JSON. Check PAPERLESS_URL.")
     return body
+
+
+def _task_id(value: Any) -> UUID:
+    try:
+        return UUID(value)
+    except (ValueError, TypeError, AttributeError):
+        raise paperless_error("Paperless-ngx did not return a task id.") from None
 
 
 def _mapped(mapper: Callable[[Any], T], raw: Any) -> T:

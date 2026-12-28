@@ -1,7 +1,7 @@
 import { act, createEvent, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { api, ApiError, type UploadOptions } from "@/api/client";
 import { appEvents } from "@/lib/appEvents";
-import { makeBootstrap, makeCorrespondent, makeTag, READ_ONLY } from "@/test/fixtures";
+import { makeBootstrap, makeCorrespondent, makeStoragePath, makeTag, READ_ONLY } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
 import { renderWithProviders, type RenderOptions } from "@/test/render";
 import { UploadProvider, useUpload } from "./UploadProvider";
@@ -34,7 +34,11 @@ function mount(options: RenderOptions = {}) {
     </UploadProvider>,
     {
       route: "/documents",
-      reference: { tags: [makeTag(1, "Invoice")], correspondents: [makeCorrespondent(7, "City Power")] },
+      reference: {
+        tags: [makeTag(1, "Invoice")],
+        correspondents: [makeCorrespondent(7, "City Power")],
+        storagePaths: [makeStoragePath(11, "Finance/Bank")],
+      },
       ...options,
     },
   );
@@ -93,10 +97,13 @@ it("sends the details, shows progress and polls until the document is there", as
   await user.type(screen.getByLabelText("Title"), "Bill");
   await user.click(screen.getByLabelText("Correspondent"));
   await user.click(await screen.findByRole("option", { name: /City Power/ }));
+  await user.click(screen.getByLabelText("Storage path"));
+  await user.click(await screen.findByRole("option", { name: /Finance\/Bank/ }));
   start(1);
 
   expect(calls[0].form.get("title")).toBe("Bill");
   expect(calls[0].form.get("correspondent")).toBe("7");
+  expect(calls[0].form.get("storage_path")).toBe("11");
   act(() => calls[0].options.onProgress?.(0.42));
   expect(screen.getByText("Uploading, 42%")).toBeVisible();
   await act(async () => calls[0].accept());

@@ -140,8 +140,8 @@ that floats also has a `divider` border.
 
 ### 2.9 Typography
 
-The font is Inter (variable, bundled with the app), then the system font. `fontFamilyMono` is defined
-for code-like text and not used yet.
+The font is Inter (variable, bundled with the app), then the system font. `fontFamilyMono` is for
+code-like text: the path template of a storage path.
 
 | Style | Size | Weight | Use |
 | --- | --- | --- | --- |
@@ -174,11 +174,13 @@ See section 8.
 | `layout.bottomNavHeight` | 60 | Bottom navigation, without the safe area |
 | `layout.sidebarWidth` | 288 | Filter sidebar |
 | `layout.sidebarCollapsedWidth` | 52 | Filter sidebar as a rail |
+| `layout.previewPanelWidth` | 560, 640 from 1200 px | Preview at the right edge of the window |
 | `layout.contentMaxWidth` | 760 | Settings and similar reading pages |
 | `layout.touchTarget` | 44 | Smallest control on a phone |
 | `layout.gridRowHeight` | 44 | Grid row |
 | `layout.gridRowHeightPhone` | 76 | Smallest document row on a phone |
 | `layout.gridGroupHeaderHeight` | 40 | Group header on larger screens |
+| `layout.treeIndent` | 20, phone 12 | One level of a tree. `max`: from the fifth level on, nothing moves in any further |
 
 ---
 
@@ -293,7 +295,7 @@ filter sidebar stands on the left.
 | Expand all, collapse all | Only while grouped |
 | Group by | Shows the current grouping: "Group by: Tags" |
 | Columns | Show and hide, reset |
-| Refresh | Reloads and keeps the rows until the new ones are there |
+| Refresh | Reloads the documents and the names of tags and the like, and keeps the rows until the new ones are there |
 
 When there is little room, the buttons keep only their icons: below 1280 px with the sidebar open,
 below 960 px with it closed.
@@ -302,13 +304,23 @@ below 960 px with it closed.
 
 288 px wide, or a rail of 52 px that shows how many filters are active. Its header is 60 px high.
 
-Sections in order: Inbox, Tags, Correspondent, Document type, Created, Added. Each can be collapsed,
+Sections in order: Inbox, Tags, Correspondent, Document type, Storage path, Created, Added. Each can be collapsed,
 and has a button to clear it while it is active.
 
 - A list shows the first 8 entries and everything that is ticked, then "Show all". Longer lists have
   a search field.
 - The number beside an entry is the number of documents in the whole archive, not in the current
   result.
+- **Storage path has a second form, a tree**, switched by the `account_tree` button in the header of its section
+  (`StoragePathTree.tsx`). A folder has an arrow (24 px, on phones 44 px), a checkbox with three states, a
+  folder icon and the sum of what is in it. Each level moves in by `layout.treeIndent`. Entries without an
+  arrow keep its room, so that the checkboxes of one level are in one line.
+  - Ticking a folder ticks all storage paths below it; a click on a half ticked one ticks the rest.
+  - A folder that is a storage path itself has a first entry in italics: "Directly in Home".
+  - A half ticked folder opens by itself. It stays open when the rest is ticked: nothing vanishes under the
+    pointer.
+  - A search opens the way to each match. A folder then stands for what the search shows of it: count, tick and
+    state are of the matches only. A folder that matches itself is there with everything in it.
 - Tags have three modes: any of, all of, none of. Changing the mode keeps the ticked tags.
 - Dates have a From and To field and quick ranges: this month, last 3 months, this year, last year.
 - A filter applies at once. There is no Apply button.
@@ -317,7 +329,7 @@ and has a button to clear it while it is active.
 ### 5.3 Active filters
 
 One chip per filter above the grid, each with a remove button, and "Clear all" at the end. A date
-range is one chip. A search is not a chip, because its field shows it. The chip itself is text, not a
+range is one chip, and so is a whole folder of storage paths while they are shown as folders. A search is not a chip, because its field shows it. The chip itself is text, not a
 control; only its button is one. Chips are 28 px high; on phones they are 36 px high on one line that
 scrolls sideways, and the button's touch area reaches out of the chip to 44 × 44 px.
 
@@ -328,13 +340,18 @@ scrolls sideways, and the button's touch area reaches out of the chip to 44 × 4
 - The frame has a border and a radius of 12 px.
 - A row is one line. Text that does not fit ends in "…" and has a tooltip.
 - An empty cell is empty: no dash, no "None".
-- `Title` is the widest column and takes the remaining room (at least 260 px). `Modified` and
-  `File name` are hidden by default.
+- `Title` is the widest column and takes the remaining room (at least 260 px). `Modified`,
+  `File name` and `Storage path` are hidden by default.
 - **Tags** are chips in their own colour. As many as fit are shown, then "+2", whose tooltip names the
   rest.
 - Pointing at a title for 450 ms shows a thumbnail, 220 px wide. It is an extra: nothing depends on
   it, and it does not exist on touch screens.
-- A click on a row opens the document. A click beside the checkbox selects, since it was most likely
+- **The eye** before the file icon shows the document in the preview panel (5.8), and closes the panel when
+  it is the one shown. It is 28 px large with a wider hit area, `text.secondary`, and in the primary colour
+  while pressed. It has its own tooltip, so the thumbnail stays away. Phone rows have none: a tap there
+  opens the document on its preview.
+- A click on a row opens the document; while the preview panel is open, it shows the document there
+  instead. Enter always opens it. A click beside the checkbox selects, since it was most likely
   aimed at the box.
 
 ### 5.5 Group headers
@@ -346,12 +363,24 @@ on phones) on the page background, so that it stands back from the rows.
 - The group without a value comes first, in italics and without a colour: "No tags".
 - The header of the group you are in stays at the top while scrolling, and the next one pushes it
   out.
-- A click anywhere on the header, except on the checkbox, expands or collapses it.
+- A click anywhere on the header, except on the checkbox, expands or collapses it. With the keyboard, Left
+  collapses and Right expands.
+
+**Nested groups** ("Show as folders" for storage paths) have a folder icon, open or closed, and a neutral bold
+label in place of the pill: place and icon say what it is, and one colour per level would mean nothing.
+
+- Only the header moves in, by `layout.treeIndent` per level and for at most `max` levels. The checkboxes and
+  the documents stay in their columns.
+- In a folder its own documents come first, then the folders in it. The count is of all documents below.
+- Once the pinned header has left its place, it says where you are: "Finance › Bank". On phones it names the
+  last two levels, with "…" for those above.
+- The switch is in the Group by menu under its axis, with one line on what it does. On phones it is in the
+  view options, while grouped by storage path.
 
 ### 5.6 Bulk actions
 
 From the first selected document a bar floats 16 px above the lower edge of the grid: number
-selected, Tags, Correspondent, Type, Delete, clear selection. Below 580 px of room its buttons have
+selected, Tags, Correspondent, Type, Storage path, Delete, clear selection. Below 700 px of room its buttons have
 icons only. On phones it is docked at the bottom, with actions at least 48 px high.
 
 - The list gets extra room at its end, so that the bar never covers the last row for good.
@@ -370,6 +399,28 @@ icons only. On phones it is docked at the bottom, with actions at least 48 px hi
 | Failed | What went wrong and "Try again" |
 | Broke off in the middle | The rows that arrived, and "The list is not complete" |
 | Too many | The first 10,000 (by default), and a request to narrow the filters |
+
+### 5.8 Preview panel
+
+`PreviewPanel.tsx`. A document beside the list it was picked from.
+
+- It slides in from the right over the whole height of the window. There is no backdrop and no focus
+  trap; the grid keeps its width and stays in use.
+- It lies over the end of the app bar, so Upload, the theme switch and the user menu are out of reach of the mouse
+  until it closes. Dialogs, menus, tooltips and messages are above it, and so is the panel with the uploads.
+- A left border and the shadow of a modal drawer lift it. The border does the work in the dark theme.
+- Header: title on up to two lines, "correspondent · date · storage path", tags; Previous, Next, Open, Close. All of it comes
+  from the row. Previous and Next follow the order on screen and are disabled at its ends.
+- Body: the same preview as in the open document.
+- **It follows the row** you click or reach with the arrow keys. A double click, Enter and *Open* open the
+  document, and closing that leads back to the list with the panel as it was.
+- The title changes at once, the file 150 ms later, so that going through the rows does not download each one.
+- The row shown has a primary tint and a bar of 3 px at its left edge. The bar tells it from a selected
+  row, whose tint is much the same. Under several tags it is marked in each group.
+- The bulk bar moves into the part of the grid that is free. With less than 340 px there, it floats over
+  the panel, which keeps room for it at its lower edge.
+- An open document takes its place. Going back shows it again as it was, page and zoom included.
+- Escape closes the panel, and so does the disappearance of its document from the list.
 
 ---
 
@@ -407,12 +458,16 @@ icons only. On phones it is docked at the bottom, with actions at least 48 px hi
 
 ### 6.3 Manage
 
-- Three tabs: tags, correspondents, document types.
+- Four tabs: tags, correspondents, document types, storage paths. On phones the row of tabs scrolls.
 - From 600 px a table, below that rows of 68 px with two lines and a menu.
 - The number of documents links to the list, filtered by that entry.
 - The dialog for a tag has the 24 swatches, 12 in a row or 6 on phones, a free colour, a preview of
   the chip, and the inbox switch.
-- Deleting says how many documents carry the entry, and that the documents themselves stay.
+- A storage path shows its template under the name, in `fontFamilyMono` and on one line. Its dialog has a field
+  of several lines for the template, with the usual placeholders listed below. What the server says against a
+  template stands at the field.
+- Deleting says how many documents carry the entry, and that the documents themselves stay. For a storage path
+  it adds that their files move to the default location.
 
 ### 6.4 Settings
 
@@ -493,7 +548,7 @@ internal codes, no exclamation marks. Labels are in sentence case.
 - **Contrast** of at least 4.5:1 for text in both themes.
 - **Keyboard**: everything works without a mouse. Focus is a ring of 2 px in the primary colour, 2 px
   away; never remove it without a replacement. In the grid, Enter opens a document or toggles a
-  group, and the space bar selects.
+  group, Left and Right collapse and expand it, and the space bar selects.
 - **Focus moves with the content**: into a dialog or document when it opens, back to where it came
   from when it closes. What is covered is `inert`.
 - **Names**: every control has a visible label or an `aria-label` from the translations. Names in rows

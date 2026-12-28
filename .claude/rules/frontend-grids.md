@@ -45,6 +45,69 @@ grid; `frontend/src/components/grid/useRowGrouping.tsx` connects it to AG Grid.
 
 Enforced by `rowGrouping.test.ts` and `useRowGrouping.test.tsx` in `frontend/src/components/grid/`.
 
+## Nested groups
+
+An axis with `nested: true` may give an entry of its vocabulary a `parent`. The grid parts know nothing about
+storage paths; `useGroupAxes.ts` makes the entries from `frontend/src/lib/storagePathTree.ts`.
+
+- **It is still one flat list**, in the order of a walk through the tree: header, the group's own rows, then its
+  sub-groups. Own rows first, because a row after a sub-group would read as belonging to it.
+- **`index` numbers the groups in that order.** `glueGroups` sorts by it and by nothing else, which is why a sort
+  cannot tear a tree apart. A parent has to have a smaller index than its children.
+- `count` and `selectableIds` of a folder cover everything below it, each document once. They do not change
+  when it is collapsed.
+- **Collapsing hides the whole subtree**, and leaves the state of the folders in it alone. "Collapse all" needs
+  `allGroupKeys()`: the groups that are displayed are not all there are.
+- `ancestors` exists on nested axes only, also for groups at the top (`[]`). Its absence is what keeps flat
+  headers as they are.
+- A folder's key is its path with a leading slash (`/finance/bank`), so that it cannot be an id. Flat and
+  nested keys share the stored list of collapsed groups.
+- `GroupHeaderRow` writes `aria-level` and `aria-expanded` on the grid's row, and `StickyGroupBars` makes the
+  grid a `treegrid` while it is nested, since levels mean nothing in a `grid`. AG Grid does neither for
+  rows of our own.
+- A pinned bar is a breadcrumb only after it has left its header. Before that it lies on the header and has to
+  look the same.
+- **Ids the user may not see share one group at the end**, `HIDDEN_PATHS_KEY`. They are not "No storage path".
+
+Enforced by `nestedGrouping.test.ts` and `nestedGrid.test.tsx` in `frontend/src/components/grid/`,
+`storagePathTree.test.ts` and `frontend/e2e/storage-paths.spec.ts`.
+
+## Activating a row
+
+- `onActivate(row, how)` says `click`, `doubleClick` or `enter`. **A double click comes after its two clicks**,
+  so the handler of a click has to be harmless when a second one follows.
+- `onKeyboardFocus(row)` reports the row a navigation key went to. It reads the focused cell after the key,
+  which the grid has handled by then. Do not use the grid's focus event: it fires for the mouse as well,
+  and ticking a checkbox would count as a move.
+- **Clicks and keys on a `button`, `a` or `input` in a cell are ignored here**, and nowhere else.
+  `stopPropagation` in the cell comes too late, since the grid listens below React's root. Tab, Enter and the
+  space bar additionally need `suppressKeyboardEvent` on the column (`useColumns.tsx`), or the
+  grid moves on or selects the row.
+- `rowNeighbours.ts` finds the previous and next row. It relies on nothing but displayed rows without
+  `__group`, and starts from the exact instance (`RowPosition`), not from the first row with that id.
+
+Enforced by `useRowGrouping.test.tsx` and `rowNeighbours.test.ts`.
+
+## Preview panel
+
+- **It is a persistent MUI `Drawer` in a `Portal`**, over the whole height of the window. Not a temporary one, not even
+  without its backdrop: that is a modal, which hides the list from assistive technology and keeps the focus.
+  A persistent one brings no Escape and no shadow, so both are added.
+- **It is outside the list in the DOM**, so the `inert` of the list under an open document does not reach it.
+  `covered` does the same for the panel. It stays mounted, which keeps its page and zoom.
+- React events still bubble through the portal. That is how `DocumentsLayout.tsx` learns that the focus was in
+  the panel, and gives it back there.
+- Layers: the panel is at `zIndex.drawer`, the bulk bar one above it, the uploads panel two. The bar can only be above
+  as long as nothing around the list makes a stacking context (a `zIndex`, a `transform`).
+- Which document it shows is component state: neither in the URL nor in the preferences.
+- The eye reaches the page through `PreviewContext`. **The row is marked by CSS**, with
+  `.ag-row:has(button[aria-pressed="true"])` in `DocumentGrid.tsx`. That marks every instance and needs no refresh
+  of the grid. A second toggle button in a row would break it.
+- It closes when its document is not listed any more *and* the load is settled (`idle`, not `stale`), or at
+  once when the document is deleted.
+
+Enforced by `DocumentsPage.test.tsx`, `PreviewPanel.test.tsx` and `frontend/e2e/documents.spec.ts`.
+
 ## Pinned group headers
 
 `frontend/src/components/grid/StickyGroupBars.tsx` keeps the header of the current group at the top.
@@ -64,6 +127,9 @@ handler that could lag behind.
   4. Collapsing from the pinned bar leaves the bar where it is.
   5. The selectors in `useRowGrouping.tsx` and `DocumentGrid.tsx` that start with `.ag-`.
   6. The selection event sources in `selection.ts`; the type check catches renamed ones.
+  7. The mark of the previewed row, also while it is selected and hovered: the grid paints both in
+     `.ag-row::before`, and the bar is in `::after`.
+  8. The grid still moves the focus before it reports the key (`onKeyboardFocus`).
 
 ## Selection
 
@@ -91,7 +157,8 @@ Enforced by `selection.test.ts` and `useRowGrouping.test.tsx`.
 - `Title` cannot be hidden: it is the way into the document.
 - A new column needs an entry in `COLUMN_IDS` in `frontend/src/features/documents/prefs.ts`, a
   definition in `frontend/src/features/documents/useColumns.tsx` and a text under `columns` in
-  `documents.json`. A stored order that lacks it puts it beside its neighbour by itself.
+  `documents.json`. A stored order that lacks it puts it beside its neighbour by itself, and a column that is
+  hidden by default stays hidden then (`prefs.test.ts`).
 
 ## Texts of the grid itself
 
@@ -112,12 +179,16 @@ A new filter goes into `frontend/src/features/documents/filters.ts` (URL name, p
 `matchesFilters` rule), the filter panel and `frontend/src/features/documents/ActiveFilters.tsx`.
 The URL uses the gateway's parameter names.
 
+A folder of storage paths is never a filter of its own: `storage_paths` holds the ids below it.
+**What is ticked is what is seen**: in a search result a folder stands for the storage paths shown in it, for its
+ids, count and tick alike (`searchTree` in `frontend/src/lib/storagePathTree.ts`, `StoragePathFilter.test.tsx`).
+
 ## Where state lives
 
 | State | Place | Why |
 | --- | --- | --- |
 | Search and filters | URL | Can be shared, bookmarked, and undone with Back |
-| Group, sort, columns, widths, collapsed groups, open sections | `usePrefs("documents")` | A habit of this person on this device |
+| Group, folders, sort, columns, widths, collapsed groups, open sections | `usePrefs("documents")` | A habit of this person on this device |
 | Sort chosen during a search | Component state | A search starts by relevance; it must not overwrite the usual sort |
 | Selection | Selection store | Ends with the visit |
 

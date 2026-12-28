@@ -16,9 +16,17 @@ from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from fake_paperless.files import original_file, thumbnail
+from fake_paperless.files import archived_file, original_file, thumbnail
 from fake_paperless.seed import Document
-from fake_paperless.store import USERS, ConsumeTask, Item, Store, User
+from fake_paperless.store import (
+    REFERENCES,
+    USERS,
+    BulkEditTask,
+    ConsumeTask,
+    Item,
+    Store,
+    User,
+)
 
 SERVER_VERSION = "2.20.3"
 API_VERSION = 9
@@ -29,6 +37,7 @@ _PERMISSION_MODEL = {
     "tags": "tag",
     "correspondents": "correspondent",
     "document_types": "documenttype",
+    "storage_paths": "storagepath",
 }
 
 
@@ -42,7 +51,10 @@ class UpstreamError(Exception):
 
 def create_app(store: Store | None = None) -> FastAPI:
     app = FastAPI(title="Fake Paperless-ngx", openapi_url=None)
-    app.state.store = store or Store(trouble=os.environ.get("FAKE_TROUBLE", ""))
+    app.state.store = store or Store(
+        trouble=os.environ.get("FAKE_TROUBLE", ""),
+        bulk_async=os.environ.get("FAKE_BULK_ASYNC") == "1",
+    )
 
     @app.exception_handler(UpstreamError)
     async def handle_error(_: Request, exc: UpstreamError) -> Response:
@@ -85,6 +97,14 @@ def create_app(store: Store | None = None) -> FastAPI:
             raise HTTPException(404)
         app.state.store.trouble = mode
         return {"trouble": mode}
+
+    @app.post("/__fake__/bulk/{mode}")
+    async def set_bulk_mode(mode: str) -> dict[str, str]:
+        """`async` queues bulk edits like Paperless-ngx from 3.5 on, `sync` applies them at once."""
+        if mode not in ("async", "sync"):
+            raise HTTPException(404)
+        app.state.store.bulk_async = mode == "async"
+        return {"bulk": mode}
 
     _add_session_routes(app)
     _add_document_routes(app)
@@ -167,7 +187,7 @@ def _document_json(document: Document, user: User) -> dict[str, Any]:
         "id": document.id,
         "correspondent": document.correspondent,
         "document_type": document.document_type,
-        "storage_path": None,
+        "storage_path": document.storage_path,
         "title": document.title,
         "content": document.content,
         "tags": document.tags,
@@ -178,7 +198,7 @@ def _document_json(document: Document, user: User) -> dict[str, Any]:
         "archive_serial_number": document.archive_serial_number,
         "original_file_name": document.original_file_name,
         "archived_file_name": _public_name(document, archive=True)
-        if document.mime_type == "application/pdf"
+        if _has_archive(document)
         else None,
         "owner": document.owner,
         "user_can_change": user.is_superuser or "change_document" in user.permissions,
@@ -186,6 +206,10 @@ def _document_json(document: Document, user: User) -> dict[str, Any]:
         "page_count": document.page_count,
         "mime_type": document.mime_type,
     }
+
+
+def _has_archive(document: Document) -> bool:
+    return document.archived_scan or document.mime_type == "application/pdf"
 
 
 def _public_name(document: Document, *, archive: bool = False) -> str:
@@ -220,6 +244,10 @@ def _filter_documents(store: Store, params: dict[str, str]) -> list[Document]:
         "correspondent__isnull": lambda d, v: (d.correspondent is None) == (v == "true"),
         "document_type__id__in": lambda d, v: d.document_type in _ids(v),
         "document_type__isnull": lambda d, v: (d.document_type is None) == (v == "true"),
+        "storage_path__id__in": lambda d, v: d.storage_path in _ids(v),
+        # Documents without a storage path are not excluded.
+        "storage_path__id__none": lambda d, v: d.storage_path not in _ids(v),
+        "storage_path__isnull": lambda d, v: (d.storage_path is None) == (v == "true"),
         "created__date__gte": lambda d, v: d.created >= day(v),
         "created__date__lte": lambda d, v: d.created <= day(v),
         "added__date__gte": lambda d, v: d.added.date() >= day(v),
@@ -274,10 +302,7 @@ def _find(store: Store, document_id: int) -> Document:
 
 
 def _check_references(store: Store, changes: dict[str, Any]) -> None:
-    for name, collection in (
-        ("correspondent", "correspondents"),
-        ("document_type", "document_types"),
-    ):
+    for collection, name in REFERENCES.items():
         value = changes.get(name)
         if value is not None and value not in store.items[collection]:
             message = f'Invalid pk "{value}" - object does not exist.'
@@ -315,7 +340,7 @@ def _add_document_routes(app: FastAPI) -> None:
         if name.lower().endswith((".exe", ".zip")):
             raise UpstreamError(400, {"document": ["File type application/zip not supported"]})
         metadata: dict[str, Any] = {"tags": [int(tag) for tag in form.getlist("tags")]}
-        for key in ("correspondent", "document_type"):
+        for key in REFERENCES.values():
             if form.get(key):
                 metadata[key] = int(form[key])
         _check_references(store, metadata)
@@ -332,10 +357,17 @@ def _add_document_routes(app: FastAPI) -> None:
         if any(number not in store.documents for number in body["documents"]):
             message = "Some documents in documents don't exist or were specified twice."
             raise UpstreamError(400, {"documents": [message]})
-        if method == "modify_tags" and not {"add_tags", "remove_tags"} <= parameters.keys():
-            raise UpstreamError(400, {"non_field_errors": ["add_tags not specified"]})
-        for number in body["documents"]:
-            _bulk_edit_one(store, store.documents[number], method, parameters)
+        _check_bulk_edit(store, method, parameters)
+
+        def apply() -> None:
+            for number in body["documents"]:
+                # A document may be gone by the time a queued edit gets to it.
+                if document := store.documents.get(number):
+                    _bulk_edit_one(store, document, method, parameters)
+
+        if store.bulk_async:
+            return {"result": "OK", "task_id": store.enqueue_bulk_edit(apply)}
+        apply()
         return {"result": "OK"}
 
     @app.get("/api/documents/{document_id}/")
@@ -388,6 +420,27 @@ def _add_document_routes(app: FastAPI) -> None:
         return _serve_file(request, _find(store, document_id), user, "attachment")
 
 
+_BULK_REFERENCES = {f"set_{name}": (name, collection) for collection, name in REFERENCES.items()}
+
+
+def _check_bulk_edit(store: Store, method: str, parameters: dict) -> None:
+    """The real server refuses wrong parameters at once, also when it then queues the edit."""
+    if method == "delete":
+        return
+    if method == "modify_tags":
+        if not {"add_tags", "remove_tags"} <= parameters.keys():
+            raise UpstreamError(400, {"non_field_errors": ["add_tags not specified"]})
+        return
+    if method not in _BULK_REFERENCES:
+        raise UpstreamError(400, {"method": ["Unsupported method."]})
+    name, collection = _BULK_REFERENCES[method]
+    label = name.replace("_", " ")
+    if name not in parameters:
+        raise UpstreamError(400, {"non_field_errors": [f"{label} not specified"]})
+    if parameters[name] is not None and parameters[name] not in store.items[collection]:
+        raise UpstreamError(400, {"non_field_errors": [f"{label.capitalize()} does not exist"]})
+
+
 def _bulk_edit_one(store: Store, document: Document, method: str, parameters: dict) -> None:
     if method == "delete":
         del store.documents[document.id]
@@ -395,24 +448,21 @@ def _bulk_edit_one(store: Store, document: Document, method: str, parameters: di
     if method == "modify_tags":
         tags = set(document.tags) - set(parameters["remove_tags"]) | set(parameters["add_tags"])
         document.tags = sorted(tags)
-    elif method == "set_correspondent":
-        document.correspondent = parameters["correspondent"]
-    elif method == "set_document_type":
-        document.document_type = parameters["document_type"]
     else:
-        raise UpstreamError(400, {"method": ["Unsupported method."]})
+        name, _ = _BULK_REFERENCES[method]
+        setattr(document, name, parameters[name])
     document.modified = store.now()
 
 
 def _serve_file(request: Request, document: Document, user: User, disposition: str) -> Response:
     _require(user, "view_document")
     # There is one version of a demo PDF, so only the name shows whether the original was asked for.
-    archive = (
-        document.mime_type == "application/pdf" and request.query_params.get("original") != "true"
-    )
+    archive = _has_archive(document) and request.query_params.get("original") != "true"
     name = _public_name(document, archive=archive)
     ascii_name = name.encode("ascii", "ignore").decode().replace('"', "")
     header = f"{disposition}; filename=\"{ascii_name}\"; filename*=utf-8''{quote(name)}"
+    if archive:
+        return _serve(request, archived_file(document), "application/pdf", header)
     return _serve(request, original_file(document), document.mime_type, header)
 
 
@@ -439,26 +489,29 @@ def _serve(request: Request, data: bytes, media_type: str, disposition: str) -> 
 # ── Tasks ────────────────────────────────────────────────────────────────────
 
 
-def _task_json(task: ConsumeTask) -> dict[str, Any]:
+def _task_json(task: ConsumeTask | BulkEditTask) -> dict[str, Any]:
     done = task.status in ("SUCCESS", "FAILURE")
+    bulk_edit = isinstance(task, BulkEditTask)
+    document_id = None if bulk_edit else task.document_id
     return {
         "id": task.id,
         "task_id": task.task_id,
-        "task_name": "consume_file",
-        "task_file_name": task.file_name,
+        "task_name": "bulk_update" if bulk_edit else "consume_file",
+        "task_file_name": None if bulk_edit else task.file_name,
         "date_created": task.created_at.isoformat(),
         "date_done": task.created_at.isoformat() if done else None,
         "type": "manual_task",
         "status": task.status,
-        "result": task.result,
+        "result": None if bulk_edit else task.result,
         "acknowledged": False,
-        "related_document": str(task.document_id) if task.document_id else None,
+        "related_document": str(document_id) if document_id else None,
     }
 
 
 def _add_task_routes(app: FastAPI) -> None:
     @app.get("/api/tasks/")
     async def list_tasks(store: StoreDep, _: UserDep, task_id: str = "") -> list[dict[str, Any]]:
+        store.advance_tasks(reading=True)
         return [
             _task_json(task)
             for task in store.tasks.values()
@@ -466,7 +519,31 @@ def _add_task_routes(app: FastAPI) -> None:
         ]
 
 
-# ── Tags, correspondents, document types ─────────────────────────────────────
+# ── Tags, correspondents, document types, storage paths ──────────────────────
+
+
+_DATE_PARTS = ("", "_year", "_year_short", "_month", "_month_name", "_month_name_short", "_day")
+_TEMPLATE_VARIABLES = {
+    "title", "correspondent", "document_type", "asn", "owner_username", "original_name", "doc_pk",
+    "tag_list", "tag_name_list", "custom_fields", "document",
+    *(f"{date}{part}" for date in ("created", "added") for part in _DATE_PARTS),
+}  # fmt: skip
+
+
+def _check_template(path: Any) -> str:
+    """The template as it is stored. The real server renders it with Jinja; this knows only plain
+    ``{{ variable }}`` expressions, with or without filters."""
+    if not isinstance(path, str) or not path.strip():
+        raise UpstreamError(400, {"path": ["This field may not be blank."]})
+    path = re.sub(r"(?<!\{)\{(\w*)\}(?!\})", r"{{ \1 }}", path.strip())
+    expressions = re.findall(r"\{\{(.*?)\}\}", path)
+    roots = {
+        re.split(r"[|.\[(\s]", expression.strip(), maxsplit=1)[0] for expression in expressions
+    }
+    unsafe = path.startswith("/") or ".." in path.split("/")
+    if roots - _TEMPLATE_VARIABLES or unsafe or path.count("{{") != len(expressions):
+        raise UpstreamError(400, {"path": ["Invalid variable detected."]})
+    return path
 
 
 def _text_color(color: str) -> str:
@@ -481,7 +558,7 @@ def _item_json(
     change = f"change_{_PERMISSION_MODEL[collection]}"
     result: dict[str, Any] = {
         "id": item.id,
-        "slug": item.name.lower().replace(" ", "-"),
+        "slug": item.name.lower().replace(" ", "-").replace("/", ""),
         "name": item.name,
         "match": "",
         "matching_algorithm": 6,
@@ -498,6 +575,8 @@ def _item_json(
             "parent": None,
             "children": [],
         }
+    if collection == "storage_paths":
+        result["path"] = item.path
     if with_last:
         last = max((document.created for document in documents), default=None)
         result["last_correspondence"] = last.isoformat() if last else None
@@ -524,9 +603,9 @@ def _add_collection_routes(app: FastAPI, collection: str) -> None:
     model = _PERMISSION_MODEL[collection]
     path = f"/api/{collection}/"
 
-    def find(store: Store, item_id: int) -> Item:
+    def find(store: Store, item_id: int, user: User) -> Item:
         item = store.items[collection].get(item_id)
-        if item is None:
+        if item is None or not item.visible_to(user):
             raise UpstreamError(404, {"detail": "Not found."})
         return item
 
@@ -535,7 +614,8 @@ def _add_collection_routes(app: FastAPI, collection: str) -> None:
         _require(user, f"view_{model}")
         # As on the real server, the date is computed only when it is asked for.
         with_last = collection == "correspondents" and "last_correspondence" in request.query_params
-        items, envelope = _page(request, list(store.items[collection].values()))
+        visible = [item for item in store.items[collection].values() if item.visible_to(user)]
+        items, envelope = _page(request, visible)
         results = [_item_json(store, collection, i, user, with_last=with_last) for i in items]
         return {**envelope, "results": results}
 
@@ -543,6 +623,10 @@ def _add_collection_routes(app: FastAPI, collection: str) -> None:
     async def create_item(request: Request, store: StoreDep, user: UserDep) -> dict[str, Any]:
         _require(user, f"add_{model}")
         body = await request.json()
+        if collection == "storage_paths":
+            if "path" not in body:
+                raise UpstreamError(400, {"path": ["This field is required."]})
+            body["path"] = _check_template(body["path"])
         _check_name(store, collection, body["name"])
         items = store.items[collection]
         item = Item(id=max(items, default=0) + 1, **body)
@@ -554,8 +638,10 @@ def _add_collection_routes(app: FastAPI, collection: str) -> None:
         item_id: int, request: Request, store: StoreDep, user: UserDep
     ) -> dict[str, Any]:
         _require(user, f"change_{model}")
-        item = find(store, item_id)
+        item = find(store, item_id, user)
         body = await request.json()
+        if "path" in body:
+            body["path"] = _check_template(body["path"])
         if "name" in body:
             _check_name(store, collection, body["name"], own_id=item_id)
         for name, value in body.items():
@@ -565,4 +651,4 @@ def _add_collection_routes(app: FastAPI, collection: str) -> None:
     @app.delete(path + "{item_id}/", status_code=204)
     async def delete_item(item_id: int, store: StoreDep, user: UserDep) -> None:
         _require(user, f"delete_{model}")
-        store.delete_item(collection, find(store, item_id).id)
+        store.delete_item(collection, find(store, item_id, user).id)

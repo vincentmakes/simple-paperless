@@ -1,8 +1,16 @@
-import type { Bootstrap, Correspondent, DocumentType, Permission, Tag } from "@/types";
+import type {
+  Bootstrap,
+  Correspondent,
+  DocumentType,
+  Permission,
+  StoragePath,
+  Tag,
+} from "@/types";
 
-export const ALL_PERMISSIONS = (["document", "tag", "correspondent", "documenttype"] as const).flatMap(
-  (object) =>
-    (["view", "add", "change", "delete"] as const).map((a): Permission => `${a}_${object}`),
+export const ALL_PERMISSIONS = (
+  ["document", "tag", "correspondent", "documenttype", "storagepath"] as const
+).flatMap((object) =>
+  (["view", "add", "change", "delete"] as const).map((a): Permission => `${a}_${object}`),
 );
 export const READ_ONLY = ALL_PERMISSIONS.filter((p) => p.startsWith("view_"));
 
@@ -45,4 +53,17 @@ export const makeDocumentType = (id: number, name: string): DocumentType => ({
   name,
   document_count: 7,
   user_can_change: true,
+});
+
+export const makeStoragePath = (
+  id: number,
+  name: string,
+  overrides: Partial<StoragePath> = {},
+): StoragePath => ({
+  id,
+  name,
+  path: "{{ created_year }}/{{ title }}",
+  document_count: 3,
+  user_can_change: true,
+  ...overrides,
 });

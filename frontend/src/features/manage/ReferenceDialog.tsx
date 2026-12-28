@@ -13,8 +13,9 @@ import { useNotify } from "@/hooks/useNotify";
 import { REFERENCE_PATHS } from "@/hooks/useReferenceData";
 import { appEvents } from "@/lib/appEvents";
 import { brand, categoricalColor, radius } from "@/theme";
-import type { ReferenceKind, TagInput } from "@/types";
+import type { ReferenceKind, StoragePathInput, TagInput } from "@/types";
 import ColorField from "./ColorField";
+import PathTemplateField from "./PathTemplateField";
 import type { ReferenceItem } from "./referenceRows";
 import { normalizeColor } from "./tagColor";
 
@@ -28,8 +29,11 @@ interface Props {
   onClose: () => void;
 }
 
-/** The limit of Paperless-ngx itself. */
+/** The limits of Paperless-ngx itself. */
 const MAX_NAME_LENGTH = 128;
+const MAX_PATH_LENGTH = 4000;
+
+type Field = "name" | "color" | "path";
 
 /** Create or edit one entry. Mount it anew for each use. */
 export default function ReferenceDialog({ open, kind, item, count, onClose }: Props) {
@@ -38,15 +42,17 @@ export default function ReferenceDialog({ open, kind, item, count, onClose }: Pr
   const inboxId = useId();
   const tag = item && "color" in item ? item : null;
   const isTag = kind === "tags";
+  const isPath = kind === "storagePaths";
 
   const [name, setName] = useState(item?.name ?? "");
   const [color, setColor] = useState(() => tag?.color ?? categoricalColor(count));
   const [inbox, setInbox] = useState(tag?.is_inbox_tag ?? false);
-  const [errors, setErrors] = useState<{ name?: string; color?: string }>({});
+  const [path, setPath] = useState(item && "path" in item ? item.path : "");
+  const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [busy, setBusy] = useState(false);
 
   const save = async () => {
-    const body: TagInput = { name: name.trim() };
+    const body: TagInput & Partial<StoragePathInput> = { name: name.trim() };
     const problems: typeof errors = {};
     if (!body.name) problems.name = t("form.nameRequired");
     else if (body.name.length > MAX_NAME_LENGTH) {
@@ -57,15 +63,22 @@ export default function ReferenceDialog({ open, kind, item, count, onClose }: Pr
       if (valid) Object.assign(body, { color: valid, is_inbox_tag: inbox });
       else problems.color = t("form.colorInvalid", { example: brand.primary });
     }
+    if (isPath) {
+      body.path = path.trim();
+      if (!body.path) problems.path = t("form.pathRequired");
+      else if (body.path.length > MAX_PATH_LENGTH) {
+        problems.path = t("form.nameTooLong", { max: MAX_PATH_LENGTH });
+      }
+    }
     setErrors(problems);
-    if (problems.name || problems.color) return;
+    if (Object.keys(problems).length > 0) return;
 
     setBusy(true);
     try {
-      const path = REFERENCE_PATHS[kind];
+      const address = REFERENCE_PATHS[kind];
       const saved = item
-        ? await api.patch<ReferenceItem>(`${path}/${item.id}`, body)
-        : await api.post<ReferenceItem>(path, body);
+        ? await api.patch<ReferenceItem>(`${address}/${item.id}`, body)
+        : await api.post<ReferenceItem>(address, body);
       // The reference data listens to this and loads the list again.
       appEvents.emit("referenceDataChanged", { kind });
       notify.success(
@@ -75,9 +88,13 @@ export default function ReferenceDialog({ open, kind, item, count, onClose }: Pr
     } catch (err) {
       setBusy(false);
       const fields = err instanceof ApiError ? err.fields : undefined;
-      const refused = { name: fields?.name?.join(" "), color: fields?.color?.join(" ") };
+      const refused = {
+        name: fields?.name?.join(" "),
+        color: fields?.color?.join(" "),
+        path: fields?.path?.join(" "),
+      };
       setErrors(refused);
-      if (!refused.name && !refused.color) notify.apiError(err);
+      if (!Object.values(refused).some(Boolean)) notify.apiError(err);
     }
   };
 
@@ -85,6 +102,7 @@ export default function ReferenceDialog({ open, kind, item, count, onClose }: Pr
     tags: item ? t("tags.editTitle") : t("tags.createTitle"),
     correspondents: item ? t("correspondents.editTitle") : t("correspondents.createTitle"),
     documentTypes: item ? t("documentTypes.editTitle") : t("documentTypes.createTitle"),
+    storagePaths: item ? t("storagePaths.editTitle") : t("storagePaths.createTitle"),
   }[kind];
 
   return (
@@ -94,7 +112,7 @@ export default function ReferenceDialog({ open, kind, item, count, onClose }: Pr
       onSubmit={() => void save()}
       busy={busy}
       title={title}
-      maxWidth="xs"
+      maxWidth={isPath ? "sm" : "xs"}
       actions={
         <>
           <Button onClick={onClose} disabled={busy}>
@@ -118,9 +136,20 @@ export default function ReferenceDialog({ open, kind, item, count, onClose }: Pr
             autoFocus={autoFocus}
             disabled={busy}
             error={Boolean(errors.name)}
-            helperText={errors.name}
+            helperText={errors.name ?? (isPath && t("form.pathNameHint"))}
             slotProps={{ htmlInput: { autoComplete: "off" } }}
           />
+          {isPath && (
+            <PathTemplateField
+              value={path}
+              onChange={(value) => {
+                setPath(value);
+                setErrors((current) => ({ ...current, path: undefined }));
+              }}
+              error={errors.path}
+              disabled={busy}
+            />
+          )}
           {isTag && (
             <>
               <ColorField

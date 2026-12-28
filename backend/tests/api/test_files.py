@@ -8,8 +8,12 @@ from tests.conftest import assert_error
 PDF, PHOTO = "application/pdf", "image/jpeg"
 
 
-def _first(store, mime_type):
-    return next(d for d in store.documents.values() if d.mime_type == mime_type)
+def _first(store, mime_type, *, archived_scan=False):
+    return next(
+        d
+        for d in store.documents.values()
+        if d.mime_type == mime_type and d.archived_scan == archived_scan
+    )
 
 
 async def test_preview_of_a_pdf(client, store, upstream):
@@ -53,6 +57,14 @@ async def test_photo_may_be_shown(client, store):
     response = await client.get(f"/api/v1/documents/{_first(store, PHOTO).id}/preview")
     assert response.headers["content-type"] == PHOTO
     assert response.headers["content-disposition"].startswith("inline; ")
+
+
+async def test_scan_with_an_archived_version_is_previewed_as_pdf(client, store):
+    url = f"/api/v1/documents/{_first(store, PHOTO, archived_scan=True).id}"
+    preview = await client.get(f"{url}/preview")
+    assert preview.headers["content-type"] == PDF and preview.content.startswith(b"%PDF-")
+    original = await client.get(f"{url}/download", params={"original": "true"})
+    assert original.headers["content-type"] == PHOTO
 
 
 @pytest.mark.parametrize(

@@ -34,6 +34,7 @@ export default function ManagePage() {
     tags: t("tabs.tags"),
     correspondents: t("tabs.correspondents"),
     documentTypes: t("tabs.documentTypes"),
+    storagePaths: t("tabs.storagePaths"),
   };
   return (
     <PageBody maxWidth={LIST_MAX_WIDTH}>
@@ -51,7 +52,8 @@ export default function ManagePage() {
               mb: { xs: 2, sm: 2.5 },
               borderBottom: 1,
               borderColor: "divider",
-              // Three tabs fit side by side from 360px on.
+              // Three tabs fit side by side from 360px on; the fourth is cut off, so that
+              // it is seen that they scroll.
               "& .MuiTab-root": { minWidth: { xs: 0, sm: 90 }, px: { xs: 1.5, sm: 2 } },
             }}
           >

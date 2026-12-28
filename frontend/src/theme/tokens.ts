@@ -130,10 +130,14 @@ export const layout = {
   bottomNavHeight: 60,
   sidebarWidth: 288,
   sidebarCollapsedWidth: 52,
+  /** Preview at the right edge of the window, by breakpoint. */
+  previewPanelWidth: { sm: 560, lg: 640 },
   /** Reading width of settings-like pages. */
   contentMaxWidth: 760,
   touchTarget: 44,
   gridRowHeight: 44,
   gridRowHeightPhone: 76,
   gridGroupHeaderHeight: 40,
+  /** How far each level of a tree is moved in; levels below `max` stay where that one is. */
+  treeIndent: { phone: 12, desktop: 20, max: 4 },
 } as const;

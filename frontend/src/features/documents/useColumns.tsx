@@ -1,7 +1,8 @@
-import type { ColDef, ValueFormatterParams } from "ag-grid-community";
+import type { ColDef, SuppressKeyboardEventParams, ValueFormatterParams } from "ag-grid-community";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { displayColumns } from "@/components/grid/displayColumns";
+import { useAuth } from "@/hooks/useAuth";
 import { formatDate } from "@/lib/dates";
 import type { DocumentRow } from "@/types";
 import { TagsCell, TextCell, TitleCell } from "./cells";
@@ -19,11 +20,24 @@ const NUMBER_CLASS = "sp-number";
 const asText = ({ value }: Value) => (value == null ? "" : String(value));
 const asDate = ({ value }: Value) => formatDate(value);
 
+/**
+ * Lets Tab go from the title's cell to the eye in it, and keeps Enter and the
+ * space bar for the eye: the grid would go on to the next cell and select the row.
+ */
+function keyBelongsToEye({ event }: SuppressKeyboardEventParams): boolean {
+  const { target, key, shiftKey } = event;
+  if (!(target instanceof Element)) return false;
+  if (target.closest("button")) return key === "Enter" || key === " ";
+  return key === "Tab" && !shiftKey;
+}
+
 /** Every column, with the text it shows and sorts by, in the default order. */
 function useBaseColumns(): Column[] {
   const { i18n } = useTranslation();
   const labels = useColumnLabels();
   const { name, sortTags } = useCellNames();
+  const { can } = useAuth();
+  const canSeePaths = can("view_storagepath");
   const language = i18n.resolvedLanguage;
 
   return useMemo(() => {
@@ -40,7 +54,12 @@ function useBaseColumns(): Column[] {
       column(colId, { width: 120, valueFormatter: asDate, sortingOrder: NEWEST_FIRST });
     return displayColumns(
       [
-        column("title", { flex: 1, minWidth: 260, cellRenderer: TitleCell }),
+        column("title", {
+          flex: 1,
+          minWidth: 260,
+          cellRenderer: TitleCell,
+          suppressKeyboardEvent: keyBelongsToEye,
+        }),
         column("correspondent", {
           width: 144,
           valueFormatter: ({ value }: Value) => name("correspondents", value),
@@ -51,6 +70,15 @@ function useBaseColumns(): Column[] {
           valueFormatter: ({ value }: Value) => name("documentTypes", value),
           cellRenderer: TextCell,
         }),
+        ...(canSeePaths
+          ? [
+              column("storage_path", {
+                width: 168,
+                valueFormatter: ({ value }: Value) => name("storagePaths", value),
+                cellRenderer: TextCell,
+              }),
+            ]
+          : []),
         column("tags", {
           width: 188,
           // By the first tag, then the second, as the chips read.
@@ -67,7 +95,7 @@ function useBaseColumns(): Column[] {
       ],
       language,
     ) as Column[];
-  }, [labels, name, sortTags, language]);
+  }, [labels, name, sortTags, canSeePaths, language]);
 }
 
 /** The columns as the user arranged them. The preferences own order, width, visibility and sort. */

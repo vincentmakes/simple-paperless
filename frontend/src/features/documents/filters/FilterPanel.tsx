@@ -1,10 +1,14 @@
+import IconButton from "@mui/material/IconButton";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
+import Tooltip from "@mui/material/Tooltip";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { IconName } from "@/components/MaterialSymbol";
+import type { AxisNesting } from "@/components/grid/GroupByMenu";
+import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
 import { useAuth } from "@/hooks/useAuth";
 import { useReferenceData } from "@/hooks/useReferenceData";
+import { iconSize } from "@/theme";
 import type { Tag } from "@/types";
 import {
   activeTagMode,
@@ -19,6 +23,7 @@ import { inboxFirst } from "../useGroupAxes";
 import DateRangeFields from "./DateRangeFields";
 import FilterSection from "./FilterSection";
 import OptionList from "./OptionList";
+import StoragePathTree from "./StoragePathTree";
 import SwitchRow from "./SwitchRow";
 
 export interface FilterPanelProps {
@@ -26,6 +31,8 @@ export interface FilterPanelProps {
   onChange: (filters: DocumentFilters) => void;
   openSections: readonly SectionName[];
   onOpenSectionsChange: (sections: SectionName[]) => void;
+  /** Whether storage paths are shown as folders. */
+  nesting?: Pick<AxisNesting, "label" | "hint" | "checked" | "onChange">;
 }
 
 const tagOption = (tag: Tag) => ({
@@ -46,15 +53,22 @@ export default function FilterPanel({
   onChange,
   openSections,
   onOpenSectionsChange,
+  nesting,
 }: FilterPanelProps) {
   const { t } = useTranslation("documents");
   const { can } = useAuth();
-  const { tags, correspondents, documentTypes } = useReferenceData();
+  const { tags, correspondents, documentTypes, storagePaths } = useReferenceData();
   const [pickedMode, setPickedMode] = useState<TagMode>("tags_any");
   const mode = activeTagMode(filters, pickedMode);
   const patch = (change: Partial<DocumentFilters>) => onChange({ ...filters, ...change });
 
-  const section = (name: SectionName, icon: IconName, label: string, children: ReactNode) => (
+  const section = (
+    name: SectionName,
+    icon: IconName,
+    label: string,
+    children: ReactNode,
+    action?: ReactNode,
+  ) => (
     <FilterSection
       key={name}
       icon={icon}
@@ -69,9 +83,33 @@ export default function FilterPanel({
         )
       }
       onClear={() => onChange(clearSection(filters, name))}
+      action={action}
     >
       {children}
     </FilterSection>
+  );
+
+  const storagePathList = {
+    selected: filters.storage_paths,
+    onChange: (ids: number[]) => patch({ storage_paths: ids, no_storage_path: false }),
+    notSet: {
+      label: t("axes.noStoragePath"),
+      checked: filters.no_storage_path,
+      onChange: (on: boolean) => patch({ no_storage_path: on, storage_paths: [] }),
+    },
+  };
+  const nestingToggle = nesting && (
+    <Tooltip title={`${nesting.label}. ${nesting.hint}`}>
+      <IconButton
+        size="small"
+        aria-label={nesting.label}
+        aria-pressed={nesting.checked}
+        onClick={() => nesting.onChange(!nesting.checked)}
+        sx={{ color: nesting.checked ? "primary.main" : "text.secondary" }}
+      >
+        <MaterialSymbol icon="account_tree" size={iconSize.sm} />
+      </IconButton>
+    </Tooltip>
   );
 
   const inboxTags = tags.filter((tag) => tag.is_inbox_tag);
@@ -166,6 +204,22 @@ export default function FilterPanel({
               onChange: (on) => patch({ no_document_type: on, document_types: [] }),
             }}
           />,
+        )}
+      {can("view_storagepath") &&
+        section(
+          "storagePath",
+          "folder",
+          t("filters.storagePath"),
+          nesting?.checked ? (
+            <StoragePathTree paths={storagePaths} {...storagePathList} />
+          ) : (
+            <OptionList
+              options={storagePaths.map(entityOption)}
+              searchLabel={t("filters.searchStoragePaths")}
+              {...storagePathList}
+            />
+          ),
+          nestingToggle,
         )}
       {section(
         "created",

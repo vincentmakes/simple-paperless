@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from app.schemas.documents import DocumentDetail, DocumentRow, Note, Task
-from app.schemas.metadata import Correspondent, DocumentType, Tag
+from app.schemas.metadata import Correspondent, DocumentType, StoragePath, Tag
 
 Raw = Mapping[str, Any]
 
@@ -28,12 +28,16 @@ def _row_fields(raw: Raw) -> dict[str, Any]:
         "title": raw.get("title") or "",
         "correspondent": raw.get("correspondent"),
         "document_type": raw.get("document_type"),
+        # May be the id of a storage path that the list does not contain: Paperless-ngx names it
+        # on the document even when the user may not see the storage path itself.
+        "storage_path": raw.get("storage_path"),
         "tags": raw.get("tags") or [],
         "created": _date(raw.get("created")),
         "added": raw.get("added"),
         "modified": raw.get("modified"),
         "archive_serial_number": raw.get("archive_serial_number"),
         "original_file_name": raw.get("original_file_name"),
+        "archived_file_name": raw.get("archived_file_name"),
         "page_count": raw.get("page_count"),
         "mime_type": raw.get("mime_type"),
         # Absent on servers that do not compute it; Paperless-ngx still decides on every write.
@@ -49,7 +53,6 @@ def document_detail(raw: Raw) -> DocumentDetail:
     return DocumentDetail(
         **_row_fields(raw),
         content=raw.get("content") or "",
-        archived_file_name=raw.get("archived_file_name"),
         owner=raw.get("owner"),
         notes=[_note(note) for note in raw.get("notes") or []],
     )
@@ -131,6 +134,16 @@ def document_type(raw: Raw) -> DocumentType:
     return DocumentType(
         id=raw["id"],
         name=raw["name"],
+        document_count=raw.get("document_count") or 0,
+        user_can_change=raw.get("user_can_change", True),
+    )
+
+
+def storage_path(raw: Raw) -> StoragePath:
+    return StoragePath(
+        id=raw["id"],
+        name=raw["name"],
+        path=raw.get("path") or "",
         document_count=raw.get("document_count") or 0,
         user_can_change=raw.get("user_can_change", True),
     )

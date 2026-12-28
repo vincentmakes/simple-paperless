@@ -5,9 +5,10 @@ export const KINDS = [
   { kind: "tags", slug: "tags", filter: "tags_any" },
   { kind: "correspondents", slug: "correspondents", filter: "correspondents" },
   { kind: "documentTypes", slug: "document-types", filter: "document_types" },
+  { kind: "storagePaths", slug: "storage-paths", filter: "storage_paths" },
 ] as const satisfies readonly { kind: ReferenceKind; slug: string; filter: string }[];
 
-/** The document list, narrowed to one tag, correspondent or type. */
+/** The document list, narrowed to one tag, correspondent, type or storage path. */
 export function documentsWith(kind: ReferenceKind, id: number): string {
   const { filter } = KINDS.find((k) => k.kind === kind) as (typeof KINDS)[number];
   return `/documents?${filter}=${id}`;

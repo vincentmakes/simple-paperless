@@ -12,6 +12,7 @@
     "test:run": "vitest run",
     "gen:icons": "node scripts/gen-icons.mjs",
     "gen:app-icons": "node scripts/gen-app-icons.mjs",
+    "gen:social-preview": "node scripts/gen-social-preview.mjs",
     "test:e2e": "npm run build && playwright test"
   },
   "dependencies": {

@@ -1,5 +1,6 @@
-import { api, ApiError, isAbortError } from "@/api/client";
-import type { UploadAccepted, UploadTask } from "@/types";
+import { api, isAbortError } from "@/api/client";
+import { followTask } from "@/lib/followTask";
+import type { UploadAccepted } from "@/types";
 import { toFormData, type UploadDetails } from "./uploadFiles";
 
 export type UploadState =
@@ -27,12 +28,6 @@ export interface UploadQueueOptions {
 
 /** Reading the text of a long scan takes minutes on a small server. */
 const POLL_TIMEOUT_MS = 15 * 60_000;
-const SLOWEST_POLL_MS = 5_000;
-
-/** Often at first, for a small file is ready within seconds. */
-export function pollDelay(attempt: number): number {
-  return Math.min(1_000 * 1.25 ** Math.max(0, attempt - 4), SLOWEST_POLL_MS);
-}
 
 export interface UploadSummary {
   total: number;
@@ -188,37 +183,11 @@ export class UploadQueue {
   }
 
   private async outcome(taskId: string, signal: AbortSignal): Promise<UploadState> {
-    const giveUpAt = Date.now() + POLL_TIMEOUT_MS;
-    for (let attempt = 0; Date.now() < giveUpAt; attempt += 1) {
-      await sleep(pollDelay(attempt), signal);
-      if (signal.aborted) break;
-      try {
-        const task = await api.get<UploadTask>(`/tasks/${taskId}`, { signal });
-        if (task.status === "success") return { status: "done", documentId: task.document_id };
-        if (task.status === "failure") {
-          return { status: "failed", error: null, message: task.message };
-        }
-      } catch (err) {
-        // Not known yet, or a server that is busy for a moment: ask again. A
-        // refusal stays one; the file itself has been accepted all the same.
-        const refused =
-          err instanceof ApiError && ["permission_denied", "not_authenticated"].includes(err.code);
-        if (refused) break;
-      }
+    const outcome = await followTask(taskId, { timeoutMs: POLL_TIMEOUT_MS, signal });
+    if (outcome.status === "success") return { status: "done", documentId: outcome.task.document_id };
+    if (outcome.status === "failure") {
+      return { status: "failed", error: null, message: outcome.message };
     }
     return { status: "delayed" };
   }
-}
-
-function sleep(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal.aborted) return resolve();
-    const done = () => {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", done);
-      resolve();
-    };
-    const timer = setTimeout(done, ms);
-    signal.addEventListener("abort", done);
-  });
 }

@@ -21,8 +21,10 @@ const EVERYTHING: DocumentFilters = {
   untagged: true,
   correspondents: [5],
   document_types: [6, 7],
+  storage_paths: [8, 9],
   no_correspondent: true,
   no_document_type: true,
+  no_storage_path: true,
   created_from: "2025-01-01",
   created_to: "2025-12-31",
   added_from: "2026-01-01",
@@ -49,6 +51,7 @@ describe("the address", () => {
   it.each([
     ["tags_any=2,abc,-3,0,2,,1e3,99999999999", { tags_any: [2] }],
     ["correspondents=4%2C%205", { correspondents: [4, 5] }],
+    ["storage_paths=1%2C4,x&no_storage_path=true", { storage_paths: [1, 4], no_storage_path: true }],
     ["untagged=yes&inbox=1&no_correspondent=false", { inbox: true }],
     ["created_from=2025-02-30&created_to=yesterday&added_to=0001-01-01", {}],
     ["query=%20%20&page=7&evil=1", {}],
@@ -63,7 +66,7 @@ describe("the address", () => {
 });
 
 it("counts and clears by section, leaving the search alone", () => {
-  expect(countFilters(EVERYTHING)).toBe(13);
+  expect(countFilters(EVERYTHING)).toBe(16);
   expect(countFilters(EVERYTHING, "created")).toBe(1);
   expect(countFilters(EVERYTHING, "tags")).toBe(5);
   expect(countFilters({ ...NO_FILTERS, query: "x" })).toBe(0);
@@ -86,7 +89,7 @@ it("moves the tags along when the match mode changes", () => {
 });
 
 describe("matchesFilters", () => {
-  const row = makeRow(1, { tags: [1, 2], correspondent: 5, document_type: null, created: "2025-06-15" });
+  const row = makeRow(1, { tags: [1, 2], correspondent: 5, document_type: null, storage_path: 8, created: "2025-06-15" });
   it.each<[Partial<DocumentFilters>, boolean]>([
     [{}, true],
     [{ tags_all: [1, 2] }, true],
@@ -101,6 +104,9 @@ describe("matchesFilters", () => {
     [{ no_correspondent: true }, false],
     [{ document_types: [1] }, false],
     [{ no_document_type: true }, true],
+    [{ storage_paths: [7, 8] }, true],
+    [{ storage_paths: [7] }, false],
+    [{ no_storage_path: true }, false],
     [{ created_from: "2025-06-15", created_to: "2025-06-15" }, true],
     [{ created_from: "2025-06-16" }, false],
     [{ created_to: "2025-06-14" }, false],

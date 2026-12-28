@@ -6,6 +6,7 @@ export interface UploadDetails {
   created: string;
   correspondent: number | null;
   documentType: number | null;
+  storagePath: number | null;
   tags: number[];
 }
 
@@ -14,6 +15,7 @@ export const NO_DETAILS: UploadDetails = {
   created: "",
   correspondent: null,
   documentType: null,
+  storagePath: null,
   tags: [],
 };
 
@@ -52,6 +54,7 @@ export function toFormData(file: File, details: UploadDetails): FormData {
   if (details.created) form.append("created", details.created);
   if (details.correspondent !== null) form.append("correspondent", String(details.correspondent));
   if (details.documentType !== null) form.append("document_type", String(details.documentType));
+  if (details.storagePath !== null) form.append("storage_path", String(details.storagePath));
   for (const tag of details.tags) form.append("tags", String(tag));
   form.append("file", file, file.name);
   return form;

@@ -23,7 +23,8 @@
     "hintOne": "Optional. Paperless-ngx fills in what you leave empty.",
     "hintMany": "Optional, and applied to every file. Paperless-ngx fills in what you leave empty.",
     "title": "Title",
-    "created": "Date created"
+    "created": "Date created",
+    "storagePathHint": "Decides where Paperless-ngx keeps the file."
   },
   "actions": {
     "upload_one": "Upload {{count}} file",

@@ -3,7 +3,7 @@
 // ── Session ──────────────────────────────────────────────────────────────
 
 export type PermissionAction = "view" | "add" | "change" | "delete";
-export type PermissionObject = "document" | "tag" | "correspondent" | "documenttype";
+export type PermissionObject = "document" | "tag" | "correspondent" | "documenttype" | "storagepath";
 export type Permission = `${PermissionAction}_${PermissionObject}`;
 
 export interface SessionUser {
@@ -68,6 +68,8 @@ export interface DocumentRow {
   title: string;
   correspondent: number | null;
   document_type: number | null;
+  /** May be a path that is not in the list, because this user may not see it. */
+  storage_path: number | null;
   tags: number[];
   /** `YYYY-MM-DD` */
   created: string;
@@ -77,6 +79,8 @@ export interface DocumentRow {
   modified: string;
   archive_serial_number: number | null;
   original_file_name: string | null;
+  /** Set when Paperless-ngx keeps a PDF beside the original. */
+  archived_file_name: string | null;
   page_count: number | null;
   mime_type: string | null;
   user_can_change: boolean;
@@ -91,7 +95,6 @@ export interface DocumentNote {
 
 export interface DocumentDetail extends DocumentRow {
   content: string;
-  archived_file_name: string | null;
   owner: number | null;
   notes: DocumentNote[];
 }
@@ -129,6 +132,9 @@ export interface DocumentQuery {
   document_types?: number[];
   no_correspondent?: boolean;
   no_document_type?: boolean;
+  storage_paths?: number[];
+  storage_paths_none?: number[];
+  no_storage_path?: boolean;
   created_from?: string;
   created_to?: string;
   added_from?: string;
@@ -140,6 +146,7 @@ export interface DocumentPatch {
   title?: string;
   correspondent?: number | null;
   document_type?: number | null;
+  storage_path?: number | null;
   tags?: number[];
   created?: string;
   archive_serial_number?: number | null;
@@ -149,8 +156,14 @@ export type BulkEditRequest = { documents: number[] } & (
   | { action: "modify_tags"; add_tags: number[]; remove_tags: number[] }
   | { action: "set_correspondent"; correspondent: number | null }
   | { action: "set_document_type"; document_type: number | null }
+  | { action: "set_storage_path"; storage_path: number | null }
   | { action: "delete" }
 );
+
+export interface BulkEditAccepted {
+  /** Set when Paperless-ngx queued the change: it is applied when this task succeeds. */
+  task_id: string | null;
+}
 
 // ── Upload ───────────────────────────────────────────────────────────────
 
@@ -196,6 +209,20 @@ export interface DocumentType {
   user_can_change: boolean;
 }
 
+export interface StoragePath {
+  id: number;
+  name: string;
+  /** The template the location of the file is made from, as the server stored it. */
+  path: string;
+  document_count: number;
+  user_can_change: boolean;
+}
+
+export interface StoragePathInput {
+  name: string;
+  path: string;
+}
+
 export interface TagInput {
   name: string;
   color?: string;
@@ -210,6 +237,7 @@ export interface ReferenceItems {
   tags: Tag;
   correspondents: Correspondent;
   documentTypes: DocumentType;
+  storagePaths: StoragePath;
 }
 export type ReferenceKind = keyof ReferenceItems;
 export type ReferenceLists = { [K in ReferenceKind]: ReferenceItems[K][] };

@@ -1,4 +1,4 @@
-"""Tags, correspondents and document types."""
+"""Tags, correspondents, document types and storage paths."""
 
 from __future__ import annotations
 
@@ -10,6 +10,11 @@ from pydantic import BaseModel, StringConstraints
 from app.schemas.common import Name, RequestModel
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
+# A template of Paperless-ngx, which alone knows whether it is valid. It has no limit there.
+PathTemplate = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=4000, pattern=r"^[^\x00]*$"),
+]
 
 
 class Tag(BaseModel):
@@ -37,7 +42,15 @@ class DocumentType(BaseModel):
     user_can_change: bool
 
 
-Item = TypeVar("Item", Tag, Correspondent, DocumentType)
+class StoragePath(BaseModel):
+    id: int
+    name: str
+    path: str
+    document_count: int
+    user_can_change: bool
+
+
+Item = TypeVar("Item", Tag, Correspondent, DocumentType, StoragePath)
 
 
 class ItemList(BaseModel, Generic[Item]):
@@ -65,3 +78,13 @@ class NameCreate(RequestModel):
 
 class NamePatch(RequestModel):
     name: Name = None  # type: ignore[assignment]
+
+
+class StoragePathCreate(RequestModel):
+    name: Name
+    path: PathTemplate
+
+
+class StoragePathPatch(RequestModel):
+    name: Name = None  # type: ignore[assignment]
+    path: PathTemplate = None  # type: ignore[assignment]

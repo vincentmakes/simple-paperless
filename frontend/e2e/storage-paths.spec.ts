@@ -1,0 +1,212 @@
+import type { Page } from "@playwright/test";
+import { expect, listReady, openList, test, unique } from "./fixtures";
+
+const toggle = (page: Page) => page.getByRole("button", { name: "Show as folders" });
+const openSection = async (page: Page) => {
+  const section = page.getByRole("button", { name: /^Storage path/ });
+  if ((await section.getAttribute("aria-expanded")) !== "true") await section.click();
+  // Wait until nothing of it is cut off any more. Scrolling to a row that is still cut off shifts the
+  // rows, and they slide back while the section grows: a click then begins on one and ends on another.
+  const content = page.locator(`[id="${await section.getAttribute("aria-controls")}"]`);
+  await expect.poll(() => content.evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0);
+};
+const groupByStoragePath = async (page: Page) => {
+  await page.getByRole("button", { name: "Group by" }).click();
+  await page.getByRole("menuitemradio", { name: "Storage path" }).click();
+};
+/** The header rows in the order in which they are drawn, moved in by their level. */
+const headers = (page: Page) =>
+  page.locator(".ag-full-width-row").evaluateAll((rows) =>
+    rows
+      .sort((a, b) => Number(a.getAttribute("row-index")) - Number(b.getAttribute("row-index")))
+      .map((row) => {
+        const button = row.querySelector("button[aria-expanded]");
+        const label = button?.getAttribute("aria-label")?.replace(/^(Collapse|Expand) /, "");
+        return `${row.getAttribute("aria-level")} ${label}`;
+      }),
+  );
+
+test("filters by a folder of storage paths, in the address too", async ({ page }) => {
+  await openList(page);
+  await openSection(page);
+  await expect(page.getByRole("checkbox", { name: /^Finance\/Bank, / })).toBeVisible();
+  await toggle(page).click();
+  await page.getByRole("checkbox", { name: /^Finance, / }).click();
+  await expect(page).toHaveURL(/\/documents\?storage_paths=1,3,2$/);
+  const chips = page.getByRole("group", { name: "Active filters" });
+  await expect(chips.getByRole("button", { name: /^Remove filter/ })).toHaveAccessibleName("Remove filter Finance");
+  await expect(page.getByText("73 documents", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Expand Finance" }).click();
+  await page.getByRole("checkbox", { name: /^Finance\/Bank, / }).click();
+  await expect(page.getByText("36 documents", { exact: true })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /^Finance, / })).toHaveAttribute("data-indeterminate", "true");
+  await page.reload();
+  await expect(chips.getByRole("button", { name: /^Remove filter/ })).toHaveCount(2);
+  // Opened by itself, since only a part of it is ticked.
+  await expect(page.getByRole("checkbox", { name: /^Finance\/Taxes, / })).toBeChecked();
+});
+
+test("groups by storage path, in folders, and remembers which are closed", async ({ page }) => {
+  await openList(page);
+  await groupByStoragePath(page);
+  await page.getByRole("button", { name: "Collapse all" }).click();
+  await expect
+    .poll(async () => (await headers(page)).map((h) => h.replace(/^\S+ /, "")))
+    .toEqual([
+      "No storage path", "Car", "Finance/Bank", "Finance/Insurance", "Finance/Taxes", "Health", "Home",
+      "Home/Contracts", "Home/Utilities", "Work/Invoices", "Work/Travel/Receipts",
+    ]);
+
+  await page.getByRole("button", { name: "Group by: Storage path" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Show as folders" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Collapse all" }).click();
+  const top = ["1 No storage path", "1 Car", "1 Finance", "1 Health", "1 Home", "1 Work"];
+  await expect.poll(() => headers(page)).toEqual(top);
+
+  // The arrow keys open and close it; what is inside is moved in.
+  const work = page.locator('.ag-full-width-row[row-id$=":/work"]');
+  await work.click({ position: { x: 600, y: 20 } });
+  if ((await work.getAttribute("aria-expanded")) === "true") await page.keyboard.press("ArrowLeft");
+  await expect(work).toHaveAttribute("aria-expanded", "false");
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => headers(page)).toEqual([...top, "2 Work/Invoices", "2 Work/Travel"]);
+  const left = async (name: string) => (await page.getByRole("button", { name }).boundingBox())!.x;
+  expect(await left("Expand Work/Invoices")).toBe((await left("Collapse Work")) + 20);
+  await expect(page.getByRole("treegrid")).toBeVisible();
+
+  await page.reload();
+  await expect.poll(() => headers(page)).toEqual([...top, "2 Work/Invoices", "2 Work/Travel"]);
+  // By force: the pinned bar lies over the header and takes the click.
+  await page.getByRole("button", { name: "Collapse Work" }).click({ force: true });
+  await expect.poll(() => headers(page)).toEqual(top);
+});
+
+test("shows in the pinned bar which folder this is", async ({ page }) => {
+  await openList(page, { search: "storage_paths=1,2" });
+  await openSection(page);
+  await toggle(page).click();
+  await groupByStoragePath(page);
+  await expect.poll(async () => (await headers(page))[0]).toBe("1 Finance");
+  await page.locator(".ag-body-viewport").evaluate((node) => node.scrollTo({ top: 600 }));
+  await expect(page.locator(".sp-group-range > *").filter({ hasText: "Finance›Bank" })).toBeInViewport();
+});
+
+test("steps from one folder to the next in the preview", async ({ page }) => {
+  await openList(page, { search: "storage_paths=5,10" });
+  await openSection(page);
+  await toggle(page).click();
+  await groupByStoragePath(page);
+  await expect.poll(async () => (await headers(page)).length).toBe(5);
+  // Three documents in Home/Contracts, then two in Work/Travel/Receipts, with three headers between them.
+  const rows = page.getByRole("row").filter({ has: page.getByRole("button", { name: "Preview" }) });
+  await expect(rows).toHaveCount(5);
+  const panel = page.getByRole("complementary", { name: "Document preview" });
+  await page.locator('.ag-row[row-id^="/home/contracts:"]').last().waitFor();
+  await page.locator('.ag-center-cols-container [row-index="4"]').getByRole("button", { name: "Preview" }).click();
+  await expect(panel.getByRole("heading")).toBeVisible();
+  await expect(panel).toContainText("Home/Contracts");
+  await panel.getByRole("button", { name: "Next document" }).click();
+  await expect(panel).toContainText("Work/Travel/Receipts");
+  await panel.getByRole("button", { name: "Previous document" }).click();
+  await expect(panel).toContainText("Home/Contracts");
+});
+
+test("sets the storage path of several documents while Paperless-ngx queues the change", async ({ page, request }) => {
+  const FAKE = "http://localhost:8113/__fake__/bulk";
+  // Few enough for the grid to draw every row.
+  const old = "created_to=2022-12-31";
+  const titles = ["Business registration", "Framework agreement"];
+  await openList(page, { search: `no_storage_path=true&${old}` });
+  const row = (title: string) => page.getByRole("row", { name: new RegExp(title) });
+  const tick = async () => {
+    for (const title of titles) await row(title).getByRole("checkbox").click();
+    await page.getByRole("toolbar", { name: "2 selected" }).getByRole("button", { name: "Storage path" }).click();
+  };
+  const dialog = page.getByRole("dialog", { name: "Set storage path of 2 documents" });
+  // The switch is the whole server's. No other test makes a bulk edit, and a queued one ends the same.
+  await request.post(`${FAKE}/async`);
+  try {
+    await tick();
+    await dialog.getByRole("combobox", { name: "Storage path" }).click();
+    await page.getByRole("option", { name: /^Car/ }).click();
+    await dialog.getByRole("button", { name: "Apply" }).click();
+    // Accepted, not done: the dialog waits, and the rows behind it are still there.
+    await expect(dialog.getByRole("button", { name: "Apply" })).toBeDisabled();
+    await expect(page.locator(".ag-row").filter({ hasText: titles[0] })).toBeAttached();
+    await expect(page.getByText("2 documents updated")).toBeVisible();
+    for (const title of titles) await expect(row(title)).toHaveCount(0);
+  } finally {
+    await request.post(`${FAKE}/sync`);
+  }
+  await page.goto(`/documents?storage_paths=7&${old}`);
+  await listReady(page);
+  await tick();
+  await dialog.getByRole("button", { name: "Remove storage path" }).click();
+  for (const title of titles) await expect(row(title)).toHaveCount(0);
+});
+
+test("creates and deletes a storage path", async ({ page }) => {
+  const name = unique("Smoke/Path");
+  await openList(page);
+  await page.getByRole("link", { name: "Manage" }).click();
+  await page.getByRole("tab", { name: "Storage paths" }).click();
+  await page.getByRole("button", { name: "New storage path" }).click();
+  const dialog = page.getByRole("dialog", { name: "New storage path" });
+  await dialog.getByLabel("Name").fill(name);
+  await dialog.getByLabel("Path template").fill("{{ title");
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(dialog.getByLabel("Path template")).toHaveAttribute("aria-invalid", "true");
+  await dialog.getByLabel("Path template").fill("smoke/{title}");
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByText(`“${name}” created`)).toBeVisible();
+
+  await page.getByRole("textbox", { name: "Search storage paths" }).fill(name);
+  // As the server wrote it down, not as it was typed.
+  await expect(page.getByText("smoke/{{ title }}")).toBeVisible();
+  await page.getByRole("button", { name: `Delete ${name}` }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText(`“${name}” deleted`)).toBeVisible();
+});
+
+test("does not call a storage path that is hidden “none”", async ({ page }) => {
+  await openList(page, { user: "reader" });
+  await groupByStoragePath(page);
+  await page.getByRole("button", { name: "Collapse all" }).click();
+  await page.getByRole("button", { name: "Expand Not visible to you" }).click();
+  await expect(page.locator('.ag-full-width-row[row-id$=":__not_visible__"]')).toContainText("27");
+  const first = page.getByRole("gridcell").filter({ has: page.getByRole("button", { name: "Preview" }) }).first();
+  await first.click();
+  await expect(page).toHaveURL(/\/documents\/\d+$/);
+  await expect(page.getByRole("tabpanel").getByText("Not visible to you")).toBeVisible();
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("fits the folders on the screen, large enough for a finger", async ({ page }) => {
+    await openList(page);
+    await page.getByRole("button", { name: "View options" }).click();
+    await page.getByRole("button", { name: "Storage path" }).first().click();
+    await page.getByRole("switch", { name: "Show as folders" }).click();
+    await page.getByRole("button", { name: "Close" }).click();
+    await page.getByRole("button", { name: /^Show filters/ }).click();
+    await openSection(page);
+    const box = page.getByRole("button", { name: "Expand Work" });
+    const size = (await box.boundingBox())!;
+    expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(44);
+    await page.getByRole("checkbox", { name: /^Work, / }).click();
+    await page.getByRole("button", { name: "Show 63 documents" }).click();
+
+    await expect.poll(async () => (await headers(page)).slice(0, 2)).toEqual(["1 Work", "2 Work/Invoices"]);
+    const collapse = (name: string) => page.getByRole("button", { name: `Collapse ${name}`, exact: true });
+    const [outer, inner] = [await collapse("Work").boundingBox(), await collapse("Work/Invoices").boundingBox()];
+    expect(inner!.x - outer!.x).toBe(12);
+    await collapse("Work/Invoices").tap();
+    await expect
+      .poll(() => headers(page))
+      .toEqual(["1 Work", "2 Work/Invoices", "2 Work/Travel", "3 Work/Travel/Receipts"]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  });
+});

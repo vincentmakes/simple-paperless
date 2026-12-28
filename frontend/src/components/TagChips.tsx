@@ -23,12 +23,12 @@ const MORE_WIDTH = 40;
 
 /** A row of tags: as many as fit, then "+N" naming the rest. */
 export default function TagChips({ tagIds, size = "small", wrap = false }: TagChipsProps) {
-  const { byId, loading } = useReferenceData();
+  const { byId, statusOf } = useReferenceData();
   const nameOf = useReferenceName();
   const tags = tagIds.flatMap<ShownTag>((id) => {
     const tag = byId.tags.get(id);
     if (tag) return [tag];
-    return loading ? [] : [{ id, name: nameOf("tags", id) ?? "", color: "" }];
+    return statusOf("tags", id) === "pending" ? [] : [{ id, name: nameOf("tags", id) ?? "", color: "" }];
   });
 
   if (tags.length === 0) return null;

@@ -3,11 +3,10 @@ import { Suspense, useEffect, useRef, type FocusEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Outlet } from "react-router";
 import LoadingState from "@/components/LoadingState";
+import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import DocumentsPage from "./DocumentsPage";
 import { useDocumentNavigation } from "./useDocumentNavigation";
-
-const EDITABLE = "input, textarea, select, [contenteditable=true]";
 
 /**
  * The document list with an open document on top of it. The list stays mounted
@@ -36,18 +35,7 @@ export default function DocumentsLayout() {
     };
   }, [open]);
 
-  // Dialogs and open menus keep their Escape to themselves; one typed into a
-  // field is about the field.
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
-      if (event.target instanceof Element && event.target.closest(EDITABLE)) return;
-      closeDocument();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, closeDocument]);
+  useEscapeKey(open, closeDocument);
 
   return (
     <Box sx={{ position: "relative", height: "100%" }}>

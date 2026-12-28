@@ -1,16 +1,20 @@
 import Box from "@mui/material/Box";
 import Switch from "@mui/material/Switch";
 import Typography from "@mui/material/Typography";
+import { useId } from "react";
 import { layout, shadow } from "@/theme";
 
 export interface SwitchRowProps {
   label: string;
+  /** A line of explanation under the label. */
+  hint?: string;
   count?: number;
   checked: boolean;
   onChange: (checked: boolean) => void;
 }
 
-export default function SwitchRow({ label, count, checked, onChange }: SwitchRowProps) {
+export default function SwitchRow({ label, hint, count, checked, onChange }: SwitchRowProps) {
+  const hintId = useId();
   return (
     <Box
       component="label"
@@ -24,6 +28,11 @@ export default function SwitchRow({ label, count, checked, onChange }: SwitchRow
     >
       <Typography component="span" sx={{ flex: 1, fontSize: { xs: 15, sm: 13.5 } }}>
         {label}
+        {hint && (
+          <Typography id={hintId} component="span" variant="caption" color="text.secondary" sx={{ display: "block" }}>
+            {hint}
+          </Typography>
+        )}
       </Typography>
       {count !== undefined && (
         <Typography
@@ -37,7 +46,7 @@ export default function SwitchRow({ label, count, checked, onChange }: SwitchRow
       <Switch
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        slotProps={{ input: { "aria-label": label, role: "switch" } }}
+        slotProps={{ input: { "aria-label": label, "aria-describedby": hint && hintId, role: "switch" } }}
         sx={(theme) => ({
           width: 34,
           height: 20,

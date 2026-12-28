@@ -6,6 +6,7 @@ export interface DocumentValues {
   title: string;
   correspondent: number | null;
   document_type: number | null;
+  storage_path: number | null;
   created: string;
   tags: number[];
   archive_serial_number: string;
@@ -25,6 +26,7 @@ export function toValues(document: DocumentRow): DocumentValues {
     title: document.title,
     correspondent: document.correspondent,
     document_type: document.document_type,
+    storage_path: document.storage_path,
     created: document.created,
     tags: document.tags,
     archive_serial_number: document.archive_serial_number?.toString() ?? "",
@@ -41,6 +43,7 @@ export function changedFields(document: DocumentRow, values: DocumentValues): Do
   if (title !== document.title.trim()) patch.title = title;
   if (values.correspondent !== document.correspondent) patch.correspondent = values.correspondent;
   if (values.document_type !== document.document_type) patch.document_type = values.document_type;
+  if (values.storage_path !== document.storage_path) patch.storage_path = values.storage_path;
   if (values.created !== document.created) patch.created = values.created;
   // The order of tags means nothing.
   if (!sameSet(values.tags, document.tags)) patch.tags = values.tags;
@@ -70,6 +73,7 @@ const FIELDS: readonly DocumentField[] = [
   "title",
   "correspondent",
   "document_type",
+  "storage_path",
   "created",
   "tags",
   "archive_serial_number",

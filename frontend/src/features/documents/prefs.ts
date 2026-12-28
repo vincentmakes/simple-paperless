@@ -5,6 +5,7 @@ export const COLUMN_IDS = [
   "title",
   "correspondent",
   "document_type",
+  "storage_path",
   "tags",
   "created",
   "added",
@@ -15,7 +16,14 @@ export const COLUMN_IDS = [
 ] as const;
 export type ColumnId = (typeof COLUMN_IDS)[number];
 
-export const AXIS_KEYS = ["tags", "correspondent", "document_type", "year", "month"] as const;
+export const AXIS_KEYS = [
+  "tags",
+  "correspondent",
+  "document_type",
+  "storage_path",
+  "year",
+  "month",
+] as const;
 export type AxisKey = (typeof AXIS_KEYS)[number];
 
 export interface SortChoice {
@@ -34,6 +42,8 @@ export interface DocumentPrefs {
   /** `null`: open where there is room for it. */
   sidebarOpen: boolean | null;
   openSections: FilterSection[];
+  /** Show storage paths as folders, when grouping by them and in their filter. */
+  nestStoragePaths: boolean;
 }
 
 export const DEFAULT_SORT: SortChoice = { column: "created", direction: "desc" };
@@ -42,11 +52,12 @@ export const DEFAULT_PREFS: DocumentPrefs = {
   groupBy: null,
   collapsed: {},
   columnOrder: [...COLUMN_IDS],
-  hiddenColumns: ["modified", "original_file_name"],
+  hiddenColumns: ["storage_path", "modified", "original_file_name"],
   columnWidths: {},
   sort: null,
   sidebarOpen: null,
   openSections: ["inbox", "tags", "correspondent"],
+  nestStoragePaths: false,
 };
 
 const oneOf = <T extends string>(all: readonly T[], value: unknown): value is T =>
@@ -68,6 +79,10 @@ export function completeOrder(order: readonly ColumnId[]): ColumnId[] {
 
 export function validatePrefs(raw: Record<string, unknown>): Partial<DocumentPrefs> {
   const order = pick(COLUMN_IDS, raw.columnOrder);
+  const hidden = pick(COLUMN_IDS, raw.hiddenColumns);
+  // A column that came with an update is unknown to a stored order. It starts
+  // out as by default, instead of appearing because nobody ever hid it.
+  const added = order && DEFAULT_PREFS.hiddenColumns.filter((id) => !order.includes(id));
   const sort = isRecord(raw.sort) ? raw.sort : {};
   return {
     groupBy: oneOf(AXIS_KEYS, raw.groupBy) ? raw.groupBy : null,
@@ -80,7 +95,8 @@ export function validatePrefs(raw: Record<string, unknown>): Partial<DocumentPre
       : undefined,
     columnOrder: order && completeOrder(order),
     // The title is what a row is known by.
-    hiddenColumns: pick(COLUMN_IDS, raw.hiddenColumns)?.filter((id) => id !== "title"),
+    hiddenColumns:
+      hidden && [...new Set([...hidden, ...(added ?? [])])].filter((id) => id !== "title"),
     columnWidths: isRecord(raw.columnWidths)
       ? Object.fromEntries(
           Object.entries(raw.columnWidths).filter(
@@ -95,5 +111,6 @@ export function validatePrefs(raw: Record<string, unknown>): Partial<DocumentPre
         : null,
     sidebarOpen: typeof raw.sidebarOpen === "boolean" ? raw.sidebarOpen : null,
     openSections: pick(Object.keys(FILTER_SECTIONS) as FilterSection[], raw.openSections),
+    nestStoragePaths: typeof raw.nestStoragePaths === "boolean" ? raw.nestStoragePaths : undefined,
   };
 }

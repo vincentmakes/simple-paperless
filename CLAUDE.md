@@ -2,7 +2,7 @@
 
 A mobile-friendly web client for an **existing** [Paperless-ngx](https://docs.paperless-ngx.com/)
 server: a document grid with search, filters and grouping, document preview and editing, upload,
-and management of tags, correspondents and document types.
+and management of tags, correspondents, document types and storage paths.
 
 It is a client, not a document management system. It stores no documents, no metadata and no users,
 and it has no database. Everything it shows comes from Paperless-ngx at the moment of asking, with

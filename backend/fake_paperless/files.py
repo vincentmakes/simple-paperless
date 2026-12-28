@@ -31,6 +31,13 @@ def original_file(document: Document) -> bytes:
     )
 
 
+def archived_file(document: Document) -> bytes:
+    """The archived PDF. A demo PDF has one version only and is its own archive."""
+    if document.archived_scan:
+        return _photo_pdf(document.id, document.title, document.content)
+    return original_file(document)
+
+
 def thumbnail(document: Document) -> bytes:
     if document.mime_type.startswith("image/"):
         try:
@@ -128,6 +135,17 @@ def _photo(seed: int, content: str) -> bytes:
     buffer = io.BytesIO()
     image.save(buffer, "JPEG", quality=85)
     return buffer.getvalue()
+
+
+@lru_cache(maxsize=16)
+def _photo_pdf(seed: int, title: str, content: str) -> bytes:
+    """The photo on a page of its own size."""
+    pdf = FPDF(unit="pt", format=(450, 600))
+    pdf.set_creation_date(dt.datetime(2026, 1, 1, tzinfo=dt.UTC))
+    pdf.set_title(title)
+    pdf.add_page()
+    pdf.image(io.BytesIO(_photo(seed, content)), 0, 0, 450, 600)
+    return bytes(pdf.output())
 
 
 def _webp(image: Image.Image) -> bytes:

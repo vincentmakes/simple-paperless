@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { api, ApiError } from "@/api/client";
 import { appEvents } from "@/lib/appEvents";
-import { makeCorrespondent, makeDocumentType, makeTag, READ_ONLY } from "@/test/fixtures";
+import { ALL_PERMISSIONS, makeCorrespondent, makeDocumentType, makeStoragePath, makeTag, READ_ONLY } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
 import { renderRoutes, type RenderOptions } from "@/test/render";
 import type { DocumentDetail } from "@/types";
@@ -17,6 +17,7 @@ const bill: DocumentDetail = {
   title: "Electricity bill",
   correspondent: 7,
   document_type: 2,
+  storage_path: 11,
   tags: [1],
   created: "2026-03-04",
   added: "2026-03-06T09:12:44+00:00",
@@ -53,6 +54,7 @@ function open(options: RenderOptions = {}) {
         tags: [makeTag(1, "Invoice"), makeTag(2, "Paid")],
         correspondents: [makeCorrespondent(7, "City Power")],
         documentTypes: [makeDocumentType(2, "Bill")],
+        storagePaths: [makeStoragePath(11, "Finance/Bank"), makeStoragePath(12, "Home")],
       },
       ...options,
     },
@@ -249,4 +251,44 @@ it("can try again after an error", async () => {
   const { user } = open();
   await user.click(await screen.findByRole("button", { name: "Try again" }));
   expect(await screen.findByRole("heading", { name: "Electricity bill" })).toBeVisible();
+});
+
+describe("the storage path", () => {
+  it("is changed like the other details, with a word on what that does", async () => {
+    vi.mocked(api.patch).mockResolvedValue({ ...bill, storage_path: 12 });
+    const { user } = open();
+    const field = await screen.findByRole("combobox", { name: "Storage path" });
+    expect(field).toHaveValue("Finance/Bank");
+    expect(field).toHaveAccessibleDescription("Paperless-ngx moves the file when this changes.");
+    await user.click(field);
+    await user.click(await screen.findByRole("option", { name: /Home/ }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(api.patch).toHaveBeenCalledWith("/documents/41", { storage_path: 12 });
+  });
+
+  it("is not sent when it is hidden and something else changes", async () => {
+    const hidden = { ...bill, storage_path: 99 };
+    vi.mocked(api.get).mockResolvedValue(hidden);
+    vi.mocked(api.patch).mockResolvedValue({ ...hidden, title: "New" });
+    const { user } = open();
+    expect(await screen.findByRole("combobox", { name: "Storage path" })).toHaveValue("Not visible to you");
+    await user.clear(await titleField());
+    await user.type(await titleField(), "New{Enter}");
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/documents/41", { title: "New" }));
+  });
+
+  it("can be read by those who may not change it", async () => {
+    vi.mocked(api.get).mockResolvedValue({ ...bill, storage_path: 99 });
+    open({ bootstrap: { permissions: READ_ONLY } });
+    expect(await screen.findByText("Not visible to you")).toBeVisible();
+  });
+
+  it.each([true, false])("is absent without the permission (may change: %s)", async (canChange) => {
+    vi.mocked(api.get).mockResolvedValue({ ...bill, user_can_change: canChange });
+    const permissions = ALL_PERMISSIONS.filter((p) => p !== "view_storagepath");
+    open({ bootstrap: { permissions } });
+    await screen.findByRole("heading", { name: "Electricity bill" });
+    expect(screen.queryByLabelText("Storage path")).not.toBeInTheDocument();
+    expect(screen.queryByText("Storage path")).not.toBeInTheDocument();
+  });
 });

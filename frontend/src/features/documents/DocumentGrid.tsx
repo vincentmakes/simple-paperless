@@ -7,12 +7,13 @@ import type {
   SortChangedEvent,
 } from "ag-grid-community";
 import { AgGridReact } from "ag-grid-react";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type MouseEvent as ReactMouseEvent } from "react";
 import { GroupHeaderContext } from "@/components/grid/groupHeaderContext";
 import { useGridLocaleText } from "@/components/grid/useGridLocaleText";
 import type { useRowGrouping } from "@/components/grid/useRowGrouping";
 import { useThemeMode } from "@/hooks/useThemeMode";
 import { gridThemes } from "@/lib/agGridSetup";
+import { washOn } from "@/lib/color";
 import type { DocumentRow } from "@/types";
 import PhoneRow from "./PhoneRow";
 import { COLUMN_IDS, type ColumnId, type DocumentPrefs, type SortChoice } from "./prefs";
@@ -31,17 +32,24 @@ export interface DocumentGridProps {
   scrollKey: string;
   /** Room after the last row for what floats over the list. */
   paddingBottom: number;
+  /** Show a thumbnail of the document under the mouse. */
+  thumbnails: boolean;
   /** The phone's rows need their width to know their height. */
   onWidthChange: (width: number) => void;
 }
 
 const isColumnId = (id: string): id is ColumnId => (COLUMN_IDS as readonly string[]).includes(id);
 
+const PREVIEWED_ROW = '& .ag-row:has(button[aria-pressed="true"])';
+
+const isOnButton = (target: EventTarget | null) =>
+  target instanceof Element && target.closest("button") !== null;
+
 const defaultColDef = { filter: false, resizable: true, sortable: true } as const;
 
 /** The documents in AG Grid: columns on wide screens, one composite row on phones. */
 export default function DocumentGrid(props: DocumentGridProps) {
-  const { grouping, phone, sort, prefs, scrollKey, paddingBottom } = props;
+  const { grouping, phone, sort, prefs, scrollKey, paddingBottom, thumbnails } = props;
   const { mode } = useThemeMode();
   const { api } = grouping;
   const desktopColumns = useDesktopColumns(prefs, sort);
@@ -52,7 +60,16 @@ export default function DocumentGrid(props: DocumentGridProps) {
 
   // Another row may be under the mouse now.
   const { rowData } = grouping.gridProps;
-  useEffect(() => hide(), [rowData, hide]);
+  useEffect(() => hide(), [rowData, thumbnails, hide]);
+
+  // The eye has a tooltip of its own; back on the title, the thumbnail may come.
+  const hovered = useRef<number | null>(null);
+  const onMouseOver = ({ target, relatedTarget, clientX, clientY }: ReactMouseEvent<HTMLElement>) => {
+    if (isOnButton(target)) hide();
+    else if (thumbnails && hovered.current !== null && isOnButton(relatedTarget)) {
+      show(hovered.current, clientX, clientY);
+    }
+  };
 
   const latest = useRef(props);
   useEffect(() => {
@@ -96,11 +113,16 @@ export default function DocumentGrid(props: DocumentGridProps) {
       onGridSizeChanged: ({ clientWidth }: GridSizeChangedEvent) =>
         latest.current.onWidthChange(clientWidth),
       onCellMouseOver: ({ column, data, event }: CellMouseOverEvent<DocumentRow>) => {
-        if (column.getColId() === "title" && data && event instanceof MouseEvent) {
+        if (column.getColId() !== "title" || !data || !(event instanceof MouseEvent)) return;
+        hovered.current = data.id;
+        if (latest.current.thumbnails && !isOnButton(event.target)) {
           show(data.id, event.clientX, event.clientY);
         }
       },
-      onCellMouseOut: hide,
+      onCellMouseOut: () => {
+        hovered.current = null;
+        hide();
+      },
       onBodyScroll: hide,
     }),
     [show, hide],
@@ -110,8 +132,9 @@ export default function DocumentGrid(props: DocumentGridProps) {
     <GroupHeaderContext.Provider value={grouping.headerActions}>
       <Box
         onClick={hide}
+        onMouseOver={onMouseOver}
         sx={[
-          {
+          ({ palette }) => ({
             height: "100%",
             "& .ag-row": { cursor: "pointer" },
             // A click is no reason for a ring around the cell; the keyboard is.
@@ -121,7 +144,21 @@ export default function DocumentGrid(props: DocumentGridProps) {
             "& .ag-cell.sp-phone-cell": { p: 0, border: 0, lineHeight: "inherit", whiteSpace: "normal" },
             "& .sp-phone-cell .ag-cell-wrapper, & .sp-phone-cell .ag-cell-value": { height: "100%" },
             "& .ag-body-viewport": { pb: `${paddingBottom}px`, overscrollBehavior: "contain" },
-          },
+            // The document in the preview, in each group it is in. The bar tells it
+            // from a selected row, whose tint is much the same.
+            [PREVIEWED_ROW]: { backgroundColor: washOn(palette.primary.main, palette.mode) },
+            [`${PREVIEWED_ROW}::after`]: {
+              content: '""',
+              position: "absolute",
+              insetBlock: 0,
+              insetInlineStart: 0,
+              width: 3,
+              bgcolor: "primary.main",
+              pointerEvents: "none",
+            },
+            // The grid paints hovering as an opaque layer over the row.
+            [`${PREVIEWED_ROW}.ag-row-hover::before`]: { backgroundColor: "transparent" },
+          }),
           grouping.sx,
         ]}
       >

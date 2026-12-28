@@ -35,10 +35,21 @@ const AXIS: GroupAxis<Row> = {
   ],
 };
 const COLUMNS: ColDef<Row>[] = displayColumns<Row>([
-  { colId: "title", field: "title", valueFormatter: ({ value }) => String(value) },
+  {
+    colId: "title",
+    field: "title",
+    valueFormatter: ({ value }) => String(value),
+    cellRenderer: ({ value }: { value: string }) => (
+      <>
+        <button>{`act on ${value}`}</button>
+        <span>{value}</span>
+      </>
+    ),
+  },
 ]);
 
 const onActivate = vi.fn();
+const onKeyboardFocus = vi.fn();
 let store: SelectionStore;
 /**
  * Texts for screen readers that the grid asked for and has only in its own
@@ -59,6 +70,7 @@ function Harness({ axis = AXIS }: { axis?: GroupAxis<Row> | null }) {
     headerHeight: 40,
     rowHeight: 40,
     onActivate,
+    onKeyboardFocus,
   });
   return (
     <GroupHeaderContext.Provider value={grouping.headerActions}>
@@ -96,6 +108,7 @@ const HEADER = { none: `header:tags:${NOT_SET_KEY}`, work: "header:tags:work", h
 async function setup(axis?: GroupAxis<Row> | null) {
   store = createSelectionStore();
   onActivate.mockClear();
+  onKeyboardFocus.mockClear();
   render(<Harness axis={axis} />);
   await screen.findAllByText("Cheese");
   return userEvent.setup();
@@ -178,6 +191,37 @@ it("opens a row on click, but not a header or a checkbox", async () => {
   await user.click(box("work:3"));
   await user.click(within(rowById(HEADER.work)).getByText("Work"));
   expect(onActivate).toHaveBeenCalledTimes(1);
+});
+
+it("says how a row was activated", async () => {
+  const user = await setup();
+  const bread = within(rowById("work:3")).getByText("Bread");
+  await user.dblClick(bread);
+  expect(onActivate.mock.calls.map(([, how]) => how)).toEqual(["click", "click", "doubleClick"]);
+  await user.keyboard("{Enter}");
+  expect(onActivate).toHaveBeenLastCalledWith(expect.objectContaining({ id: 3, __rowId: "work:3" }), "enter");
+});
+
+it("leaves clicks and keys on a control inside a cell to the control", async () => {
+  const user = await setup();
+  const button = within(rowById("work:3")).getByRole("button", { name: "act on Bread" });
+  await user.dblClick(button);
+  button.focus();
+  await user.keyboard("{Enter}");
+  expect(onActivate).not.toHaveBeenCalled();
+});
+
+it("reports the row the arrow keys go to, but neither a header nor the mouse", async () => {
+  const user = await setup();
+  await user.click(within(rowById("work:1")).getByText("Cheese"));
+  expect(onKeyboardFocus).not.toHaveBeenCalled();
+  await user.keyboard("{ArrowDown}");
+  expect(onKeyboardFocus).toHaveBeenCalledTimes(1);
+  expect(onKeyboardFocus.mock.lastCall?.[0]).toMatchObject({ id: 3, __rowId: "work:3" });
+  await user.keyboard("{ArrowUp}{ArrowUp}");
+  // The second one went to the header of the group.
+  expect(onKeyboardFocus).toHaveBeenCalledTimes(2);
+  expect(onKeyboardFocus.mock.lastCall?.[0]).toMatchObject({ __rowId: "work:1" });
 });
 
 it("is a plain grid without an axis", async () => {

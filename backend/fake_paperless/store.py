@@ -14,9 +14,17 @@ from typing import Any
 from fake_paperless import seed
 from fake_paperless.seed import Document
 
-_MODELS = ("document", "tag", "correspondent", "documenttype")
+_MODELS = ("document", "tag", "correspondent", "documenttype", "storagepath")
 _VIEW = [f"view_{model}" for model in _MODELS]
 _WRITE = [f"{action}_{model}" for model in _MODELS for action in ("add", "change", "delete")]
+
+
+# Which attribute of a document refers to an item of the collection.
+REFERENCES = {
+    "correspondents": "correspondent",
+    "document_types": "document_type",
+    "storage_paths": "storage_path",
+}
 
 
 @dataclass(frozen=True)
@@ -45,12 +53,21 @@ USERS = (
 
 @dataclass
 class Item:
-    """A tag, correspondent or document type; colour and inbox flag are for tags only."""
+    """A tag, correspondent, document type or storage path.
+
+    Colour and inbox flag are for tags only, the path for storage paths only. A private item is
+    visible to its owner `demo` and to superusers.
+    """
 
     id: int
     name: str
     color: str = "#a6cee3"
     is_inbox_tag: bool = False
+    path: str = ""
+    private: bool = False
+
+    def visible_to(self, user: User) -> bool:
+        return not self.private or user.is_superuser or user.id == 1
 
 
 @dataclass
@@ -68,15 +85,29 @@ class ConsumeTask:
 
 
 @dataclass
+class BulkEditTask:
+    """A queued bulk edit. ``apply`` makes the change."""
+
+    id: int
+    task_id: str
+    apply: Callable[[], None]
+    started_at: float
+    created_at: dt.datetime
+    status: str = "PENDING"
+
+
+@dataclass
 class Store:
     """``clock`` and ``task_seconds`` let tests walk through a task without waiting."""
 
     clock: Callable[[], float] = time.monotonic
     task_seconds: float = 1.5
     trouble: str = ""
+    # Queue bulk edits as Paperless-ngx does from 3.5 on.
+    bulk_async: bool = False
     items: dict[str, dict[int, Item]] = field(default_factory=dict)
     documents: dict[int, Document] = field(default_factory=dict)
-    tasks: dict[str, ConsumeTask] = field(default_factory=dict)
+    tasks: dict[str, ConsumeTask | BulkEditTask] = field(default_factory=dict)
     name_conflicts: int = 0
     _last_document_id: int = 0
 
@@ -94,6 +125,10 @@ class Store:
                 number: Item(number, name)
                 for number, name in enumerate(seed.DOCUMENT_TYPES, start=1)
             },
+            "storage_paths": {
+                number: Item(number, name, path=path, private=name in seed.PRIVATE_STORAGE_PATHS)
+                for number, (name, path) in enumerate(seed.STORAGE_PATHS, start=1)
+            },
         }
         self.documents = {document.id: document for document in seed.seed_documents()}
         self._last_document_id = max(self.documents)
@@ -107,36 +142,51 @@ class Store:
     def documents_with(self, collection: str, item_id: int) -> list[Document]:
         if collection == "tags":
             return [doc for doc in self.documents.values() if item_id in doc.tags]
-        attribute = "correspondent" if collection == "correspondents" else "document_type"
+        attribute = REFERENCES[collection]
         return [doc for doc in self.documents.values() if getattr(doc, attribute) == item_id]
 
     def delete_item(self, collection: str, item_id: int) -> None:
         for document in self.documents_with(collection, item_id):
             if collection == "tags":
                 document.tags.remove(item_id)
-            elif collection == "correspondents":
-                document.correspondent = None
             else:
-                document.document_type = None
+                setattr(document, REFERENCES[collection], None)
         del self.items[collection][item_id]
 
-    # ── Consumption ──────────────────────────────────────────────────────────
+    # ── Background tasks ─────────────────────────────────────────────────────
 
     def enqueue(self, file_name: str, data: bytes, metadata: dict[str, Any]) -> str:
-        number = len(self.tasks) + 1
-        task_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"fake-task-{number}"))
+        number, task_id = self._next_task()
         self.tasks[task_id] = ConsumeTask(
             number, task_id, file_name, data, metadata, self.clock(), self.now()
         )
         return task_id
 
-    def advance_tasks(self) -> None:
-        """Move every task to where it should be by now. Called on each request."""
+    def enqueue_bulk_edit(self, apply: Callable[[], None]) -> str:
+        number, task_id = self._next_task()
+        self.tasks[task_id] = BulkEditTask(number, task_id, apply, self.clock(), self.now())
+        return task_id
+
+    def _next_task(self) -> tuple[int, str]:
+        number = len(self.tasks) + 1
+        return number, str(uuid.uuid5(uuid.NAMESPACE_URL, f"fake-task-{number}"))
+
+    def advance_tasks(self, *, reading: bool = False) -> None:
+        """Move every task to where it should be by now. Called on each request.
+
+        A bulk edit is finished only while the tasks are being read, however late that is. A
+        client that shows new values without having waited for the task is so found out every
+        time, and not only when it is fast.
+        """
         for task in self.tasks.values():
             if task.status in ("SUCCESS", "FAILURE"):
                 continue
             elapsed = self.clock() - task.started_at
-            if elapsed >= self.task_seconds:
+            is_bulk_edit = isinstance(task, BulkEditTask)
+            if elapsed >= self.task_seconds and is_bulk_edit and reading:
+                task.apply()
+                task.status = "SUCCESS"
+            elif elapsed >= self.task_seconds and not is_bulk_edit:
                 self._finish(task)
             elif elapsed >= self.task_seconds * 0.3:
                 task.status = "STARTED"
@@ -160,6 +210,7 @@ class Store:
             modified=task.created_at,
             correspondent=task.metadata.get("correspondent"),
             document_type=task.metadata.get("document_type"),
+            storage_path=task.metadata.get("storage_path"),
             # Paperless-ngx puts every inbox tag on a new document.
             tags=sorted(
                 {*task.metadata.get("tags", [])}

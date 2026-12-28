@@ -17,17 +17,19 @@ import type { Permission } from "@/types";
 import { BulkEntityDialog, BulkTagsDialog } from "./BulkDialogs";
 import type { BulkAction, BulkEdit } from "./useBulkEdit";
 
-type DialogName = "tags" | "correspondent" | "documentType" | "delete";
+type DialogName = "tags" | "correspondent" | "documentType" | "storagePath" | "delete";
 
 export interface BulkBarProps {
   ids: readonly number[];
   bulk: BulkEdit;
   /** Clear the selection; on a phone also leave selection mode. */
   onClear: () => void;
+  /** Pixels at the end of the list that something else covers. Not on phones. */
+  insetEnd?: number;
 }
 
 /** What can be done with the selected documents, and the dialogs for it. */
-export default function BulkBar({ ids, bulk, onClear }: BulkBarProps) {
+export default function BulkBar({ ids, bulk, onClear, insetEnd = 0 }: BulkBarProps) {
   const { t } = useTranslation("documents");
   const { can } = useAuth();
   const isPhone = useIsPhone();
@@ -45,6 +47,7 @@ export default function BulkBar({ ids, bulk, onClear }: BulkBarProps) {
     { name: "tags", icon: "sell", label: t("bulk.tags"), needs: "view_tag" },
     { name: "correspondent", icon: "person", label: t("bulk.correspondent"), needs: "view_correspondent" },
     { name: "documentType", icon: "description", label: t("bulk.documentType"), needs: "view_documenttype" },
+    { name: "storagePath", icon: "folder", label: t("bulk.storagePath"), needs: "view_storagepath" },
   ];
   const actions = [
     ...(can("change_document") ? change.filter(({ needs }) => can(needs)) : []),
@@ -59,12 +62,14 @@ export default function BulkBar({ ids, bulk, onClear }: BulkBarProps) {
         title={t("bulk.selected", { count })}
         clearLabel={t("bulk.clear")}
         onClear={onClear}
+        insetEnd={insetEnd}
         disabled={count === 0}
         actions={actions.map((action) => ({ ...action, onClick: () => setDialog(action.name) }))}
       />
       {dialog === "tags" && <BulkTagsDialog {...dialogProps} />}
       {dialog === "correspondent" && <BulkEntityDialog kind="correspondents" {...dialogProps} />}
       {dialog === "documentType" && <BulkEntityDialog kind="documentTypes" {...dialogProps} />}
+      {dialog === "storagePath" && <BulkEntityDialog kind="storagePaths" {...dialogProps} />}
       <ConfirmDialog
         open={dialog === "delete"}
         destructive
@@ -82,15 +87,30 @@ interface BarProps {
   title: string;
   clearLabel: string;
   onClear: () => void;
+  insetEnd: number;
   disabled: boolean;
   actions: { name: DialogName; icon: IconName; label: string; onClick: () => void }[];
 }
 
-/** Floats over the lower edge of the list, so nothing moves when it appears. */
-function DesktopBar({ title, clearLabel, onClear, actions }: BarProps) {
+/**
+ * Floats over the lower edge of the list, so nothing moves when it appears, and
+ * over the preview, a drawer, where the list has no room for it.
+ */
+function DesktopBar({ title, clearLabel, onClear, insetEnd, actions }: BarProps) {
   return (
     <Box
-      sx={{ position: "absolute", left: 0, right: 0, bottom: 16, display: "grid", justifyItems: "center", px: 2, pointerEvents: "none", zIndex: 3, containerType: "inline-size" }}
+      sx={(theme) => ({
+        position: "absolute",
+        left: 0,
+        right: insetEnd,
+        bottom: 16,
+        display: "grid",
+        justifyItems: "center",
+        px: 2,
+        pointerEvents: "none",
+        zIndex: theme.zIndex.drawer + 1,
+        containerType: "inline-size",
+      })}
     >
       <Paper
         role="toolbar"
@@ -125,7 +145,7 @@ function DesktopBar({ title, clearLabel, onClear, actions }: BarProps) {
               whiteSpace: "nowrap",
               px: 1.25,
               // Beside an open filter panel there is no room for the words.
-              "@container (max-width: 580px)": {
+              "@container (max-width: 700px)": {
                 minWidth: 40,
                 "& .MuiButton-startIcon": { mx: 0 },
                 "& [data-label]": { display: "none" },

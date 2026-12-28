@@ -1,9 +1,9 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType, MouseEvent, ReactNode } from "react";
 import { api, ApiError } from "@/api/client";
 import { UploadProvider } from "@/features/upload/UploadProvider";
 import { appEvents } from "@/lib/appEvents";
-import { READ_ONLY } from "@/test/fixtures";
+import { ALL_PERMISSIONS, READ_ONLY } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
 import { renderWithProviders, type RenderOptions } from "@/test/render";
 import type { DocumentRow } from "@/types";
@@ -11,6 +11,10 @@ import DocumentsPage from "./DocumentsPage";
 import { makePage, makeRow, REFERENCE } from "./testRows";
 
 vi.mock("@/api/client", async (original) => (await import("@/test/apiMock")).mockClient(original));
+
+vi.mock("@/components/filePreview/FilePreview", () => ({
+  default: ({ url, kind }: { url: string; kind: string }) => <p>{`${kind} ${url}`}</p>,
+}));
 
 /**
  * The grid as a plain list. The real one needs a layout, which jsdom has not;
@@ -33,31 +37,53 @@ interface StubProps {
   rowSelection?: { checkboxes: boolean; isRowSelectable: (node: { data: DocumentRow }) => boolean };
   fullWidthCellRenderer: ComponentType<{ data: unknown }>;
   onCellClicked: (event: unknown) => void;
+  onCellDoubleClicked: (event: unknown) => void;
+  onCellKeyDown: (event: unknown) => void;
 }
 
 function GridStub(props: StubProps): ReactNode {
-  const { rowData, columnDefs, rowSelection, fullWidthCellRenderer: Header, onCellClicked } = props;
+  const { rowData, columnDefs, rowSelection, fullWidthCellRenderer: Header } = props;
   const columns = columnDefs.filter((c) => !c.hide);
   const sorted = columnDefs.find((c) => c.sort);
-  const click = (colId: string, data: DocumentRow) =>
-    onCellClicked({ column: { getColId: () => colId }, data, node: { selectable: true, isSelected: () => false } });
+  const event = (colId: string, data: DocumentRow, mouse?: MouseEvent) => ({
+    column: { getColId: () => colId },
+    data,
+    event: mouse?.nativeEvent,
+    node: { selectable: true, isSelected: () => false },
+  });
+  /** The keys of the real grid move its own focus; here one button per row does. */
+  const press = (key: string, index: number) =>
+    props.onCellKeyDown({
+      api: {
+        getFocusedCell: () => ({ rowIndex: index }),
+        getDisplayedRowAtIndex: (i: number) => ({ data: rowData[i] }),
+      },
+      data: rowData[index],
+      event: new KeyboardEvent("keydown", { key }),
+    });
   return (
     <div data-testid="grid" data-sort={sorted ? `${sorted.colId} ${sorted.sort}` : ""}>
       <p data-testid="headings">{columns.map((c) => c.headerName).join("|")}</p>
-      {rowData.map((data) => (
+      {rowData.map((data, index) => (
         <div key={data.__rowId ?? data.id} data-testid={data.__group ? "group" : "row"}>
           {data.__group ? (
             <Header data={data} />
           ) : (
             <>
               {rowSelection?.checkboxes && rowSelection.isRowSelectable({ data }) && (
-                <button onClick={() => click("ag-Grid-SelectionColumn", data)}>tick {data.id}</button>
+                <button onClick={() => props.onCellClicked(event("ag-Grid-SelectionColumn", data))}>tick {data.id}</button>
               )}
+              <button onClick={() => press("ArrowDown", index)}>arrow to {data.id}</button>
+              <button onClick={() => press("Enter", index)}>enter on {data.id}</button>
               {columns.map(({ colId, field, cellRenderer: Cell, valueFormatter }) => {
                 const value = data[field];
                 const text = valueFormatter?.({ value }) ?? "";
                 return (
-                  <div key={colId} onClick={() => click(colId, data)}>
+                  <div
+                    key={colId}
+                    onClick={(mouse) => props.onCellClicked(event(colId, data, mouse))}
+                    onDoubleClick={(mouse) => props.onCellDoubleClicked(event(colId, data, mouse))}
+                  >
                     {Cell ? <Cell data={data} value={value} valueFormatted={text} /> : text}
                   </div>
                 );
@@ -83,7 +109,7 @@ const lastListCall = () =>
 
 beforeEach(() => {
   get.mockReset().mockResolvedValue(makePage(ROWS));
-  post.mockReset().mockResolvedValue(undefined);
+  post.mockReset().mockResolvedValue({ task_id: null });
 });
 
 const setup = (options: RenderOptions = {}) =>
@@ -362,8 +388,133 @@ describe("bulk actions", () => {
   });
 });
 
+describe("the preview", () => {
+  const rowOf = (title: string) =>
+    within(screen.getAllByText(title).map((x) => x.closest<HTMLElement>("[data-testid=row]")).find(Boolean)!);
+  const eye = (title: string) => rowOf(title).getByRole("button", { name: "Preview" });
+  const panel = () => screen.queryByRole("complementary", { name: "Document preview" });
+  const file = (id: number) => screen.findByText(new RegExp(`^pdf .*/documents/${id}/preview$`));
+
+  async function openPreview(options?: RenderOptions) {
+    const view = setup(options);
+    await screen.findByText("Water bill");
+    await view.user.click(eye("Water bill"));
+    expect(within(panel()!).getByRole("heading", { name: "Water bill" })).toBeInTheDocument();
+    return view;
+  }
+
+  it("opens and closes with the eye, and leaves the list where it is", async () => {
+    const { user, router } = await openPreview();
+    await file(1);
+    expect(eye("Water bill")).toHaveAttribute("aria-pressed", "true");
+    expect(eye("Tax letter")).toHaveAttribute("aria-pressed", "false");
+    expect(router.state.location.pathname).toBe("/documents");
+    await user.click(eye("Water bill"));
+    await waitFor(() => expect(panel()).not.toBeInTheDocument());
+  });
+
+  it("follows a click and the arrow keys while it is open", async () => {
+    const { user, router } = await openPreview();
+    await user.click(screen.getByText("Tax letter"));
+    expect(within(panel()!).getByRole("heading", { name: "Tax letter" })).toBeInTheDocument();
+    await file(2);
+    await user.click(screen.getByRole("button", { name: "arrow to 3" }));
+    expect(within(panel()!).getByRole("heading", { name: "Old scan" })).toBeInTheDocument();
+    await file(3);
+    expect(router.state.location.pathname).toBe("/documents");
+  });
+
+  it("does not open by itself when the arrow keys move", async () => {
+    const { user } = setup();
+    await screen.findByText("Water bill");
+    await user.click(screen.getByRole("button", { name: "arrow to 2" }));
+    expect(panel()).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["Enter", "enter on 2", "/documents/2"],
+    ["its button", "Open", "/documents/1"],
+  ])("opens the document with %s", async (_how, name, path) => {
+    const { user, router } = await openPreview();
+    await user.click(screen.getByRole("button", { name }));
+    expect(router.state.location.pathname).toBe(path);
+  });
+
+  it("opens the document with a double click, and stays on it", async () => {
+    const { user, router } = await openPreview();
+    await user.dblClick(screen.getByText("Tax letter"));
+    expect(router.state.location.pathname).toBe("/documents/2");
+    await act(() => router.navigate("/documents"));
+    expect(within(panel()!).getByRole("heading", { name: "Tax letter" })).toBeInTheDocument();
+  });
+
+  it("closes on Escape, but not while a document covers the list", async () => {
+    const { user, router } = await openPreview();
+    const shown = await file(1);
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    await user.keyboard("{Escape}");
+    // Out of reach, but kept: its page and zoom are still there afterwards.
+    expect(panel()).not.toBeInTheDocument();
+    expect(shown.closest("[inert]")).not.toBeNull();
+    await act(() => router.navigate("/documents"));
+    expect(panel()).toBeInTheDocument();
+    expect(shown).toBeInTheDocument();
+    expect(shown.closest("[inert]")).toBeNull();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(panel()).not.toBeInTheDocument());
+  });
+
+  it("closes when its document is deleted", async () => {
+    await openPreview();
+    act(() => appEvents.emit("documentsChanged", { ids: [1], deleted: true }));
+    await waitFor(() => expect(panel()).not.toBeInTheDocument());
+    expect(screen.getByText("Tax letter")).toBeInTheDocument();
+  });
+
+  it("closes when a filter takes its document away, but only once the answer is there", async () => {
+    const { user } = await openPreview();
+    let answer!: (page: ReturnType<typeof makePage>) => void;
+    get.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await user.click(screen.getByRole("checkbox", { name: /^Bank/ }));
+    await waitFor(() => expect(lastListCall()).toContain("tags_any=2"));
+    expect(panel()).toBeInTheDocument();
+    await act(async () => answer(makePage([ROWS[1]])));
+    await waitFor(() => expect(panel()).not.toBeInTheDocument());
+    expect(screen.getByText("Tax letter")).toBeInTheDocument();
+  });
+
+  it("shows an archived picture as the PDF it is", async () => {
+    const scan = { mime_type: "image/jpeg", original_file_name: "1.jpg" };
+    get.mockResolvedValue(makePage([{ ...ROWS[0], ...scan, archived_file_name: "1.pdf" }]));
+    await openPreview();
+    await file(1);
+  });
+
+  it("marks a document in every group it is in", async () => {
+    localStorage.setItem("simplepaperless.documents", JSON.stringify({ groupBy: "tags" }));
+    const { user } = setup();
+    const eyes = () => screen.getAllByRole("button", { name: "Preview", pressed: true });
+    await screen.findAllByText("Water bill");
+    await user.click(eye("Water bill"));
+    await waitFor(() => expect(eyes()).toHaveLength(2));
+  });
+
+  it("keeps the selection and its bar apart", async () => {
+    const { user } = await openPreview();
+    await user.click(screen.getByRole("button", { name: "tick 2" }));
+    expect(await screen.findByRole("toolbar", { name: "1 selected" })).toBeInTheDocument();
+    expect(within(panel()!).getByRole("heading", { name: "Water bill" })).toBeInTheDocument();
+  });
+});
+
 describe("on a phone", () => {
   beforeEach(() => setViewportWidth(390));
+
+  it("has no eye: a tap opens the document on its preview", async () => {
+    setup();
+    await screen.findByText("Water bill");
+    expect(screen.queryByRole("button", { name: "Preview" })).not.toBeInTheDocument();
+  });
 
   it("shows one composite row per document", async () => {
     setup();
@@ -420,5 +571,126 @@ describe("on a phone", () => {
     fireEvent.click(title);
     expect(router.state.location.pathname).toBe("/documents");
     expect(screen.getByRole("toolbar", { name: "1 selected" })).toBeInTheDocument();
+  });
+});
+
+describe("storage paths", () => {
+  const PLACED = [
+    makeRow(1, { title: "Statement", storage_path: 11 }),
+    makeRow(2, { title: "Lease", storage_path: 14 }),
+    makeRow(3, { title: "Keys", storage_path: 13 }),
+    makeRow(4, { title: "Loose" }),
+    makeRow(5, { title: "Blood test", storage_path: 98 }),
+    makeRow(6, { title: "X-ray", storage_path: 99 }),
+  ];
+  const store = (prefs: object) => localStorage.setItem("simplepaperless.documents", JSON.stringify(prefs));
+  const headers = () => screen.getAllByTestId("group").map((g) => g.textContent);
+  beforeEach(() => {
+    get.mockResolvedValue(makePage(PLACED));
+  });
+
+  it("groups by full name, with the hidden ones together at the end", async () => {
+    store({ groupBy: "storage_path" });
+    setup();
+    await screen.findByText("Statement");
+    expect(headers()).toEqual([
+      "No storage path1", "Finance/Bank1", "Home1", "Home/Contracts1", "Not visible to you2",
+    ]);
+  });
+
+  it("turns the groups and the filter into folders with one switch, and remembers it", async () => {
+    store({ groupBy: "storage_path", openSections: ["storagePath"] });
+    const { user, unmount } = setup();
+    await screen.findByText("Statement");
+    await user.click(screen.getByRole("button", { name: "Group by: Storage path" }));
+    const item = await screen.findByRole("menuitemcheckbox", { name: "Show as folders" });
+    expect(item).toHaveAccessibleDescription(/Files stay where they are/);
+    await user.click(item);
+    expect(item).toBeChecked();
+    await waitFor(() =>
+      expect(headers()).toEqual([
+        "No storage path1", "Finance1", "Bank1", "Home2", "Contracts1", "Not visible to you2",
+      ]),
+    );
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    expect(screen.getByRole("checkbox", { name: "Finance, 8 documents" })).toBeInTheDocument();
+    unmount();
+
+    setup();
+    await screen.findByText("Statement");
+    expect(headers()).toContain("Contracts1");
+    await user.click(screen.getByRole("button", { name: "Show as folders" }));
+    await waitFor(() => expect(headers()).toContain("Home/Contracts1"));
+  });
+
+  it("collapses a folder with everything in it, also at once for all", async () => {
+    store({ groupBy: "storage_path", nestStoragePaths: true });
+    const { user } = setup();
+    await user.click(await screen.findByRole("button", { name: "Collapse Home" }));
+    await waitFor(() => expect(screen.queryByText("Lease")).not.toBeInTheDocument());
+    expect(headers()).toContain("Home2");
+    await user.click(screen.getByRole("button", { name: "Collapse all" }));
+    await waitFor(() =>
+      expect(headers()).toEqual(["No storage path1", "Finance1", "Home2", "Not visible to you2"]),
+    );
+    await user.click(screen.getByRole("button", { name: "Expand Home" }));
+    // What is inside was collapsed as well.
+    expect(await screen.findByText("Keys")).toBeInTheDocument();
+    expect(screen.queryByText("Lease")).not.toBeInTheDocument();
+  });
+
+  it("has a column that is hidden at first, for old preferences too", async () => {
+    const columnOrder = ["title", "correspondent", "document_type", "tags", "created", "added"];
+    store({ columnOrder, hiddenColumns: ["added"] });
+    const { user } = setup();
+    await screen.findByText("Statement");
+    expect(screen.getByTestId("headings")).not.toHaveTextContent("Storage path");
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: "Storage path" }));
+    await waitFor(() => expect(screen.getByTestId("headings")).toHaveTextContent("Type|Storage path|Tags"));
+    expect(rowTexts()[0]).toContain("Finance/Bank");
+    expect(rowTexts()[4]).toContain("Not visible to you");
+  });
+
+  it("sets it for many documents, or takes it away", async () => {
+    get.mockImplementation(async (path) => (path.startsWith("/documents?") ? makePage(PLACED) : PLACED[0]));
+    const { user } = setup();
+    const choose = async () => {
+      await user.click(await screen.findByRole("button", { name: "tick 1" }));
+      const bar = within(await screen.findByRole("toolbar", { name: "1 selected" }));
+      await user.click(bar.getByRole("button", { name: "Storage path" }));
+      return within(await screen.findByRole("dialog", { name: "Set storage path of 1 document" }));
+    };
+    let dialog = await choose();
+    expect(dialog.getByText(/moves the files when the storage path changes/)).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Remove storage path" }));
+    await waitFor(() =>
+      expect(post.mock.calls.at(-1)?.[1]).toEqual({ documents: [1], action: "set_storage_path", storage_path: null }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    dialog = await choose();
+    await user.click(dialog.getByRole("combobox", { name: "Storage path" }));
+    await user.click(await screen.findByRole("option", { name: /Finance\/Taxes/ }));
+    await user.click(dialog.getByRole("button", { name: "Apply" }));
+    await waitFor(() =>
+      expect(post.mock.calls.at(-1)?.[1]).toEqual({ documents: [1], action: "set_storage_path", storage_path: 12 }),
+    );
+  });
+
+  it("is absent everywhere without the permission", async () => {
+    store({ groupBy: "storage_path", nestStoragePaths: true, hiddenColumns: [] });
+    const { user } = setup({
+      bootstrap: { permissions: ALL_PERMISSIONS.filter((p) => p !== "view_storagepath") },
+    });
+    await screen.findByText("Statement");
+    expect(screen.queryAllByTestId("group")).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "tick 1" }));
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Group by" }));
+    expect(await screen.findByRole("menuitemradio", { name: "Tags" })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/storage path|Show as folders/i);
   });
 });

@@ -5,8 +5,9 @@ import { useAuth } from "@/hooks/useAuth";
 import { useReferenceData, useReferenceName } from "@/hooks/useReferenceData";
 import { isHexColor } from "@/lib/color";
 import { parseDate } from "@/lib/dates";
+import { buildStoragePathTree, flattenTree } from "@/lib/storagePathTree";
 import { brand } from "@/theme";
-import type { DocumentRow, Permission, Tag } from "@/types";
+import type { DocumentRow, Permission, StoragePath, Tag } from "@/types";
 import type { AxisKey } from "./prefs";
 
 export type DocumentAxis = GroupAxis<DocumentRow> & { key: AxisKey };
@@ -33,18 +34,44 @@ function monthLabel(key: string, language: string | undefined): string {
     : key;
 }
 
+/** The one group of all storage paths that this user may not see. */
+export const HIDDEN_PATHS_KEY = "__not_visible__";
+
+/** Storage paths by their full names, or as the folders these names stand for. */
+function storagePathGroups(paths: readonly StoragePath[], nested: boolean, language?: string) {
+  if (!nested) {
+    return {
+      vocab: paths.map(({ id, name }) => ({ key: String(id), label: name })),
+      keyOf: new Map(paths.map(({ id }) => [id, String(id)])),
+    };
+  }
+  const nodes = flattenTree(buildStoragePathTree(paths, language));
+  return {
+    nested,
+    vocab: nodes.map(({ key, label, parent }) => ({ key, label, parent })),
+    keyOf: new Map(nodes.flatMap(({ key, own }) => own.map(({ id }) => [id, key] as const))),
+  };
+}
+
 /** The ways to group documents, without those about data the user may not see. */
-export function useGroupAxes(rows: readonly DocumentRow[]): DocumentAxis[] {
+export function useGroupAxes(rows: readonly DocumentRow[], nestStoragePaths = false): DocumentAxis[] {
   const { t, i18n } = useTranslation("documents");
   const language = i18n.resolvedLanguage;
   const { can } = useAuth();
-  const { tags, correspondents, documentTypes } = useReferenceData();
+  const { tags, correspondents, documentTypes, storagePaths, statusOf } = useReferenceData();
   const nameOf = useReferenceName();
 
   return useMemo(() => {
     const entity = (id: number | null) => (id === null ? [] : [String(id)]);
     const vocabOf = (items: readonly { id: number; name: string }[]) =>
       items.map(({ id, name }) => ({ key: String(id), label: name }));
+    const { keyOf, ...pathGroups } = storagePathGroups(storagePaths, nestStoragePaths, language);
+    /** They share one group, which has a name when all of them have been looked for. */
+    const hiddenPathsLabel = () => {
+      const ids = rows.flatMap(({ storage_path: id }) => (id === null || keyOf.has(id) ? [] : [id]));
+      const id = ids.find((x) => statusOf("storagePaths", x) === "pending") ?? ids[0] ?? null;
+      return nameOf("storagePaths", id) ?? "";
+    };
     const axes: (DocumentAxis & { needs?: Permission })[] = [
       {
         key: "tags",
@@ -78,6 +105,16 @@ export function useGroupAxes(rows: readonly DocumentRow[]): DocumentAxis[] {
         strayLabel: (key) => nameOf("documentTypes", Number(key)) ?? key,
       },
       {
+        key: "storage_path",
+        needs: "view_storagepath",
+        label: t("axes.storagePath"),
+        notSetLabel: t("axes.noStoragePath"),
+        groupKeysOf: ({ storage_path: id }) =>
+          id === null ? [] : [keyOf.get(id) ?? HIDDEN_PATHS_KEY],
+        strayLabel: hiddenPathsLabel,
+        ...pathGroups,
+      },
+      {
         key: "year",
         label: t("axes.year"),
         notSetLabel: t("axes.noDate"),
@@ -93,5 +130,17 @@ export function useGroupAxes(rows: readonly DocumentRow[]): DocumentAxis[] {
       },
     ];
     return axes.filter(({ needs }) => !needs || can(needs));
-  }, [rows, tags, correspondents, documentTypes, nameOf, can, t, language]);
+  }, [
+    rows,
+    tags,
+    correspondents,
+    documentTypes,
+    storagePaths,
+    nestStoragePaths,
+    statusOf,
+    nameOf,
+    can,
+    t,
+    language,
+  ]);
 }

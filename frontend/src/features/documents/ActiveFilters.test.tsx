@@ -5,10 +5,14 @@ import { NO_FILTERS, type DocumentFilters } from "./filters";
 import { REFERENCE } from "./testRows";
 
 const onChange = vi.fn();
-const setup = (filters: Partial<DocumentFilters>) => {
+const setup = (filters: Partial<DocumentFilters>, nested = false) => {
   onChange.mockClear();
   return renderWithProviders(
-    <ActiveFilters filters={{ ...NO_FILTERS, ...filters }} onChange={onChange} />,
+    <ActiveFilters
+      filters={{ ...NO_FILTERS, ...filters }}
+      onChange={onChange}
+      nestStoragePaths={nested}
+    />,
     { reference: REFERENCE },
   );
 };
@@ -50,4 +54,36 @@ it("clears all of them but the search", async () => {
   const { user } = setup({ query: "bill", inbox: true, no_document_type: true });
   await user.click(screen.getByRole("button", { name: "Clear all" }));
   expect(onChange).toHaveBeenCalledWith({ ...NO_FILTERS, query: "bill" });
+});
+
+describe("storage paths", () => {
+  const removals = () =>
+    screen.getAllByRole("button", { name: /^Remove filter/ }).map((b) => b.getAttribute("aria-label")!.slice(14));
+
+  it("has a chip for each, by its full name", async () => {
+    const { user } = setup({ storage_paths: [11, 12, 14] });
+    expect(removals()).toEqual(["Finance/Bank", "Finance/Taxes", "Home/Contracts"]);
+    await user.click(screen.getByRole("button", { name: "Remove filter Finance/Taxes" }));
+    expect(onChange).toHaveBeenCalledWith({ ...NO_FILTERS, storage_paths: [11, 14] });
+  });
+
+  it("has one chip for a whole folder when they are shown as folders", async () => {
+    const { user } = setup({ storage_paths: [11, 12, 14] }, true);
+    expect(removals()).toEqual(["Finance", "Home/Contracts"]);
+    await user.click(screen.getByRole("button", { name: "Remove filter Finance" }));
+    expect(onChange).toHaveBeenCalledWith({ ...NO_FILTERS, storage_paths: [14] });
+  });
+
+  it("does not show the id of one that is hidden", async () => {
+    const { user } = setup({ storage_paths: [11, 98, 99] }, true);
+    expect(removals()).toEqual(["Finance/Bank", "Not visible to you"]);
+    await user.click(screen.getByRole("button", { name: "Remove filter Not visible to you" }));
+    expect(onChange).toHaveBeenCalledWith({ ...NO_FILTERS, storage_paths: [11] });
+  });
+
+  it("takes “No storage path” away", async () => {
+    const { user } = setup({ no_storage_path: true });
+    await user.click(screen.getByRole("button", { name: "Remove filter No storage path" }));
+    expect(onChange).toHaveBeenCalledWith(NO_FILTERS);
+  });
 });

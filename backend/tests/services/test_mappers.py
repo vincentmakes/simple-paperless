@@ -29,6 +29,12 @@ def test_document_row_drops_what_the_contract_does_not_name():
     assert "__search_hit__" not in row
     assert row["user_can_change"] is False
     assert row["page_count"] == 2
+    assert row["storage_path"] is None and row["archived_file_name"] is None
+
+
+def test_storage_path_and_archived_file_of_a_row():
+    row = mappers.document_row({**DOCUMENT, "storage_path": 9, "archived_file_name": "a.pdf"})
+    assert (row.storage_path, row.archived_file_name) == (9, "a.pdf")
 
 
 @pytest.mark.parametrize(
@@ -110,3 +116,21 @@ def test_correspondent_date_from_a_timestamp():
 def test_only_hex_colours_pass(sent, given):
     tag = mappers.tag({"id": 1, "name": "x", "color": sent, "text_color": sent})
     assert (tag.color, tag.text_color) == (given or "#a6cee3", given or "#000000")
+
+
+def test_storage_path_drops_what_the_contract_does_not_name():
+    raw = {
+        "id": 1, "slug": "bank", "name": "Bank", "path": "bank/{{ title }}", "match": "x",
+        "matching_algorithm": 6, "is_insensitive": True, "document_count": 4, "owner": 1,
+        "user_can_change": False, "something_new": {},
+    }  # fmt: skip
+    assert mappers.storage_path(raw).model_dump() == {
+        "id": 1, "name": "Bank", "path": "bank/{{ title }}", "document_count": 4,
+        "user_can_change": False,
+    }  # fmt: skip
+
+
+@pytest.mark.parametrize("extra", [{}, {"path": None, "document_count": None}])
+def test_storage_path_with_missing_or_null_fields(extra):
+    path = mappers.storage_path({"id": 1, "name": "Bank", **extra})
+    assert (path.path, path.document_count, path.user_can_change) == ("", 0, True)

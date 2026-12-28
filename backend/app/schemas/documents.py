@@ -18,12 +18,14 @@ class DocumentRow(BaseModel):
     title: str
     correspondent: int | None
     document_type: int | None
+    storage_path: int | None
     tags: list[int]
     created: dt.date | None
     added: dt.datetime | None
     modified: dt.datetime | None
     archive_serial_number: int | None
     original_file_name: str | None
+    archived_file_name: str | None
     page_count: int | None
     mime_type: str | None
     user_can_change: bool
@@ -38,7 +40,6 @@ class Note(BaseModel):
 
 class DocumentDetail(DocumentRow):
     content: str
-    archived_file_name: str | None
     owner: int | None
     notes: list[Note]
 
@@ -53,6 +54,12 @@ class DocumentPage(BaseModel):
 
 class UploadAccepted(BaseModel):
     task_id: UUID
+
+
+class BulkEditAccepted(BaseModel):
+    """``task_id`` is null when the change is already done."""
+
+    task_id: UUID | None
 
 
 class Task(BaseModel):
@@ -76,6 +83,7 @@ class DocumentPatch(RequestModel):
     title: Name = None  # type: ignore[assignment]
     correspondent: Id | None = None
     document_type: Id | None = None
+    storage_path: Id | None = None
     tags: Annotated[list[Id], Field(max_length=500)] = None  # type: ignore[assignment]
     created: dt.date = None  # type: ignore[assignment]
     archive_serial_number: Annotated[int, Field(ge=0, le=0xFFFFFFFF)] | None = None
@@ -101,12 +109,17 @@ class SetDocumentType(_BulkEdit):
     document_type: Id | None
 
 
+class SetStoragePath(_BulkEdit):
+    action: Literal["set_storage_path"]
+    storage_path: Id | None
+
+
 class DeleteDocuments(_BulkEdit):
     action: Literal["delete"]
 
 
 BulkEdit = Annotated[
-    ModifyTags | SetCorrespondent | SetDocumentType | DeleteDocuments,
+    ModifyTags | SetCorrespondent | SetDocumentType | SetStoragePath | DeleteDocuments,
     Field(discriminator="action"),
 ]
 
@@ -118,4 +131,5 @@ class UploadMetadata(RequestModel):
     created: dt.date | None = None
     correspondent: Id | None = None
     document_type: Id | None = None
+    storage_path: Id | None = None
     tags: list[Id] = Field(default=[], max_length=500)

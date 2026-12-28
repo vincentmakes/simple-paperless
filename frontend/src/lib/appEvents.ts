@@ -7,7 +7,7 @@ export interface AppEvents {
    * `deleted` when these are gone, so that nobody asks the server for them.
    */
   documentsChanged: { ids?: number[]; deleted?: false } | { ids: number[]; deleted: true };
-  /** Tags, correspondents or document types changed. No `kind` means all. */
+  /** Tags, correspondents, document types or storage paths changed. No `kind` means all. */
   referenceDataChanged: { kind?: ReferenceKind };
 }
 
