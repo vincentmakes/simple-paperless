@@ -245,8 +245,9 @@ test.describe("on a phone", () => {
       await page.locator(".ag-body-viewport").evaluate((node) => node.scrollTo({ top: node.scrollHeight }));
       await expect(bar).toBeInViewport({ timeout: 500 });
     }).toPass();
-    // The pinned bar of the last group is the only one left, and says no more than its name.
-    await expect(bar).toHaveText("No storage path49");
+    // The pinned bar of the last group is the only one left, and says no more than its name and a
+    // number. Which number is not for this test: others give documents a storage path meanwhile.
+    await expect(bar).toHaveText(/^No storage path\d+$/);
     await page.getByRole("button", { name: "View options" }).click();
     await page.getByRole("button", { name: "Collapse all" }).click();
     await expect
