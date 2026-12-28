@@ -1,12 +1,13 @@
 import type { DocumentOrdering } from "@/types";
 import { COLUMN_IDS } from "../prefs";
-import { fromOrdering, orderOfView, sameSort, toOrdering } from "./viewOrder";
+import { canServerSort, fromOrdering, orderOfView, sameSort, toOrdering } from "./viewOrder";
 
 const NEWEST = { column: "created", direction: "desc" } as const;
 
 it("brings every order back that can be saved", () => {
   const savable = COLUMN_IDS.filter((column) => toOrdering({ column, direction: "asc" }));
   expect(savable).toHaveLength(8);
+  expect(COLUMN_IDS.filter(canServerSort)).toEqual(savable);
   for (const column of savable) {
     for (const direction of ["asc", "desc"] as const) {
       const sort = { column, direction };

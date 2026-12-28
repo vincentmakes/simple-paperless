@@ -242,10 +242,11 @@ Detail → `.claude/rules/frontend-patterns.md`, `.claude/rules/frontend-grids.m
 - **A mock that was called has not been rendered yet.** After a request, read the result with
   `findBy*` or inside `waitFor`, never with a `getBy*` straight after: that passes on a fast machine
   and fails on a slow one.
-- **The end-to-end tests** (`make test-e2e`) build the client, then start a gateway and a fake server of
-  their own on ports 8103, 8104 and 8113. They are for what only a real browser shows: the CSP, pdf.js, the
-  service worker, the grid's layout. There are no retries: a test that passes at the second attempt
-  hides a problem. Everything else belongs into a faster test.
+- **The end-to-end tests** (`make test-e2e`) build the client, then start gateways and a fake server of
+  their own on ports 8103, 8104, 8105 (`MAX_DOCUMENTS=150`, for the long list) and 8113. They are
+  for what only a real browser shows: the CSP, pdf.js, the service worker, the grid's layout. There
+  are no retries: a test that passes at the second attempt hides a problem. Everything else belongs
+  into a faster test.
 - Query by role and accessible name. A control that a test cannot find that way is one a screen
   reader cannot find either.
 - **Never weaken a guard test to get green**: no added exception, skip or widened allow-list. If a

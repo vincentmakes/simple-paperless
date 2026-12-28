@@ -33,7 +33,7 @@ desktop.
 It runs beside Paperless-ngx, uses its accounts and permissions, and stores no documents of its own. This is
 an independent project, not affiliated with or endorsed by the Paperless-ngx project.
 
-**Status**: 0.5.1, an early version. It has been tested against the simulated Paperless-ngx server in
+**Status**: 0.6.0, an early version. It has been tested against the simulated Paperless-ngx server in
 this repository, not yet against a real one.
 
 ![Documents grouped by storage path, shown as folders inside each other: Taxes in Finance is open, with 2024 and 2025 inside it and Receipts inside 2025, each with its documents indented below it; the filter sidebar has the same folders](docs/screenshots/storage-paths.png)
@@ -228,7 +228,7 @@ The most common settings of `.env`. The complete list is in
 | `SESSION_COOKIE_SECURE` | `true` | `false` allows plain `http://`, see [below](#running-without-https) |
 | `SESSION_MAX_AGE_DAYS` | `30` | Days until you have to sign in again |
 | `MAX_UPLOAD_MB` | `100` | Largest file for upload |
-| `MAX_DOCUMENTS` | `10000` | Documents the list loads before it asks to narrow the filters |
+| `MAX_DOCUMENTS` | `10000` | Up to this many documents, the list is loaded whole; a longer one loads while you scroll |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Address of your reverse proxy |
 
 ## Reverse proxy

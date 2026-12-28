@@ -40,6 +40,7 @@ interface StubProps {
   onCellDoubleClicked: (event: unknown) => void;
   onCellKeyDown: (event: unknown) => void;
   onGridReady: (event: unknown) => void;
+  onViewportChanged: (event: unknown) => void;
 }
 
 /** Whether the grid has an api, which only the neighbours of the previewed document need. */
@@ -58,6 +59,7 @@ function useStubApi({ rowData, onGridReady }: StubProps) {
         type === "modelUpdated" && listeners.current.add(listener),
       removeEventListener: (_type: string, listener: () => void) => listeners.current.delete(listener),
       getDisplayedRowCount: () => rows.current.length,
+      getLastDisplayedRowIndex: () => -1,
       getDisplayedRowAtIndex: nodeAt,
       getRowNode: (id: string) => nodeAt(rows.current.findIndex((r) => (r.__rowId ?? String(r.id)) === id)),
       getVerticalPixelRange: () => ({ top: 0, bottom: 0 }),
@@ -74,6 +76,11 @@ function useStubApi({ rowData, onGridReady }: StubProps) {
     listeners.current.forEach((listener) => listener());
   }, [rowData]);
 }
+
+const atTheEnd = (count: number) => ({
+  getLastDisplayedRowIndex: () => count - 1,
+  getDisplayedRowCount: () => count,
+});
 
 function GridStub(props: StubProps): ReactNode {
   useStubApi(props);
@@ -98,6 +105,7 @@ function GridStub(props: StubProps): ReactNode {
     });
   return (
     <div data-testid="grid" data-sort={sorted ? `${sorted.colId} ${sorted.sort}` : ""}>
+      <button onClick={() => props.onViewportChanged({ api: atTheEnd(rowData.length) })}>scroll to the end</button>
       <p data-testid="headings">{columns.map((c) => c.headerName).join("|")}</p>
       {rowData.map((data, index) => (
         <div key={data.__rowId ?? data.id} data-testid={data.__group ? "group" : "row"}>
@@ -167,6 +175,9 @@ const setup = ({ bootstrap, ...options }: RenderOptions = {}) =>
       },
     },
   );
+/** With a limit of three, a list of more documents is loaded while scrolling. */
+const UP_TO_3: RenderOptions = { bootstrap: { limits: { max_upload_mb: 1, max_documents: 3 } } };
+const store = (prefs: object) => localStorage.setItem("simplepaperless.documents", JSON.stringify(prefs));
 const rowTexts = () => screen.getAllByTestId("row").map((row) => row.textContent);
 
 describe("the list", () => {
@@ -191,7 +202,7 @@ describe("the list", () => {
     setup({ route: "/documents?tags_any=2,x&created_from=2025-01-01&bogus=1" });
     await screen.findByText("Water bill");
     expect(lastListCall()).toBe(
-      "/documents?tags_any=2&created_from=2025-01-01&page=1&page_size=500",
+      "/documents?tags_any=2&created_from=2025-01-01&ordering=-created&page=1&page_size=500",
     );
   });
 
@@ -316,10 +327,11 @@ describe("empty and broken", () => {
     expect(screen.getByText("Water bill")).toBeInTheDocument();
   });
 
-  it("says when there are more documents than it shows", async () => {
+  it("says when there are more documents than it groups", async () => {
+    store({ groupBy: "year" });
     get.mockResolvedValue(makePage(ROWS, { count: 9000, has_next: true }));
-    const { user } = setup({ bootstrap: { limits: { max_upload_mb: 1, max_documents: 3 } } });
-    expect(await screen.findByText(/Only the first 3 documents/)).toBeInTheDocument();
+    const { user } = setup(UP_TO_3);
+    expect(await screen.findByText(/Only the first 3 documents are grouped/)).toBeInTheDocument();
     expect(screen.getByText("Loaded 3 of 9,000")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByText(/Only the first/)).not.toBeInTheDocument());
@@ -348,13 +360,100 @@ it("takes a deleted document off the list without asking for it", async () => {
 });
 
 it("fills a capped list up again after a deletion", async () => {
+  store({ groupBy: "year" });
   get.mockResolvedValue(makePage(ROWS, { count: 9000, has_next: true }));
-  setup({ bootstrap: { limits: { max_upload_mb: 1, max_documents: 3 } } });
+  setup(UP_TO_3);
   await screen.findByText(/Only the first 3 documents/);
   const before = get.mock.calls.length;
   act(() => appEvents.emit("documentsChanged", { ids: [1], deleted: true }));
   await waitFor(() => expect(get.mock.calls).toHaveLength(before + 1));
   expect(get.mock.calls.at(-1)?.[0]).toContain("page=1&");
+});
+
+describe("a list longer than the limit", () => {
+  const listCalls = () => get.mock.calls.map(([path]) => path).filter((path) => path.startsWith("/documents?"));
+  const NOTICE = /cannot be sorted by/;
+  beforeEach(() => {
+    get.mockImplementation(async (path) =>
+      path.includes("page=1&")
+        ? makePage(ROWS, { count: 5, has_next: true })
+        : makePage([makeRow(4), makeRow(5)], { count: 5, page: 2 }),
+    );
+  });
+
+  it("is sorted by the server, and goes on when the end comes near", async () => {
+    const { user } = setup(UP_TO_3);
+    expect(await screen.findByText("Loaded 3 of 5")).toBeInTheDocument();
+    expect(listCalls()).toEqual(["/documents?ordering=-created&page=1&page_size=3"]);
+    expect(screen.getByTestId("grid")).toHaveAttribute("data-sort", "created desc");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "scroll to the end" }));
+    expect(await screen.findByText("5 documents")).toBeInTheDocument();
+    expect(screen.getByText("Document 5")).toBeInTheDocument();
+    expect(listCalls().slice(1)).toEqual(["/documents?ordering=-created&page=2&page_size=3"]);
+  });
+
+  it("says so when it cannot have the order that was chosen, which is kept", async () => {
+    store({ sort: { column: "tags", direction: "asc" } });
+    const { user } = setup(UP_TO_3);
+    expect(await screen.findByText(/cannot be sorted by Tags, so it shows the newest/)).toBeInTheDocument();
+    expect(listCalls()).toEqual(["/documents?page=1&page_size=3"]);
+    expect(screen.getByTestId("grid")).toHaveAttribute("data-sort", "");
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByText(NOTICE)).not.toBeInTheDocument());
+    // A shorter list can have it.
+    get.mockImplementation(async () => makePage(ROWS));
+    act(() => appEvents.emit("documentsChanged", {}));
+    await waitFor(() => expect(screen.getByTestId("grid")).toHaveAttribute("data-sort", "tags asc"));
+  });
+
+  it("offers only the orders of the server on a phone, and tells the one it has", async () => {
+    setViewportWidth(390);
+    store({ sort: { column: "storage_path", direction: "asc" } });
+    const { user } = setup({ ...UP_TO_3, route: "/documents?tags_any=2" });
+    expect(await screen.findByText(NOTICE)).toBeInTheDocument();
+    expect(screen.getByText("Created ↓")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "View" }));
+    // One is left, for grouping.
+    expect(sheet.getAllByRole("button", { name: "Storage path" })).toHaveLength(1);
+    await user.click(sheet.getByRole("button", { name: "Title" }));
+    await waitFor(() => expect(listCalls().at(-1)).toContain("&ordering=title&page=1&"));
+    await waitFor(() => expect(screen.queryByText(NOTICE)).not.toBeInTheDocument());
+  });
+
+  it("falls back to relevance in a search", async () => {
+    setViewportWidth(390);
+    get.mockImplementation(async () => makePage(ROWS));
+    const { user } = setup({ ...UP_TO_3, route: "/documents?query=tax" });
+    await screen.findByText("Water bill");
+    await user.click(screen.getByRole("button", { name: "View options" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "View" }));
+    await user.click(sheet.getAllByRole("button", { name: "Storage path" })[1]);
+    await waitFor(() => expect(screen.getByText("Storage path ↑")).toBeInTheDocument());
+    // It grows beyond the limit.
+    get.mockImplementation(async () => makePage(ROWS, { count: 5, has_next: true }));
+    act(() => appEvents.emit("documentsChanged", {}));
+    expect(await screen.findByText(/by Storage path, so it is sorted by relevance/)).toBeInTheDocument();
+    expect(screen.getByText("Sorted by relevance")).toBeInTheDocument();
+  });
+
+  it("is refreshed after a deletion, which moves the pages", async () => {
+    setup(UP_TO_3);
+    await screen.findByText("Loaded 3 of 5");
+    act(() => appEvents.emit("documentsChanged", { ids: [1], deleted: true }));
+    await waitFor(() => expect(listCalls()).toHaveLength(2));
+    expect(listCalls().at(-1)).toContain("page=1&");
+  });
+
+  it("is loaded up to the limit once it is grouped", async () => {
+    const { user } = setup(UP_TO_3);
+    await screen.findByText("Loaded 3 of 5");
+    await user.click(screen.getByRole("button", { name: "Group by" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Year" }));
+    expect(await screen.findByText(/Only the first 3 documents are grouped/)).toBeInTheDocument();
+    expect(listCalls().slice(1)).toEqual(["/documents?page=1&page_size=3"]);
+  });
 });
 
 describe("bulk actions", () => {
@@ -821,7 +920,6 @@ describe("storage paths", () => {
     makeRow(5, { title: "Blood test", storage_path: 98 }),
     makeRow(6, { title: "X-ray", storage_path: 99 }),
   ];
-  const store = (prefs: object) => localStorage.setItem("simplepaperless.documents", JSON.stringify(prefs));
   const headers = () => screen.getAllByTestId("group").map((g) => g.textContent);
   beforeEach(() => {
     get.mockResolvedValue(makePage(PLACED));
@@ -967,7 +1065,6 @@ describe("nested tags", () => {
     makeRow(6, { title: "Secret", tags: [77] }),
   ];
   const nested: RenderOptions = { reference: { ...REFERENCE, tags: NESTED_TAGS } };
-  const store = (prefs: object) => localStorage.setItem("simplepaperless.documents", JSON.stringify(prefs));
   /** Headers and titles in the order of the list. */
   const list = () =>
     [...document.querySelectorAll('[data-testid="group"], [data-testid="row"]')].map(

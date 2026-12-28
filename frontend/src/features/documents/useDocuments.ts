@@ -1,19 +1,33 @@
-import { useCallback, useEffect, useReducer, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from "react";
 import { api, ApiError, isAbortError } from "@/api/client";
 import { useLatestRequest } from "@/hooks/useLatestRequest";
-import type { DocumentDetail, DocumentPage, DocumentRow } from "@/types";
+import type { DocumentDetail, DocumentOrdering, DocumentPage, DocumentRow } from "@/types";
 
 export const PAGE_SIZE = 500;
 /** More changed documents than this are cheaper to reload with the list. */
 export const MAX_SINGLE_FETCHES = 20;
 
 /**
- * - `loading`: the first page is on its way; `rows` are those of the filters before
+ * - `loading`: the first page is on its way; `rows` are those of the request before
  * - `appending`: some pages are in `rows`, more are coming
- * - `refreshing`: `rows` are complete and being checked for changes
+ * - `refreshing`: `rows` are being checked for changes
  * - `idle`: nothing is running, with or without an error
  */
 export type LoadPhase = "loading" | "appending" | "refreshing" | "idle";
+
+export interface LoadOptions {
+  /** Up to this many documents, a list is loaded whole. */
+  max: number;
+  /** The order in which a list longer than `max` comes; `null` leaves it to the server. */
+  ordering: DocumentOrdering | null;
+  /** The list has to be loaded at once, as grouping needs it. It ends at `max` then. */
+  whole: boolean;
+}
+
+/** Everything that decides which rows come, and in which order. */
+interface ListRequest extends LoadOptions {
+  params: string;
+}
 
 interface State {
   rows: DocumentRow[];
@@ -21,12 +35,20 @@ interface State {
   total: number | null;
   phase: LoadPhase;
   error: Error | null;
-  /** The server has more documents than the grid takes. */
+  /** The server has more documents than a list loaded whole takes. */
   capped: boolean;
-  /** The filters `rows` belong to; `null` until the first answer. */
-  loadedFor: string | null;
-  /** The page to go on with after an error; 1 is a fresh start. */
+  /** Too long to be loaded whole: `rows` are in the server's order, and more come on demand. */
+  long: boolean;
+  /** `loadMore` has something to load. */
+  hasMore: boolean;
+  /** The request `rows` came with; `null` until the first answer. */
+  loaded: ListRequest | null;
+  /** The request that was sent last. */
+  asked: ListRequest | null;
+  /** The page after those in `rows`. */
   nextPage: number;
+  /** `nextPage` is no place to go on from: `rows` were to be replaced, or there is no such page. */
+  startOver: boolean;
   /**
    * What `patch` did since the running load or refresh started: the new row, or
    * `null` for one taken away. Its pages may have been put together on the
@@ -43,17 +65,45 @@ const INITIAL: State = {
   phase: "loading",
   error: null,
   capped: false,
-  loadedFor: null,
+  long: false,
+  hasMore: false,
+  loaded: null,
+  asked: null,
   nextPage: 1,
+  startOver: false,
   changes: new Map(),
 };
 
 type Action =
-  | { type: "start"; phase: LoadPhase }
-  | { type: "page"; params: string; page: DocumentPage; max: number }
-  | { type: "replace"; params: string; rows: DocumentRow[]; total: number; capped: boolean }
+  | { type: "start"; phase: LoadPhase; request: ListRequest }
+  /** `last`: none is asked for after this page. */
+  | { type: "page"; request: ListRequest; page: DocumentPage; long: boolean; last: boolean }
+  /** `page` is the last of those that `rows` are made of. */
+  | { type: "replace"; request: ListRequest; rows: DocumentRow[]; page: DocumentPage; long: boolean }
   | { type: "failed"; error: Error }
   | { type: "patch"; changed: DocumentRow[]; removed: number[] };
+
+const isLong = ({ whole, max }: ListRequest, count: number) => !whole && count > max;
+
+/** An operator may set the limit below the size of a page. */
+const pageSize = ({ max }: ListRequest) => Math.min(PAGE_SIZE, max);
+
+/**
+ * Whether the rows need no other request than the one they came with. A list that is loaded
+ * whole is sorted and grouped in the browser, so it serves every order.
+ */
+function serves({ loaded, asked, long, total }: State, request: ListRequest): boolean {
+  if (loaded === request) return true;
+  return (
+    loaded?.params === request.params &&
+    // Else the rows of other filters are on their way.
+    asked?.params === request.params &&
+    loaded.max === request.max &&
+    !long &&
+    total !== null &&
+    total <= request.max
+  );
+}
 
 function appendNew(rows: DocumentRow[], more: DocumentRow[], max: number): DocumentRow[] {
   // A document added meanwhile shifts the pages: the same one can come twice.
@@ -75,46 +125,79 @@ function patchRows(state: State, changed: DocumentRow[], removed: number[]): Sta
   return { ...state, rows, total };
 }
 
+/** What the last page that was fetched says about the documents after it. */
+function whatIsLeft(rows: DocumentRow[], page: DocumentPage, long: boolean, max: number) {
+  return {
+    total: page.count,
+    long,
+    hasMore: long && page.has_next,
+    capped: !long && page.count > rows.length && (page.has_next || rows.length >= max),
+    nextPage: page.page + 1,
+  };
+}
+
 /** Fetched rows with the changes on top that they may not know of yet. */
 function withChanges(state: State): State {
   const changes = [...state.changes];
+  // Only the server knows the place of a row in a long list. One that is not
+  // in these pages has moved to another.
+  const known = state.long && new Set(state.rows.map((row) => row.id));
   return patchRows(
     state,
-    changes.flatMap(([, row]) => row ?? []),
+    changes.flatMap(([id, row]) => (row && (!known || known.has(id)) ? row : [])),
     changes.flatMap(([id, row]) => (row ? [] : id)),
   );
 }
+
+/** The document was deleted, or the list has become too short for the page. */
+const isGone = (error: Error) => error instanceof ApiError && error.status === 404;
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
     case "start":
       // Every page is asked for after this, and knows of all changes so far.
-      return { ...state, phase: action.phase, error: null, changes: INITIAL.changes };
+      return {
+        ...state,
+        phase: action.phase,
+        asked: action.request,
+        error: null,
+        changes: INITIAL.changes,
+      };
     case "page": {
-      const { page, params, max } = action;
+      const { page, request, long, last } = action;
+      const max = long ? Infinity : request.max;
       const rows = appendNew(page.page === 1 ? [] : state.rows, page.results, max);
-      const more = page.has_next && rows.length < max;
+      const left = whatIsLeft(rows, page, long, request.max);
       return withChanges({
         ...state,
         rows,
-        total: page.count,
-        phase: more ? "appending" : "idle",
+        ...left,
+        capped: last && left.capped,
+        phase: last ? "idle" : "appending",
         error: null,
-        capped: !more && page.count > rows.length && rows.length >= max,
-        loadedFor: params,
-        nextPage: page.page + 1,
+        loaded: request,
+        startOver: false,
       });
     }
     case "replace": {
-      const { rows, total, capped, params } = action;
-      const { changes } = state;
-      return withChanges({ ...INITIAL, rows, total, capped, phase: "idle", loadedFor: params, changes });
+      const { rows, page, request, long } = action;
+      return withChanges({
+        ...state,
+        rows,
+        ...whatIsLeft(rows, page, long, request.max),
+        phase: "idle",
+        error: null,
+        loaded: request,
+        startOver: false,
+      });
     }
-    case "failed": {
-      // A refresh that failed left no page half done: start over.
-      const nextPage = state.phase === "refreshing" ? 1 : state.nextPage;
-      return { ...state, phase: "idle", error: action.error, nextPage };
-    }
+    case "failed":
+      return {
+        ...state,
+        phase: "idle",
+        error: action.error,
+        startOver: state.phase !== "appending" || isGone(action.error),
+      };
     case "patch": {
       const changes = new Map(state.changes);
       for (const row of action.changed) changes.set(row.id, row);
@@ -130,11 +213,15 @@ export function toRow(detail: DocumentDetail): DocumentRow {
   return row;
 }
 
-export interface DocumentsLoader extends Omit<State, "nextPage" | "loadedFor" | "changes"> {
+type Shown = Pick<State, "rows" | "total" | "phase" | "error" | "capped" | "long" | "hasMore">;
+
+export interface DocumentsLoader extends Shown {
   /** `rows` still belong to other filters than the current ones. */
   stale: boolean;
   /** Changes with every new result, but not with a refresh of the same one. */
   resultKey: string | null;
+  /** Append the next page of a long list. Does nothing while that is not possible. */
+  loadMore: () => void;
   /** Go on after an error, where it stopped. */
   retry: () => void;
   /** Load everything again without taking the rows off the screen. */
@@ -145,70 +232,91 @@ export interface DocumentsLoader extends Omit<State, "nextPage" | "loadedFor" | 
   removeRows: (ids: readonly number[]) => void;
 }
 
+function fetchPage(request: ListRequest, page: number, signal: AbortSignal) {
+  const { params, ordering } = request;
+  const query = [
+    ...(params ? [params] : []),
+    ...(ordering ? [`ordering=${ordering}`] : []),
+    `page=${page}`,
+    `page_size=${pageSize(request)}`,
+  ];
+  return api.get<DocumentPage>(`/documents?${query.join("&")}`, { signal });
+}
+
 /**
- * All documents matching `params` (a query string without paging), page by
- * page. The first page is there at once and the rest follows. `belongs` says
- * whether a changed document still matches; `null` means only the server knows.
+ * The documents matching `params` (a query string without paging), page by page. The first page
+ * is there at once. The rest follows by itself, up to `max`; when there are more, each `loadMore`
+ * brings a page, and the server sorts. `belongs` says whether a changed document still matches;
+ * `null` means only the server knows.
  */
 export function useDocuments(
   params: string,
-  maxDocuments: number,
+  options: LoadOptions,
   belongs: (row: DocumentRow) => boolean | null,
 ): DocumentsLoader {
+  const { max, whole } = options;
+  // A list loaded whole is sorted in the browser.
+  const ordering = whole ? null : options.ordering;
+  const request = useMemo<ListRequest>(
+    () => ({ params, max, ordering, whole }),
+    [params, max, ordering, whole],
+  );
   const [state, dispatch] = useReducer(reducer, INITIAL);
   const { run } = useLatestRequest();
-  const latest = useRef({ state, belongs });
-  useEffect(() => {
-    latest.current = { state, belongs };
+  const latest = useRef({ state, request, belongs });
+  // Before the effects of the grid, which asks for more as soon as it has new rows.
+  useLayoutEffect(() => {
+    latest.current = { state, request, belongs };
   });
 
-  const fetchPage = useCallback(
-    (page: number, signal: AbortSignal) =>
-      api.get<DocumentPage>(
-        `/documents?${params ? `${params}&` : ""}page=${page}&page_size=${PAGE_SIZE}`,
-        { signal },
-      ),
-    [params],
-  );
-
   const load = useCallback(
-    (firstPage: number) =>
+    (firstPage: number, request: ListRequest) =>
       void run(async ({ signal, isCurrent }) => {
-        dispatch({ type: "start", phase: firstPage === 1 ? "loading" : "appending" });
+        dispatch({ type: "start", phase: firstPage === 1 ? "loading" : "appending", request });
         try {
-          let loaded = (firstPage - 1) * PAGE_SIZE;
+          let long = firstPage > 1 && latest.current.state.long;
+          let fetched = (firstPage - 1) * pageSize(request);
           for (let page = firstPage; ; page += 1) {
-            const answer = await fetchPage(page, signal);
+            const answer = await fetchPage(request, page, signal);
             if (!isCurrent()) return;
-            dispatch({ type: "page", params, page: answer, max: maxDocuments });
-            loaded += answer.results.length;
-            if (!answer.has_next || loaded >= maxDocuments) return;
+            long ||= isLong(request, answer.count);
+            fetched += answer.results.length;
+            const last = long || !answer.has_next || fetched >= request.max;
+            dispatch({ type: "page", request, page: answer, long, last });
+            if (last) return;
           }
         } catch (err) {
           if (isCurrent() && !isAbortError(err)) dispatch({ type: "failed", error: err as Error });
         }
       }),
-    [run, fetchPage, params, maxDocuments],
+    [run],
   );
 
   const refresh = useCallback(() => {
-    const { loadedFor, phase, error } = latest.current.state;
+    const { state, request } = latest.current;
+    const { long: wasLong, phase, error, nextPage } = state;
     // Nothing complete to keep on screen: this is an ordinary load.
-    if (loadedFor !== params || phase === "appending" || error) {
-      load(1);
+    if (!serves(state, request) || (!wasLong && (phase === "appending" || error))) {
+      load(1, request);
       return;
     }
+    // As many as there are now, or the place on screen might be gone.
+    const pages = Math.max(nextPage - 1, 1);
     void run(async ({ signal, isCurrent }) => {
-      dispatch({ type: "start", phase: "refreshing" });
+      dispatch({ type: "start", phase: "refreshing", request });
       try {
         let rows: DocumentRow[] = [];
+        let long = false;
+        let fetched = 0;
         for (let page = 1; ; page += 1) {
-          const answer = await fetchPage(page, signal);
+          const answer = await fetchPage(request, page, signal);
           if (!isCurrent()) return;
-          rows = appendNew(rows, answer.results, maxDocuments);
-          if (!answer.has_next || rows.length >= maxDocuments) {
-            const capped = answer.count > rows.length && rows.length >= maxDocuments;
-            dispatch({ type: "replace", params, rows, total: answer.count, capped });
+          long ||= isLong(request, answer.count);
+          rows = appendNew(rows, answer.results, long ? Infinity : request.max);
+          fetched += answer.results.length;
+          const enough = long ? page >= pages : fetched >= request.max;
+          if (!answer.has_next || enough) {
+            dispatch({ type: "replace", request, rows, page: answer, long });
             return;
           }
         }
@@ -216,9 +324,32 @@ export function useDocuments(
         if (isCurrent() && !isAbortError(err)) dispatch({ type: "failed", error: err as Error });
       }
     });
-  }, [run, load, fetchPage, params, maxDocuments]);
+  }, [run, load]);
 
-  useEffect(() => load(1), [load]);
+  // Also when an answer to an older request turns out to be a long list: its order is the old one.
+  const served = serves(state, request);
+  useEffect(() => {
+    if (!served) load(1, request);
+  }, [served, request, load]);
+
+  const askedFrom = useRef<State | null>(null);
+  const loadMore = useCallback(() => {
+    const { state, request } = latest.current;
+    const { loaded, hasMore, phase, error, nextPage } = state;
+    if (loaded !== request || !hasMore || phase !== "idle" || error) return;
+    // The grid may report the end several times before the next render.
+    if (askedFrom.current === state) return;
+    askedFrom.current = state;
+    load(nextPage, request);
+  }, [load]);
+
+  const retry = useCallback(() => {
+    const { state, request } = latest.current;
+    const { loaded, nextPage, startOver } = state;
+    // With the request of the pages before: another order would have other pages.
+    if (loaded && !startOver && serves(state, request)) load(nextPage, loaded);
+    else refresh();
+  }, [load, refresh]);
 
   // Single documents: several edits may overlap, and the last one asked wins.
   const versions = useRef(new Map<number, number>());
@@ -243,7 +374,7 @@ export function useDocuments(
           .get<DocumentDetail>(`/documents/${id}`, { signal })
           .then(toRow)
           .catch((err: unknown) => {
-            if (err instanceof ApiError && err.status === 404) return null;
+            if (err instanceof Error && isGone(err)) return null;
             throw err;
           });
         return versions.current.get(id) === version ? { id, row } : undefined;
@@ -251,6 +382,7 @@ export function useDocuments(
       Promise.all(ids.map(fetchOne))
         .then((answers) => {
           if (signal.aborted) return;
+          const { long, hasMore, phase } = latest.current.state;
           const listed = new Set(latest.current.state.rows.map((row) => row.id));
           const changed: DocumentRow[] = [];
           const removed: number[] = [];
@@ -260,13 +392,13 @@ export function useDocuments(
             const { id, row } = answer;
             const fits = row === null ? false : latest.current.belongs(row);
             if (row === null || fits === false) removed.push(id);
-            else if (fits || listed.has(id)) changed.push(row);
+            // A new row has its place in a long list from the server.
+            else if (listed.has(id) || (fits && !long)) changed.push(row);
             else askServer = true;
           }
           dispatch({ type: "patch", changed, removed });
           // A row that drops out moves the others up, past a page still to come.
-          const running = latest.current.state.phase !== "idle";
-          const shifted = running && removed.some((id) => listed.has(id));
+          const shifted = (phase !== "idle" || hasMore) && removed.some((id) => listed.has(id));
           if (askServer || shifted) refresh();
         })
         .catch((err: unknown) => {
@@ -285,15 +417,19 @@ export function useDocuments(
     [],
   );
 
-  const { nextPage: _nextPage, changes: _changes, loadedFor, ...visible } = state;
+  const { rows, total, phase, error, capped, long, hasMore, loaded } = state;
   return {
-    ...visible,
-    stale: loadedFor !== null && loadedFor !== params,
-    resultKey: loadedFor,
-    retry: useCallback(() => {
-      const { loadedFor: done, nextPage: next } = latest.current.state;
-      load(done === params ? next : 1);
-    }, [load, params]),
+    rows,
+    total,
+    phase,
+    error,
+    capped,
+    long,
+    hasMore,
+    stale: loaded !== null && loaded.params !== params,
+    resultKey: loaded?.params ?? null,
+    loadMore,
+    retry,
     refresh,
     refreshRows,
     removeRows,

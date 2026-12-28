@@ -467,7 +467,9 @@ icons only. On phones it is docked at the bottom, with actions at least 48 px hi
 | Empty archive | An invitation to upload, if the user may |
 | Failed | What went wrong and "Try again" |
 | Broke off in the middle | The rows that arrived, and "The list is not complete" |
-| Too many | The first 10,000 (by default), and a request to narrow the filters |
+| Longer than the limit (10,000 by default), not grouped | The first page, and more as the end comes near, with the 2 px progress line while it loads. The count reads "Loaded 500 of 24,310" |
+| Longer than the limit, grouped | The first 10,000 (by default), grouped, and a notice that the others are not in it |
+| A sort such a long list cannot have | The order of the server without an arrow in the header, and a notice that says which order it is |
 
 ### 5.8 Preview panel
 

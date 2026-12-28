@@ -194,7 +194,8 @@ Enforced by `selection.test.ts` and `useRowGrouping.test.tsx`.
 - **A column's `valueFormatter` is the text it shows, and sorting follows that text.** Pass all
   column definitions through `displayColumns()`. AG Grid alone sorts the raw value, so a column of
   correspondent ids would sort by id. Dates sort by their raw value, blanks come last in both
-  directions, and a column's own `comparator` wins (`displayColumns.test.ts`).
+  directions, and a column's own `comparator` wins (`displayColumns.test.ts`). A long list is the exception: the server
+  sorts it (see "Loading").
 - **A `cellRenderer` only dresses up the same text.** A label that exists only in a renderer cannot
   be sorted.
 - Formatters read `value` and nothing else; the comparator calls them without a row.
@@ -287,21 +288,52 @@ Everything read from the URL or from storage is validated, and what is not valid
 
 ## Loading
 
-`frontend/src/features/documents/useDocuments.ts` shows the first page of 500 at once and appends the
-others, up to `limits.max_documents`. Above that a notice asks to narrow the filters.
+`frontend/src/features/documents/useDocuments.ts` shows the first page at once. What follows depends on how many
+documents match (`count` of the first page), on the limit (`limits.max_documents`) and on the grouping:
 
-- Sorting happens in the browser. The page never sends `ordering`; without a search it gets the
-  newest documents first, so a capped list holds the newest ones.
+| List | Loading | Sorted by |
+| --- | --- | --- |
+| Up to the limit | All other pages at once, in the background | The browser |
+| Longer, not grouped (`long`) | The next page when the end of the grid comes near, without an upper bound | Paperless-ngx |
+| Longer, grouped | Up to the limit, in the background (`capped`) | The browser |
+
+A page has `min(500, max)` documents, so that a low limit also means small pages.
+
+**Up to the limit** a sort never asks the server again: everything is there.
+
+**Long:**
+
+- **The order goes with the request** (`ordering`, from `toOrdering` in `views/viewOrder.ts`), and another sort loads the
+  list again from the top. Sorting in the browser would put each new page all over the rows already read.
+- **The grid must not sort it again.** Its collation and its place for blanks differ from the server's, so rows near
+  the border of a page would jump. The sorted column keeps its arrow, but its comparator calls every pair equal, and
+  the grid then leaves the rows where they are. Blanks stand where Paperless-ngx puts them.
+- **Tags, storage path and file name cannot be sorted by**, since the gateway has no `ordering` for them. Their columns
+  are not sortable while the list is long, and the sort sheet of the phone leaves them out.
+- **A stored sort that cannot be applied is said in a notice, not replaced in silence.** The list comes in the server's
+  default order without an arrow, and the preference stays as it is for the next shorter list.
+- **A refresh fetches as many pages as were loaded** and replaces them together, so the scroll position holds.
+- **A row that is deleted or drops out while the server has more starts a refresh.** The rows after it move to other
+  pages, and the next page would leave some of them out.
+- **An error while loading more is not retried by scrolling**, only by "Try again". Otherwise each movement would send
+  another request to a server that is in trouble.
+
+**Longer, grouped:** groups need the whole list in the browser, so it stops at the limit and a notice says so. It is asked
+for without `ordering`: without a search it then holds the newest documents, whatever the sort.
+
+For every list:
+
 - While new filters load, the old rows stay and are marked stale. An empty grid between two filters
   flickers.
 - After a change to a few documents (up to 20) only those are fetched, and `matchesFilters` decides
-  whether they still belong. For more, or when only the server can tell, the list is reloaded.
+  whether they still belong. For more, or when only the server can tell, the list is refreshed.
 - **A change outlives the refresh it falls into.** Pages may have been put together on the server
   before the change, so the reducer remembers in `changes` what was patched or removed since the run
   started, and applies it again to every result. A listed row that drops out starts the run over,
   since the rows after it move to other pages.
 
-Enforced by `useDocuments.test.ts` in `frontend/src/features/documents/`.
+Enforced by `useDocuments.test.ts`, `DocumentsPage.test.tsx`, `DocumentGrid.test.tsx` and `useColumns.test.tsx` in
+`frontend/src/features/documents/`, and by `frontend/e2e/long-list.spec.ts`.
 
 ## Phone
 
@@ -317,7 +349,8 @@ Enforced by `useDocuments.test.ts` in `frontend/src/features/documents/`.
 ## Performance
 
 The aim is a grid that scrolls and collapses without a visible pause at `MAX_DOCUMENTS` (10,000)
-rows. No test measures this. When you change grouping, selection or cell renderers:
+rows. No test measures this. A long list that is not grouped grows as far as the user scrolls, and nothing bounds it,
+so there can be more rows than that. When you change grouping, selection or cell renderers:
 
 - Walk over the rows once, with sets and maps. Nothing quadratic.
 - Keep `animateRows` off, and row and column objects stable between renders.

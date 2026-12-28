@@ -17,6 +17,7 @@ import { DEFAULT_SORT, type ColumnId, type SortChoice } from "./prefs";
 import SwitchRow from "./filters/SwitchRow";
 import SearchField from "./SearchField";
 import { useColumnLabels } from "./useColumnText";
+import { canServerSort } from "./views/viewOrder";
 
 const SORTABLE: readonly ColumnId[] = [
   "created",
@@ -44,8 +45,10 @@ export default function PhoneToolbar(props: PhoneToolbarProps) {
   const { can } = useAuth();
   const labels = useColumnLabels();
   const [open, setOpen] = useState(false);
-  const { filterCount, sort, axes, groupBy, relevance } = props;
-  const sortable = SORTABLE.filter((id) => id !== "storage_path" || can("view_storagepath"));
+  const { filterCount, sort, serverSorted, axes, groupBy, relevance } = props;
+  const sortable = SORTABLE.filter(
+    (id) => (id !== "storage_path" || can("view_storagepath")) && (!serverSorted || canServerSort(id)),
+  );
   const axis = axes.find((a) => a.key === groupBy);
   const nesting = props.nestings.find((n) => n.axis === groupBy);
   const sortText = sort

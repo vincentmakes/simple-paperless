@@ -2,7 +2,7 @@
 import type { DocumentOrdering, DocumentOrderingField, ViewFilters } from "@/types";
 import { DEFAULT_SORT, type ColumnId, type SortChoice } from "../prefs";
 
-/** The columns Paperless-ngx can sort a view by. The others have no order of their own there. */
+/** The columns Paperless-ngx can sort by. The others have no order of their own there. */
 const FIELDS: Partial<Record<ColumnId, DocumentOrderingField>> = {
   title: "title",
   correspondent: "correspondent__name",
@@ -13,6 +13,9 @@ const FIELDS: Partial<Record<ColumnId, DocumentOrderingField>> = {
   archive_serial_number: "archive_serial_number",
   page_count: "page_count",
 };
+
+/** Whether the server can sort by this column, for a view as for a long list. */
+export const canServerSort = (column: ColumnId): boolean => FIELDS[column] !== undefined;
 
 /** `null` for an order that cannot be saved, by relevance among them. */
 export function toOrdering(sort: SortChoice | null): DocumentOrdering | null {

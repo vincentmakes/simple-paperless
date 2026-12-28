@@ -46,18 +46,21 @@ import {
   AXIS_KEYS,
   columnsChanged,
   DEFAULT_PREFS,
+  DEFAULT_SORT,
   validatePrefs,
   type AxisKey,
   type SidebarTab,
 } from "./prefs";
 import Toolbar from "./Toolbar";
+import { useColumnLabels } from "./useColumnText";
 import { useDocumentFilters } from "./useDocumentFilters";
 import { useDocumentNavigation } from "./useDocumentNavigation";
 import { useDocuments } from "./useDocuments";
-import { useGroupAxes } from "./useGroupAxes";
+import { canGroupBy, useGroupAxes } from "./useGroupAxes";
 import { useListOrder } from "./useListOrder";
 import { useSavedViews } from "./views/useSavedViews";
 import { useViewActions } from "./views/useViewActions";
+import { toOrdering } from "./views/viewOrder";
 import ViewsPanel from "./views/ViewsPanel";
 
 /** What floats over the end of the list must not hide the last row. */
@@ -89,6 +92,7 @@ export default function DocumentsPage() {
   const { openId, openDocument } = useDocumentNavigation();
   const { tags, refresh: refreshReferenceData } = useReferenceData();
   const { nested } = useTagTree();
+  const columnLabels = useColumnLabels();
   const isPhone = useIsPhone();
   const isCompact = useIsCompact();
   const [prefs, setPrefs] = usePrefs("documents", DEFAULT_PREFS, validatePrefs);
@@ -97,6 +101,11 @@ export default function DocumentsPage() {
   const savedViews = useSavedViews();
   const activeView = savedViews.views?.find(({ id }) => id === viewId) ?? null;
 
+  // ── Order ──────────────────────────────────────────────────────────────
+  const searching = filters.query !== "";
+  const order = useListOrder(activeView, searching, prefs.sort, (sort) => setPrefs({ sort }));
+  const { sort, setSort } = order;
+
   // ── Data ───────────────────────────────────────────────────────────────
   const inboxTagIds = useMemo(() => tags.filter((x) => x.is_inbox_tag).map((x) => x.id), [tags]);
   const belongs = (row: DocumentRow): boolean | null => {
@@ -104,15 +113,26 @@ export default function DocumentsPage() {
     if (!matchesFilters(row, filters, inboxTagIds)) return false;
     return filters.query ? null : true;
   };
-  const documents = useDocuments(params, limits.max_documents, belongs);
-  const { rows, total, phase, error, stale } = documents;
+  const ordering = toOrdering(sort);
+  const documents = useDocuments(
+    params,
+    {
+      max: limits.max_documents,
+      ordering,
+      whole: prefs.groupBy !== null && canGroupBy(prefs.groupBy, can),
+    },
+    belongs,
+  );
+  const { rows, total, phase, error, stale, long } = documents;
+  // The choice stays: a shorter list can have that order.
+  const unavailableSort = long && ordering === null ? sort : null;
   useLookUpDocuments(rows);
   useAppEvent("documentsChanged", ({ ids, deleted }) => {
     if (deleted) {
       if (preview && ids.includes(preview.row.id)) setPreview(null);
       documents.removeRows(ids);
-      // Others move up into a capped list, and into the pages still to come.
-      if (documents.capped || phase !== "idle") documents.refresh();
+      // Others move up into a capped list, and from the pages still to come.
+      if (documents.capped || documents.hasMore || phase !== "idle") documents.refresh();
     } else if (ids) {
       setPreview((shown) => (shown && ids.includes(shown.row.id) ? { ...shown, movedIn: listOrder } : shown));
       documents.refreshRows(ids);
@@ -138,10 +158,7 @@ export default function DocumentsPage() {
   const previewed = preview && !isPhone && (showsRows || keepsPreview) ? (listed ?? preview.row) : null;
   const previewedId = previewed?.id ?? null;
 
-  // ── Order ──────────────────────────────────────────────────────────────
-  const searching = filters.query !== "";
-  const order = useListOrder(activeView, searching, prefs.sort, (sort) => setPrefs({ sort }));
-  const { sort, setSort } = order;
+  // ── Views ──────────────────────────────────────────────────────────────
   const viewActions = useViewActions({
     list: savedViews,
     address,
@@ -287,6 +304,7 @@ export default function DocumentsPage() {
   });
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
+  const [sortDismissedFor, setSortDismissedFor] = useState<string | null>(null);
   const filterCount = countFilters(filters);
 
   let countText = "";
@@ -317,6 +335,8 @@ export default function DocumentsPage() {
         }]
       : []),
   ];
+  /** The order the list really has. */
+  const shownSort = !unavailableSort ? sort : searching ? null : DEFAULT_SORT;
   const controls: ListControls = {
     search: filters.query,
     onSearchChange: (query) => setFilters({ ...filters, query }),
@@ -326,8 +346,9 @@ export default function DocumentsPage() {
     nestings,
     onExpandAll: grouping.expandAll,
     onCollapseAll: grouping.collapseAll,
-    sort,
-    relevance: !searching ? null : sort ? "available" : "active",
+    sort: shownSort,
+    serverSorted: long,
+    relevance: !searching ? null : shownSort ? "available" : "active",
     onSortByRelevance: order.sortByRelevance,
     onRefresh: () => {
       documents.refresh();
@@ -385,8 +406,10 @@ export default function DocumentsPage() {
           <DocumentGrid
             grouping={grouping}
             phone={isPhone}
-            sort={sort}
+            sort={unavailableSort ? null : sort}
             onSortChange={setSort}
+            serverSorted={long}
+            onNearEnd={long ? documents.loadMore : undefined}
             prefs={prefs}
             onPrefsChange={setPrefs}
             scrollKey={`${documents.resultKey}|${axis?.key}${axis?.nested ? " nested" : ""}|${sort?.column} ${sort?.direction}`}
@@ -437,6 +460,7 @@ export default function DocumentsPage() {
     );
   };
 
+  const sortNoticeKey = `${params}|${unavailableSort?.column}`;
   const notices = (
     <>
       {error && showsRows && (
@@ -451,9 +475,20 @@ export default function DocumentsPage() {
           {t("list.incomplete")} {apiErrorMessage(error, t)}
         </Alert>
       )}
-      {documents.capped && dismissedFor !== params && (
+      {documents.capped && axis && dismissedFor !== params && (
         <Alert severity="info" onClose={() => setDismissedFor(params)} closeText={t("common:actions.close")}>
           {t("list.capped", { max: rows.length.toLocaleString() })}
+        </Alert>
+      )}
+      {unavailableSort && sortDismissedFor !== sortNoticeKey && (
+        <Alert
+          severity="info"
+          onClose={() => setSortDismissedFor(sortNoticeKey)}
+          closeText={t("common:actions.close")}
+        >
+          {searching
+            ? t("list.sortUnavailableSearch", { column: columnLabels[unavailableSort.column] })
+            : t("list.sortUnavailable", { column: columnLabels[unavailableSort.column] })}
         </Alert>
       )}
     </>
@@ -480,7 +515,7 @@ export default function DocumentsPage() {
         <LinearProgress
           aria-label={t("common:states.loading")}
           variant={phase === "appending" && total ? "determinate" : "indeterminate"}
-          value={total ? (100 * rows.length) / Math.min(total, limits.max_documents) : 0}
+          value={total ? (100 * rows.length) / (long ? total : Math.min(total, limits.max_documents)) : 0}
           sx={{ position: "absolute", top: 0, left: 0, right: 0, height: 2, zIndex: 5 }}
         />
       )}
