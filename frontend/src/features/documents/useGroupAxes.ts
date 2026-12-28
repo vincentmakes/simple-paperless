@@ -105,6 +105,19 @@ export interface Nesting {
   nestedTags: boolean;
 }
 
+const NEEDS: Partial<Record<AxisKey, Permission>> = {
+  tags: "view_tag",
+  correspondent: "view_correspondent",
+  document_type: "view_documenttype",
+  storage_path: "view_storagepath",
+};
+
+/** Whether `useGroupAxes` offers this axis. Loading depends on it, before there are rows. */
+export function canGroupBy(axis: AxisKey, can: (permission: Permission) => boolean): boolean {
+  const permission = NEEDS[axis];
+  return !permission || can(permission);
+}
+
 /** The ways to group documents, without those about data the user may not see. */
 export function useGroupAxes(
   rows: readonly DocumentRow[],
@@ -127,10 +140,9 @@ export function useGroupAxes(
       const id = ids.find((x) => statusOf("storagePaths", x) === "pending") ?? ids[0] ?? null;
       return nameOf("storagePaths", id) ?? "";
     };
-    const axes: (DocumentAxis & { needs?: Permission })[] = [
+    const axes: DocumentAxis[] = [
       {
         key: "tags",
-        needs: "view_tag",
         label: t("axes.tags"),
         notSetLabel: t("axes.noTags"),
         strayLabel: (key) => nameOf("tags", Number(key)) ?? key,
@@ -138,7 +150,6 @@ export function useGroupAxes(
       },
       {
         key: "correspondent",
-        needs: "view_correspondent",
         label: t("axes.correspondent"),
         notSetLabel: t("axes.noCorrespondent"),
         groupKeysOf: (row) => entity(row.correspondent),
@@ -147,7 +158,6 @@ export function useGroupAxes(
       },
       {
         key: "document_type",
-        needs: "view_documenttype",
         label: t("axes.documentType"),
         notSetLabel: t("axes.noDocumentType"),
         groupKeysOf: (row) => entity(row.document_type),
@@ -156,7 +166,6 @@ export function useGroupAxes(
       },
       {
         key: "storage_path",
-        needs: "view_storagepath",
         label: t("axes.storagePath"),
         notSetLabel: t("axes.noStoragePath"),
         groupKeysOf: ({ storage_path: id }) =>
@@ -179,7 +188,7 @@ export function useGroupAxes(
         vocab: periods(rows, 7, (key) => monthLabel(key, language)),
       },
     ];
-    return axes.filter(({ needs }) => !needs || can(needs));
+    return axes.filter(({ key }) => canGroupBy(key, can));
   }, [
     rows,
     tags,

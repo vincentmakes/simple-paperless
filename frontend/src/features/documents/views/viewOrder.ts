@@ -1,8 +1,11 @@
 /** Between the order of the list and the one Paperless-ngx keeps with a saved view. */
-import type { DocumentOrdering, DocumentOrderingField, ViewFilters } from "@/types";
+import type { DocumentOrdering, DocumentOrderingField, DocumentRow, ViewFilters } from "@/types";
 import { DEFAULT_SORT, type ColumnId, type SortChoice } from "../prefs";
 
-/** The columns Paperless-ngx can sort a view by. The others have no order of their own there. */
+/**
+ * The columns Paperless-ngx can sort by. The others have no order of their own there. The id of
+ * each is also the name of its field in a row, which `movesRow` relies on.
+ */
 const FIELDS: Partial<Record<ColumnId, DocumentOrderingField>> = {
   title: "title",
   correspondent: "correspondent__name",
@@ -13,6 +16,9 @@ const FIELDS: Partial<Record<ColumnId, DocumentOrderingField>> = {
   archive_serial_number: "archive_serial_number",
   page_count: "page_count",
 };
+
+/** Whether the server can sort by this column, for a view as for a long list. */
+export const canServerSort = (column: ColumnId): boolean => FIELDS[column] !== undefined;
 
 /** `null` for an order that cannot be saved, by relevance among them. */
 export function toOrdering(sort: SortChoice | null): DocumentOrdering | null {
@@ -33,6 +39,20 @@ export function fromOrdering(
   const column = (Object.keys(FIELDS) as ColumnId[]).find((id) => FIELDS[id] === field);
   if (field === undefined || column === undefined) return searching ? null : DEFAULT_SORT;
   return { column, direction: ordering?.startsWith("-") ? "desc" : "asc" };
+}
+
+/**
+ * Whether an edit may give a row another place in a list that the server sorts. Without an
+ * ordering it sorts by `created`; in a search by relevance, of which nothing is known here.
+ */
+export function movesRow(
+  before: DocumentRow,
+  after: DocumentRow,
+  ordering: DocumentOrdering | null,
+): boolean {
+  const { column } = fromOrdering(ordering, false) ?? DEFAULT_SORT;
+  const field = column as keyof DocumentRow;
+  return before[field] !== after[field];
 }
 
 export const sameSort = (a: SortChoice | null, b: SortChoice | null) =>

@@ -1,14 +1,17 @@
+import { createGrid, type ColDef } from "ag-grid-community";
+import "@/lib/agGridSetup";
 import { renderWithProviders } from "@/test/render";
+import type { DocumentRow } from "@/types";
 import { DEFAULT_PREFS, MAX_COLUMN_WIDTH, type DocumentPrefs } from "./prefs";
-import { REFERENCE } from "./testRows";
-import { useDesktopColumns, type TitleSpace } from "./useColumns";
+import { makeRow, REFERENCE } from "./testRows";
+import { useDesktopColumns, usePhoneColumns, type TitleSpace } from "./useColumns";
 
 const NOT_MEASURED: TitleSpace = { room: null, held: null, grabbed: false };
 
-function columnsWith(prefs: Partial<DocumentPrefs> = {}, space = NOT_MEASURED) {
+function columnsWith(prefs: Partial<DocumentPrefs> = {}, space = NOT_MEASURED, serverSorted = false) {
   let columns: ReturnType<typeof useDesktopColumns> = [];
   function Probe() {
-    columns = useDesktopColumns({ ...DEFAULT_PREFS, ...prefs }, null, space);
+    columns = useDesktopColumns({ ...DEFAULT_PREFS, ...prefs }, null, serverSorted, space);
     return null;
   }
   renderWithProviders(<Probe />, { reference: REFERENCE });
@@ -71,5 +74,60 @@ describe("the title", () => {
 
   it("stays as it is while it is held", () => {
     expect(title(undefined, { room: 3000, held: 700 })).toMatchObject({ flex: null, width: 700 });
+  });
+});
+
+describe("a list that the server has sorted", () => {
+  const SORTABLE = [
+    "title", "correspondent", "document_type", "created", "added", "archive_serial_number", "page_count", "modified",
+  ];
+  const sortable = (columns: ColDef[]) =>
+    columns.filter((column) => column.sortable !== false && column.colId !== "row").map(({ colId }) => colId);
+  const compare = (columns: ColDef[], id: string) => {
+    const comparator = columns.find(({ colId }) => colId === id)?.comparator as (a: unknown, b: unknown) => number;
+    return comparator("a", "b");
+  };
+
+  it("can be sorted only by what the server can sort by, and is not sorted again", () => {
+    const columns = columnsWith({}, undefined, true);
+    expect(sortable(columns)).toEqual(SORTABLE);
+    for (const id of SORTABLE) expect(compare(columns, id)).toBe(0);
+    expect(sortable(columnsWith())).toEqual(expect.arrayContaining(["tags", "storage_path", "original_file_name"]));
+    expect(compare(columnsWith(), "title")).toBe(-1);
+  });
+
+  it.each(["asc", "desc"] as const)("keeps its order in the grid, also with a page more (%s)", (direction) => {
+    // Without the renderers, which are for the grid's React wrapper.
+    const { colId, field, comparator, sortable } = columnsWith({}, undefined, true).find((c) => c.colId === "title")!;
+    const columnDefs = [{ colId, field, comparator, sortable, sort: direction }];
+    const api = createGrid<DocumentRow>(document.createElement("div"), {
+      columnDefs,
+      rowData: [makeRow(2), makeRow(9), makeRow(1)],
+      getRowId: ({ data }) => String(data.id),
+    });
+    const shown = () => {
+      const ids: number[] = [];
+      api.forEachNodeAfterFilterAndSort(({ data }) => ids.push(data!.id));
+      return ids;
+    };
+    expect(shown()).toEqual([2, 9, 1]);
+    api.setGridOption("rowData", [makeRow(2), makeRow(9), makeRow(1), makeRow(7), makeRow(3)]);
+    expect(shown()).toEqual([2, 9, 1, 7, 3]);
+    // Another order from the server, of rows that the grid knows.
+    api.setGridOption("rowData", [makeRow(3), makeRow(1), makeRow(9)]);
+    expect(shown()).toEqual([3, 1, 9]);
+    api.destroy();
+  });
+
+  it("is the same on a phone", () => {
+    let columns: ColDef[] = [];
+    function Probe() {
+      columns = usePhoneColumns({ column: "title", direction: "desc" }, true, () => null);
+      return null;
+    }
+    renderWithProviders(<Probe />, { reference: REFERENCE });
+    expect(sortable(columns)).toEqual(SORTABLE);
+    expect(columns.find(({ sort }) => sort)).toMatchObject({ colId: "title", sort: "desc" });
+    expect(compare(columns, "title")).toBe(0);
   });
 });

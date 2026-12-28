@@ -43,7 +43,7 @@ An empty value means the default. A wrong one stops the gateway at start with a 
 | `SESSION_COOKIE_SECURE` | `true` | `false` drops the cookie's `Secure` flag, HSTS and `Cross-Origin-Opener-Policy`, so that the app works at a plain `http://` address. Only for a network you trust: anyone who can observe the traffic can read the password at sign-in and take over the session. |
 | `SESSION_MAX_AGE_DAYS` | `30` | Lifetime of a session cookie, 1–3650. |
 | `MAX_UPLOAD_MB` | `100` | Largest file the gateway forwards. A reverse proxy in front needs the same limit. |
-| `MAX_DOCUMENTS` | `10000` | How many documents the grid loads before it shows the "narrow your filters" notice. |
+| `MAX_DOCUMENTS` | `10000` | Up to this many documents, the list is loaded whole and sorted and grouped in the browser. A longer list loads while scrolling and is sorted by Paperless-ngx; grouped, it covers the first this-many. |
 | `ALLOWED_ORIGINS` | empty | Extra origins accepted by the CSRF origin check (comma-separated). The request's own host is always accepted, so this is needed only when a proxy changes `Host` without sending `X-Forwarded-Host`. |
 | `LOGIN_RATE_LIMIT` | `10/minute` | Per-client limit on `POST /auth/login`. |
 | `PAPERLESS_TIMEOUT_SECONDS` | `30` | Upstream request timeout. |
@@ -212,6 +212,7 @@ out. A version that is missing or cannot be read is let through, because a proxy
 **Order.** Without `query` the default is `-created`, and the gateway appends `,-id`, so that documents
 with the same date keep their place from page to page. With `query` the order is passed on as asked;
 without `ordering` the result comes by relevance. Paperless-ngx cannot sort by storage path.
+The client sends `ordering` for a list that is not grouped, which matters when it is longer than `MAX_DOCUMENTS`.
 
 200 →
 

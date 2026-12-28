@@ -237,7 +237,7 @@ The most common settings of `.env`. The complete list is in
 | `SESSION_COOKIE_SECURE` | `true` | `false` allows plain `http://`, see [below](#running-without-https) |
 | `SESSION_MAX_AGE_DAYS` | `30` | Days until you have to sign in again |
 | `MAX_UPLOAD_MB` | `100` | Largest file for upload |
-| `MAX_DOCUMENTS` | `10000` | Documents the list loads before it asks to narrow the filters |
+| `MAX_DOCUMENTS` | `10000` | Up to this many documents, the list is loaded whole; a longer one loads while you scroll |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Address of your reverse proxy |
 
 ## Reverse proxy

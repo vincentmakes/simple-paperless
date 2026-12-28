@@ -23,12 +23,18 @@ interface StubProps {
   onCellMouseOver: (event: unknown) => void;
   onCellMouseOut: (event: unknown) => void;
   onColumnResized: (event: unknown) => void;
+  onViewportChanged: (event: unknown) => void;
+  onBodyScrollEnd: (event: unknown) => void;
 }
 let grid: StubProps;
 let titleWidth: number;
+/** The last row the grid has drawn. */
+let lastRow = -1;
 const api = {
   isDestroyed: () => false,
   refreshClientSideRowModel: () => {},
+  getLastDisplayedRowIndex: () => lastRow,
+  getDisplayedRowCount: () => 500,
   getColumn: () => ({ getActualWidth: () => titleWidth }),
 };
 
@@ -62,12 +68,21 @@ const ROWS = [makeRow(1), makeRow(2)];
 const NONE: ReadonlySet<string> = new Set();
 let setPrefs: (patch: Partial<DocumentPrefs>) => void;
 
-function Page() {
+interface PageProps {
+  phone?: boolean;
+  onNearEnd?: () => void;
+}
+
+let setRows: (rows: DocumentRow[]) => void;
+
+function Page({ phone = false, onNearEnd }: PageProps) {
   const [prefs, update] = usePrefs("documents", DEFAULT_PREFS, validatePrefs);
   const [shownId, setShownId] = useState<number | null>(null);
+  const [rows, updateRows] = useState(ROWS);
   setPrefs = update;
+  setRows = updateRows;
   const grouping = useRowGrouping<DocumentRow>({
-    rows: ROWS,
+    rows,
     axis: null,
     collapsed: NONE,
     onCollapsedChange: () => {},
@@ -80,9 +95,11 @@ function Page() {
     <PreviewContext.Provider value={{ shownId, toggle: ({ id }) => setShownId(shownId === id ? null : id) }}>
       <DocumentGrid
         grouping={grouping}
-        phone={false}
+        phone={phone}
         sort={null}
         onSortChange={() => {}}
+        serverSorted={onNearEnd !== undefined}
+        onNearEnd={onNearEnd}
         prefs={prefs}
         onPrefsChange={update}
         scrollKey=""
@@ -251,5 +268,47 @@ describe("widths", () => {
     expect(column("title").flex).toBeNull();
     act(() => setPrefs({ columnWidths: {} }));
     expect(column("title").flex).toBe(1);
+  });
+});
+
+describe.each([{ phone: false }, { phone: true }])("the end of the list (phone: $phone)", ({ phone }) => {
+  const FAR = 300;
+  const NEAR = 450;
+  beforeEach(() => {
+    lastRow = FAR;
+  });
+  const setup = (onNearEnd?: () => void) => {
+    const view = renderWithProviders(<Page phone={phone} onNearEnd={onNearEnd} />, { reference: REFERENCE });
+    act(() => grid.onGridReady({ api }));
+    return view;
+  };
+
+  it("is reported when scrolling comes near it, and not before", () => {
+    const onNearEnd = vi.fn();
+    setup(onNearEnd);
+    for (const report of ["onViewportChanged", "onBodyScrollEnd"] as const) {
+      lastRow = FAR;
+      act(() => grid[report]({ api }));
+      expect(onNearEnd).not.toHaveBeenCalled();
+      lastRow = NEAR;
+      act(() => grid[report]({ api }));
+      expect(onNearEnd).toHaveBeenCalledOnce();
+      onNearEnd.mockClear();
+    }
+  });
+
+  it("is reported without scrolling, and again when new rows do not fill the screen either", () => {
+    const onNearEnd = vi.fn();
+    lastRow = NEAR;
+    setup(onNearEnd);
+    expect(onNearEnd).toHaveBeenCalledOnce();
+    act(() => setRows([...ROWS, makeRow(3)]));
+    expect(onNearEnd).toHaveBeenCalledTimes(2);
+  });
+
+  it("means nothing to a list that comes by itself", () => {
+    lastRow = NEAR;
+    setup();
+    expect(() => act(() => grid.onViewportChanged({ api }))).not.toThrow();
   });
 });

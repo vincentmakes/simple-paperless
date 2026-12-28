@@ -8,6 +8,7 @@ import { formatDate } from "@/lib/dates";
 import type { DocumentRow } from "@/types";
 import { FileTypeCell, FileTypeHeader, TagsCell, TextCell, TitleCell } from "./cells";
 import { MAX_COLUMN_WIDTH, type ColumnId, type DocumentPrefs, type SortChoice } from "./prefs";
+import { canServerSort } from "./views/viewOrder";
 import { useCellNames, useColumnLabels } from "./useColumnText";
 
 type Column = ColDef<DocumentRow> & { colId: ColumnId };
@@ -38,8 +39,16 @@ function keyBelongsToEye({ event }: SuppressKeyboardEventParams): boolean {
   return key === "Tab" && !shiftKey;
 }
 
+/**
+ * A column of a list that the server has sorted. Its heading shows the order, but the grid must
+ * not sort again: its rules differ, and rows would jump whenever a page is added. Rows that
+ * compare as equal stay in the order they came in.
+ */
+const inServerOrder = (column: Column): Column =>
+  canServerSort(column.colId) ? { ...column, comparator: () => 0 } : { ...column, sortable: false };
+
 /** Every column, with the text it shows and sorts by, in the default order. */
-function useBaseColumns(): Column[] {
+function useBaseColumns(serverSorted: boolean): Column[] {
   const { i18n } = useTranslation();
   const labels = useColumnLabels();
   const { name, sortTags } = useCellNames();
@@ -61,7 +70,7 @@ function useBaseColumns(): Column[] {
     } as Column);
     const date = (colId: ColumnId) =>
       column(colId, { width: 120, valueFormatter: asDate, sortingOrder: NEWEST_FIRST });
-    return displayColumns(
+    const columns = displayColumns(
       [
         column("file_type", {
           field: "mime_type",
@@ -114,7 +123,8 @@ function useBaseColumns(): Column[] {
       ],
       language,
     ) as Column[];
-  }, [labels, name, sortTags, fileTypeText, canSeePaths, language]);
+    return serverSorted ? columns.map(inServerOrder) : columns;
+  }, [labels, name, sortTags, fileTypeText, canSeePaths, language, serverSorted]);
 }
 
 /** What the title has to go by as long as the user has not given it a width. */
@@ -137,9 +147,10 @@ export interface TitleSpace {
 export function useDesktopColumns(
   prefs: DocumentPrefs,
   sort: SortChoice | null,
+  serverSorted: boolean,
   { room, held, grabbed }: TitleSpace,
 ): Column[] {
-  const base = useBaseColumns();
+  const base = useBaseColumns(serverSorted);
   const { columnOrder, columnWidths, hiddenColumns } = prefs;
   const others = base
     .filter(({ colId }) => colId !== "title" && !hiddenColumns.includes(colId))
@@ -168,8 +179,12 @@ export function useDesktopColumns(
 }
 
 /** Phones show one column with everything in it; the others are there to sort by. */
-export function usePhoneColumns(sort: SortChoice | null, row: ColDef["cellRenderer"]): ColDef<DocumentRow>[] {
-  const base = useBaseColumns();
+export function usePhoneColumns(
+  sort: SortChoice | null,
+  serverSorted: boolean,
+  row: ColDef["cellRenderer"],
+): ColDef<DocumentRow>[] {
+  const base = useBaseColumns(serverSorted);
   return useMemo(
     () => [
       { colId: "row", field: "title", flex: 1, cellRenderer: row, cellClass: "sp-phone-cell" },

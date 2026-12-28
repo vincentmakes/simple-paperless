@@ -166,7 +166,7 @@ export function validatePrefs(raw: Record<string, unknown>): Partial<DocumentPre
 
 /**
  * Whether the browser still has keys of collapsed groups that are not valid any more. Up to version
- * 0.6.0 those of folders were the names of storage paths. Not reading them is not enough, they have
+ * 0.7.0 those of folders were the names of storage paths. Not reading them is not enough, they have
  * to leave the browser.
  */
 export function storesInvalidGroupKeys(): boolean {

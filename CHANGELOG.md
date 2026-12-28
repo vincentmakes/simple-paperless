@@ -4,7 +4,7 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [0.7.0] - 2026-12-28
+## [0.8.0] - 2026-12-28
 
 ### Added
 
@@ -30,6 +30,19 @@ All notable changes to Simple Paperless are listed here. The format follows
 
 - Pages on other addresses, a sibling subdomain included, can no longer embed thumbnails or, when the app runs over
   https, keep a handle on its window.
+
+## [0.7.0] - 2026-12-28
+
+### Added
+
+- A list of more than 10,000 documents no longer stops there: the rest loads while you scroll.
+
+### Changed
+
+- Such a long list is sorted by Paperless-ngx, so it cannot be sorted by tags, storage path or file name, and documents
+  without a value stand where Paperless-ngx puts them.
+- Grouped, a list of more than 10,000 documents still covers the first 10,000, and the notice now says so.
+- `MAX_DOCUMENTS` is now the size up to which a list is loaded whole; nothing needs to be changed.
 
 ## [0.6.0] - 2026-12-28
 
