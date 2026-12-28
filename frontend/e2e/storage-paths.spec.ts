@@ -113,6 +113,46 @@ test("shows in the pinned bar which folder this is", async ({ page }) => {
   await expect(page.locator(".sp-group-range > *").filter({ hasText: "Finance›Bank" })).toBeInViewport();
 });
 
+/** Where the first document of a folder begins, by what is first in its cell. */
+const firstIn = async (page: Page, folder: string, what: string) =>
+  (await page.locator(`.ag-row[row-id^="${folder}:"]`).first().locator(what).first().boundingBox())!.x;
+
+test("moves documents in with their folder, and only there", async ({ page }) => {
+  await openList(page, { search: "storage_paths=5,10&created_to=2025-12-31" });
+  const eye = 'button[aria-pressed="false"]';
+  const plain = (await page.locator(".ag-row").first().locator(eye).boundingBox())!.x;
+  await groupByStoragePath(page);
+  await expect.poll(() => headers(page)).toEqual([
+    "1 Home", "2 Home/Contracts", "1 Work", "2 Work/Travel", "3 Work/Travel/Receipts",
+  ]);
+  expect(await firstIn(page, "/home/contracts", eye)).toBe(plain + 40);
+  expect(await firstIn(page, "/work/travel/receipts", eye)).toBe(plain + 60);
+  const type = async (folder: string) => firstIn(page, folder, '[col-id="file_type"]');
+  expect(await type("/home/contracts")).toBe(await type("/work/travel/receipts"));
+
+  await page.getByRole("button", { name: "Group by: Storage path" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Show as folders" }).click();
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await headers(page)).length).toBe(2);
+  expect((await page.locator(".ag-center-cols-container .ag-row").first().locator(eye).boundingBox())!.x).toBe(plain);
+});
+
+test("moves the documents without a storage path back and forth with the switch", async ({ page }) => {
+  // The group is there both ways, and the grid must not take its rows for unchanged.
+  await openList(page, { search: "no_storage_path=true&created_to=2024-12-31&created_from=2023-06-01" });
+  const eye = () =>
+    page.locator(".ag-center-cols-container .ag-row").first().getByRole("button").boundingBox().then((box) => box!.x);
+  const plain = await eye();
+  await groupByStoragePath(page);
+  await expect.poll(eye).toBe(plain + 20);
+  for (const x of [plain, plain + 20]) {
+    await page.getByRole("button", { name: "Group by: Storage path" }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Show as folders" }).click();
+    await page.keyboard.press("Escape");
+    await expect.poll(eye).toBe(x);
+  }
+});
+
 test("steps from one folder to the next in the preview", async ({ page }) => {
   await openList(page, { search: "storage_paths=5,10" });
   await groupByStoragePath(page);
@@ -213,6 +253,10 @@ test.describe("on a phone", () => {
     await expect
       .poll(() => headers(page))
       .toEqual(["1 Home", "2 Home/Contracts", "1 Work", "2 Work/Travel", "3 Work/Travel/Receipts"]);
+    // 12 px a level, one more than the header has.
+    const [outer, inner] = [await firstIn(page, "/home/contracts", "img"), await firstIn(page, "/work/travel/receipts", "img")];
+    expect(inner - outer).toBe(12);
+    expect(outer).toBeGreaterThan(16 + 24);
   });
 
   test("keeps the bars on their headers far down the list", async ({ page }) => {

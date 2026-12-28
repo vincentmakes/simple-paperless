@@ -62,6 +62,12 @@ storage paths; `useGroupAxes.ts` makes the entries from `frontend/src/lib/storag
   `allGroupKeys()`: the groups that are displayed are not all there are.
 - `ancestors` exists on nested axes only, also for groups at the top (`[]`). Its absence is what keeps flat
   headers as they are.
+- **`__level` on a member is how many groups its own one is in**, and only nested axes set it. `TitleCell` and
+  `PhoneRow` move in by it, one step more than the header. The indents of header, member and filter are all defined in
+  `treeIndent.ts`. `phoneRowHeight` takes it off the width of the title: what moves in has less room for its text.
+- **A group that a flat axis may have too ("Not set", unknown keys) gives its members other row ids when nested**
+  (`__not_set__/:7`). With the same id the grid takes them for the same rows when the folders are switched on or
+  off, and draws neither the indent nor the new height.
 - A folder's key is its path with a leading slash (`/finance/bank`), so that it cannot be an id. Flat and
   nested keys share the stored list of collapsed groups.
 - `GroupHeaderRow` writes `aria-level` and `aria-expanded` on the grid's row, and `StickyGroupBars` makes the
@@ -90,6 +96,19 @@ Enforced by `nestedGrouping.test.ts` and `nestedGrid.test.tsx` in `frontend/src/
   `__group`, and starts from the exact instance (`RowPosition`), not from the first row with that id.
 
 Enforced by `useRowGrouping.test.tsx` and `rowNeighbours.test.ts`.
+
+## Thumbnail of the document under the mouse
+
+`useThumbnailPreview.tsx` and `DocumentGrid.tsx` in `frontend/src/features/documents/`.
+
+- The grid reports the title's cell once, when the mouse enters it, and says nothing between the eye and the title.
+  Where the mouse is in the cell comes from React's `onMouseOver` (`move`), which does not start the wait again.
+- **A click hides it, and only entering a cell brings it back.** The grid reports late, so an entry that is
+  older than the last click does not count.
+- **The eye has either its tooltip or the thumbnail.** `cells.tsx` opens the tooltip by hand. Do not use
+  `disableHoverListener` for it: that also takes away what closes the tooltip.
+
+Enforced by `DocumentGrid.test.tsx`, `cells.test.tsx` and `frontend/e2e/documents.spec.ts`.
 
 ## Preview panel
 
@@ -169,6 +188,15 @@ Enforced by `selection.test.ts` and `useRowGrouping.test.tsx`.
   `documents.json`. A stored order that lacks it puts it beside its neighbour by itself, and a column that is
   hidden by default stays hidden then (`prefs.test.ts`).
 
+- **Every column of a document can be resized**, and what is stored is what comes back: `validatePrefs` drops a width
+  above `MAX_COLUMN_WIDTH`, so the columns end there too.
+- **The title needs two minimums, and the grid has one**: at least 260 px while it stretches, 120 px for the user's hand.
+  So it stretches (`flex`) only where that gives it 260 px, and else has this width (`useDesktopColumns`).
+- **After a resize the title is held** at the width it has (`useTitleSpace.ts`). If it stretched again at once, the edges of
+  all columns after it would jump away from the mouse. The next change of the window, the order, the hidden columns or a
+  reset ends that, and so does a reload: the held width is not stored.
+- The cell of the file type always contains the name. When it does not fit, it wraps into a second line that is cut
+  off; a double click on the edge can still measure it.
 - **`file_type` is the first column.** Its value is the MIME type and its text the name of the type
   (`useFileTypeText`), so an icon is never all there is. `completeOrder` puts it in front of the title in an order stored
   before it existed, wherever the title is. What a file is, and its icon, is defined once, in

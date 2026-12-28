@@ -496,6 +496,96 @@ test("has a column for the type of the file, which can be hidden", async ({ page
   await expect(row).toBeVisible();
 });
 
+test.describe("with a mouse", () => {
+  const rowAt = (page: Page, index: number) => page.locator(`.ag-center-cols-container [row-index="${index}"]`);
+  const headerOf = (page: Page, id: string) => page.locator(`.ag-header-cell[col-id="${id}"]`);
+  const widthOf = async (page: Page, id: string) => Math.round((await headerOf(page, id).boundingBox())!.width);
+  /** Pulls the right edge of a column, and says where it is before and after the mouse lets go. */
+  async function drag(page: Page, id: string, distance: number) {
+    const handle = headerOf(page, id).locator(".ag-header-cell-resize");
+    const middle = async () => {
+      const box = (await handle.boundingBox())!;
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const from = await middle();
+    const width = await widthOf(page, id);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + distance, from.y, { steps: 10 });
+    await expect.poll(() => widthOf(page, id)).toBe(width + distance);
+    const held = (await middle()).x;
+    await page.mouse.up();
+    // The new width is stored and has come back to the grid.
+    await expect
+      .poll(() =>
+        page.evaluate((column) => {
+          const prefs = JSON.parse(localStorage.getItem("simplepaperless.documents") ?? "{}");
+          return prefs.columnWidths?.[column];
+        }, id),
+      )
+      .toBe(width + distance);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    return { held, released: (await middle()).x };
+  }
+
+  test("shows a thumbnail from the eye, below its row or above it", async ({ page }) => {
+    await openList(page, { search: "created_to=2025-12-31" });
+    const thumbnail = page.getByTestId("thumbnail-preview");
+    const eye = (index: number) => rowAt(page, index).getByRole("button", { name: "Preview" });
+    await eye(1).hover();
+    await expect(thumbnail).toBeVisible();
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+    const row = async (index: number) => (await rowAt(page, index).boundingBox())!;
+    const box = async () => (await thumbnail.boundingBox())!;
+    await expect.poll(async () => (await box()).y).toBeGreaterThanOrEqual((await row(1)).y + 44);
+    // Low in the window there is room above only.
+    const low = Math.floor((page.viewportSize()!.height - 100 - (await row(0)).y) / 44);
+    await eye(low).hover();
+    await expect.poll(async () => (await box()).y + (await box()).height).toBeLessThanOrEqual((await row(low)).y);
+
+    await eye(low).click();
+    await expect(page.getByRole("complementary", { name: "Document preview" })).toBeVisible();
+    await expect(thumbnail).toHaveCount(0);
+    await eye(1).hover();
+    await expect(page.getByRole("tooltip")).toHaveText("Preview");
+    await expect(thumbnail).toHaveCount(0);
+  });
+
+  test("makes the file type and the title wider and narrower, and remembers it", async ({ page }) => {
+    await openList(page);
+    const name = rowAt(page, 0).locator('[col-id="file_type"]').getByText("PDF document");
+    // It is there for the grid to measure, but in a second line, which is cut off.
+    await expect(name).not.toBeInViewport();
+    await drag(page, "file_type", 116);
+    await expect(name).toBeInViewport({ ratio: 1 });
+    await drag(page, "title", 120 - (await widthOf(page, "title")));
+    await page.reload();
+    await listReady(page);
+    await expect.poll(() => widthOf(page, "file_type")).toBe(160);
+    expect(await widthOf(page, "title")).toBe(120);
+    await page.getByRole("tab", { name: "Columns" }).click();
+    await page.getByRole("button", { name: "Reset columns" }).click();
+    await expect.poll(() => widthOf(page, "file_type")).toBe(44);
+    expect(await widthOf(page, "title")).toBeGreaterThanOrEqual(260);
+  });
+
+  test("leaves the edge of a column where the mouse let go of it", async ({ page }) => {
+    // Wide enough for the title to have room to spare.
+    await page.setViewportSize({ width: 1920, height: 900 });
+    await openList(page);
+    const title = await widthOf(page, "title");
+    expect(title).toBeGreaterThan(400);
+    for (const distance of [80, -50]) {
+      const { held, released } = await drag(page, "correspondent", distance);
+      expect(released).toBeCloseTo(held, 0);
+    }
+    // The next time it takes the room that is left again.
+    await page.reload();
+    await listReady(page);
+    await expect.poll(() => widthOf(page, "title")).toBe(title - 30);
+  });
+});
+
 test("offers nothing to change to someone who may only look", async ({ page }) => {
   await openList(page, { user: "reader" });
   await expect(page.getByRole("button", { name: "Upload" })).toHaveCount(0);

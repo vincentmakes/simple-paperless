@@ -1,0 +1,239 @@
+import { act, fireEvent, screen } from "@testing-library/react";
+import type { ColDef, ICellRendererParams } from "ag-grid-community";
+import { useState } from "react";
+import { useRowGrouping } from "@/components/grid/useRowGrouping";
+import { usePrefs } from "@/hooks/usePrefs";
+import { setHover } from "@/test/matchMedia";
+import { renderWithProviders } from "@/test/render";
+import type { DocumentRow } from "@/types";
+import { TitleCell } from "./cells";
+import DocumentGrid from "./DocumentGrid";
+import { DEFAULT_PREFS, validatePrefs, type ColumnId, type DocumentPrefs } from "./prefs";
+import { PreviewContext } from "./previewContext";
+import { makeRow, REFERENCE } from "./testRows";
+import { placeFor } from "./useThumbnailPreview";
+
+/** What the grid does with its columns and its mouse; the real one is in the browser tests. */
+vi.mock("ag-grid-react", () => ({ AgGridReact: GridStub }));
+
+interface StubProps {
+  rowData: DocumentRow[];
+  columnDefs: (ColDef & { colId: ColumnId })[];
+  onGridReady: (event: unknown) => void;
+  onCellMouseOver: (event: unknown) => void;
+  onCellMouseOut: (event: unknown) => void;
+  onColumnResized: (event: unknown) => void;
+}
+let grid: StubProps;
+let titleWidth: number;
+const api = {
+  isDestroyed: () => false,
+  refreshClientSideRowModel: () => {},
+  getColumn: () => ({ getActualWidth: () => titleWidth }),
+};
+
+function GridStub(props: StubProps) {
+  grid = props;
+  return (
+    <div className="ag-center-cols-viewport">
+      {props.rowData.map((data) => (
+        <div key={data.id} className="ag-row">
+          <div
+            data-testid={`cell ${data.id}`}
+            onMouseEnter={({ nativeEvent }) =>
+              props.onCellMouseOver({ column: { getColId: () => "title" }, data, event: nativeEvent })
+            }
+            onMouseLeave={props.onCellMouseOut}
+          >
+            <TitleCell {...({ data } as ICellRendererParams<DocumentRow>)} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const ROWS = [makeRow(1), makeRow(2)];
+const NONE: ReadonlySet<string> = new Set();
+let setPrefs: (patch: Partial<DocumentPrefs>) => void;
+
+function Page() {
+  const [prefs, update] = usePrefs("documents", DEFAULT_PREFS, validatePrefs);
+  const [shownId, setShownId] = useState<number | null>(null);
+  setPrefs = update;
+  const grouping = useRowGrouping<DocumentRow>({
+    rows: ROWS,
+    axis: null,
+    collapsed: NONE,
+    onCollapsedChange: () => {},
+    selection: null,
+    headerHeight: 40,
+    rowHeight: 44,
+    onActivate: () => {},
+  });
+  return (
+    <PreviewContext.Provider value={{ shownId, toggle: ({ id }) => setShownId(shownId === id ? null : id) }}>
+      <DocumentGrid
+        grouping={grouping}
+        phone={false}
+        sort={null}
+        onSortChange={() => {}}
+        prefs={prefs}
+        onPrefsChange={update}
+        scrollKey=""
+        paddingBottom={0}
+        thumbnails={shownId === null}
+        onWidthChange={() => {}}
+      />
+    </PreviewContext.Provider>
+  );
+}
+
+describe("the thumbnail", () => {
+  beforeEach(() => {
+    setHover(true);
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const setup = () => renderWithProviders(<Page />, { reference: REFERENCE });
+  const eye = (id: number) => screen.getAllByRole("button", { name: "Preview" })[id - 1];
+  const title = (id: number) => screen.getByText(`Document ${id}`);
+  /** As a browser reports a mouse that goes from one to the other. */
+  const go = (from: Element | null, to: Element | null) => {
+    if (from) fireEvent.mouseOut(from, { relatedTarget: to });
+    if (to) fireEvent.mouseOver(to, { relatedTarget: from });
+  };
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const shown = () => screen.queryByTestId("thumbnail-preview")?.querySelector("img")?.getAttribute("src");
+
+  it("comes from the eye, and without the tooltip of the eye", async () => {
+    setup();
+    go(null, eye(1));
+    await wait(400);
+    expect(shown()).toBeUndefined();
+    await wait(100);
+    expect(shown()).toMatch(/\/documents\/1\/thumb$/);
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
+
+  it("does not wait again between the eye and the title of a row, but in another row", async () => {
+    setup();
+    go(null, eye(1));
+    await wait(300);
+    go(eye(1), title(1));
+    await wait(200);
+    expect(shown()).toMatch(/\/1\/thumb$/);
+    go(title(1), eye(1));
+    expect(shown()).toMatch(/\/1\/thumb$/);
+    go(eye(1), eye(2));
+    await wait(300);
+    expect(shown()).toBeUndefined();
+    await wait(200);
+    expect(shown()).toMatch(/\/2\/thumb$/);
+  });
+
+  it("stays away after a click on the eye, until the mouse has left the cell", async () => {
+    setup();
+    go(null, eye(1));
+    await wait(500);
+    fireEvent.click(eye(1));
+    expect(shown()).toBeUndefined();
+    await wait(1000);
+    expect(shown()).toBeUndefined();
+    // Closed again with the mouse still there.
+    fireEvent.click(eye(1));
+    go(eye(1), title(1));
+    await wait(1000);
+    expect(shown()).toBeUndefined();
+    go(title(1), null);
+    go(null, eye(1));
+    await wait(500);
+    expect(shown()).toMatch(/\/1\/thumb$/);
+  });
+
+  it("does not come when the grid reports the mouse after the click that followed", async () => {
+    setup();
+    const event = new MouseEvent("mouseover");
+    await wait(10);
+    fireEvent.click(eye(1));
+    fireEvent.click(eye(1));
+    act(() => grid.onCellMouseOver({ column: { getColId: () => "title" }, data: ROWS[0], event }));
+    await wait(1000);
+    expect(shown()).toBeUndefined();
+  });
+
+  it("goes below the row from the eye, and beside the mouse from the title", () => {
+    setup();
+    const rect = (x: number, y: number, width: number, height: number) => () => new DOMRect(x, y, width, height);
+    eye(1).getBoundingClientRect = rect(100, 208, 28, 28);
+    eye(1).closest(".ag-row")!.getBoundingClientRect = rect(0, 200, 1000, 44);
+    const at = (target: Element) => {
+      const { rect: r, below } = placeFor({ target, clientX: 110, clientY: 215 });
+      return [r.left, r.top, r.bottom, below];
+    };
+    expect(at(eye(1).querySelector("svg") ?? eye(1))).toEqual([100, 200, 244, true]);
+    expect(at(title(1))).toEqual([110, 215, 215, false]);
+  });
+});
+
+describe("widths", () => {
+  let room: number;
+  beforeEach(() => {
+    room = 1500;
+    titleWidth = 646;
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => room);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+  const setup = () => {
+    const view = renderWithProviders(<Page />, { reference: REFERENCE });
+    act(() => grid.onGridReady({ api }));
+    return view;
+  };
+  const column = (id: ColumnId) => grid.columnDefs.find(({ colId }) => colId === id)!;
+  const resize = (id: ColumnId, width: number, more = {}) => {
+    const col = { getColId: () => id, getActualWidth: () => width };
+    act(() =>
+      grid.onColumnResized({ api, finished: true, source: "uiColumnResized", columns: [col], flexColumns: [], ...more }),
+    );
+  };
+
+  it("are remembered for every column, and all forgotten by a reset", () => {
+    const { unmount } = setup();
+    expect(column("title").flex).toBe(1);
+    expect(grid.columnDefs.filter(({ resizable }) => resizable === false)).toEqual([]);
+    for (const { colId } of grid.columnDefs) resize(colId, 150);
+    unmount();
+    setup();
+    expect(grid.columnDefs.filter(({ width, flex }) => width !== 150 || flex)).toEqual([]);
+    act(() => setPrefs({ columnWidths: {} }));
+    expect(column("file_type").width).toBe(44);
+    expect(column("title").flex).toBe(1);
+  });
+
+  it("are never stored wider than what is read again", () => {
+    const { unmount } = setup();
+    resize("title", 2345.6);
+    unmount();
+    setup();
+    expect(column("title")).toMatchObject({ width: 2000, flex: null });
+  });
+
+  it("leave the title as it is when another column is let go, until something else changes", () => {
+    setup();
+    resize("correspondent", 204);
+    // Stretching again at once would pull the edge away from the mouse.
+    expect(column("title")).toMatchObject({ width: 646, flex: null });
+    resize("tags", 100);
+    expect(column("title")).toMatchObject({ width: 646, flex: null });
+    act(() => setPrefs({ hiddenColumns: [...DEFAULT_PREFS.hiddenColumns, "added"] }));
+    expect(column("title").flex).toBe(1);
+    resize("tags", 120);
+    expect(column("title").flex).toBeNull();
+    act(() => setPrefs({ columnWidths: {} }));
+    expect(column("title").flex).toBe(1);
+  });
+});

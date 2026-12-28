@@ -145,3 +145,22 @@ it.each([1, -1])("keeps the tree in order after a sort (direction %i)", (directi
     "Hidden 1", "6",
   ]);
 });
+
+it("tells each member how deep its group is, and one in several groups in each", () => {
+  const levels = (list: GroupedRow<Row>[]) =>
+    list.flatMap((r) => (r.__group ? [] : [[r.__groupKey, r.id, r.__level]]));
+  expect(levels(build())).toEqual([
+    ["__not_set__", 5, 0], ["bank", 4, 1], ["home", 1, 0], ["home", 3, 0],
+    ["power", 2, 2], ["power", 7, 2], ["ghost", 6, 0],
+  ]);
+  const twice = [row(1, "a", "home", "power")];
+  expect(levels(buildGroupedRows(twice, axis, new Set()))).toEqual([["home", 1, 0], ["power", 1, 2]]);
+  expect(levels(buildGroupedRows(rows, { ...axis, nested: false }, new Set())).every(([, , level]) => level === undefined)).toBe(true);
+});
+
+it("has other rows than a flat axis in the groups that both have, or the grid would not draw them anew", () => {
+  const members = (list: GroupedRow<Row>[]) => list.filter((r) => !r.__group && [5, 6].includes(r.id)).map(gridRowId);
+  const flat = members(buildGroupedRows(rows, { ...axis, nested: false }, new Set()));
+  expect(flat).toHaveLength(2);
+  expect(members(build()).filter((id) => flat.includes(id))).toEqual([]);
+});

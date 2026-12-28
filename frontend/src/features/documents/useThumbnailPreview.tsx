@@ -1,32 +1,65 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import ThumbnailPreview, { type ThumbnailPreviewProps } from "./ThumbnailPreview";
+import ThumbnailPreview, { type ThumbnailPlace } from "./ThumbnailPreview";
 
 const DELAY_MS = 450;
 
+interface Target {
+  id: number;
+  place: ThumbnailPlace;
+}
+
+/**
+ * Where the thumbnail goes for a mouse at this point: beside it, but from a button below the row.
+ * Beside a button it would lie on the title of the same row.
+ */
+export function placeFor({ target, clientX, clientY }: Pick<MouseEvent, "target" | "clientX" | "clientY">): ThumbnailPlace {
+  const button = target instanceof Element ? target.closest("button") : null;
+  const row = button?.closest(".ag-row");
+  if (!button || !row) return { rect: new DOMRect(clientX, clientY, 0, 0), below: false };
+  const { top, height } = row.getBoundingClientRect();
+  const { left, width } = button.getBoundingClientRect();
+  return { rect: new DOMRect(left, top, width, height), below: true };
+}
+
 /** Shows the first page of the document under the mouse after a moment. */
 export function useThumbnailPreview() {
-  const [target, setTarget] = useState<ThumbnailPreviewProps | null>(null);
-  const timer = useRef<number | undefined>(undefined);
-  const hide = useCallback(() => {
-    window.clearTimeout(timer.current);
-    setTarget(null);
+  const [shown, setShown] = useState<Target | null>(null);
+  const waiting = useRef<(Target & { timer: number }) | null>(null);
+  const cancel = useCallback(() => {
+    window.clearTimeout(waiting.current?.timer);
+    waiting.current = null;
   }, []);
-  const show = useCallback((id: number, x: number, y: number) => {
-    if (!window.matchMedia("(hover: hover)").matches) return;
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setTarget({ id, x, y }), DELAY_MS);
+  const hide = useCallback(() => {
+    cancel();
+    setShown(null);
+  }, [cancel]);
+  const show = useCallback(
+    (id: number, place: ThumbnailPlace) => {
+      if (!window.matchMedia("(hover: hover)").matches) return;
+      cancel();
+      const timer = window.setTimeout(() => {
+        const target = waiting.current;
+        waiting.current = null;
+        if (target) setShown({ id: target.id, place: target.place });
+      }, DELAY_MS);
+      waiting.current = { id, place, timer };
+    },
+    [cancel],
+  );
+  /** The mouse went on within the cell. The wait goes on too; what is shown already stays put. */
+  const move = useCallback((place: ThumbnailPlace) => {
+    if (waiting.current) waiting.current.place = place;
   }, []);
   // Whoever turns to the keyboard is done with the mouse.
   useEffect(() => {
     window.addEventListener("keydown", hide, true);
     return () => {
       window.removeEventListener("keydown", hide, true);
-      window.clearTimeout(timer.current);
+      cancel();
     };
-  }, [hide]);
+  }, [hide, cancel]);
   return useMemo(
-    () => ({ show, hide, preview: target && <ThumbnailPreview key={target.id} {...target} /> }),
-    [show, hide, target],
+    () => ({ show, move, hide, preview: shown && <ThumbnailPreview key={shown.id} {...shown} /> }),
+    [show, move, hide, shown],
   );
 }
-

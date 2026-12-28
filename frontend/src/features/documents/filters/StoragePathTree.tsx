@@ -5,6 +5,7 @@ import Typography from "@mui/material/Typography";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { checkState } from "@/components/grid/selection";
+import { treeIndent } from "@/components/grid/treeIndent";
 import MaterialSymbol from "@/components/MaterialSymbol";
 import {
   buildStoragePathTree,
@@ -76,11 +77,6 @@ export default function StoragePathTree({ paths, selected, onChange, notSet }: S
   const tick = (ids: readonly number[], on: boolean) =>
     onChange(on ? [...new Set([...selected, ...ids])] : selected.filter((id) => !ids.includes(id)));
 
-  const indent = (level: number) => {
-    const steps = Math.min(level, layout.treeIndent.max);
-    return { xs: `${steps * layout.treeIndent.phone}px`, sm: `${steps * layout.treeIndent.desktop}px` };
-  };
-
   const renderNode = (node: StoragePathNode, level: number) => {
     const isFolder = node.children.length > 0;
     const state = checkState(node.ids, chosen);
@@ -88,7 +84,7 @@ export default function StoragePathTree({ paths, selected, onChange, notSet }: S
     const ownIds = node.own.map(({ id }) => id);
     return (
       <Box component="li" key={node.key}>
-        <Box sx={{ display: "flex", alignItems: "center", pl: indent(level) }}>
+        <Box sx={{ display: "flex", alignItems: "center", pl: treeIndent(level) }}>
           <Box sx={{ width: ARROW_WIDTH, flexShrink: 0, ml: { xs: -1.5, sm: -1 } }}>
             {isFolder && (
               <IconButton
@@ -129,7 +125,7 @@ export default function StoragePathTree({ paths, selected, onChange, notSet }: S
         {expanded && (
           <List>
             {ownIds.length > 0 && (
-              <Box component="li" sx={{ pl: indent(level + 1) }}>
+              <Box component="li" sx={{ pl: treeIndent(level + 1) }}>
                 <OptionRow
                   label={t("filters.directlyIn", { folder: node.label })}
                   name={t("filters.directlyIn", { folder: node.fullName })}

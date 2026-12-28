@@ -5,10 +5,11 @@ import { useContext, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import MaterialSymbol from "@/components/MaterialSymbol";
 import { inkOn } from "@/lib/color";
-import { iconSize, layout, radius } from "@/theme";
+import { iconSize, radius } from "@/theme";
 import { GroupHeaderContext } from "./groupHeaderContext";
 import type { GroupedRow, GroupInfo } from "./rowGrouping";
 import SelectionCheckbox from "./SelectionCheckbox";
+import { treeIndent } from "./treeIndent";
 
 /** Width of the checkbox column, so the group's box lines up with the rows'. */
 export const CHECKBOX_COLUMN_WIDTH = 44;
@@ -24,12 +25,6 @@ interface GroupHeaderProps {
 /** What a group is called where the tree around it is not seen: "Finance/Bank". */
 const fullName = ({ ancestors = [], label }: GroupInfo) =>
   [...ancestors.map((ancestor) => ancestor.label), label].join("/");
-
-function indentOf({ ancestors = [] }: GroupInfo) {
-  const { phone, desktop, max } = layout.treeIndent;
-  const steps = Math.min(ancestors.length, max);
-  return { xs: `${steps * phone}px`, sm: `${steps * desktop}px` };
-}
 
 /**
  * The folders above the current one. They give way first when there is no room,
@@ -116,7 +111,7 @@ export default function GroupHeader({ info, pinned = false, breadcrumb = false }
           event.stopPropagation();
           toggleGroup(key);
         }}
-        sx={{ flexShrink: 0, ml: breadcrumb ? 0 : indentOf(info), mr: 0.5, color: "text.secondary" }}
+        sx={{ flexShrink: 0, ml: breadcrumb ? 0 : treeIndent(info.ancestors?.length ?? 0), mr: 0.5, color: "text.secondary" }}
       >
         <MaterialSymbol
           icon="keyboard_arrow_down"

@@ -2,8 +2,10 @@ import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import type { ICellRendererParams, IHeaderParams } from "ag-grid-community";
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { GroupedRow } from "@/components/grid/rowGrouping";
+import { memberIndent } from "@/components/grid/treeIndent";
 import TruncatedText from "@/components/grid/TruncatedText";
 import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
 import TagChips from "@/components/TagChips";
@@ -13,14 +15,34 @@ import type { DocumentRow } from "@/types";
 import { PreviewContext } from "./previewContext";
 import { useCellNames } from "./useColumnText";
 
-type CellParams = ICellRendererParams<DocumentRow>;
+type CellParams = ICellRendererParams<GroupedRow<DocumentRow>>;
 
-/** An icon that says something by itself, in the middle of its cell. */
+const LINE = 24;
+
+/**
+ * An icon that says something by itself. Its name stands beside it when there is room for all of
+ * it; else it wraps into a second line, which is cut off.
+ */
 function NamedIcon({ icon, name }: { icon: IconName; name: string }) {
   return (
     <Tooltip title={name}>
-      <Box role="img" aria-label={name} sx={{ display: "flex", alignItems: "center", height: "100%" }}>
-        <MaterialSymbol icon={icon} size={iconSize.md} color="text.secondary" />
+      <Box role="img" aria-label={name} sx={{ display: "flex", alignItems: "center", height: "100%", minWidth: 0 }}>
+        <Box
+          sx={{
+            display: "flex",
+            flexWrap: "wrap",
+            columnGap: 1,
+            height: LINE,
+            lineHeight: `${LINE}px`,
+            overflow: "hidden",
+            whiteSpace: "nowrap",
+          }}
+        >
+          <Box sx={{ display: "flex", alignItems: "center", height: LINE }}>
+            <MaterialSymbol icon={icon} size={iconSize.md} color="text.secondary" />
+          </Box>
+          <span>{name}</span>
+        </Box>
       </Box>
     </Tooltip>
   );
@@ -30,7 +52,7 @@ export function FileTypeCell({ value, valueFormatted }: CellParams) {
   return <NamedIcon icon={fileTypeIcon(value ?? null)} name={valueFormatted ?? ""} />;
 }
 
-/** The column is too narrow for its name. */
+/** At its usual width the column is too narrow for its name. */
 export function FileTypeHeader({ displayName }: IHeaderParams<DocumentRow>) {
   return <NamedIcon icon="draft" name={displayName} />;
 }
@@ -40,14 +62,25 @@ function PreviewButton({ data }: { data: DocumentRow }) {
   const { t } = useTranslation("documents");
   const { shownId, toggle } = useContext(PreviewContext);
   const shown = shownId === data.id;
+  // Pointing at the eye brings the thumbnail, unless a preview is open; one of the two is enough.
+  const thumbnails = shownId === null;
+  const [named, setNamed] = useState(false);
   return (
-    <Tooltip title={t("preview.show")}>
+    <Tooltip
+      title={t("preview.show")}
+      open={named}
+      onOpen={({ type }) => setNamed(!(thumbnails && type === "mouseover"))}
+      onClose={() => setNamed(false)}
+    >
       <IconButton
         size="small"
         aria-label={t("preview.show")}
         aria-pressed={shown}
         onClick={() => toggle(data)}
+        // The keyboard may have opened it before the mouse came.
+        onMouseEnter={() => thumbnails && setNamed(false)}
         sx={{
+          flexShrink: 0,
           p: 0.5,
           ml: -0.5,
           color: shown ? "primary.main" : "text.secondary",
@@ -64,9 +97,13 @@ function PreviewButton({ data }: { data: DocumentRow }) {
 export function TitleCell({ data }: CellParams) {
   if (!data) return null;
   return (
-    <Box sx={{ display: "flex", alignItems: "center", gap: 1, height: "100%", minWidth: 0 }}>
+    <Box sx={{ display: "flex", alignItems: "center", height: "100%", minWidth: 0 }}>
+      {data.__level !== undefined && (
+        // Gives way too when the user has made the column narrow, but only after the title.
+        <Box data-testid="indent" sx={{ width: memberIndent(data.__level).desktop, flexShrink: 1 }} />
+      )}
       <PreviewButton data={data} />
-      <TruncatedText text={data.title} sx={{ fontWeight: 500 }} />
+      <TruncatedText text={data.title} sx={{ ml: 1, fontWeight: 500, minWidth: 36, flexShrink: 1e4 }} />
     </Box>
   );
 }

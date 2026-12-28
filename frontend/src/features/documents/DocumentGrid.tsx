@@ -7,7 +7,7 @@ import type {
   SortChangedEvent,
 } from "ag-grid-community";
 import { AgGridReact } from "ag-grid-react";
-import { useEffect, useMemo, useRef, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { GroupHeaderContext } from "@/components/grid/groupHeaderContext";
 import { useGridLocaleText } from "@/components/grid/useGridLocaleText";
 import type { useRowGrouping } from "@/components/grid/useRowGrouping";
@@ -16,9 +16,10 @@ import { gridThemes } from "@/lib/agGridSetup";
 import { washOn } from "@/lib/color";
 import type { DocumentRow } from "@/types";
 import PhoneRow from "./PhoneRow";
-import { COLUMN_IDS, type ColumnId, type DocumentPrefs, type SortChoice } from "./prefs";
+import { COLUMN_IDS, MAX_COLUMN_WIDTH, type ColumnId, type DocumentPrefs, type SortChoice } from "./prefs";
 import { useDesktopColumns, usePhoneColumns } from "./useColumns";
-import { useThumbnailPreview } from "./useThumbnailPreview";
+import { placeFor, useThumbnailPreview } from "./useThumbnailPreview";
+import { useTitleSpace } from "./useTitleSpace";
 
 export interface DocumentGridProps {
   grouping: ReturnType<typeof useRowGrouping<DocumentRow>>;
@@ -42,9 +43,6 @@ const isColumnId = (id: string): id is ColumnId => (COLUMN_IDS as readonly strin
 
 const PREVIEWED_ROW = '& .ag-row:has(button[aria-pressed="true"])';
 
-const isOnButton = (target: EventTarget | null) =>
-  target instanceof Element && target.closest("button") !== null;
-
 const defaultColDef = { filter: false, resizable: true, sortable: true } as const;
 
 /** The documents in AG Grid: columns on wide screens, one composite row on phones. */
@@ -52,28 +50,22 @@ export default function DocumentGrid(props: DocumentGridProps) {
   const { grouping, phone, sort, prefs, scrollKey, paddingBottom, thumbnails } = props;
   const { mode } = useThemeMode();
   const { api } = grouping;
-  const desktopColumns = useDesktopColumns(prefs, sort);
+  const box = useRef<HTMLDivElement>(null);
+  const { hold, ...titleSpace } = useTitleSpace(box, api, prefs, grouping.gridProps.rowSelection?.checkboxes ?? false);
+  const desktopColumns = useDesktopColumns(prefs, sort, titleSpace);
   const phoneColumns = usePhoneColumns(sort, PhoneRow);
   const columnDefs = phone ? phoneColumns : desktopColumns;
   const localeText = useGridLocaleText();
-  const { show, hide, preview } = useThumbnailPreview();
+  const { show, move, hide, preview } = useThumbnailPreview();
 
   // Another row may be under the mouse now.
   const { rowData } = grouping.gridProps;
   useEffect(() => hide(), [rowData, thumbnails, hide]);
 
-  // The eye has a tooltip of its own; back on the title, the thumbnail may come.
-  const hovered = useRef<number | null>(null);
-  const onMouseOver = ({ target, relatedTarget, clientX, clientY }: ReactMouseEvent<HTMLElement>) => {
-    if (isOnButton(target)) hide();
-    else if (thumbnails && hovered.current !== null && isOnButton(relatedTarget)) {
-      show(hovered.current, clientX, clientY);
-    }
-  };
-
-  const latest = useRef(props);
+  const clickedAt = useRef(-Infinity);
+  const latest = useRef({ ...props, hold });
   useEffect(() => {
-    latest.current = props;
+    latest.current = { ...props, hold };
   });
 
   // Names can arrive after the rows; the sort goes by them.
@@ -97,13 +89,18 @@ export default function DocumentGrid(props: DocumentGridProps) {
           latest.current.onSortChange({ column: column.colId, direction: column.sort! });
         }
       },
-      onColumnResized: ({ finished, source, columns, flexColumns }: ColumnResizedEvent) => {
+      onColumnResized: ({ api, finished, source, columns, flexColumns }: ColumnResizedEvent) => {
         if (!finished || !["uiColumnResized", "autosizeColumns"].includes(source)) return;
         // The title only took up the slack.
         const sized = (columns ?? []).filter((column) => !flexColumns?.includes(column));
-        const widths = sized.map((column) => [column.getColId(), Math.round(column.getActualWidth())]);
-        const { prefs, onPrefsChange } = latest.current;
-        onPrefsChange({ columnWidths: { ...prefs.columnWidths, ...Object.fromEntries(widths) } });
+        const widths = sized.map((column) => [
+          column.getColId(),
+          Math.min(Math.round(column.getActualWidth()), MAX_COLUMN_WIDTH),
+        ]);
+        const { prefs, onPrefsChange, hold } = latest.current;
+        const columnWidths = { ...prefs.columnWidths, ...Object.fromEntries(widths) };
+        hold(api.getColumn("title")!.getActualWidth(), columnWidths);
+        onPrefsChange({ columnWidths });
       },
       onDragStopped: ({ api }: DragStoppedEvent) => {
         const order = api.getAllGridColumns().map((column) => column.getColId()).filter(isColumnId);
@@ -114,15 +111,10 @@ export default function DocumentGrid(props: DocumentGridProps) {
         latest.current.onWidthChange(clientWidth),
       onCellMouseOver: ({ column, data, event }: CellMouseOverEvent<DocumentRow>) => {
         if (column.getColId() !== "title" || !data || !(event instanceof MouseEvent)) return;
-        hovered.current = data.id;
-        if (latest.current.thumbnails && !isOnButton(event.target)) {
-          show(data.id, event.clientX, event.clientY);
-        }
+        // The grid reports a little late, maybe after a click that came next.
+        if (latest.current.thumbnails && event.timeStamp > clickedAt.current) show(data.id, placeFor(event));
       },
-      onCellMouseOut: () => {
-        hovered.current = null;
-        hide();
-      },
+      onCellMouseOut: hide,
       onBodyScroll: hide,
     }),
     [show, hide],
@@ -131,8 +123,13 @@ export default function DocumentGrid(props: DocumentGridProps) {
   return (
     <GroupHeaderContext.Provider value={grouping.headerActions}>
       <Box
-        onClick={hide}
-        onMouseOver={onMouseOver}
+        ref={box}
+        // It stays away until the mouse has left the cell: the grid reports each cell once.
+        onClick={({ timeStamp }) => {
+          clickedAt.current = timeStamp;
+          hide();
+        }}
+        onMouseOver={(event) => move(placeFor(event.nativeEvent))}
         sx={[
           ({ palette }) => ({
             height: "100%",

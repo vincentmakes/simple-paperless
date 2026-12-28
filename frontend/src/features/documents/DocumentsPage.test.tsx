@@ -763,6 +763,22 @@ describe("storage paths", () => {
     expect(screen.getByRole("checkbox", { name: "Finance, 8 documents" })).toBeInTheDocument();
   });
 
+  it("moves the documents in with their folder, also on a phone", async () => {
+    setViewportWidth(390);
+    store({ groupBy: "storage_path" });
+    const { unmount } = setup();
+    const start = async (title: string) => {
+      const text = await screen.findByText(title);
+      return getComputedStyle(text.parentElement!.parentElement!).paddingLeft;
+    };
+    // Home, Home/Contracts and the documents without one; 16 px is where a row starts.
+    expect([await start("Keys"), await start("Lease"), await start("Loose")]).toEqual(["28px", "40px", "28px"]);
+    unmount();
+    store({ groupBy: "storage_path", storagePathFolders: false });
+    setup();
+    expect([await start("Keys"), await start("Lease")]).toEqual(["16px", "16px"]);
+  });
+
   it("collapses a folder with everything in it, also at once for all", async () => {
     store({ groupBy: "storage_path" });
     const { user } = setup();

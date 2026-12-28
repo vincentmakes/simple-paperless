@@ -17,7 +17,7 @@ It shows the archive as one fast list that you can search, filter and group by t
 storage path or date, and it works as well on a phone as on a desktop. It runs beside Paperless-ngx, uses its accounts
 and permissions, and stores no documents of its own.
 
-**Status**: 0.4.0, an early version. It has been tested against the simulated Paperless-ngx server in
+**Status**: 0.4.1, an early version. It has been tested against the simulated Paperless-ngx server in
 this repository, not yet against a real one.
 
 ![Document list grouped by tag, with the filter sidebar on the left](docs/screenshots/documents-by-tag.png)
