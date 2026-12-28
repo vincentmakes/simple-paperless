@@ -12,9 +12,9 @@ in [`dependabot.yml`](dependabot.yml).
 | CodeQL, default setup | Actions, JavaScript/TypeScript and Python; on pushes to `main`, on pull requests and weekly | Security tab, *Code scanning*; the *CodeQL* check of a pull request |
 | Code scanning AI findings | Pull requests | Review comments by `github-advanced-security[bot]` |
 | AI security scan, job *Run AI Scan* | Seen on a push to `main` (first on 2026-12-28) | Its analyses are listed in the report (tool `AI Scan`, category `security-generic`); no finding of it seen yet |
-| Dependabot alerts | Packages with a known vulnerability: npm (`frontend/package-lock.json`) and Python (`backend/requirements.txt`, `backend/requirements-dev.txt`). The Python lockfiles contain the transitive packages too; what is not yet observed about them is under [*The Python lockfiles*](#the-python-lockfiles). Not the actions, which are pinned by commit | Security tab, *Dependabot* |
+| Dependabot alerts | Packages with a known vulnerability: npm (`frontend/package-lock.json`) and Python (`backend/requirements.txt`, `backend/requirements-dev.txt`). The dependency graph lists the Python packages of the lockfiles with their versions, transitive ones included (seen on 2026-12-28). Not the actions, which are pinned by commit | Security tab, *Dependabot* |
 | Dependabot security updates | The same packages | Pull requests |
-| Dependabot version updates | The actions in `.github/workflows/`, weekly; switched off for npm and Python | One pull request for all actions |
+| Dependabot version updates | The actions in `.github/workflows/`, weekly; switched off for npm and Python | One pull request for all actions. The first one replaced both the commit hash and the version comment beside it, everywhere the action is used (seen on 2026-12-28) |
 | Secret scanning, with push protection | Committed secrets; a push that contains one is refused | Security tab, *Secret scanning* |
 
 ## Listing the current findings
@@ -36,6 +36,17 @@ gh api "repos/vincentmakes/simple-paperless/dependabot/alerts?state=open&per_pag
 
 Without `state=open` it also lists dismissed and fixed alerts. The endpoint refuses the `page`
 parameter; it pages by cursor.
+
+To check what GitHub knows about the Python packages, count them in the dependency graph:
+
+```bash
+gh api repos/vincentmakes/simple-paperless/dependency-graph/sbom --jq '[.sbom.packages[] | select(any(.externalRefs[]?; .referenceLocator | startswith("pkg:pypi")))] | {python: length, with_version: (map(select(.versionInfo)) | length)}'
+```
+
+`with_version` counts the pins of `backend/requirements-dev.txt`, which include those of
+`backend/requirements.txt`, and the rest of `python` are the ranges declared in
+`backend/pyproject.toml`, which have no version (on 2026-12-28: `python` 53,
+`with_version` 39, so 14 ranges).
 
 ### Code scanning alerts
 
@@ -133,13 +144,18 @@ make lock LOCK_ARGS="--upgrade-package starlette"  # one package, such as one wi
 make lock LOCK_ARGS=--upgrade                      # everything, within the ranges
 ```
 
+GitHub lists the packages of these files with their versions, transitive ones included (seen on
+2026-12-28; the command is under [*Dependabot alerts*](#dependabot-alerts)).
+
 Not yet observed:
 
-- that GitHub lists the transitive Python packages with their versions, once the lockfiles are on `main`;
 - whether Dependabot renews the hashes and both files when it updates a Python package. If it does not, CI
   fails on its pull request, because pip refuses a file without a matching hash and
   `backend/tests/test_lockfile.py` a difference between the two files. Run `make lock` for that package
-  instead; the lasting remedy would be a `requirements.in`.
+  instead; the lasting remedy would be a `requirements.in`;
+- that `open-pull-requests-limit: 0` in [`dependabot.yml`](dependabot.yml) leaves security updates
+  switched on for pip and npm. The file was written on that assumption, and no alert has been open
+  since that could have shown it.
 
 ## Overrides in force
 
