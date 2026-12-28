@@ -3,7 +3,7 @@
 !VERSION
 !LICENSE
 !THIRD_PARTY_NOTICES.md
-!backend/pyproject.toml
+!backend/requirements.txt
 !backend/app
 !frontend
 **/__pycache__

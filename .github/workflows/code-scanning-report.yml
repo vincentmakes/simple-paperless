@@ -13,7 +13,9 @@ name: Code Scanning Report
 # not code scanning. GITHUB_TOKEN is not enough for either, so those two steps use the optional
 # SECURITY_ALERTS_TOKEN secret: a fine-grained personal access token for this repository with
 # "Dependabot alerts: read" and "Secret scanning alerts: read". Without it they are skipped and the
-# summary says so, rather than reading as "no alerts". A secret's value is never copied.
+# summary says so, rather than reading as "no alerts". Of a secret scanning alert only the number, the
+# type and the creation date are shown: the file, or whether the secret still works, would help
+# whoever reads this to use it.
 #
 # This repository is public, so whatever is printed here can be read by anyone signed in to GitHub.
 
@@ -164,9 +166,9 @@ jobs:
             jq -r '.[] | "| \(.number) | \(.security_advisory.severity) | \(.dependency.package.ecosystem) | `\(.dependency.package.name)` | `\(.dependency.manifest_path)` | `\(.security_vulnerability.vulnerable_version_range)` | \(.security_vulnerability.first_patched_version.identifier // "none") | \(.security_advisory.ghsa_id) | \(.created_at) |"' dependabot.json
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # The projection below deliberately never reads the alert's `secret`
-      # field: the report lands in job logs, a run summary and an artifact,
-      # and a leaked credential must not be copied into any of them.
+      # The projection below deliberately takes number, type and date only. The report lands in
+      # job logs, a run summary and an artifact that anyone can read: neither the alert's `secret`
+      # nor a hint where it is and whether it still works may be copied into any of them.
       - name: Fetch and render open secret-scanning alerts
         if: env.SECURITY_ALERTS_TOKEN != ''
         env:
@@ -190,10 +192,7 @@ jobs:
           fi
 
           jq '[.[][] | {
-            number, state, created_at, html_url,
-            secret_type, secret_type_display_name, validity,
-            push_protection_bypassed,
-            location_path: (.first_location_detected.path // null)
+            number, type: (.secret_type_display_name // .secret_type), created_at
           }]' <<<"$raw" > secret-scanning.json
 
           count=$(jq 'length' secret-scanning.json)
@@ -203,10 +202,7 @@ jobs:
 
           jq -r '.[] | [
             (.number | tostring),
-            (.secret_type_display_name // .secret_type),
-            (.validity // "unknown"),
-            "push-protection-bypassed=\(.push_protection_bypassed // false)",
-            (.location_path // "n/a"),
+            .type,
             .created_at
           ] | @tsv' secret-scanning.json | column -t -s "$(printf '\t')" || true
 
@@ -214,9 +210,9 @@ jobs:
             echo
             echo "## Open secret-scanning alerts ($count)"
             echo
-            echo "| # | Type | Validity | Push protection bypassed | First location | Created |"
-            echo "| - | ---- | -------- | ------------------------ | -------------- | ------- |"
-            jq -r '.[] | "| \(.number) | \(.secret_type_display_name // .secret_type) | \(.validity // "unknown") | \(.push_protection_bypassed // false) | `\(.location_path // "n/a")` | \(.created_at) |"' secret-scanning.json
+            echo "| # | Type | Created |"
+            echo "| - | ---- | ------- |"
+            jq -r '.[] | "| \(.number) | \(.type) | \(.created_at) |"' secret-scanning.json
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the alerts and analyses as JSON

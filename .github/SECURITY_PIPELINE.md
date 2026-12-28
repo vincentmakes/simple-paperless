@@ -4,15 +4,17 @@ To "check vulnerabilities and code scanning findings", work through *Listing the
 
 ## What scans this repository
 
-All of it is managed by GitHub; there is no workflow file for any of it.
+All of it is managed by GitHub; there is no workflow file for any of it. What Dependabot may open is
+in [`dependabot.yml`](dependabot.yml).
 
 | Scanner | Covers | Results |
 | --- | --- | --- |
 | CodeQL, default setup | Actions, JavaScript/TypeScript and Python; on pushes to `main`, on pull requests and weekly | Security tab, *Code scanning*; the *CodeQL* check of a pull request |
 | Code scanning AI findings | Pull requests | Review comments by `github-advanced-security[bot]` |
 | AI security scan, job *Run AI Scan* | Seen on a push to `main` (first on 2026-12-28) | Its analyses are listed in the report (tool `AI Scan`, category `security-generic`); no finding of it seen yet |
-| Dependabot alerts | Dependencies with a known vulnerability | Security tab, *Dependabot* |
-| Dependabot security updates | The same; there is no `dependabot.yml` | Pull requests |
+| Dependabot alerts | Packages with a known vulnerability: npm (`frontend/package-lock.json`) and Python (`backend/requirements.txt`, `backend/requirements-dev.txt`). The Python lockfiles contain the transitive packages too; what is not yet observed about them is under [*The Python lockfiles*](#the-python-lockfiles). Not the actions, which are pinned by commit | Security tab, *Dependabot* |
+| Dependabot security updates | The same packages | Pull requests |
+| Dependabot version updates | The actions in `.github/workflows/`, weekly; switched off for npm and Python | One pull request for all actions |
 | Secret scanning, with push protection | Committed secrets; a push that contains one is refused | Security tab, *Secret scanning* |
 
 ## Listing the current findings
@@ -85,10 +87,18 @@ commit says whether the pull request adds alerts.
 
 ### Secret scanning alerts
 
-The workflow's `GITHUB_TOKEN` cannot read them. They need the optional repository secret
+The workflow's `GITHUB_TOKEN` cannot read them. They need the optional secret
 `SECURITY_ALERTS_TOKEN`: a fine-grained personal access token for this repository with *Dependabot
 alerts: read* and *Secret scanning alerts: read*. With it the report lists both; without it, it
-prints *skipped* for both, which does not mean "no alerts". It never copies a secret's value.
+prints *skipped* for both, which does not mean "no alerts".
+
+Of a secret scanning alert the report shows the number, the type and the creation date, in the log, the
+summary and the artifact alike. The file, the link and whether the secret still works are left out,
+because the report is public; look them up in the Security tab.
+
+The token is not set today. If it is ever added, store it as a secret of an *environment* whose deployment
+branches are limited to `main`, name that environment in the job (`environment:`), and give the token an
+expiry date. A repository secret is available to a workflow on any branch.
 
 ## The repository is public
 
@@ -98,7 +108,9 @@ decision. So fix or dismiss a finding rather than letting it sit.
 
 ## How an alert closes
 
-- **Dependabot**: when the lockfile on `main` no longer holds a vulnerable version.
+- **Dependabot**: when the lockfiles on `main` no longer hold a vulnerable version:
+  `frontend/package-lock.json` for npm, `backend/requirements.txt` and `backend/requirements-dev.txt` for
+  Python.
 - **CodeQL**: when the next analysis of `main` in the same category (one per language, such as
   `/language:python`) no longer reports it. The report shows a fix only after the merge and that
   analysis. After a merge, wait until the *CodeQL* run of the push to `main` has completed (a minute
@@ -108,6 +120,26 @@ decision. So fix or dismiss a finding rather than letting it sit.
   javascript-typescript on its first commit, 0 on its second.
 - **False positive**: the maintainer dismisses it in the Security tab, with a reason. An assistant
   does not write on GitHub (see `CLAUDE.md`).
+
+## The Python lockfiles
+
+`backend/pyproject.toml` declares the dependencies and their ranges. `make lock` (needs
+[uv](https://docs.astral.sh/uv/)) writes `backend/requirements.txt`, which the image installs, and
+`backend/requirements-dev.txt`, which CI and `make install` use, with the hash of every file.
+
+```bash
+make lock                                          # after a change in pyproject.toml
+make lock LOCK_ARGS="--upgrade-package starlette"  # one package, such as one with an alert
+make lock LOCK_ARGS=--upgrade                      # everything, within the ranges
+```
+
+Not yet observed:
+
+- that GitHub lists the transitive Python packages with their versions, once the lockfiles are on `main`;
+- whether Dependabot renews the hashes and both files when it updates a Python package. If it does not, CI
+  fails on its pull request, because pip refuses a file without a matching hash and
+  `backend/tests/test_lockfile.py` a difference between the two files. Run `make lock` for that package
+  instead; the lasting remedy would be a `requirements.in`.
 
 ## Overrides in force
 

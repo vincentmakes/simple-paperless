@@ -18,6 +18,8 @@ export interface Notify {
   apiError: (err: unknown) => void;
   /** Take the message with this key away: what it offers is out of date. */
   dismiss: (key: string) => void;
+  /** Take all away but the persistent ones, which are about the app and not about the session. */
+  clear: () => void;
 }
 
 export const NotifyContext = createContext<Notify | null>(null);

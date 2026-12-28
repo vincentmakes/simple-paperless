@@ -147,16 +147,22 @@ async def test_security_headers_on_every_kind_of_response(client, gateway, tmp_p
         await client.get("/api/unknown"),
         await client.post(LOGIN, json={}),
         await spa.get("/"),
+        await client.get("/api/v1/documents/1/thumb"),
     ]
     for response in responses:
         headers = response.headers
-        policy = headers["content-security-policy"]
-        assert "script-src 'self';" in policy and "frame-ancestors 'none'" in policy
         assert headers["x-content-type-options"] == "nosniff"
         assert headers["referrer-policy"] == "no-referrer"
         assert headers["x-frame-options"] == "DENY"
         assert "camera=(self)" in headers["permissions-policy"]
         assert headers["strict-transport-security"].startswith("max-age=")
+        assert headers["cross-origin-resource-policy"] == "same-origin"
+        assert headers["cross-origin-opener-policy"] == "same-origin"
+    *pages, file = responses
+    for response in pages:
+        policy = response.headers["content-security-policy"]
+        assert "script-src 'self';" in policy and "frame-ancestors 'none'" in policy
+    assert file.headers["content-security-policy"] == "sandbox"
     assert all(response.headers["cache-control"] == "no-store" for response in responses[:4])
 
 

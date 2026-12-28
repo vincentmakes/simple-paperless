@@ -38,6 +38,11 @@ T = TypeVar("T")
 logger = logging.getLogger(__name__)
 
 API_VERSION = 9
+# Connections to Paperless-ngx, for all users together. Files may take only a part of them
+# (`MAX_FILE_STREAMS` in `file_slots.py`): a file holds its connection for as long as the browser
+# takes, and the JSON calls of everybody else must always find one.
+MAX_CONNECTIONS = 100
+_MAX_IDLE_CONNECTIONS = 20
 # The oldest Paperless-ngx this app works with; anything older is refused at sign-in.
 MIN_SERVER_VERSION = (3, 5)
 _ACCEPT_JSON = f"application/json; version={API_VERSION}"
@@ -105,6 +110,9 @@ def create_http_client(
         timeout=settings.paperless_timeout_seconds,
         follow_redirects=False,
         verify=settings.tls_verify(),
+        limits=httpx.Limits(
+            max_connections=MAX_CONNECTIONS, max_keepalive_connections=_MAX_IDLE_CONNECTIONS
+        ),
         trust_env=False,
         cookies=CookieJar(policy=DefaultCookiePolicy(allowed_domains=[])),
         headers={"User-Agent": "simple-paperless"},

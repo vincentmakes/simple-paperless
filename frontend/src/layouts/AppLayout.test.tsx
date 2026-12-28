@@ -1,5 +1,7 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { api } from "@/api/client";
+import { useNotify } from "@/hooks/useNotify";
+import i18n from "@/i18n";
 import { READ_ONLY } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
 import { renderRoutes, type RenderOptions } from "@/test/render";
@@ -73,4 +75,30 @@ it("shows who is signed in where, and signs out", async () => {
   await user.click(screen.getByRole("button", { name: /user menu/ }));
   await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
   expect(auth.logout).toHaveBeenCalledTimes(1);
+});
+
+it("keeps a message on screen when the language changes, and takes it along when it goes", async () => {
+  const seen = new Set<unknown>();
+  function Page() {
+    const notify = useNotify();
+    seen.add(notify);
+    return <button onClick={() => notify.success("Letter saved")}>save</button>;
+  }
+  const { user, router } = renderRoutes(
+    [
+      { path: "/login", element: <p>login</p> },
+      { element: <AppLayout />, children: [{ path: "*", element: <Page /> }] },
+    ],
+    { route: "/documents" },
+  );
+  await user.click(await screen.findByRole("button", { name: "save" }));
+  expect(await screen.findByText("Letter saved")).toBeInTheDocument();
+  // There is one language only. Choosing it again makes new texts all the same.
+  await act(async () => void (await i18n.changeLanguage("en")));
+  expect(seen.size).toBe(2);
+  expect(screen.getByText("Letter saved")).toBeInTheDocument();
+
+  await act(() => router.navigate("/login"));
+  expect(await screen.findByText("login")).toBeInTheDocument();
+  expect(screen.queryByText("Letter saved")).not.toBeInTheDocument();
 });

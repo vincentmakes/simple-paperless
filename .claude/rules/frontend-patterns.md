@@ -60,6 +60,18 @@ Reference data and uploads are mounted inside, for signed-in users only.
   `login()` asks for `/bootstrap` before anyone counts as signed in: a browser drops a `Secure` cookie
   on plain http silently, and only this shows it. It then rejects with `SessionNotKeptError`, which the
   sign-in page explains (`AuthProvider.test.tsx`, `frontend/e2e/plain-http.spec.ts`).
+- **A sign-in or sign-out reaches the other tabs** through `frontend/src/lib/sessionChannel.ts`. They share the cookie, and
+  would go on showing the documents of someone who has left. A message holds an id or the reason of a sign-out, and only what happened in
+  this tab is announced, never what it was told: tabs would answer each other for ever. After an expired session every tab says so and
+  keeps the way back; after a sign-out on purpose none does. When another user has signed in
+  elsewhere, `AuthProvider` goes through the signed-out state, as after a sign-out here: that takes down everything
+  below `RequireAuth`, and the address with its search. State that knows a user's data belongs below it, not into a module
+  (`AuthProvider.test.tsx`, `RequireAuth.test.tsx`, `sessionChannel.test.ts`, "signs out the other tabs too" in
+  `frontend/e2e/session.spec.ts`).
+- **Work of several requests that goes on when its page is left stops with the session it was started in**, or the rest is
+  sent as the next user. `sessionSignal` of `useAuth()` is aborted at that moment, before the page goes. Take it when the work
+  starts and ask `aborted` before each request, each message and each app event; do not hand it to a change, which may
+  have been carried out (`AuthProvider.test.tsx`, `storagePathRename.test.tsx`).
 - **`useReferenceData()`** holds all tags, correspondents, document types and storage paths, loaded
   at sign-in and again by events and by the list's Refresh. Documents carry ids only: resolve them with
   `useReferenceName()`, which also has a text for an id it does not know. Never fetch these lists
@@ -115,7 +127,8 @@ Paperless-ngx has no folders: they are read from the "/" in the names of storage
   Everything that can be known is refused before the first request: a name that is empty, too long or taken. At the
   first failure it stops, loads the list again and says how many were renamed, where it stopped and why. Never go on
   after a failure, never report more than was confirmed, and do not say that the one it stopped at was not renamed: if
-  only the answer was lost, it was (`ManagePage.test.tsx`).
+  only the answer was lost, it was (`ManagePage.test.tsx`). It goes on when the page is left, and stops without a word
+  when the session ends (`storagePathRename.test.tsx`).
 - `renamedInside` begins with the storage paths further out. In another order, one can be given a name that the next one
   still has (`storagePathTree.test.ts`).
 - **The rows of a tree in Manage come from `referenceRows.ts`**, with the lines beside them: which line goes on depends
@@ -127,7 +140,9 @@ Paperless-ngx has no folders: they are read from the "/" in the names of storage
 `usePrefs(key, defaults, validate)` stores an object under `simplepaperless.<key>`. The validator
 gets whatever is stored, perhaps by an older version, and returns only what is still valid; the rest
 falls back to the defaults (`usePrefs.test.ts`). Define the validator outside the component. Nothing
-from a document or about a session belongs in there. Preferences are shared by everyone who signs in with this
+from a document or about a session belongs in there. That goes for names of tags, folders and the like too: what is stored
+of collapsed groups are ids, dates and fixed words (`groupKeys.ts` in `frontend/src/features/documents/`), and `validatePrefs`
+drops anything else ("stores no part of a folder's name" in `DocumentsPage.test.tsx`, `prefs.test.ts`). Preferences are shared by everyone who signs in with this
 browser. What refers to objects that not every user sees has the user's id in its key, like
 `documentViews.<user id>`: otherwise the clean-up for one user removes entries of another (`savedViews.test.tsx`).
 
@@ -174,6 +189,8 @@ of a waiting one is dropped, and they stay for 4 seconds, or 8 for errors and me
 action. A `persistent` one stays until it is answered, and lets others pass.
 
 - A `key` lets a message replace the one before it, and `dismiss(key)` takes it away when its action is out of date.
+- Messages are shown above the session. `AppLayout` calls `clear()` when it goes, so that none that is on screen outlives a
+  sign-out (`AuthProvider.test.tsx`). What finishes later must not add one: ask `sessionSignal` first.
 - Escape closes the message too. A field that uses Escape for itself prevents the default (`PreviewTitle.tsx`).
 - `notify.apiError(err)` for a failed *action*. A failed *load* is shown in place, with
   `ErrorState` and a retry button.

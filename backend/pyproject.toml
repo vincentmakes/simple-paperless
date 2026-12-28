@@ -4,8 +4,10 @@ version = "0.0.0" # Placeholder: the real version is read from /VERSION at runti
 description = "Gateway of Simple Paperless. Your Paperless-ngx archive as folders: a clean, mobile-friendly web client for your existing server"
 requires-python = ">=3.11"
 license = "MIT"
-# The image installs straight from this file, without a lockfile. The caps keep a
-# breaking major out of a rebuild; raise one deliberately, after running the suite.
+# The one place where a dependency and its range are declared. What gets installed are the exact
+# versions in requirements.txt (image) and requirements-dev.txt (CI, development): run `make lock`
+# after a change here. The caps keep a breaking major out of the locks; raise one deliberately,
+# after running the suite.
 dependencies = [
     "fastapi>=0.115.0,<1",
     "uvicorn>=0.32.0,<1",

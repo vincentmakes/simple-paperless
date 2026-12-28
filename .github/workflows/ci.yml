@@ -74,8 +74,8 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: backend/pyproject.toml
-      - run: pip install -e ".[dev]"
+          cache-dependency-path: backend/requirements-dev.txt
+      - run: pip install --require-hashes -r requirements-dev.txt
       - run: ruff format --check .
       - run: ruff check .
       - run: python -m pytest -q
@@ -154,13 +154,13 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: backend/pyproject.toml
+          cache-dependency-path: backend/requirements-dev.txt
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: pip install -e ".[dev]"
+      - run: pip install --require-hashes -r requirements-dev.txt
         working-directory: backend
       - run: npm ci
       # The tests run headless, which needs this one download. Without --with-deps: the libraries
@@ -200,7 +200,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: backend/pyproject.toml
+          cache-dependency-path: backend/requirements-dev.txt
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -236,6 +236,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Compose publishes the port where BIND_ADDRESS says
+        # Empty means every interface, so no address at all: 0.0.0.0 would leave out IPv6.
+        run: |
+          cp .env.example .env
+          published() { docker compose config --format json | jq -c '.services["simple-paperless"].ports | map([.host_ip, .published])'; }
+          everywhere="$(published)"
+          loopback="$(BIND_ADDRESS=127.0.0.1 published)"
+          echo "Without: $everywhere, with: $loopback"
+          test "$everywhere" = '[[null,"8989"]]'
+          test "$loopback" = '[["127.0.0.1","8989"]]'
+          rm .env
       - run: docker build -t simple-paperless:ci .
       - name: The image starts and serves the web client
         run: |
@@ -270,13 +281,13 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: backend/pyproject.toml
+          cache-dependency-path: backend/requirements-dev.txt
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: pip install -e ".[dev]"
+      - run: pip install --require-hashes -r requirements-dev.txt
         working-directory: backend
       - run: npm ci
         working-directory: frontend

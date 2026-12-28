@@ -69,6 +69,7 @@ export default function NotifyProvider({ children }: { children: ReactNode }) {
         push("error", apiErrorMessage(err, t));
       },
       dismiss: (key) => setQueue((q) => withoutKey(q, key)),
+      clear: () => setQueue((q) => q.filter((m) => m.persistent)),
     };
   }, [t]);
 

@@ -9,10 +9,15 @@
 # for it, whose sign-in page has an account filled in and names the others. An ordinary build
 # works as well, without that.
 #
-# The dev container calls `start`. Everything is configured here on purpose: a variable that
-# happens to be set, such as a PAPERLESS_URL among someone's Codespaces secrets, must not point
-# the demo at a real server. Only these are read:
+# The dev container calls `start`. What decides where the demo leads is set here on purpose: a
+# variable that happens to be set, such as a PAPERLESS_URL among someone's Codespaces secrets, must
+# not point the demo at a real server. This script itself reads
 #   DEMO_PORT (8989), DEMO_FAKE_PORT (8010), SESSION_COOKIE_SECURE (true)
+# and, in a codespace, the two variables with its public address. The servers inherit the rest of
+# the environment and read from it what is not set below:
+#   the simulated server   FAKE_TROUBLE, FAKE_BULK_ASYNC, FAKE_VERSION
+#   the gateway            its other settings, such as MAX_UPLOAD_MB (dev/ARCHITECTURE.md)
+#   uvicorn                FORWARDED_ALLOW_IPS, WEB_CONCURRENCY, UVICORN_* for options not given below
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
