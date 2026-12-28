@@ -14,7 +14,14 @@ export interface ConfirmDialogProps {
   body: ReactNode;
   /** Name the action ("Delete"), not "OK". */
   confirmLabel?: string;
+  /** Default "Cancel". */
+  cancelLabel?: string;
   destructive?: boolean;
+  /**
+   * Off for a dialog that nobody asked for: a key pressed in the field below
+   * must not answer it.
+   */
+  focusButton?: boolean;
   /** The action is running: no second click, no closing. */
   busy?: boolean;
   onConfirm: () => void;
@@ -26,7 +33,9 @@ export default function ConfirmDialog({
   title,
   body,
   confirmLabel,
+  cancelLabel,
   destructive = false,
+  focusButton = true,
   busy = false,
   onConfirm,
   onClose,
@@ -51,15 +60,15 @@ export default function ConfirmDialog({
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2.5 }}>
         {/* Enter must not destroy anything by accident. */}
-        <Button onClick={onClose} disabled={busy} autoFocus={destructive}>
-          {t("actions.cancel")}
+        <Button onClick={onClose} disabled={busy} autoFocus={focusButton && destructive}>
+          {cancelLabel ?? t("actions.cancel")}
         </Button>
         <Button
           variant="contained"
           color={destructive ? "error" : "primary"}
           onClick={onConfirm}
           loading={busy}
-          autoFocus={!destructive}
+          autoFocus={focusButton && !destructive}
         >
           {confirmLabel ?? (destructive ? t("actions.delete") : t("actions.confirm"))}
         </Button>

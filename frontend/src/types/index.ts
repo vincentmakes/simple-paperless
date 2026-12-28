@@ -58,7 +58,9 @@ export type ApiErrorCode =
   /** Client side: the gateway itself did not answer. */
   | "network_error"
   /** Client side: an error response without the gateway's error body. */
-  | "http_error";
+  | "http_error"
+  /** Client side: a sign-on in front of the app answered in the gateway's place. */
+  | "sign_on_required";
 
 export type FieldErrors = Record<string, string[]>;
 

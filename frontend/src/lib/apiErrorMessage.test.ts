@@ -16,11 +16,17 @@ it("knows the codes the gateway documents", () => {
 });
 
 it("has words for every code, and none for others", () => {
-  const ownWords = ["network_error", "http_error", "validation_error_details", "unexpected"];
+  const ownWords = [
+    "network_error",
+    "http_error",
+    "sign_on_required",
+    "validation_error_details",
+    "unexpected",
+  ];
   expect(Object.keys(common.errors).sort()).toEqual([...GATEWAY_ERROR_CODES, ...ownWords].sort());
 });
 
-it.each([...GATEWAY_ERROR_CODES, "network_error"])("explains %s", (code) => {
+it.each([...GATEWAY_ERROR_CODES, "network_error", "sign_on_required"])("explains %s", (code) => {
   expect(message(new ApiError(400, code, "RAW"))).not.toMatch(/RAW|errors\./);
 });
 

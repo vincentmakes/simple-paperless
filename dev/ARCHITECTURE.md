@@ -132,6 +132,14 @@ translated sentence has room for. The frontend translates by `code` and falls ba
 | 502 | `paperless_error` | The Paperless-ngx server answered with an unexpected error, a redirect, or does not support the API version. |
 | 502 | `paperless_too_old` | The Paperless-ngx server says that it is older than 3.5. `params` has `required` and `version`. |
 
+The web client adds codes of its own, for answers that are not the gateway's (`frontend/src/api/client.ts`):
+
+| `code` | When |
+| --- | --- |
+| `network_error` | No answer. |
+| `sign_on_required` | A sign-on in front of the app answered: with a redirect, or with an HTML page in place of JSON. Not recognised for uploads, which use `XMLHttpRequest`. |
+| `http_error` | Any other answer without the error body above. |
+
 ## Gateway API — `/api/v1`
 
 All ids are integers. Dates are `YYYY-MM-DD`; timestamps are ISO 8601 in UTC and end in
@@ -400,6 +408,11 @@ is in `backend/app/services/view_rules.py`:
 | `/manage/tags`, `/manage/correspondents`, `/manage/document-types`, `/manage/storage-paths` | Manage |
 | `/settings` | Settings |
 | `/login?next=…` | Sign-in; `next` accepts a path inside the app only |
+| `/sign-on?to=…` | Way back from a sign-on in front of the app; goes on to `to`, a path inside the app only |
+
+The installed app answers `/` and these addresses from its store (`frontend/src/pwa/appAddresses.ts`), except
+`/sign-on`. That one and every address not listed here go to the network, where a sign-on in front of the app can see
+them.
 
 The document list keeps its search and filters in the query string, under the names of the gateway's
 parameters: `query`, `tags_all`, `tags_any`, `tags_none`, `untagged`, `correspondents`,

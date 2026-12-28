@@ -261,6 +261,11 @@ of the Docker network. Until then, all users share one limit for sign-in attempt
 and get around the limit. The app needs a host name of its own; it cannot run under a path such as
 `/simple-paperless/`.
 
+**A sign-on in front** (an authenticating proxy) needs no setting in the app. When it expires while the app is open,
+the app says so and offers **Sign on again**, which leads through your sign-on and back to the page you were on.
+An address that the app does not know, such as the `/oauth2/callback` of a sign-on, is left to the network. One limit:
+an upload that meets an expired sign-on still fails as if the server could not be reached.
+
 ## Running without https
 
 If you open the app at an address such as `http://nas.local:8989`, set this in `.env` and start it again

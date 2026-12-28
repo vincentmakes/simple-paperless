@@ -4,6 +4,13 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.5.1] - 2026-12-28
+
+### Fixed
+
+- Behind a sign-on, the app no longer says that the server cannot be reached when that sign-on has expired: it
+  offers to sign on again and returns to the same page.
+
 ## [0.5.0] - 2026-12-28
 
 ### Changed

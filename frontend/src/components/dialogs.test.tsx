@@ -31,6 +31,15 @@ describe("ConfirmDialog", () => {
     expect(screen.getByRole("button", { name: "Delete" })).toBeEnabled();
   });
 
+  it("can leave the focus off its buttons, and name the way out", async () => {
+    const { user, onConfirm, onClose } = setup({ focusButton: false, cancelLabel: "Not now" });
+    await user.keyboard("{Enter} ");
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Not now" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("cannot be left or repeated while busy", async () => {
     const { user, onClose } = setup({ busy: true, confirmLabel: "Go" });
     expect(screen.getByRole("button", { name: /Go/ })).toBeDisabled();

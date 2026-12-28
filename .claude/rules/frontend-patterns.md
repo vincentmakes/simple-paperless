@@ -35,6 +35,18 @@ paths:
   `signal` on every method; the only change that uses it is an upload the user cancels.
 - An abort is not a failure. `isAbortError()` tells them apart, and `notify.apiError()` ignores it.
 
+- **`api` sends `redirect: "manual"`.** The gateway never redirects under `/api`, but a sign-on in front of the app
+  does once it has expired, to a login page on another origin. Followed, that fails in `fetch` exactly like a dead
+  connection, and the user is told to check it. Held back, it is `sign_on_required`, as is an HTML
+  page in place of JSON (`client.test.ts`). A 401 without the gateway's `detail.code` is not: a proxy that replaces the
+  gateway's error bodies sends the same without any sign-on, and a visitor would be told to renew one that is not there
+  instead of reaching the sign-in page. `XMLHttpRequest` cannot hold a redirect back, so
+  an upload still ends as `network_error`.
+- **`SignOnNotice` (`frontend/src/features/auth/`) reports it, and nothing else handles it.** It never navigates by
+  itself: edits would be lost, and a proxy that is set up wrongly would cause a loop.
+- **The client reports it once**, and again only after the gateway has answered in between. A task that is followed asks
+  every few seconds; without this, "Not now" would not last (`client.test.ts`).
+
 Enforced by `frontend/src/hooks/requests.test.ts` for the hooks. That a component uses them is a
 convention.
 
@@ -127,6 +139,7 @@ browser. What refers to objects that not every user sees has the user's id in it
   `busy` blocks closing and a second submit. **`ConfirmDialog`** for a question.
 - A destructive `ConfirmDialog` puts the focus on Cancel, so that Enter pressed too early does no
   harm.
+- A dialog that opens by itself takes `focusButton={false}`: whoever is typing would answer it with the next key.
 - On a phone, the first field does not get the focus: the keyboard would cover the dialog before
   it was read. `ResponsiveDialog` passes `autoFocus` to its children for this.
 - The title and the button name the action: "Delete 3 documents?" and "Delete", not "Are you sure?"
@@ -256,7 +269,14 @@ production builds only; tests use `frontend/src/test/pwaRegister.ts` in its plac
 
 - **The service worker stores the app shell and nothing else.** Documents are private, and what it
   stores outlives signing out. Never add `runtimeCaching`, and keep `/api/` on
-  `navigateFallbackDenylist`. Offline, the app opens and says that the server cannot be reached.
+  `navigateFallbackDenylist`, although the allowlist below leaves it out already. Offline, the app opens and says that the server cannot be reached.
+- **It answers the pages of the app and no other address**: `APP_ADDRESSES` in `frontend/src/pwa/appAddresses.ts` is
+  the `navigateFallbackAllowlist`. A new page goes on it (`appAddresses.test.ts` compares it with the routes). It is not a
+  denylist because a sign-on in front of the app comes back through addresses of its own on this host, such as
+  `/oauth2/callback`, and nobody can list them all. Answered with the app, it could never renew itself.
+- **`/sign-on` stays off that list.** A reload is answered from the store, so the sign-on never sees one. "Sign on again"
+  goes to `/sign-on?to=…` for this reason (`frontend/e2e/sign-on.spec.ts`). Offline, an address that is not on the list
+  gives the browser's own error page.
 - pdf.js is left out of the shell for its size, by file name (`globIgnores`). Renaming its chunks
   puts it back in.
 - **It is registered from the bundle**, since the CSP forbids inline scripts.
@@ -276,10 +296,10 @@ worker, `frontend/e2e/pwa.spec.ts`.
 ## Routes
 
 - A page is a `lazy()` import in `frontend/src/routes.tsx`. Eager are only the shell, the session
-  check, the loading state and the crash screen.
+  check, the loading state, the crash screen and the way back from a sign-on.
 - After signing in, the user goes to `?next=`, which passes through `safeReturnPath()`
   (`frontend/src/lib/returnPath.ts`). It accepts paths inside the app only; do not read `next`
-  anywhere else (`returnPath.test.ts`).
+  anywhere else (`returnPath.test.ts`). `/sign-on?to=…` does the same with `to` (`SignOnReturn.tsx`, `routes.test.tsx`), and `signOnPath()` makes that address.
 - Each page sets its title with `usePageTitle()`.
 
 ## Tests

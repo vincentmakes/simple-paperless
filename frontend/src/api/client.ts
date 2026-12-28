@@ -50,6 +50,34 @@ export function onSessionEnded(listener: () => void): () => void {
   return () => sessionListeners.delete(listener);
 }
 
+// ── A sign-on in front ───────────────────────────────────────────────────
+
+const signOnListeners = new Set<() => void>();
+
+/** The last answer that says something about it came from the sign-on, not from the gateway. */
+let signOnExpired = false;
+
+/**
+ * Called when a sign-on in front of the app has started to answer in its place:
+ * once, and again only after the gateway has answered in between. Something may
+ * ask every few seconds, and the user has said "not now". Returns an unsubscribe.
+ */
+export function onSignOnRequired(listener: () => void): () => void {
+  signOnListeners.add(listener);
+  return () => signOnListeners.delete(listener);
+}
+
+/**
+ * True for the answers of an authenticating proxy whose own session has run
+ * out: a redirect to its login page, or the login page itself. The gateway gives
+ * neither. A 401 without the gateway's body is no sign of it: a proxy that puts
+ * its own error pages in place of the gateway's sends the same.
+ */
+function isFromSignOn(response: Response): boolean {
+  if (response.type === "opaqueredirect") return true;
+  return response.ok && /^text\/html\b/i.test(response.headers.get("Content-Type") ?? "");
+}
+
 // ── Error parsing ────────────────────────────────────────────────────────
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -64,11 +92,19 @@ function parseBody(text: string): unknown {
   }
 }
 
-/** Build the error for a failed response, whatever its body looks like. */
-function toApiError(status: number, body: string): ApiError {
+/** The `detail` of the gateway's own error body, or `undefined` for any other body. */
+function gatewayDetail(body: string): (Record<string, unknown> & { code: string }) | undefined {
   const parsed = parseBody(body);
   const detail = isRecord(parsed) ? parsed.detail : undefined;
-  if (isRecord(detail) && typeof detail.code === "string") {
+  return isRecord(detail) && typeof detail.code === "string"
+    ? { ...detail, code: detail.code }
+    : undefined;
+}
+
+/** Build the error for a failed response, whatever its body looks like. */
+function toApiError(status: number, body: string): ApiError {
+  const detail = gatewayDetail(body);
+  if (detail) {
     const message = typeof detail.message === "string" ? detail.message : `HTTP ${status}`;
     return new ApiError(
       status,
@@ -121,6 +157,9 @@ async function request<T>(
     response = await fetch(`${BASE}${path}`, {
       method,
       credentials: "same-origin",
+      // The gateway never redirects. A sign-on in front does, to another origin,
+      // where following it could only fail like a dead connection.
+      redirect: "manual",
       headers: {
         ...CLIENT_HEADERS,
         Accept: "application/json",
@@ -134,6 +173,14 @@ async function request<T>(
     if (isAbortError(err)) throw err;
     throw networkError();
   }
+  if (isFromSignOn(response)) {
+    const isNews = !signOnExpired;
+    signOnExpired = true;
+    if (isNews) for (const listener of [...signOnListeners]) listener();
+    throw new ApiError(response.status, "sign_on_required", "The sign-on in front has expired");
+  }
+  // The error page of a proxy says nothing about the sign-on.
+  if (response.ok || gatewayDetail(text)) signOnExpired = false;
   if (!response.ok) fail(path, response.status, text);
   return readSuccess<T>(response.status, text);
 }

@@ -3,6 +3,7 @@ import { Navigate, Outlet, type RouteObject } from "react-router";
 import CrashScreen from "@/components/CrashScreen";
 import LoadingState from "@/components/LoadingState";
 import RequireAuth from "@/features/auth/RequireAuth";
+import SignOnReturn from "@/features/auth/SignOnReturn";
 import AppLayout from "@/layouts/AppLayout";
 
 const LoginPage = lazy(() => import("@/features/auth/LoginPage"));
@@ -23,6 +24,7 @@ export const routes: RouteObject[] = [
     errorElement: <CrashScreen />,
     children: [
       { path: "/login", element: <LoginPage /> },
+      { path: "/sign-on", element: <SignOnReturn /> },
       {
         element: (
           <RequireAuth>
