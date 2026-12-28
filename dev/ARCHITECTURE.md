@@ -378,7 +378,7 @@ parameters: `query`, `tags_all`, `tags_any`, `tags_none`, `untagged`, `correspon
 `created_from`, `created_to`, `added_from`, `added_to`, `inbox`. A value that is not valid is ignored. The
 gateway's `storage_paths_none` has no control in the client, so the address does not take it. Grouping,
 sorting and columns are not in the address; they are preferences, stored in the browser under
-`simplepaperless.documents`, as is the tab of the sidebar.
+`simplepaperless.documents`, as are the tab of the sidebar and whether the details in the preview are folded.
 
 `view` holds the id of the open saved view, after the filters: `?tags_any=2&view=3`. It never goes to the gateway.
 The filters beside it are what the list shows; the view is what they are compared with. An id that is not in the list

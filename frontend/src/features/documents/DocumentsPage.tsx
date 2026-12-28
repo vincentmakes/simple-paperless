@@ -66,6 +66,13 @@ const GUTTER = 16;
 /** The bulk bar with icons only, and a little air. With less it goes over the preview. */
 const BULK_BAR_MIN_WIDTH = 340;
 
+interface Previewed {
+  row: DocumentRow;
+  rowId: string;
+  /** The filters it was edited under, in the panel. */
+  editedIn?: string;
+}
+
 const canChangeRow = (row: DocumentRow) => row.user_can_change;
 
 export default function DocumentsPage() {
@@ -107,18 +114,23 @@ export default function DocumentsPage() {
 
   // ── Preview ────────────────────────────────────────────────────────────
   // The row itself stays as well: a reload may be without it for a moment.
-  const [preview, setPreview] = useState<{ row: DocumentRow; rowId: string } | null>(null);
+  const [preview, setPreview] = useState<Previewed | null>(null);
   const showPreview = useCallback(
     (row: GroupedRow<DocumentRow>) => setPreview({ row, rowId: positionOf(row).rowId }),
     [],
   );
   const listed = useMemo(() => rows.find((row) => row.id === preview?.row.id), [rows, preview]);
+  // An edit in the panel may take the document out of the list: that is no reason to take it
+  // from under the user's hands. Other filters are.
+  const keepsPreview = preview?.editedIn === params;
   useEffect(() => {
-    if (phase === "idle" && !stale && !listed) setPreview(null);
-  }, [phase, stale, listed]);
+    if (phase === "idle" && !stale && !listed && !keepsPreview) setPreview(null);
+  }, [phase, stale, listed, keepsPreview]);
+  const onPreviewSaved = (row: DocumentRow) =>
+    setPreview((shown) => (shown?.row.id === row.id ? { ...shown, row, editedIn: params } : shown));
   // The rows of other filters are not shown beside an error.
   const showsRows = rows.length > 0 && !(error && stale);
-  const previewed = preview && !isPhone && showsRows ? (listed ?? preview.row) : null;
+  const previewed = preview && !isPhone && (showsRows || keepsPreview) ? (listed ?? preview.row) : null;
   const previewedId = previewed?.id ?? null;
   const previewActions = useMemo(
     () => ({
@@ -533,6 +545,9 @@ export default function DocumentsPage() {
         onNext={next ? () => stepTo(next) : undefined}
         onOpen={() => previewed && openDocument(previewed.id)}
         onClose={closePreview}
+        detailsOpen={prefs.previewDetails ?? !isCompact}
+        onDetailsOpenChange={(previewDetails) => setPrefs({ previewDetails })}
+        onSaved={onPreviewSaved}
         paddingBottom={bulkBar && !barBeside ? ROOM_FOR_BULK_BAR + GUTTER : 0}
       />
     </Box>

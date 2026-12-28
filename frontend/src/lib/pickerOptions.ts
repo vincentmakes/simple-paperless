@@ -1,10 +1,19 @@
 import { createFilterOptions, type FilterOptionsState } from "@mui/material/useAutocomplete";
+import type { Tag } from "@/types";
 
 /** A row in a tag / correspondent / document type picker. */
 export type PickerOption =
   | { kind: "item"; id: number; name: string; color?: string; count?: number }
   | { kind: "none"; name: string }
   | { kind: "create"; name: string };
+
+export const tagOption = (tag: Tag): Extract<PickerOption, { kind: "item" }> => ({
+  kind: "item",
+  id: tag.id,
+  name: tag.name,
+  color: tag.color,
+  count: tag.document_count,
+});
 
 export function pickerOptionKey(option: PickerOption): string {
   return option.kind === "item" ? `item-${option.id}` : option.kind;

@@ -107,7 +107,10 @@ Enforced by `useRowGrouping.test.tsx` and `rowNeighbours.test.ts`.
   `.ag-row:has(button[aria-pressed="true"])` in `DocumentGrid.tsx`. That marks every instance and needs no refresh
   of the grid. A second toggle button in a row would break it.
 - It closes when its document is not listed any more *and* the load is settled (`idle`, not `stale`), or at
-  once when the document is deleted.
+  once when the document is deleted. **Not after an edit in the panel itself** (`editedIn`): that must not take the
+  document from under the user's hands. `useRowNeighbours` remembers the neighbours of a row that is gone, so
+  Previous and Next go on from there.
+- How its edits are saved: "Quick edits in the preview" in `frontend-patterns.md`.
 
 Enforced by `DocumentsPage.test.tsx`, `PreviewPanel.test.tsx` and `frontend/e2e/documents.spec.ts`.
 
@@ -166,6 +169,11 @@ Enforced by `selection.test.ts` and `useRowGrouping.test.tsx`.
   `documents.json`. A stored order that lacks it puts it beside its neighbour by itself, and a column that is
   hidden by default stays hidden then (`prefs.test.ts`).
 
+- **`file_type` is the first column.** Its value is the MIME type and its text the name of the type
+  (`useFileTypeText`), so an icon is never all there is. `completeOrder` puts it in front of the title in an order stored
+  before it existed, wherever the title is. What a file is, and its icon, is defined once, in
+  `frontend/src/lib/fileType.ts`.
+
 ## Texts of the grid itself
 
 AG Grid brings English texts of its own, here only for screen readers. `useGridLocaleText.ts` in
@@ -215,7 +223,7 @@ Enforced by `savedViews.test.tsx`, `viewOrder.test.ts` and `viewDisplay.test.ts`
 | State | Place | Why |
 | --- | --- | --- |
 | Search and filters | URL | Can be shared, bookmarked, and undone with Back |
-| Group, folders, sort, columns, widths, collapsed groups, open sections, sidebar tab | `usePrefs("documents")` | A habit of this person on this device |
+| Group, folders, sort, columns, widths, collapsed groups, open sections, sidebar tab, folded preview details | `usePrefs("documents")` | A habit of this person on this device |
 | Sort chosen during a search | Component state | A search starts by relevance; it must not overwrite the usual sort |
 | Open saved view | URL (`view`) | A reload and Back keep it |
 | Grouping and columns of a saved view | `usePrefs("documentViews")` | Paperless-ngx has no place for them |

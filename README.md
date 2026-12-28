@@ -17,12 +17,12 @@ It shows the archive as one fast list that you can search, filter and group by t
 storage path or date, and it works as well on a phone as on a desktop. It runs beside Paperless-ngx, uses its accounts
 and permissions, and stores no documents of its own.
 
-**Status**: 0.3.0, an early version. It has been tested against the simulated Paperless-ngx server in
+**Status**: 0.4.0, an early version. It has been tested against the simulated Paperless-ngx server in
 this repository, not yet against a real one.
 
 ![Document list grouped by tag, with the filter sidebar on the left](docs/screenshots/documents-by-tag.png)
 
-![Preview of an invoice in a panel on the right, as high as the window, beside the document list](docs/screenshots/quick-preview.png)
+![Preview of an invoice in a panel on the right, with its title, tags and details to edit above the file, beside the document list](docs/screenshots/quick-preview.png)
 
 ![Documents grouped by storage path, shown as folders inside each other, with the same folders in the filter sidebar](docs/screenshots/storage-paths.png)
 
@@ -79,7 +79,8 @@ The codespace is also a complete [development environment](#in-a-codespace).
 - **Saved views** for a search, filters and an order, shared with Paperless-ngx, see [below](#saved-views)
 - **Quick preview** beside the list, which follows as you click or move through the rows with the arrow keys
 - **Preview** of PDFs and images, with the extracted text beside it
-- **Editing** of one document, or of many at once
+- **Editing** of one document, or of many at once; in the quick preview, title, tags and the other details are saved
+  as you change them, with *Undo*
 - **Upload** by button, drag and drop, or phone camera
 - **Management** of tags, correspondents, document types and storage paths
 - **Installable** on phones and computers, with a light and a dark theme

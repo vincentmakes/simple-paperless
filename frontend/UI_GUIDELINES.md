@@ -280,6 +280,12 @@ action: "Upload 2 files", not "OK".
 
 ---
 
+**Saved at once, with Undo.** For small, separate changes beside something else the user is doing, as in the preview
+panel. There is no Save button: the new value shows immediately, and a short message names the change ("Correspondent
+changed") with *Undo* for the latest one. A refused value goes back to the stored one, with the reason at the field.
+Use it only where every single change makes sense by itself and can be taken back by the same means. A form with fields that
+belong together, and anything that cannot be undone, keeps its explicit button.
+
 ## 5. Document grid
 
 `frontend/src/features/documents/`. The parts from top to bottom: toolbar, active filters, grid; the
@@ -360,13 +366,15 @@ scrolls sideways, and the button's touch area reaches out of the chip to 44 × 4
 - The frame has a border and a radius of 12 px.
 - A row is one line. Text that does not fit ends in "…" and has a tooltip.
 - An empty cell is empty: no dash, no "None".
+- **File type** is the first column: an icon (PDF, picture, other) under an icon, 44 px wide, neither sortable nor
+  resizable. Its name is the tooltip and the accessible name.
 - `Title` is the widest column and takes the remaining room (at least 260 px). `Modified`,
   `File name` and `Storage path` are hidden by default.
 - **Tags** are chips in their own colour. As many as fit are shown, then "+2", whose tooltip names the
   rest.
 - Pointing at a title for 450 ms shows a thumbnail, 220 px wide. It is an extra: nothing depends on
   it, and it does not exist on touch screens.
-- **The eye** before the file icon shows the document in the preview panel (5.8), and closes the panel when
+- **The eye** before the title shows the document in the preview panel (5.8), and closes the panel when
   it is the one shown. It is 28 px large with a wider hit area, `text.secondary`, and in the primary colour
   while pressed. It has its own tooltip, so the thumbnail stays away. Phone rows have none: a tap there
   opens the document on its preview.
@@ -430,8 +438,16 @@ icons only. On phones it is docked at the bottom, with actions at least 48 px hi
 - It lies over the end of the app bar, so Upload, the theme switch and the user menu are out of reach of the mouse
   until it closes. Dialogs, menus, tooltips and messages are above it, and so is the panel with the uploads.
 - A left border and the shadow of a modal drawer lift it. The border does the work in the dark theme.
-- Header: title on up to two lines, "correspondent · date · storage path", tags; Previous, Next, Open, Close. All of it comes
-  from the row. Previous and Next follow the order on screen and are disabled at its ends.
+- Header: title on up to two lines; Previous, Next, Open, Close; below them the details. All of it comes from the row.
+  Previous and Next follow the order on screen and are disabled at its ends.
+- **Details, to be edited in place**: tags as chips, each with its own × and a dashed "Add tag" after the last, then
+  correspondent, type, storage path and date as small fields, two in a row. The title has a pencil; a click, Enter or
+  F2 turns it into a field. Everything that can be changed looks like it, without pointing at it first.
+- The arrow beside the tags folds the details into one line, "correspondent · type · date · storage path", and gives
+  the file their height. The choice is remembered. Until there is one, they are open, and folded below `md`,
+  where the panel covers most of the list.
+- Keep the details below 200 px for a usual document. Beyond four rows the tags scroll.
+- Who may not change the document sees that line and plain chips: no ×, no pencil, no arrow.
 - Body: the same preview as in the open document.
 - **It follows the row** you click or reach with the arrow keys. A double click, Enter and *Open* open the
   document, and closing that leads back to the list with the panel as it was.
@@ -441,7 +457,9 @@ icons only. On phones it is docked at the bottom, with actions at least 48 px hi
 - The bulk bar moves into the part of the grid that is free. With less than 340 px there, it floats over
   the panel, which keeps room for it at its lower edge.
 - An open document takes its place. Going back shows it again as it was, page and zoom included.
-- Escape closes the panel, and so does the disappearance of its document from the list.
+- Escape closes the panel; in a field or an open picker it only closes or restores that. When another filter takes the
+  document out of the list, the panel closes too. When an edit in the panel does, it stays, and Previous and Next
+  go on from where the document was.
 
 ---
 

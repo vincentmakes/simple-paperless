@@ -10,6 +10,7 @@ export function useColumnLabels(): Record<ColumnId, string> {
   const { t } = useTranslation("documents");
   return useMemo(
     () => ({
+      file_type: t("columns.fileType"),
       title: t("columns.title"),
       correspondent: t("columns.correspondent"),
       document_type: t("columns.documentType"),

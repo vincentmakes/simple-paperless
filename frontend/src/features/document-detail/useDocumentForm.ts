@@ -6,13 +6,13 @@ import { appEvents } from "@/lib/appEvents";
 import type { DocumentDetail } from "@/types";
 import {
   changedFields,
-  MAX_TITLE_LENGTH,
   serverErrors,
   toValues,
   validate,
   type DocumentField,
   type DocumentValues,
 } from "./documentForm";
+import { problemText } from "./problemText";
 
 type Errors = Partial<Record<DocumentField, string>>;
 
@@ -54,15 +54,9 @@ export function useDocumentForm(
 
   const save = async () => {
     if (saving || !dirty) return;
-    const text = {
-      titleRequired: t("form.titleRequired"),
-      titleTooLong: t("form.titleTooLong", { max: MAX_TITLE_LENGTH }),
-      createdRequired: t("form.createdRequired"),
-      asnInvalid: t("form.asnInvalid"),
-    };
     const problems = Object.entries(validate(patch, values));
     if (problems.length > 0) {
-      setErrors(Object.fromEntries(problems.map(([field, code]) => [field, text[code]])));
+      setErrors(Object.fromEntries(problems.map(([field, code]) => [field, problemText(code, t)])));
       return;
     }
     setSaving(true);

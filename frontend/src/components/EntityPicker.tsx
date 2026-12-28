@@ -1,7 +1,7 @@
 import Autocomplete from "@mui/material/Autocomplete";
 import CircularProgress from "@mui/material/CircularProgress";
 import TextField from "@mui/material/TextField";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useCreateReference, useReferenceData, useReferenceName } from "@/hooks/useReferenceData";
 import { filterPickerOptions, pickerOptionKey, type PickerOption } from "@/lib/pickerOptions";
@@ -25,7 +25,13 @@ export interface EntityPickerProps {
   disabled?: boolean;
   autoFocus?: boolean;
   error?: boolean;
-  helperText?: string;
+  helperText?: ReactNode;
+  /**
+   * Emptying the field by hand means "None" at once. Default true. `false` where each change
+   * is saved as it is made: there it is most likely the start of typing another name, and
+   * "None" is picked from the list or with the clear button.
+   */
+  emptyIsNone?: boolean;
 }
 
 const KIND_ICON: Record<EntityKind, IconName> = {
@@ -46,6 +52,7 @@ export default function EntityPicker({
   autoFocus,
   error,
   helperText,
+  emptyIsNone = true,
 }: EntityPickerProps) {
   const { t } = useTranslation();
   const lists = useReferenceData();
@@ -106,7 +113,10 @@ export default function EntityPicker({
       loading={lists.loading}
       options={options}
       value={selected}
-      onChange={(_, option) => void handleChange(option)}
+      onChange={(event, option, reason) => {
+        if (!emptyIsNone && reason === "clear" && event.type === "change") return;
+        void handleChange(option);
+      }}
       getOptionLabel={(option) => option.name}
       getOptionKey={pickerOptionKey}
       isOptionEqualToValue={(a, b) => pickerOptionKey(a) === pickerOptionKey(b)}

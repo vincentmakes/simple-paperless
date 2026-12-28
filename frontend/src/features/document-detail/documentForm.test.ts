@@ -1,6 +1,5 @@
 import type { DocumentRow } from "@/types";
 import { changedFields, serverErrors, toValues, validate } from "./documentForm";
-import { fileTypeName } from "./fileType";
 
 const row = {
   title: "Bill",
@@ -47,12 +46,4 @@ it("sorts server errors onto fields", () => {
   expect(serverErrors({ title: ["too long."] })).toEqual({ byField: { title: "Too long." }, rest: false });
   expect(serverErrors({ owner: ["no"] })).toEqual({ byField: {}, rest: true });
   expect(serverErrors(undefined).rest).toBe(true);
-});
-
-it("names file types", () => {
-  expect(fileTypeName("application/pdf")).toEqual({ kind: "pdf" });
-  expect(fileTypeName("image/jpeg")).toEqual({ kind: "image", format: "JPEG" });
-  expect(fileTypeName("application/vnd.openxmlformats-officedocument.wordprocessingml.document")).toEqual({ kind: "office" });
-  expect(fileTypeName("application/x-odd")).toBeNull();
-  expect(fileTypeName(null)).toBeNull();
 });

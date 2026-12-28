@@ -54,7 +54,8 @@
     "image": "{{format}} image",
     "text": "Text file",
     "office": "Office document",
-    "email": "Email"
+    "email": "Email",
+    "unknown": "Unknown file type"
   },
   "notes": {
     "heading": "Notes"

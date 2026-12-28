@@ -137,7 +137,7 @@ describe("the list", () => {
     expect(screen.getByTestId("grid")).toHaveAttribute("data-sort", "created desc");
     expect(screen.getByText("3 documents")).toBeInTheDocument();
     expect(screen.getByTestId("headings")).toHaveTextContent(
-      "Title|Correspondent|Type|Tags|Created|Added|ASN|Pages",
+      "File type|Title|Correspondent|Type|Tags|Created|Added|ASN|Pages",
     );
     expect(rowTexts()[0]).toContain("Aqua Water");
   });
@@ -492,6 +492,59 @@ describe("the preview", () => {
     act(() => appEvents.emit("documentsChanged", { ids: [1], deleted: true }));
     await waitFor(() => expect(panel()).not.toBeInTheDocument());
     expect(screen.getByText("Tax letter")).toBeInTheDocument();
+  });
+
+  it("keeps a document that an edit in the panel takes out of the list, until the filter changes", async () => {
+    get.mockImplementation(async (path) =>
+      path.startsWith("/documents?")
+        ? makePage(path.includes("2") ? [ROWS[1]] : ROWS)
+        : { ...ROWS[0], tags: [3] },
+    );
+    vi.mocked(api.patch).mockReset().mockResolvedValue({ ...ROWS[0], tags: [3] });
+    const { user } = await openPreview({ route: "/documents?tags_any=1" });
+    await user.click(screen.getByRole("button", { name: "Remove tag Inbox" }));
+    expect(api.patch).toHaveBeenCalledWith("/documents/1", { tags: [3] });
+    // The list follows: the row is gone from it, the title in the panel is the only one left.
+    await waitFor(() => expect(screen.getAllByText("Water bill")).toHaveLength(1));
+    expect(within(panel()!).getByRole("heading", { name: "Water bill" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Undo" })).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: /^Bank/ }));
+    await waitFor(() => expect(panel()).not.toBeInTheDocument());
+  });
+
+  it("keeps the last document of the list too, but not once it is deleted", async () => {
+    let inbox = [ROWS[0]];
+    get.mockImplementation(async (path) =>
+      path.startsWith("/documents?") ? makePage(inbox) : { ...ROWS[0], tags: [3] },
+    );
+    vi.mocked(api.patch).mockReset().mockResolvedValue({ ...ROWS[0], tags: [3] });
+    const { user } = await openPreview({ route: "/documents?tags_any=1" });
+    inbox = [];
+    await user.click(screen.getByRole("button", { name: "Remove tag Inbox" }));
+    expect(await screen.findByText("No documents match")).toBeInTheDocument();
+    // A panel that closes is still there while it slides out.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
+    expect(within(panel()!).getByRole("heading", { name: "Water bill" })).toBeInTheDocument();
+    act(() => appEvents.emit("documentsChanged", { ids: [1], deleted: true }));
+    await waitFor(() => expect(panel()).not.toBeInTheDocument());
+  });
+
+  it("remembers whether its details are folded", async () => {
+    const { user, unmount } = await openPreview();
+    await user.click(screen.getByRole("button", { name: "Hide details" }));
+    expect(screen.getByRole("button", { name: "Show details" })).toHaveAttribute("aria-expanded", "false");
+    unmount();
+    await openPreview();
+    expect(screen.getByRole("button", { name: "Show details" })).toBeInTheDocument();
+  });
+
+  it.each([
+    [1280, "Hide details"],
+    [800, "Show details"],
+  ])("starts at %i px with a button to %s", async (width, name) => {
+    setViewportWidth(width);
+    await openPreview();
+    expect(screen.getByRole("button", { name })).toBeInTheDocument();
   });
 
   it("closes when a filter takes its document away, but only once the answer is there", async () => {

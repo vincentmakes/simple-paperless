@@ -1,3 +1,5 @@
+import type { IconName } from "@/components/MaterialSymbol";
+
 /** Which sentence of `detail:fileTypes.*` names a MIME type, or `null` for none. */
 export type FileTypeName =
   | { kind: "pdf" | "text" | "office" | "email" }
@@ -16,4 +18,11 @@ export function fileTypeName(mimeType: string | null): FileTypeName | null {
     return { kind: "image", format: subtype === "svg+xml" ? "SVG" : subtype.toUpperCase() };
   }
   return null;
+}
+
+/** One picture for PDFs, one for images, and one for all the others. */
+export function fileTypeIcon(mimeType: string | null): IconName {
+  const kind = fileTypeName(mimeType)?.kind;
+  if (kind === "pdf") return "picture_as_pdf";
+  return kind === "image" ? "image" : "description";
 }

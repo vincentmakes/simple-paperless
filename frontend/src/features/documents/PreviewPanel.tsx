@@ -4,7 +4,6 @@ import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
 import Portal from "@mui/material/Portal";
 import Tooltip from "@mui/material/Tooltip";
-import Typography from "@mui/material/Typography";
 import { useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { fileUrl } from "@/api/client";
@@ -12,13 +11,13 @@ import FilePreview from "@/components/filePreview/FilePreview";
 import { previewKind } from "@/components/filePreview/previewKind";
 import PreviewSkeleton from "@/components/filePreview/PreviewSkeleton";
 import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
-import TagChips from "@/components/TagChips";
 import { useAuth } from "@/hooks/useAuth";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { formatDate } from "@/lib/dates";
 import { iconSize, layout } from "@/theme";
 import type { DocumentRow } from "@/types";
-import { useCellNames } from "./useColumnText";
+import PreviewDetails from "./preview/PreviewDetails";
+import PreviewTitle from "./preview/PreviewTitle";
+import { useQuickEdit, type QuickEdit } from "./preview/useQuickEdit";
 
 /** Going through the rows does not start a download for each of them. */
 const FILE_DELAY_MS = 150;
@@ -33,6 +32,11 @@ export interface PreviewPanelProps {
   onNext?: () => void;
   onOpen: () => void;
   onClose: () => void;
+  /** The part of the details that can be folded away. */
+  detailsOpen: boolean;
+  onDetailsOpenChange: (open: boolean) => void;
+  /** The document was changed in the panel; this is what the server made of it. */
+  onSaved: (document: DocumentRow) => void;
   /** Room at the lower edge for what floats over the panel. */
   paddingBottom?: number;
   ref?: Ref<HTMLDivElement>;
@@ -48,12 +52,15 @@ export default function PreviewPanel({
   covered = false,
   ref,
   paddingBottom = 0,
-  ...actions
+  onSaved,
+  ...content
 }: PreviewPanelProps) {
   const { t } = useTranslation("documents");
   // The panel still has something to show while it slides out.
   const [shown, setShown] = useState(row);
   if (row && row !== shown) setShown(row);
+  // Here, not in the content: requests may still be running when the panel closes.
+  const edit = useQuickEdit(shown, onSaved);
   return (
     <Portal>
       <Drawer
@@ -80,24 +87,25 @@ export default function PreviewPanel({
           },
         }}
       >
-        {shown && <Content row={shown} {...actions} />}
+        {edit && <Content edit={edit} {...content} />}
         {paddingBottom > 0 && <Box sx={{ flexShrink: 0, height: paddingBottom }} />}
       </Drawer>
     </Portal>
   );
 }
 
-type ContentProps = Omit<PreviewPanelProps, "row" | "covered" | "ref" | "paddingBottom"> & { row: DocumentRow };
+type ContentProps = Pick<
+  PreviewPanelProps,
+  "onPrevious" | "onNext" | "onOpen" | "onClose" | "detailsOpen" | "onDetailsOpenChange"
+> & { edit: QuickEdit };
 
-function Content({ row, onPrevious, onNext, onOpen, onClose }: ContentProps) {
+function Content({ edit, detailsOpen, onDetailsOpenChange, ...actions }: ContentProps) {
   const { t } = useTranslation("documents");
-  const { name, sortTags } = useCellNames();
-  const [fileOf, pending] = useDebouncedValue(row.id, FILE_DELAY_MS);
+  const { onPrevious, onNext, onOpen, onClose } = actions;
+  const { document } = edit;
+  const [fileOf, pending] = useDebouncedValue(document.id, FILE_DELAY_MS);
   const { can } = useAuth();
-  const storagePath = can("view_storagepath") && name("storagePaths", row.storage_path);
-  const subtitle = [name("correspondents", row.correspondent), formatDate(row.created)]
-    .filter(Boolean)
-    .join(" · ");
+  const editable = document.user_can_change && can("change_document");
   const path = `/documents/${fileOf}`;
   const button = (icon: IconName, label: string, onClick: (() => void) | undefined) => (
     <Tooltip title={label}>
@@ -118,75 +126,39 @@ function Content({ row, onPrevious, onNext, onOpen, onClose }: ContentProps) {
     <>
       <Box
         component="header"
-        sx={{
-          flexShrink: 0,
-          display: "flex",
-          alignItems: "flex-start",
-          gap: 1.5,
-          pl: 2,
-          pr: 1,
-          py: 1,
-          borderBottom: 1,
-          borderColor: "divider",
-        }}
+        sx={{ flexShrink: 0, pl: 2, pr: 1, pt: 1, pb: 0.5, borderBottom: 1, borderColor: "divider" }}
       >
-        <Box sx={{ flex: 1, minWidth: 0, py: 0.75 }}>
-          <Typography
-            variant="subtitle1"
-            component="h2"
-            title={row.title}
-            sx={{
-              display: "-webkit-box",
-              overflow: "hidden",
-              overflowWrap: "anywhere",
-              WebkitBoxOrient: "vertical",
-              WebkitLineClamp: 2,
-              lineHeight: 1.35,
-            }}
-          >
-            {row.title}
-          </Typography>
-          <Box sx={{ display: "flex", alignItems: "center", mt: 0.25, color: "text.secondary" }}>
-            <Typography variant="body2" noWrap>
-              {subtitle}
-            </Typography>
-            {storagePath && (
-              <>
-                <Typography variant="body2" sx={{ whiteSpace: "pre" }}>
-                  {" · "}
-                </Typography>
-                {/* Says what the name is of; "Not visible to you" needs it most. */}
-                <MaterialSymbol icon="folder" size={iconSize.xs} sx={{ mr: 0.5 }} />
-                <Typography variant="body2" noWrap title={storagePath} sx={{ minWidth: 48 }}>
-                  {storagePath}
-                </Typography>
-              </>
-            )}
+        <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.5 }}>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            {/* What is typed for one document ends with it. */}
+            <PreviewTitle key={document.id} edit={edit} editable={editable} />
           </Box>
-          {row.tags.length > 0 && (
-            <Box sx={{ mt: 0.75 }}>
-              <TagChips tagIds={sortTags(row.tags)} />
-            </Box>
-          )}
+          <Box sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
+            {button("keyboard_arrow_up", t("preview.previous"), onPrevious)}
+            {button("keyboard_arrow_down", t("preview.next"), onNext)}
+            <Button variant="outlined" size="small" onClick={onOpen} sx={{ mx: 0.75 }}>
+              {t("preview.open")}
+            </Button>
+            {button("close", t("preview.close"), onClose)}
+          </Box>
         </Box>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
-          {button("keyboard_arrow_up", t("preview.previous"), onPrevious)}
-          {button("keyboard_arrow_down", t("preview.next"), onNext)}
-          <Button variant="outlined" size="small" onClick={onOpen} sx={{ mx: 0.75 }}>
-            {t("preview.open")}
-          </Button>
-          {button("close", t("preview.close"), onClose)}
-        </Box>
+        <PreviewDetails
+          key={document.id}
+          edit={edit}
+          editable={editable}
+          open={detailsOpen}
+          onOpenChange={onDetailsOpenChange}
+        />
       </Box>
       <Box sx={{ flex: 1, minHeight: 0, bgcolor: "background.default" }}>
         {pending ? (
           <PreviewSkeleton />
         ) : (
           <FilePreview
-            kind={previewKind(row)}
+            kind={previewKind(document)}
             url={fileUrl(`${path}/preview`)}
             downloadUrl={fileUrl(`${path}/download`)}
-            title={row.title}
+            title={document.title}
           />
         )}
       </Box>

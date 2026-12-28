@@ -10,6 +10,7 @@ it("accepts what it wrote itself", () => {
     sort: { column: "title", direction: "asc" },
     sidebarOpen: false,
     sidebarTab: "views",
+    previewDetails: false,
   };
   expect(validatePrefs(JSON.parse(JSON.stringify(prefs)))).toEqual(prefs);
 });
@@ -25,6 +26,7 @@ it("drops everything it does not know", () => {
       sort: { column: "nope", direction: "asc" },
       sidebarOpen: "yes",
       sidebarTab: "tags",
+      previewDetails: 1,
       openSections: ["tags", "nope"],
     }),
   ).toEqual({
@@ -36,6 +38,7 @@ it("drops everything it does not know", () => {
     sort: null,
     sidebarOpen: null,
     sidebarTab: undefined,
+    previewDetails: null,
     openSections: ["tags"],
   });
 });
@@ -45,6 +48,20 @@ it("puts columns a stored order lacks beside their neighbour", () => {
   expect([...order].sort()).toEqual([...COLUMN_IDS].sort());
   expect(order.indexOf("correspondent")).toBe(order.indexOf("title") + 1);
   expect(order.indexOf("added")).toBe(order.indexOf("created") + 1);
+});
+
+it("puts the file type in front of the title in an order from before", () => {
+  expect(DEFAULT_PREFS.hiddenColumns).not.toContain("file_type");
+  expect(completeOrder([])[0]).toBe("file_type");
+  const before = COLUMN_IDS.filter((id) => id !== "file_type");
+  expect(completeOrder(before)).toEqual(COLUMN_IDS);
+  const own = completeOrder(["created", "tags", "title", ...before]);
+  expect(own.indexOf("file_type")).toBe(own.indexOf("title") - 1);
+  expect(own[0]).toBe("created");
+});
+
+it("does not sort by the file type", () => {
+  expect(validatePrefs({ sort: { column: "file_type", direction: "asc" } }).sort).toBeNull();
 });
 
 describe("storage paths as folders", () => {

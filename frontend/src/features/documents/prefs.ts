@@ -2,6 +2,7 @@
 import { FILTER_SECTIONS, type FilterSection } from "./filters";
 
 export const COLUMN_IDS = [
+  "file_type",
   "title",
   "correspondent",
   "document_type",
@@ -45,6 +46,8 @@ export interface DocumentPrefs {
   /** `null`: open where there is room for it. */
   sidebarOpen: boolean | null;
   sidebarTab: SidebarTab;
+  /** The details above the file in the preview. `null`: open where there is room for them. */
+  previewDetails: boolean | null;
   openSections: FilterSection[];
   /**
    * Show storage paths as folders, when grouping by them and in their filter.
@@ -67,6 +70,7 @@ export const DEFAULT_PREFS: DocumentPrefs = {
   sort: null,
   sidebarOpen: null,
   sidebarTab: "filters",
+  previewDetails: null,
   openSections: ["inbox", "tags", "correspondent"],
   storagePathFolders: true,
 };
@@ -90,9 +94,12 @@ export function columnsChanged(prefs: DocumentPrefs): boolean {
 /** Give a stored order the columns it does not know yet, next to their default neighbour. */
 export function completeOrder(order: readonly ColumnId[]): ColumnId[] {
   const result = [...order];
+  const next = (known: readonly ColumnId[]) => COLUMN_IDS.find((id) => known.includes(id))!;
   COLUMN_IDS.forEach((id, i) => {
     if (result.includes(id)) return;
-    result.splice(i === 0 ? 0 : result.indexOf(COLUMN_IDS[i - 1]) + 1, 0, id);
+    // The first one has only a neighbour after it.
+    const at = i > 0 ? result.indexOf(COLUMN_IDS[i - 1]) + 1 : result.indexOf(next(order));
+    result.splice(Math.max(at, 0), 0, id);
   });
   return result;
 }
@@ -126,11 +133,12 @@ export function validatePrefs(raw: Record<string, unknown>): Partial<DocumentPre
         )
       : undefined,
     sort:
-      oneOf(COLUMN_IDS, sort.column) && oneOf(["asc", "desc"] as const, sort.direction)
+      oneOf(COLUMN_IDS, sort.column) && sort.column !== "file_type" && oneOf(["asc", "desc"] as const, sort.direction)
         ? { column: sort.column, direction: sort.direction }
         : null,
     sidebarOpen: typeof raw.sidebarOpen === "boolean" ? raw.sidebarOpen : null,
     sidebarTab: oneOf(SIDEBAR_TABS, raw.sidebarTab) ? raw.sidebarTab : undefined,
+    previewDetails: typeof raw.previewDetails === "boolean" ? raw.previewDetails : null,
     openSections: pick(Object.keys(FILTER_SECTIONS) as FilterSection[], raw.openSections),
     storagePathFolders:
       typeof raw.storagePathFolders === "boolean" ? raw.storagePathFolders : undefined,

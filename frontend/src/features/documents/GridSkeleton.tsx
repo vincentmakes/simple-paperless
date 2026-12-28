@@ -32,6 +32,7 @@ function Bones({ width }: { width: number }) {
       }}
     >
       <Skeleton variant="rounded" width={16} height={16} sx={{ borderRadius: "4px" }} />
+      <Skeleton variant="rounded" width={16} height={20} sx={{ borderRadius: "4px" }} />
       <Box sx={{ flex: 1 }}>
         <Skeleton width={`${width}%`} />
       </Box>
