@@ -169,3 +169,47 @@ async def test_the_version_it_reports(fake, monkeypatch, version):
     expected = version or "3.6.3"
     assert response.headers["X-Version"] == expected
     assert response.json()["settings"]["version"] == expected
+
+
+STORAGE_PATH = {"name": "x", "path": "x/{{ title }}"}
+
+
+@pytest.mark.parametrize(
+    ("collection", "body"),
+    [
+        ("tags", {"name": "x"}),
+        ("correspondents", {"name": "x"}),
+        ("storage_paths", STORAGE_PATH),
+        ("saved_views", VIEW),
+    ],
+)
+async def test_an_id_is_never_given_twice(fake, collection, body):
+    client = fake()
+    ids = []
+    for _ in range(3):
+        answer = await client.post(f"/api/{collection}/", json=body, headers=_headers("demo"))
+        assert answer.status_code == 201
+        ids.append(answer.json()["id"])
+        url = f"/api/{collection}/{ids[-1]}/"
+        assert (await client.delete(url, headers=_headers("demo"))).status_code == 204
+        # A second delete with the same number hits nothing, whatever was created meanwhile.
+        assert (await client.delete(url, headers=_headers("demo"))).status_code == 404
+    assert ids == [ids[0], ids[0] + 1, ids[0] + 2]
+
+
+async def test_a_tag_cannot_get_above_itself(fake):
+    client = fake()
+
+    async def send(method: str, url: str, body: dict) -> httpx.Response:
+        return await client.request(method, url, json=body, headers=_headers("demo"))
+
+    top = (await send("POST", "/api/tags/", {"name": "top"})).json()["id"]
+    below = (await send("POST", "/api/tags/", {"name": "below", "parent": top})).json()["id"]
+    for tag, parent in ((top, top), (top, below)):
+        answer = await send("PATCH", f"/api/tags/{tag}/", {"parent": parent})
+        assert (answer.status_code, set(answer.json())) == (400, {"parent"})
+    # The id is not a field that can be written.
+    answer = await send("PATCH", f"/api/tags/{below}/", {"id": top})
+    assert (answer.status_code, answer.json()["id"], answer.json()["parent"]) == (200, below, top)
+    answer = await send("POST", "/api/tags/", {"name": "other", "id": top})
+    assert (answer.status_code, answer.json()["id"]) == (201, below + 1)

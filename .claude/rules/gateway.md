@@ -262,6 +262,9 @@ is not in the image.
   `backend/fake_paperless/app.py` with the names and shapes of the real API. Check them against the
   documentation or source of Paperless-ngx, not against what the gateway expects: a fake that
   agrees with a wrong gateway proves nothing.
+- **It never gives an id twice**, like a database (`Store.next_id`). The browser tests share one fake and
+  create and delete side by side: with a reused id, one test's clean-up deletes another's tag
+  (`test_an_id_is_never_given_twice`).
 - Seed data (`backend/fake_paperless/seed.py`) is generated from a fixed seed and a fixed "today",
   2026-12-15. Everything in it is invented.
 - To see how the app behaves when things go wrong, start the fake with `FAKE_TROUBLE` or switch it

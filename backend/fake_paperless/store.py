@@ -26,6 +26,12 @@ REFERENCES = {
     "document_types": "document_type",
     "storage_paths": "storage_path",
 }
+_MODEL_NAMES = {
+    "tags": "Tag",
+    "correspondents": "Correspondent",
+    "document_types": "DocumentType",
+    "storage_paths": "StoragePath",
+}
 
 
 @dataclass(frozen=True)
@@ -123,7 +129,7 @@ class Store:
     saved_views: dict[int, SavedView] = field(default_factory=dict)
     tasks: dict[str, ConsumeTask | BulkEditTask] = field(default_factory=dict)
     name_conflicts: int = 0
-    _last_document_id: int = 0
+    _last_ids: dict[str, int] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         tag_ids = {name: number for number, (name, _) in enumerate(seed.TAGS, start=1)}
@@ -153,7 +159,19 @@ class Store:
         }
         self.documents = {document.id: document for document in seed.seed_documents()}
         self.saved_views = {view.id: view for view in seed.seed_saved_views()}
-        self._last_document_id = max(self.documents)
+        collections = {
+            **self.items, "documents": self.documents, "saved_views": self.saved_views,
+        }  # fmt: skip
+        self._last_ids = {name: max(rows) for name, rows in collections.items()}
+
+    def next_id(self, collection: str) -> int:
+        """As a database gives them out: never one that was used before, also after a delete.
+
+        Someone may still hold the number of what was deleted, and would then change or delete
+        something else with it.
+        """
+        self._last_ids[collection] += 1
+        return self._last_ids[collection]
 
     def now(self) -> dt.datetime:
         """The demo's "now": later for every upload, but always on the fixed day."""
@@ -234,14 +252,20 @@ class Store:
             task.status = "FAILURE"
             task.result = f"{task.file_name}: Error occurred while consuming the document."
             return
+        if missing := self._missing_reference(task.metadata):
+            task.status = "FAILURE"
+            task.result = (
+                f"{task.file_name}: The following error occurred while storing document "
+                f"{task.file_name} after parsing: {missing} matching query does not exist."
+            )
+            return
         path = PurePath(task.file_name)
         mime_type = {
             ".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg",
             ".jpeg": "image/jpeg", ".webp": "image/webp", ".txt": "text/plain",
         }.get(path.suffix.lower(), "application/octet-stream")  # fmt: skip
-        self._last_document_id += 1
         document = Document(
-            id=self._last_document_id,
+            id=self.next_id("documents"),
             title=task.metadata.get("title") or path.stem,
             created=task.metadata.get("created") or seed.TODAY,
             added=task.created_at,
@@ -269,3 +293,16 @@ class Store:
         task.status = "SUCCESS"
         task.document_id = document.id
         task.result = f"Success. New document id {document.id} created"
+
+    def _missing_reference(self, metadata: dict[str, Any]) -> str | None:
+        """What was chosen at the upload and deleted before the file's turn came.
+
+        The real server looks each of them up again when it stores the document, and stores none
+        when one is gone (`ConsumerPlugin.apply_overrides`).
+        """
+        chosen = [("tags", tag) for tag in metadata.get("tags", [])]
+        chosen += [(name, metadata.get(attribute)) for name, attribute in REFERENCES.items()]
+        for collection, item_id in chosen:
+            if item_id is not None and item_id not in self.items[collection]:
+                return _MODEL_NAMES[collection]
+        return None

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, listReady, openList, test, unique } from "./fixtures";
+import { expect, listReady, openList, test, touchSize, unique } from "./fixtures";
 
 const toggle = (page: Page) => page.getByRole("button", { name: "Show as folders" });
 const openSection = async (page: Page) => {
@@ -341,9 +341,7 @@ test.describe("on a phone", () => {
     await page.getByRole("button", { name: "Close" }).click();
     await page.getByRole("button", { name: /^Show filters/ }).click();
     await openSection(page);
-    const box = page.getByRole("button", { name: "Expand Work" });
-    const size = (await box.boundingBox())!;
-    expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(44);
+    expect(await touchSize(page.getByRole("button", { name: "Expand Work" }))).toBeGreaterThanOrEqual(44);
     await page.getByRole("checkbox", { name: /^Work, / }).click();
     await page.getByRole("button", { name: "Show 63 documents" }).click();
 

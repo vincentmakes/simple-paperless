@@ -28,16 +28,16 @@ an independent project, not affiliated with or endorsed by the Paperless-ngx pro
 **Status**: 0.5.0, an early version. It has been tested against the simulated Paperless-ngx server in
 this repository, not yet against a real one.
 
-![Documents grouped by storage path, shown as folders inside each other, with the same folders in the filter sidebar](docs/screenshots/storage-paths.png)
+![Documents grouped by storage path, shown as folders inside each other: Finance is open, and the documents in its folder Taxes are indented below it; the filter sidebar has the same folders](docs/screenshots/storage-paths.png)
 
 <table>
   <tr>
-    <td width="50%" align="center" valign="top"><img src="docs/screenshots/documents-nested-tags.png" alt="Documents grouped by nested tags: Money is open, with Bank and Taxes inside it, and the filter beside it shows the same tree"><br>Nested tags as a tree</td>
+    <td width="50%" align="center" valign="top"><img src="docs/screenshots/documents-nested-tags.png" alt="Documents grouped by nested tags: Money is open, with Bank and Taxes inside it, and Tax 2024 and Tax 2025 inside Taxes; the filter beside it shows the same tree"><br>Nested tags as a tree</td>
     <td width="50%" align="center" valign="top"><img src="docs/screenshots/quick-preview.png" alt="Preview of an invoice in a panel on the right, with its title, tags and details to edit above the file, beside the document list"><br>Preview and edit beside the list</td>
   </tr>
   <tr>
-    <td width="50%" align="center" valign="top"><img src="docs/screenshots/phone-documents.png" width="160" alt="Document list on a phone, with thumbnails and tags"><br>Phone: documents</td>
-    <td width="50%" align="center" valign="top"><img src="docs/screenshots/phone-filters.png" width="160" alt="Filter sheet on a phone, with a button that shows 319 documents"><br>Phone: filters</td>
+    <td width="50%" align="center" valign="top"><img src="docs/screenshots/phone-documents.png" width="160" alt="Document list on a phone, grouped by storage path: the folder Finance is open, and inside it Taxes with its documents"><br>Phone: documents</td>
+    <td width="50%" align="center" valign="top"><img src="docs/screenshots/phone-filters.png" width="160" alt="Filter sheet on a phone, with the storage paths as a folder tree and a button that shows 319 documents"><br>Phone: filters</td>
   </tr>
 </table>
 

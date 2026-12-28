@@ -625,6 +625,13 @@ def _check_parent(store: Store, body: dict[str, Any], tag: Item | None) -> None:
         raise UpstreamError(400, {"parent": [message]})
 
 
+def _writable(body: dict[str, Any]) -> dict[str, Any]:
+    """The real server ignores every other field, `id` above all: a tag that took the number of its
+    parent would be above itself."""
+    fields = ("name", "color", "is_inbox_tag", "parent", "path", "owner")
+    return {name: body[name] for name in fields if name in body}
+
+
 def _add_collection_routes(app: FastAPI, collection: str) -> None:
     model = _PERMISSION_MODEL[collection]
     path = f"/api/{collection}/"
@@ -662,9 +669,8 @@ def _add_collection_routes(app: FastAPI, collection: str) -> None:
         if collection == "tags":
             _check_parent(store, body, None)
         _check_name(store, collection, body["name"])
-        items = store.items[collection]
-        item = Item(id=max(items, default=0) + 1, **body)
-        items[item.id] = item
+        item = Item(id=store.next_id(collection), **_writable(body))
+        store.items[collection][item.id] = item
         return _item_json(store, collection, item, user)
 
     @app.patch(path + "{item_id}/")
@@ -681,7 +687,7 @@ def _add_collection_routes(app: FastAPI, collection: str) -> None:
         if "name" in body:
             _check_name(store, collection, body["name"], own_id=item_id)
         old_parent = item.parent
-        for name, value in body.items():
+        for name, value in _writable(body).items():
             setattr(item, name, value)
         if item.parent not in (None, old_parent):
             # `TagViewSet.perform_update`: the documents of the tag get the new parents and keep
@@ -820,7 +826,7 @@ def _add_saved_view_routes(app: FastAPI) -> None:
         if missing := [name for name in _REQUIRED if name not in body]:
             raise UpstreamError(400, {name: ["This field is required."] for name in missing})
         values = {"owner": user.id, **_saved_view_values(store, body, owner=user.id)}
-        number = max(store.saved_views, default=0) + 1
+        number = store.next_id("saved_views")
         defaults = {"sort_field": None, "sort_reverse": False}
         view = store.saved_views[number] = SavedView(id=number, **{**defaults, **values})
         return _saved_view_json(view, user)

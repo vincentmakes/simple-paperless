@@ -72,6 +72,29 @@ async def test_failed_task(client, clock):
     assert "will-fail.pdf" in task["message"]
 
 
+@pytest.mark.parametrize(
+    ("collection", "field"),
+    [
+        ("tags", "tags"),
+        ("correspondents", "correspondent"),
+        ("document_types", "document_type"),
+        ("storage_paths", "storage_path"),
+    ],
+)
+async def test_what_was_chosen_is_deleted_before_the_file_is_read(
+    client, store, clock, collection, field
+):
+    count = len(store.documents)
+    response = await client.post(UPLOAD, files={"file": ("a.pdf", b"x")}, data={field: "4"})
+    assert response.status_code == 202
+    store.delete_item(collection, 4)
+    clock.now += 20
+    task = (await client.get(f"/api/v1/tasks/{response.json()['task_id']}")).json()
+    assert task["status"] == "failure" and task["document_id"] is None
+    assert "does not exist" in task["message"]
+    assert len(store.documents) == count
+
+
 async def test_unknown_task(client):
     url = "/api/v1/tasks/00000000-0000-0000-0000-000000000000"
     assert_error(await client.get(url), 404, "not_found")

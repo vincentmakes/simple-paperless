@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, listReady, makePdf, openList, test, unique } from "./fixtures";
+import { expect, listReady, makePdf, openList, test, touchSize, unique } from "./fixtures";
 
 /**
  * Parent ─ Child ─ Grandchild, with a document that has only Parent and one in each branch. They
@@ -30,6 +30,7 @@ async function withFamily(page: Page, run: (family: Family) => Promise<void>) {
       headers: CSRF,
       multipart: { file, title, tags: String(tag) },
     });
+    expect(answer.status(), await answer.text()).toBe(202);
     const { task_id: task } = await answer.json();
     let id = 0;
     await expect
@@ -40,7 +41,8 @@ async function withFamily(page: Page, run: (family: Family) => Promise<void>) {
     const { results } = await (await request.get("/api/v1/tags")).json();
     const inbox = results.filter((t: { is_inbox_tag: boolean }) => t.is_inbox_tag).map((t: { id: number }) => t.id);
     const data = { tags: tags.filter((t: number) => !inbox.includes(t)) };
-    await request.patch(`/api/v1/documents/${id}`, { headers: CSRF, data });
+    const patched = await request.patch(`/api/v1/documents/${id}`, { headers: CSRF, data });
+    expect(patched.status(), await patched.text()).toBe(200);
     return id;
   };
   const top = await makeTag(parent, null);
@@ -56,8 +58,9 @@ async function withFamily(page: Page, run: (family: Family) => Promise<void>) {
     });
   } finally {
     for (const id of documents) await request.delete(`/api/v1/documents/${id}`, { headers: CSRF });
-    // With all below it.
-    await request.delete(`/api/v1/tags/${top}`, { headers: CSRF });
+    // With all below it. 404 when the test has deleted it itself.
+    const deleted = await request.delete(`/api/v1/tags/${top}`, { headers: CSRF });
+    expect([204, 404]).toContain(deleted.status());
   }
 }
 
@@ -216,8 +219,7 @@ test.describe("on a phone", () => {
       await page.getByLabel("Find a tag").fill(family.grandchild);
       const box = page.getByRole("checkbox", { name: new RegExp(`${family.grandchild}, `) });
       const arrow = page.getByRole("button", { name: `Collapse ${parent}`, exact: true });
-      const size = (await arrow.last().boundingBox())!;
-      expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(44);
+      expect(await touchSize(arrow.last())).toBeGreaterThanOrEqual(44);
       await box.click();
       await expect(page).toHaveURL(new RegExp(`tags_any=${ids.parent},${ids.grandchild}$`));
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
