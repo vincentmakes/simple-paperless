@@ -33,9 +33,12 @@
 
 <!-- How you know that it works. Name the tests you added. For a UI change, add screenshots. -->
 
+<!-- A pull request runs only the jobs its files concern. Tick what ran and passed; a skipped job stays unticked. -->
+
 - [ ] CI: Backend lint and tests
-- [ ] CI: Frontend lint, build and tests
-- [ ] CI: End-to-end tests
+- [ ] CI: Frontend lint and build
+- [ ] CI: Frontend tests (all three shards)
+- [ ] CI: End-to-end tests (all three shards)
 - [ ] CI: Codespaces demo
 - [ ] CI: Docker image
 - [ ] Tests added or changed for every change in behaviour; a bug fix has one that failed before

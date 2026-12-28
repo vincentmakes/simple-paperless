@@ -267,9 +267,16 @@ cd backend && .venv/bin/python -m pytest tests/api/test_documents.py -q
 
 `make test-e2e` needs a browser once: `cd frontend && npx playwright install chromium`.
 
-CI (`.github/workflows/ci.yml`) has five jobs: *Backend lint and tests*, *Frontend lint, build and
-tests*, *End-to-end tests*, *Codespaces demo* and *Docker image*. The last one starts the image read-only and checks that
-it serves the app.
+CI (`.github/workflows/ci.yml`) has six kinds of job: *Backend lint and tests*, *Frontend lint and build*,
+*Frontend tests* and *End-to-end tests* (three shards each, side by side), *Codespaces demo* and *Docker image*.
+The last one starts the image read-only and checks that it serves the app.
+
+**A pull request runs only the jobs that its files concern**; `main` runs all of them with every commit. Which
+files concern which job is decided by `scripts/ci/areas.sh`, whose examples are in `scripts/ci/areas.test.sh`.
+A path it does not know runs everything, so a new file needs no rule. What does need one, with its example:
+a test that reads a file outside its own area, as the error-code tests read `dev/ARCHITECTURE.md`. Without
+it, a change to that file skips the test. A job that was skipped did not pass: say so in the pull request
+instead of counting it as green.
 
 Security findings (Dependabot, code scanning, secret scanning) are listed as
 `.github/SECURITY_PIPELINE.md` describes; follow it when asked to check vulnerabilities. A session
