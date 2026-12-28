@@ -319,7 +319,7 @@ The installed app keeps its own program files on the device, but no documents.
 
 ## Development
 
-Needs Python 3.11 or later and Node.js 22. No Paperless-ngx server is needed: the repository has a
+Needs Python 3.11 or later and Node.js 22 (22.22 or later). No Paperless-ngx server is needed: the repository has a
 simulated one with a sample archive.
 
 ```bash
