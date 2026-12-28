@@ -171,6 +171,21 @@ export default function SettingsPage() {
             </Fact>
             <Fact label={t("about.version")}>{__APP_VERSION__}</Fact>
           </Box>
+          {/* Written by the production build; see `licenceTexts` in vite.config.ts. */}
+          <Link
+            href="/licences.txt"
+            target="_blank"
+            rel="noopener noreferrer"
+            variant="body2"
+            sx={{
+              display: "inline-flex",
+              alignItems: "center",
+              minHeight: { xs: layout.touchTarget, sm: 0 },
+              mt: { xs: 0.5, sm: 2 },
+            }}
+          >
+            {t("about.licences")}
+          </Link>
         </Section>
 
         <Section title={t("session.title")} hint={t("session.hint")}>

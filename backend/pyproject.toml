@@ -3,6 +3,7 @@ name = "simple-paperless-backend"
 version = "0.0.0" # Placeholder: the real version is read from /VERSION at runtime
 description = "Simple Paperless: gateway between the web client and a Paperless-ngx server"
 requires-python = ">=3.11"
+license = "MIT"
 # The image installs straight from this file, without a lockfile. The caps keep a
 # breaking major out of a rebuild; raise one deliberately, after running the suite.
 dependencies = [
@@ -27,7 +28,7 @@ dev = [
 ]
 
 [build-system]
-requires = ["setuptools>=75.0"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]

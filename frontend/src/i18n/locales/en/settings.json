@@ -24,7 +24,8 @@
     "server": "Paperless-ngx server",
     "serverVersion": "Paperless-ngx version",
     "user": "Signed in as",
-    "unknown": "Unknown"
+    "unknown": "Unknown",
+    "licences": "Open-source licences"
   },
   "session": {
     "title": "Session",

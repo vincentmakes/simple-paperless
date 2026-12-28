@@ -65,6 +65,37 @@ test("stores the app and never a document", async ({ page }) => {
   expect(paths.filter((path) => /pdf\.worker|pdfjs/.test(path))).toEqual([]);
 });
 
+test("shows the licences of what the build contains", async ({ page }) => {
+  await openList(page);
+  await shellStored(page);
+  // The service worker answers other addresses with the app.
+  await page.goto("/settings");
+  expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+  const popup = page.waitForEvent("popup");
+  await page.getByRole("link", { name: "Open-source licences" }).click();
+  const licences = await popup;
+  await licences.waitForLoadState();
+  expect(await licences.evaluate(() => document.contentType)).toBe("text/plain");
+  const sections = (await licences.locator("body").innerText()).split(/^## /m).slice(1);
+  const sectionOf = (name: string) => sections.find((s) => s.startsWith(`${name} - `)) ?? "";
+
+  expect(sectionOf("@fontsource-variable/inter")).toContain("SIL OPEN FONT LICENSE Version 1.1");
+  for (const name of ["pdfjs-dist", "@material-symbols/svg-400"]) {
+    expect(sectionOf(name)).toMatch(/Apache License\s+Version 2\.0[\s\S]+END OF TERMS AND CONDITIONS/);
+  }
+  for (const name of ["react", "@mui/material", "ag-grid-community", "core-js"]) {
+    expect(sectionOf(name)).toContain("Permission is hereby granted");
+  }
+  // Each Workbox module leaves its name in the service worker.
+  const worker = await (await page.request.get("/sw.js")).text();
+  const modules = new Set([...worker.matchAll(/workbox:([a-z-]+):/g)].map(([, name]) => name));
+  expect(modules.size).toBeGreaterThan(0);
+  for (const name of modules) {
+    expect(sectionOf(`workbox-${name}`)).toContain("Permission is hereby granted");
+  }
+  expect(await cachedPaths(page)).not.toContain("/licences.txt");
+});
+
 test("starts without a connection, and says so", async ({ page, context }) => {
   await openList(page);
   await shellStored(page);

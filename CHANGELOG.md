@@ -4,6 +4,13 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.3] - 2026-12-28
+
+### Added
+
+- *Settings → About* links to the open-source licences of everything the app is built from. The project itself
+  is now under the MIT licence.
+
 ## [0.4.2] - 2026-12-28
 
 ### Changed
