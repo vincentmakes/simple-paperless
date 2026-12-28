@@ -4,10 +4,10 @@ import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import TagChips from "@/components/TagChips";
 import { useAuth } from "@/hooks/useAuth";
+import { useFileTypeText } from "@/hooks/useFileTypeText";
 import { useReferenceName } from "@/hooks/useReferenceData";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import type { DocumentDetail } from "@/types";
-import { fileTypeName } from "./fileType";
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   const { t } = useTranslation("detail");
@@ -63,16 +63,7 @@ export function ReadOnlyDetails({ document }: { document: DocumentDetail }) {
 /** What Paperless-ngx knows about the file itself. */
 export function FileFacts({ document }: { document: DocumentDetail }) {
   const { t } = useTranslation("detail");
-  const type = fileTypeName(document.mime_type);
-  const typeText = !type
-    ? document.mime_type
-    : {
-        pdf: () => t("fileTypes.pdf"),
-        text: () => t("fileTypes.text"),
-        office: () => t("fileTypes.office"),
-        email: () => t("fileTypes.email"),
-        image: () => t("fileTypes.image", { format: "format" in type ? type.format : "" }),
-      }[type.kind]();
+  const typeText = useFileTypeText();
   return (
     <Box component="dl" sx={{ m: 0 }}>
       <Fact label={t("facts.added")}>{formatDateTime(document.added)}</Fact>
@@ -82,7 +73,9 @@ export function FileFacts({ document }: { document: DocumentDetail }) {
           <FileName name={document.original_file_name} />
         </Fact>
       )}
-      {typeText && <Fact label={t("facts.fileType")}>{typeText}</Fact>}
+      {document.mime_type && (
+        <Fact label={t("facts.fileType")}>{typeText(document.mime_type)}</Fact>
+      )}
       {document.page_count !== null && (
         <Fact label={t("facts.pages")}>{document.page_count}</Fact>
       )}

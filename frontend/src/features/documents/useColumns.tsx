@@ -3,9 +3,10 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { displayColumns } from "@/components/grid/displayColumns";
 import { useAuth } from "@/hooks/useAuth";
+import { useFileTypeText } from "@/hooks/useFileTypeText";
 import { formatDate } from "@/lib/dates";
 import type { DocumentRow } from "@/types";
-import { TagsCell, TextCell, TitleCell } from "./cells";
+import { FileTypeCell, FileTypeHeader, TagsCell, TextCell, TitleCell } from "./cells";
 import type { ColumnId, DocumentPrefs, SortChoice } from "./prefs";
 import { useCellNames, useColumnLabels } from "./useColumnText";
 
@@ -16,6 +17,8 @@ type Value = ValueFormatterParams<DocumentRow>;
 const NEWEST_FIRST: ColDef["sortingOrder"] = ["desc", "asc"];
 const A_TO_Z: ColDef["sortingOrder"] = ["asc", "desc"];
 const NUMBER_CLASS = "sp-number";
+/** An icon and the padding of its cell. */
+const FILE_TYPE_WIDTH = 44;
 
 const asText = ({ value }: Value) => (value == null ? "" : String(value));
 const asDate = ({ value }: Value) => formatDate(value);
@@ -36,6 +39,7 @@ function useBaseColumns(): Column[] {
   const { i18n } = useTranslation();
   const labels = useColumnLabels();
   const { name, sortTags } = useCellNames();
+  const fileTypeText = useFileTypeText();
   const { can } = useAuth();
   const canSeePaths = can("view_storagepath");
   const language = i18n.resolvedLanguage;
@@ -54,6 +58,17 @@ function useBaseColumns(): Column[] {
       column(colId, { width: 120, valueFormatter: asDate, sortingOrder: NEWEST_FIRST });
     return displayColumns(
       [
+        column("file_type", {
+          field: "mime_type",
+          width: FILE_TYPE_WIDTH,
+          minWidth: FILE_TYPE_WIDTH,
+          maxWidth: FILE_TYPE_WIDTH,
+          resizable: false,
+          sortable: false,
+          valueFormatter: ({ value }: Value) => fileTypeText(value),
+          cellRenderer: FileTypeCell,
+          headerComponent: FileTypeHeader,
+        }),
         column("title", {
           flex: 1,
           minWidth: 260,
@@ -95,7 +110,7 @@ function useBaseColumns(): Column[] {
       ],
       language,
     ) as Column[];
-  }, [labels, name, sortTags, canSeePaths, language]);
+  }, [labels, name, sortTags, fileTypeText, canSeePaths, language]);
 }
 
 /** The columns as the user arranged them. The preferences own order, width, visibility and sort. */

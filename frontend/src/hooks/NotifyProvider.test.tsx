@@ -100,3 +100,23 @@ describe("with an open dialog", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Not allowed");
   });
 });
+
+it("replaces a message by the next one with its key, and takes it away on request", async () => {
+  const action = (onClick: () => void) => ({ key: "edit", action: { label: "Undo", onClick } });
+  const [first, second] = [vi.fn(), vi.fn()];
+  act(() => notify.success("Title changed", action(first)));
+  await screen.findByText("Title changed");
+  // The same words, but another change to undo.
+  act(() => notify.success("Title changed", action(second)));
+  await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+  expect(first).not.toHaveBeenCalled();
+  expect(second).toHaveBeenCalledTimes(1);
+
+  act(() => {
+    notify.success("Date changed", action(first));
+    notify.info("Something else");
+  });
+  act(() => notify.dismiss("edit"));
+  expect(await screen.findByText("Something else")).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByText("Date changed")).not.toBeInTheDocument());
+});

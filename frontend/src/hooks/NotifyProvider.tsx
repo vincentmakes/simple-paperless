@@ -22,6 +22,10 @@ const HIDE_LONG_AFTER_MS = 8000;
 
 let nextId = 0;
 
+/** The same list when there is nothing to take out. */
+const withoutKey = (queue: Message[], key: string | undefined) =>
+  key !== undefined && queue.some((m) => m.key === key) ? queue.filter((m) => m.key !== key) : queue;
+
 function hideAfter({ severity, action, persistent }: Message): number | null {
   if (persistent) return null;
   return severity === "error" || action ? HIDE_LONG_AFTER_MS : HIDE_AFTER_MS;
@@ -50,9 +54,10 @@ export default function NotifyProvider({ children }: { children: ReactNode }) {
   const notify = useMemo<Notify>(() => {
     const push = (severity: AlertColor, text: string, options?: NotifyOptions) =>
       setQueue((q) => {
+        const others = withoutKey(q, options?.key);
         // Ten failures of one kind are one message.
-        if (q.some((m) => m.severity === severity && m.text === text)) return q;
-        return [...q, { ...options, id: ++nextId, severity, text }];
+        if (others.some((m) => m.severity === severity && m.text === text)) return others;
+        return [...others, { ...options, id: ++nextId, severity, text }];
       });
     return {
       success: (text, options) => push("success", text, options),
@@ -63,6 +68,7 @@ export default function NotifyProvider({ children }: { children: ReactNode }) {
         if (err instanceof ApiError && err.code === "not_authenticated") return;
         push("error", apiErrorMessage(err, t));
       },
+      dismiss: (key) => setQueue((q) => withoutKey(q, key)),
     };
   }, [t]);
 

@@ -6,7 +6,7 @@ import type { PickerOption } from "@/lib/pickerOptions";
 import { iconSize, layout } from "@/theme";
 import MaterialSymbol from "./MaterialSymbol";
 
-interface Props {
+export interface PickerOptionRowProps {
   /** What MUI passes to `renderOption`. */
   optionProps: HTMLAttributes<HTMLLIElement> & { key?: unknown };
   option: PickerOption;
@@ -14,7 +14,7 @@ interface Props {
   marker: ReactNode;
 }
 
-export default function PickerOptionRow({ optionProps, option, marker }: Props) {
+export default function PickerOptionRow({ optionProps, option, marker }: PickerOptionRowProps) {
   const { t } = useTranslation();
   const { key: _key, ...rest } = optionProps;
   const creating = option.kind === "create";

@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, expectRenderedPdf, listReady, makePdf, openList, test, unique } from "./fixtures";
 
 test("lists the archive", async ({ page }) => {
@@ -291,6 +291,209 @@ test.describe("the preview beside the list", () => {
     }
     await expect(page.getByRole("button", { name: "Previous document" })).toBeDisabled();
   });
+});
+
+test.describe("editing in the preview", () => {
+  const panelOf = (page: Page) => page.getByRole("complementary", { name: "Document preview" });
+  const HEADERS = { "X-Requested-With": "SimplePaperless" };
+
+  /** Documents of its own for each test: the others look at those of the archive. */
+  async function withOwnDocuments(
+    page: Page,
+    titles: { title: string; created: string }[],
+    run: (ids: number[]) => Promise<void>,
+  ) {
+    await openList(page);
+    const headers = { ...HEADERS, Origin: new URL(page.url()).origin };
+    const ids: number[] = [];
+    const find = async (title: string) => {
+      const found = await page.request.get("/api/v1/documents", { params: { query: title } });
+      const { results } = (await found.json()) as { results: { id: number; title: string }[] };
+      return results.find((document) => document.title === title)?.id;
+    };
+    try {
+      for (const { title, created } of titles) {
+        const file = { name: "quick.pdf", mimeType: "application/pdf", buffer: makePdf(title) };
+        const answer = await page.request.post("/api/v1/documents/upload", {
+          headers,
+          multipart: { file, title, created },
+        });
+        expect(answer.ok()).toBe(true);
+      }
+      for (const { title } of titles) {
+        // The server takes a moment to read it.
+        await expect(async () => {
+          const id = await find(title);
+          expect(id).toBeDefined();
+          ids.push(id!);
+        }).toPass();
+      }
+      await run(ids);
+    } finally {
+      for (const id of ids) await page.request.delete(`/api/v1/documents/${id}`, { headers });
+    }
+  }
+
+  const rowOf = (page: Page, id: number) => page.locator(`.ag-center-cols-container [row-id="${id}"]`);
+
+  async function withOwnDocument(
+    page: Page,
+    run: (title: string, row: Locator, id: number) => Promise<void>,
+  ) {
+    const title = unique("Quick edit");
+    await withOwnDocuments(page, [{ title, created: "2020-05-06" }], async ([id]) => {
+      await page.goto(`/documents?query=${encodeURIComponent(title)}`);
+      const row = rowOf(page, id);
+      await row.getByRole("button", { name: "Preview" }).click();
+      await expect(panelOf(page).getByRole("heading", { name: title })).toBeVisible();
+      await expectRenderedPdf(page);
+      await run(title, row, id);
+    });
+  }
+
+  test("keeps a tag that was added elsewhere after the list was loaded", async ({ page }) => {
+    await withOwnDocument(page, async (_title, row, id) => {
+      const panel = panelOf(page);
+      await panel.getByRole("button", { name: "Close preview" }).click();
+      await expect(panel).toHaveCount(0);
+      const { results: tags } = await (await page.request.get("/api/v1/tags")).json();
+      const idOf = (name: string) => tags.find((tag: { name: string }) => tag.name === name).id;
+      const headers = { ...HEADERS, Origin: new URL(page.url()).origin };
+      const answer = await page.request.patch(`/api/v1/documents/${id}`, {
+        headers,
+        data: { tags: [idOf("Health")] },
+      });
+      expect(answer.ok()).toBe(true);
+      // The list knows nothing of it.
+      await expect(row.getByText("Health", { exact: true })).toHaveCount(0);
+      await row.getByRole("button", { name: "Preview" }).click();
+      await panel.getByRole("button", { name: "Add tag" }).click();
+      await page.getByRole("dialog", { name: "Add tag" }).getByRole("option", { name: /^Car/ }).click();
+      await expect(row.getByText("Car", { exact: true })).toBeVisible();
+      await expect(row.getByText("Health", { exact: true })).toBeVisible();
+      const stored = await (await page.request.get(`/api/v1/documents/${id}`)).json();
+      expect(new Set(stored.tags)).toEqual(new Set([idOf("Health"), idOf("Car")]));
+    });
+  });
+
+  test("goes on where it was after an edit has moved the row", async ({ page }) => {
+    const name = unique("In order");
+    const titles = [1, 2, 3, 4].map((n) => ({ title: `${name} ${n}`, created: `2020-05-0${9 - n}` }));
+    await withOwnDocuments(page, titles, async (ids) => {
+      await page.goto(`/documents?query=${encodeURIComponent(name)}`);
+      const [first, second, third, fourth] = ids.map((id) => rowOf(page, id));
+      // Newest first.
+      const byDate = page.getByRole("grid").getByRole("columnheader", { name: "Created" });
+      await expect(async () => {
+        await byDate.click();
+        await expect(byDate).toHaveAttribute("aria-sort", "descending", { timeout: 1000 });
+      }).toPass();
+      await expect(first).toHaveAttribute("row-index", "0");
+      await second.getByRole("button", { name: "Preview" }).click();
+      const panel = panelOf(page);
+      await panel.getByLabel("Date created").fill("2019-01-01");
+      await panel.getByLabel("Date created").press("Enter");
+      await expect(second).toHaveAttribute("row-index", "3");
+      await expect(fourth).toHaveAttribute("row-index", "2");
+      await panel.getByRole("button", { name: "Next document" }).click();
+      await expect(panel.getByRole("heading", { name: titles[2].title })).toBeVisible();
+      await expect(third.getByRole("button", { name: "Preview" })).toHaveAttribute("aria-pressed", "true");
+      await panel.getByRole("button", { name: "Previous document" }).click();
+      await expect(panel.getByRole("heading", { name: titles[0].title })).toBeVisible();
+    });
+  });
+
+  test("adds a tag, which the row shows, and takes it back", async ({ page }) => {
+    await withOwnDocument(page, async (_title, row) => {
+      const panel = panelOf(page);
+      await panel.getByRole("button", { name: "Add tag" }).click();
+      const picker = page.getByRole("dialog", { name: "Add tag" });
+      await picker.getByRole("option", { name: /^Car/ }).click();
+      // The panel has it too, behind the picker, where roles do not reach.
+      await expect(page.getByLabel("Remove tag Car")).toBeVisible();
+      await expect(row.getByText("Car", { exact: true })).toBeVisible();
+      // It is still open, for the next one.
+      await expect(picker.getByRole("combobox")).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(picker).toHaveCount(0);
+      await expect(panel).toBeVisible();
+      await page.getByRole("button", { name: "Undo" }).click();
+      await expect(panel.getByRole("button", { name: "Remove tag Car" })).toHaveCount(0);
+      await expect(row.getByText("Car", { exact: true })).toHaveCount(0);
+      await expect(page.getByText("Change undone")).toBeVisible();
+    });
+  });
+
+  test("changes the correspondent and the title", async ({ page }) => {
+    await withOwnDocument(page, async (title, row) => {
+      const panel = panelOf(page);
+      const correspondent = panel.getByRole("combobox", { name: "Correspondent" });
+      await correspondent.click();
+      await page.getByRole("option", { name: /^Fibernet/ }).click();
+      await expect(row.getByText("Fibernet")).toBeVisible();
+      await page.getByRole("button", { name: "Undo" }).click();
+      await expect(row.getByText("Fibernet")).toHaveCount(0);
+      await expect(correspondent).toHaveValue("");
+
+      await panel.getByRole("button", { name: title }).press("F2");
+      await page.keyboard.press("End");
+      await page.keyboard.type(" B");
+      await page.keyboard.press("Enter");
+      await expect(row.getByText(`${title} B`)).toBeVisible();
+      await expect(panel.getByRole("button", { name: `${title} B` })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("Not this");
+      await page.keyboard.press("Escape");
+      await expect(panel.getByRole("heading", { name: `${title} B` })).toBeVisible();
+      await page.getByRole("button", { name: "Undo" }).click();
+      await expect(row.getByText(title, { exact: true })).toBeVisible();
+    });
+  });
+
+  test("gives the file the room of the details", async ({ page }) => {
+    await openList(page, { search: "created_to=2025-12-31" });
+    await page.getByRole("grid").getByRole("button", { name: "Preview" }).first().click();
+    await expectRenderedPdf(page);
+    const panel = panelOf(page);
+    const height = async () => (await panel.locator("header").boundingBox())!.height;
+    const open = await height();
+    await expect(panel.getByLabel("Date created")).toBeVisible();
+    await panel.getByRole("button", { name: "Hide details" }).click();
+    await expect(panel.getByLabel("Date created")).toHaveCount(0);
+    expect(await height()).toBeLessThan(open - 80);
+    await page.reload();
+    await listReady(page);
+    await page.getByRole("grid").getByRole("button", { name: "Preview" }).first().click();
+    await panel.getByRole("button", { name: "Show details" }).click();
+    await expect(panel.getByLabel("Date created")).toBeVisible();
+  });
+
+  test("is not offered to someone who may only look", async ({ page }) => {
+    await openList(page, { user: "reader" });
+    await page.getByRole("grid").getByRole("button", { name: "Preview" }).first().click();
+    await expectRenderedPdf(page);
+    const panel = panelOf(page);
+    await expect(panel.getByRole("combobox")).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: /tag|title|details/i })).toHaveCount(0);
+  });
+});
+
+test("has a column for the type of the file, which can be hidden", async ({ page }) => {
+  await openList(page);
+  const grid = page.getByRole("grid");
+  const row = page.getByRole("row", { name: /Letter from the housing association/ });
+  const header = grid.getByRole("columnheader").filter({ has: page.getByRole("img", { name: "File type" }) });
+  await expect(header).toBeVisible();
+  await expect(row.getByRole("img", { name: "PDF document" })).toBeVisible();
+  const [type, title] = [
+    await header.boundingBox(),
+    await grid.getByRole("columnheader", { name: "Title" }).boundingBox(),
+  ];
+  expect(type!.x + type!.width).toBeLessThanOrEqual(title!.x + 1);
+  await page.getByRole("tab", { name: "Columns" }).click();
+  await page.getByRole("checkbox", { name: "File type" }).click();
+  await expect(header).toHaveCount(0);
+  await expect(row).toBeVisible();
 });
 
 test("offers nothing to change to someone who may only look", async ({ page }) => {

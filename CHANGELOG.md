@@ -4,6 +4,17 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-28
+
+### Added
+
+- Edit a document in the preview beside the list: its title, tags, correspondent, document type, storage path and
+  date. Each change is saved at once and can be undone. The arrow at the side folds these details away.
+
+### Changed
+
+- The icon for the type of the file has a column of its own in the document list, which you can move or hide.
+
 ## [0.3.0] - 2026-12-28
 
 ### Added

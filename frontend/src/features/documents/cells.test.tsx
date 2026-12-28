@@ -1,9 +1,9 @@
 import { screen } from "@testing-library/react";
-import type { ICellRendererParams } from "ag-grid-community";
+import type { ICellRendererParams, IHeaderParams } from "ag-grid-community";
 import { useState } from "react";
 import { renderWithProviders } from "@/test/render";
 import type { DocumentRow } from "@/types";
-import { TitleCell } from "./cells";
+import { FileTypeCell, FileTypeHeader, TitleCell } from "./cells";
 import { PreviewContext } from "./previewContext";
 import { makeRow } from "./testRows";
 
@@ -38,4 +38,20 @@ it("has an eye that is pressed while its document is shown", async () => {
   expect(second).toHaveAttribute("aria-pressed", "true");
   await user.click(second);
   expect(second).toHaveAttribute("aria-pressed", "false");
+});
+
+it("shows the title without a picture of the file type, which has a column of its own", () => {
+  renderWithProviders(
+    <>
+      {cell(1)}
+      <FileTypeHeader {...({ displayName: "File type" } as IHeaderParams<DocumentRow>)} />
+      <FileTypeCell
+        {...({ value: "image/png", valueFormatted: "PNG image" } as ICellRendererParams<DocumentRow>)}
+      />
+    </>,
+  );
+  expect(screen.getAllByRole("img").map((img) => img.getAttribute("aria-label"))).toEqual([
+    "File type",
+    "PNG image",
+  ]);
 });

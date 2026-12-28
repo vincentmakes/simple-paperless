@@ -125,7 +125,7 @@ function reducer(state: State, action: Action): State {
 }
 
 /** Only what a list row holds: a document's text would pile up in memory. */
-function toRow(detail: DocumentDetail): DocumentRow {
+export function toRow(detail: DocumentDetail): DocumentRow {
   const { content: _c, notes: _n, owner: _o, ...row } = detail;
   return row;
 }

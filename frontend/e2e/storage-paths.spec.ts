@@ -121,14 +121,15 @@ test("steps from one folder to the next in the preview", async ({ page }) => {
   const rows = page.getByRole("row").filter({ has: page.getByRole("button", { name: "Preview" }) });
   await expect(rows).toHaveCount(5);
   const panel = page.getByRole("complementary", { name: "Document preview" });
+  const path = panel.getByRole("combobox", { name: "Storage path" });
   await page.locator('.ag-row[row-id^="/home/contracts:"]').last().waitFor();
   await page.locator('.ag-center-cols-container [row-index="4"]').getByRole("button", { name: "Preview" }).click();
   await expect(panel.getByRole("heading")).toBeVisible();
-  await expect(panel).toContainText("Home/Contracts");
+  await expect(path).toHaveValue("Home/Contracts");
   await panel.getByRole("button", { name: "Next document" }).click();
-  await expect(panel).toContainText("Work/Travel/Receipts");
+  await expect(path).toHaveValue("Work/Travel/Receipts");
   await panel.getByRole("button", { name: "Previous document" }).click();
-  await expect(panel).toContainText("Home/Contracts");
+  await expect(path).toHaveValue("Home/Contracts");
 });
 
 test("sets the storage path of several documents while Paperless-ngx queues the change", async ({ page, request }) => {

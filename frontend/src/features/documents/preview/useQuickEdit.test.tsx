@@ -1,0 +1,497 @@
+import { act, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { api, ApiError } from "@/api/client";
+import { appEvents } from "@/lib/appEvents";
+import { renderWithProviders } from "@/test/render";
+import type { DocumentPatch, DocumentRow } from "@/types";
+import { makeRow, REFERENCE } from "../testRows";
+import { useQuickEdit, type QuickEdit } from "./useQuickEdit";
+
+vi.mock("@/api/client", async (original) => (await import("@/test/apiMock")).mockClient(original));
+
+const BILL = makeRow(1, { title: "Water bill", correspondent: 4, storage_path: 99, tags: [3] });
+const LETTER = makeRow(2, { title: "Letter" });
+
+/** The gateway: answers only when told to, from what it has stored by then. */
+let stored: Map<number, DocumentRow>;
+let requests: { id: number; patch: DocumentPatch; ok: () => Promise<void>; fail: (err: unknown) => Promise<void> }[];
+/** Answers at once with what is stored, unless a test holds the answers back. */
+let reads: { id: number; ok: () => Promise<void>; fail: (err: unknown) => Promise<void> }[];
+let holdReads: boolean;
+const changed = vi.fn();
+const onSaved = vi.fn();
+let clock = 0;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  requests = [];
+  reads = [];
+  holdReads = false;
+  vi.mocked(api.get).mockImplementation((path) => {
+    const id = Number(path.split("/").at(-1));
+    const answer = () => ({ ...stored.get(id)!, content: "", notes: [] }) as never;
+    return new Promise((resolve, reject) => {
+      reads.push({
+        id,
+        ok: () => act(async () => resolve(answer())),
+        fail: (err) => act(async () => reject(err)),
+      });
+      if (!holdReads) resolve(answer());
+    });
+  });
+  stored = new Map([BILL, LETTER].map((row) => [row.id, row]));
+  vi.mocked(api.patch).mockImplementation((path, body) => {
+    const id = Number(path.split("/").at(-1));
+    const patch = body as DocumentPatch;
+    return new Promise((resolve, reject) => {
+      requests.push({
+        id,
+        patch,
+        ok: () =>
+          act(async () => {
+            clock += 1;
+            const modified = new Date(Date.UTC(2030, 0, 1, 0, 0, clock)).toISOString();
+            stored.set(id, { ...stored.get(id)!, ...patch, modified } as DocumentRow);
+            resolve({ ...stored.get(id)!, content: "", notes: [] } as never);
+          }),
+        fail: (err) => act(async () => reject(err)),
+      });
+    });
+  });
+});
+
+type Shown = { open?: boolean; covered?: boolean };
+
+/** What someone else did, or a workflow. `modified` stays, as it may on the server. */
+const elsewhere = (id: number, change: Partial<DocumentRow>) =>
+  stored.set(id, { ...stored.get(id)!, ...change });
+
+function mount(first: DocumentRow = BILL) {
+  let edit!: QuickEdit;
+  let show!: (row: DocumentRow) => void;
+  let setShown!: (shown: Shown) => void;
+  function Host() {
+    const [row, setRow] = useState(first);
+    const [{ open = true, covered = false }, set] = useState<Shown>({});
+    show = setRow;
+    setShown = set;
+    edit = useQuickEdit(row, onSaved, { open, covered })!;
+    return null;
+  }
+  const off = appEvents.on("documentsChanged", changed);
+  onTestFinished(off);
+  const view = renderWithProviders(<Host />, { reference: REFERENCE });
+  /** The panel has settled on its document and asked for it. */
+  const wasRead = async (times = 1) => {
+    await waitFor(() => expect(reads).toHaveLength(times));
+    await act(async () => {});
+  };
+  return {
+    ...view,
+    wasRead,
+    edit: () => edit,
+    do: (action: (edit: QuickEdit) => void) => act(() => action(edit)),
+    show: (row: DocumentRow) => act(() => show(row)),
+    panel: (shown: Shown) => act(() => setShown(shown)),
+  };
+}
+
+/** With the document as the server has it, which is how it is in the list. */
+async function setup(first?: DocumentRow) {
+  const view = mount(first);
+  await view.wasRead();
+  return view;
+}
+const refused = (fields: Record<string, string[]>) =>
+  new ApiError(422, "validation_error", "Refused", fields);
+
+it.each([
+  ["title", "Gas bill"],
+  ["correspondent", 3],
+  ["document_type", 6],
+  ["storage_path", 11],
+  ["created", "2025-02-03"],
+] as const)("sends the %s, and nothing but it", async (field, value) => {
+  const view = await setup();
+  view.do((edit) => edit.set(field, value as never));
+  expect(view.edit().document[field]).toBe(value);
+  expect(requests.map(({ id, patch }) => [id, patch])).toEqual([[1, { [field]: value }]]);
+  expect(changed).not.toHaveBeenCalled();
+  await requests[0].ok();
+  expect(changed).toHaveBeenCalledWith({ ids: [1] });
+  expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ id: 1, [field]: value }));
+  expect(onSaved.mock.calls[0][0]).not.toHaveProperty("content");
+  expect(await screen.findByRole("button", { name: "Undo" })).toBeInTheDocument();
+});
+
+it("sends nothing when nothing changed", async () => {
+  const view = await setup();
+  view.do((edit) => {
+    expect(edit.set("title", " Water bill ")).toBe(true);
+    edit.set("correspondent", 4);
+    edit.set("storage_path", 99);
+    edit.addTag(3);
+    edit.removeTag(2);
+  });
+  expect(requests).toEqual([]);
+});
+
+it("refuses an empty title and date by itself", async () => {
+  const view = await setup();
+  view.do((edit) => {
+    expect(edit.set("title", "  ")).toBe(false);
+    expect(edit.set("created", "")).toBe(false);
+  });
+  expect(view.edit().errors).toEqual({ title: "Enter a title.", created: "Enter a valid date." });
+  expect(view.edit().document).toEqual(BILL);
+  expect(requests).toEqual([]);
+  view.do((edit) => edit.clearError("title"));
+  expect(view.edit().errors.title).toBeUndefined();
+});
+
+it("takes a refused value back and says why at the field", async () => {
+  const view = await setup();
+  view.do((edit) => edit.set("title", "Taken"));
+  await requests[0].fail(refused({ title: ["this title is taken."] }));
+  expect(view.edit().document.title).toBe("Water bill");
+  expect(view.edit().errors.title).toBe("This title is taken.");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(changed).not.toHaveBeenCalled();
+  view.do((edit) => edit.set("title", "Free"));
+  expect(view.edit().errors.title).toBeUndefined();
+});
+
+it("reports every other failure as a message", async () => {
+  const view = await setup();
+  view.do((edit) => edit.set("correspondent", 3));
+  await requests[0].fail(new ApiError(403, "permission_denied", "No"));
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+  expect(view.edit().document.correspondent).toBe(4);
+});
+
+it("undoes a change with a request of the same kind, once", async () => {
+  const view = await setup();
+  view.do((edit) => edit.set("correspondent", 3));
+  await requests[0].ok();
+  expect(await screen.findByText("Correspondent changed")).toBeInTheDocument();
+  await view.user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(requests[1].patch).toEqual({ correspondent: 4 });
+  expect(view.edit().document.correspondent).toBe(4);
+  await requests[1].ok();
+  expect(await screen.findByText("Change undone")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+  expect(requests).toHaveLength(2);
+});
+
+it("offers Undo for the latest change only, and leaves the ones before it", async () => {
+  const view = await setup();
+  view.do((edit) => edit.addTag(1));
+  await requests[0].ok();
+  view.do((edit) => edit.addTag(2));
+  await requests[1].ok();
+  expect(await screen.findByText("Tag “Bank” added")).toBeInTheDocument();
+  await waitFor(() => expect(screen.getAllByRole("button", { name: "Undo" })).toHaveLength(1));
+  await view.user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(requests[2].patch).toEqual({ tags: [3, 1] });
+});
+
+it("sends two quick changes of the tags one after the other, and keeps both", async () => {
+  const view = await setup();
+  view.do((edit) => {
+    edit.addTag(1);
+    edit.addTag(2);
+  });
+  expect(view.edit().document.tags).toEqual([3, 1, 2]);
+  expect(requests.map(({ patch }) => patch)).toEqual([{ tags: [3, 1] }]);
+  await requests[0].ok();
+  // The answer to the first one does not take the second one off the screen.
+  expect(view.edit().document.tags).toEqual([3, 1, 2]);
+  expect(requests[1].patch).toEqual({ tags: [3, 1, 2] });
+  await requests[1].ok();
+  expect(view.edit().document.tags).toEqual([3, 1, 2]);
+});
+
+it("builds a change on what is stored when the one before it failed", async () => {
+  const view = await setup();
+  view.do((edit) => {
+    edit.addTag(1);
+    edit.removeTag(3);
+  });
+  await requests[0].fail(new ApiError(503, "upstream_unreachable", "x"));
+  expect(requests[1].patch).toEqual({ tags: [] });
+  expect(view.edit().document.tags).toEqual([]);
+});
+
+it("does not let a late answer overwrite a newer value", async () => {
+  const view = await setup();
+  view.do((edit) => edit.set("title", "First"));
+  view.do((edit) => edit.set("title", "Second"));
+  await requests[0].ok();
+  expect(view.edit().document.title).toBe("Second");
+  expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+  await requests[1].ok();
+  expect(view.edit().document.title).toBe("Second");
+  // An older copy of the row, from a list that was on its way.
+  view.show({ ...BILL });
+  expect(view.edit().document.title).toBe("Second");
+  // One that somebody else changed since.
+  elsewhere(1, { title: "Third", modified: "2031-01-01T00:00:00Z" });
+  view.show({ ...BILL, title: "Third", modified: "2031-01-01T00:00:00Z" });
+  expect(view.edit().document.title).toBe("Third");
+});
+
+it("leaves a storage path alone that the user cannot see", async () => {
+  const view = await setup();
+  view.do((edit) => {
+    edit.set("title", "Gas bill");
+    edit.addTag(1);
+    edit.set("document_type", 6);
+  });
+  for (const i of [0, 1, 2]) await requests[i].ok();
+  expect(requests).toHaveLength(3);
+  for (const { patch } of requests) expect(patch).not.toHaveProperty("storage_path");
+  expect(view.edit().document.storage_path).toBe(99);
+});
+
+describe("when the panel has moved on", () => {
+  it("finishes what was asked for, and says nothing at the other document", async () => {
+    const view = await setup();
+    view.do((edit) => {
+      edit.set("title", "Gas bill");
+      edit.addTag(1);
+    });
+    view.show(LETTER);
+    expect(view.edit().document).toEqual(LETTER);
+    await requests[0].ok();
+    await requests[1].ok();
+    expect(requests.map(({ id }) => id)).toEqual([1, 1]);
+    expect(changed).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(view.edit().document).toEqual(LETTER);
+    view.show(BILL);
+    expect(view.edit().document).toMatchObject({ title: "Gas bill", tags: [3, 1] });
+  });
+
+  it("names the document of a change that failed", async () => {
+    const view = await setup();
+    view.do((edit) => edit.set("title", "Taken"));
+    view.show(LETTER);
+    await requests[0].fail(refused({ title: ["this title is taken."] }));
+    expect(view.edit().errors).toEqual({});
+    expect(view.edit().document).toEqual(LETTER);
+    expect(await screen.findByText(/^“Water bill” was not changed\./)).toBeInTheDocument();
+    view.show(BILL);
+    expect(view.edit().document.title).toBe("Water bill");
+  });
+
+  it("takes the offer to undo away", async () => {
+    const view = await setup();
+    view.do((edit) => edit.addTag(1));
+    await requests[0].ok();
+    await screen.findByRole("button", { name: "Undo" });
+    view.show(LETTER);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument());
+  });
+
+  it("does not wait for the other document", async () => {
+    const view = await setup();
+    view.do((edit) => edit.addTag(1));
+    view.show(LETTER);
+    await view.wasRead(2);
+    view.do((edit) => edit.addTag(2));
+    expect(requests.map(({ id, patch }) => [id, patch])).toEqual([
+      [1, { tags: [3, 1] }],
+      [2, { tags: [2] }],
+    ]);
+  });
+
+  it("keeps a late change with the document it was made for", async () => {
+    const view = await setup();
+    const { addTag } = view.edit();
+    view.show(LETTER);
+    view.do(() => addTag(1));
+    expect(requests.map(({ id }) => id)).toEqual([1]);
+  });
+});
+
+describe("the document as the server has it", () => {
+  const PAID = 2;
+  const TAX = 1;
+  const ids = () => reads.map(({ id }) => id);
+  const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 250)));
+
+  it("keeps a tag that was added elsewhere since the list was loaded", async () => {
+    elsewhere(1, { tags: [3, PAID] });
+    const view = await setup();
+    expect(view.edit().document.tags).toEqual([3, PAID]);
+    view.do((edit) => edit.addTag(TAX));
+    expect(requests.map(({ patch }) => patch)).toEqual([{ tags: [3, PAID, TAX] }]);
+  });
+
+  it("holds a change back until it is known, and loses none", async () => {
+    holdReads = true;
+    elsewhere(1, { tags: [3, PAID], title: "Water bill 2026" });
+    const view = mount();
+    view.do((edit) => {
+      edit.addTag(TAX);
+      edit.set("correspondent", 3);
+    });
+    expect(view.edit().document).toMatchObject({ tags: [3, TAX], correspondent: 3 });
+    await settle();
+    expect(ids()).toEqual([1]);
+    expect(requests).toEqual([]);
+    await reads[0].ok();
+    expect(view.edit().document).toMatchObject({
+      title: "Water bill 2026",
+      tags: [3, PAID, TAX],
+      correspondent: 3,
+    });
+    await requests[0].ok();
+    await requests[1].ok();
+    expect(requests.map(({ patch }) => patch)).toEqual([{ tags: [3, PAID, TAX] }, { correspondent: 3 }]);
+    expect(ids()).toEqual([1]);
+  });
+
+  it("finishes a change that was waiting when the panel moved on", async () => {
+    holdReads = true;
+    elsewhere(1, { tags: [3, PAID] });
+    const view = mount();
+    view.do((edit) => edit.addTag(TAX));
+    view.show(LETTER);
+    await reads[0].ok();
+    expect(requests.map(({ id, patch }) => [id, patch])).toEqual([[1, { tags: [3, PAID, TAX] }]]);
+  });
+
+  it("puts back what was stored right before the change", async () => {
+    elsewhere(1, { correspondent: null });
+    const view = await setup();
+    view.do((edit) => edit.set("correspondent", 3));
+    await requests[0].ok();
+    await view.user.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(requests[1].patch).toEqual({ correspondent: null });
+  });
+
+  it("does not ask for each document that is passed by", async () => {
+    const view = await setup();
+    view.show(makeRow(3));
+    view.show(LETTER);
+    await settle();
+    expect(ids()).toEqual([1, 2]);
+  });
+
+  it("asks again after a change elsewhere, but not after its own", async () => {
+    const view = await setup();
+    view.do((edit) => edit.addTag(TAX));
+    await requests[0].ok();
+    await settle();
+    expect(ids()).toEqual([1]);
+    elsewhere(1, { tags: [3, TAX, PAID] });
+    act(() => appEvents.emit("documentsChanged", { ids: [2] }));
+    expect(ids()).toEqual([1]);
+    act(() => appEvents.emit("documentsChanged", { ids: [1, 2] }));
+    await view.wasRead(2);
+    expect(view.edit().document.tags).toEqual([3, TAX, PAID]);
+  });
+
+  it("does not take an answer from before a change elsewhere for the latest", async () => {
+    holdReads = true;
+    const view = await setup();
+    act(() => appEvents.emit("documentsChanged", { ids: [1] }));
+    view.do((edit) => edit.addTag(TAX));
+    await reads[0].ok();
+    expect(requests).toEqual([]);
+    elsewhere(1, { tags: [3, PAID] });
+    await reads[1].ok();
+    expect(requests.map(({ patch }) => patch)).toEqual([{ tags: [3, PAID, TAX] }]);
+  });
+
+  it("asks again when the full page is left", async () => {
+    const view = await setup();
+    view.panel({ covered: true });
+    elsewhere(1, { tags: [3, PAID] });
+    act(() => appEvents.emit("documentsChanged", { ids: [1] }));
+    expect(ids()).toEqual([1]);
+    view.panel({ covered: false });
+    await view.wasRead(2);
+    view.do((edit) => edit.addTag(TAX));
+    expect(requests.map(({ patch }) => patch)).toEqual([{ tags: [3, PAID, TAX] }]);
+  });
+
+  it("asks again when the list has news of its own", async () => {
+    const view = await setup();
+    // A reload that brings the same is no news.
+    view.show({ ...BILL });
+    await settle();
+    expect(ids()).toEqual([1]);
+    elsewhere(1, { tags: [PAID] });
+    view.show({ ...BILL, tags: [PAID] });
+    await view.wasRead(2);
+    expect(view.edit().document.tags).toEqual([PAID]);
+  });
+
+  it("asks again before a change when the panel has been open for a while", async () => {
+    const view = await setup();
+    elsewhere(1, { tags: [3, PAID] });
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(now + 60_000);
+    onTestFinished(() => void vi.mocked(Date.now).mockRestore());
+    view.do((edit) => edit.addTag(TAX));
+    await view.wasRead(2);
+    expect(requests.map(({ patch }) => patch)).toEqual([{ tags: [3, PAID, TAX] }]);
+  });
+
+  it("tells the list what it did not know, once", async () => {
+    elsewhere(1, { tags: [3, PAID] });
+    const view = await setup();
+    expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ id: 1, tags: [3, PAID] }));
+    expect(changed.mock.calls).toEqual([[{ ids: [1] }]]);
+    view.show({ ...BILL, tags: [3, PAID] });
+    await settle();
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(ids()).toEqual([1]);
+  });
+
+  it("reports a document that is gone", async () => {
+    holdReads = true;
+    await setup();
+    await reads[0].fail(new ApiError(404, "not_found", "Gone"));
+    expect(changed.mock.calls).toEqual([[{ ids: [1], deleted: true }]]);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("shows the row when it cannot be read, and says so only about a change", async () => {
+    holdReads = true;
+    const view = await setup();
+    const down = new ApiError(503, "upstream_unreachable", "x");
+    await reads[0].fail(down);
+    expect(view.edit().document).toEqual(BILL);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    view.do((edit) => {
+      edit.addTag(TAX);
+      edit.set("title", "Gas bill");
+    });
+    await reads[1].fail(down);
+    // Never on the row: that is how a tag would be lost.
+    expect(requests).toEqual([]);
+    expect(view.edit().document).toEqual(BILL);
+    expect(await screen.findByText(/^“Water bill” was not changed\./)).toBeInTheDocument();
+    // The next one tries again.
+    view.do((edit) => edit.addTag(TAX));
+    await reads[2].ok();
+    expect(requests.map(({ patch }) => patch)).toEqual([{ tags: [3, TAX] }]);
+  });
+});
+
+it.each([
+  ["closed", { open: false }],
+  ["behind the full page", { covered: true }],
+])("names the document of a refused change when the panel is %s", async (_how, shown) => {
+  const view = mount();
+  view.do((edit) => edit.set("correspondent", 3));
+  await waitFor(() => expect(requests).toHaveLength(1));
+  view.panel(shown);
+  await requests[0].fail(refused({ correspondent: ["it does not exist."] }));
+  expect(await screen.findByText(/^“Water bill” was not changed\. .*it does not exist/)).toBeInTheDocument();
+  expect(view.edit().errors).toEqual({});
+});

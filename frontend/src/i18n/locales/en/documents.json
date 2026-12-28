@@ -1,5 +1,6 @@
 {
   "columns": {
+    "fileType": "File type",
     "title": "Title",
     "correspondent": "Correspondent",
     "documentType": "Type",
@@ -53,7 +54,23 @@
     "previous": "Previous document",
     "next": "Next document",
     "open": "Open",
-    "close": "Close preview"
+    "close": "Close preview",
+    "showDetails": "Show details",
+    "hideDetails": "Hide details",
+    "editTitle": "Edit title",
+    "addTag": "Add tag",
+    "findTag": "Find a tag",
+    "removeTag": "Remove tag {{name}}",
+    "undo": "Undo",
+    "undone": "Change undone",
+    "titleChanged": "Title changed",
+    "correspondentChanged": "Correspondent changed",
+    "documentTypeChanged": "Document type changed",
+    "storagePathChanged": "Storage path changed",
+    "createdChanged": "Date changed",
+    "tagAdded": "Tag “{{name}}” added",
+    "tagRemoved": "Tag “{{name}}” removed",
+    "notSaved": "“{{title}}” was not changed. {{reason}}"
   },
   "search": {
     "label": "Search documents",

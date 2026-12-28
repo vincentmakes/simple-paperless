@@ -5,6 +5,8 @@ export interface NotifyOptions {
   action?: { label: string; onClick: () => void };
   /** Stays until it is answered or closed, and gives way to other messages. */
   persistent?: boolean;
+  /** A message takes the place of the one before it with the same key. */
+  key?: string;
 }
 
 /** App-wide messages, shown one at a time. The object is stable. */
@@ -14,6 +16,8 @@ export interface Notify {
   info: (message: string, options?: NotifyOptions) => void;
   /** Show a failed call in words. Ignores aborts and an ended session. */
   apiError: (err: unknown) => void;
+  /** Take the message with this key away: what it offers is out of date. */
+  dismiss: (key: string) => void;
 }
 
 export const NotifyContext = createContext<Notify | null>(null);

@@ -16,6 +16,12 @@ export const positionOf = (row: GroupedRow<{ id: number }>): RowPosition => ({
 type Node<T> = IRowNode<GroupedRow<T>>;
 type Api = Pick<GridApi, "getRowNode" | "getDisplayedRowAtIndex" | "getDisplayedRowCount">;
 
+/** Whether this very row is on screen, not just another one of the same document. */
+export function isDisplayed(api: Api, position: RowPosition): boolean {
+  const node = api.getRowNode(position.rowId) as Node<{ id: number }> | undefined;
+  return node !== undefined && node.rowIndex !== null && node.data?.id === position.id;
+}
+
 /**
  * The displayed row at `position`. When that one is not displayed any more
  * (grouped differently, its group collapsed), the first one with the same id.
@@ -24,8 +30,7 @@ export function displayedNode<T extends { id: number }>(
   api: Api,
   position: RowPosition,
 ): Node<T> | null {
-  const exact = api.getRowNode(position.rowId) as Node<T> | undefined;
-  if (exact && exact.rowIndex !== null && exact.data?.id === position.id) return exact;
+  if (isDisplayed(api, position)) return api.getRowNode(position.rowId) as Node<T>;
   const count = api.getDisplayedRowCount();
   for (let i = 0; i < count; i += 1) {
     const node = api.getDisplayedRowAtIndex(i) as Node<T> | undefined;

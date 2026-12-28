@@ -101,7 +101,8 @@ browser. What refers to objects that not every user sees has the user's id in it
 
 ## Pickers
 
-- **`EntityPicker` for a correspondent or document type, `TagPicker` for tags.** Do not build an
+- **`EntityPicker` for a correspondent or document type, `TagPicker` for tags**, and `TagAdder` to add one tag at a time
+  from a popover. Do not build an
   `Autocomplete` by hand.
 - Both can create what was typed if the user may add it. The new entry is saved at once, before the
   form around it is.
@@ -131,6 +132,8 @@ Enforced by `frontend/src/components/dialogs.test.tsx`.
 of a waiting one is dropped, and they stay for 4 seconds, or 8 for errors and messages with an
 action. A `persistent` one stays until it is answered, and lets others pass.
 
+- A `key` lets a message replace the one before it, and `dismiss(key)` takes it away when its action is out of date.
+- Escape closes the message too. A field that uses Escape for itself prevents the default (`PreviewTitle.tsx`).
 - `notify.apiError(err)` for a failed *action*. A failed *load* is shown in place, with
   `ErrorState` and a retry button.
 - **Every dialog renders a `NotifyHost`**; `ResponsiveDialog` and `ConfirmDialog` do. An open dialog
@@ -144,8 +147,52 @@ action. A `persistent` one stays until it is answered, and lets others pass.
 - Field errors of the server come in `ApiError.fields` and are shown at the field.
   `frontend/src/lib/apiErrorMessage.ts` makes the sentence for the rest.
 - After a failure, the form keeps what was typed.
-- Document details are saved with an explicit Save, which appears once something has changed, and
+- On the full page, document details are saved with an explicit Save, which appears once something has changed, and
   only the changed fields are sent. Leaving with unsaved changes asks first (`useUnsavedGuard`).
+
+## Quick edits in the preview
+
+`useQuickEdit` (`frontend/src/features/documents/preview/`) saves each change in the preview panel as it is made.
+
+- **A change is built on the document as the server has it, never on the list row.** The list is loaded once and may be
+  hours old, and a PATCH of the tags carries the whole list: built on the row, it would remove a tag that a colleague or a
+  workflow has added since, without a word. The row is only what is shown until the answer is there.
+  - `GET /documents/{id}` is sent when the panel has settled on a document (`SETTLE_DELAY_MS`), when the full page above
+    it is closed, after a `documentsChanged` from elsewhere, when a reload of the list brings something else, and before a
+    change if the last answer is older than `KNOWN_FOR_MS`: the panel can stay open for hours. After a PATCH,
+    its answer is the stored state.
+  - A change made before the answer waits for it, also when the panel moves on. If the document cannot be read, the change
+    is given up with a message that names the document, and the next one tries again. It is not sent on the strength of the row.
+    A read that fails while nothing waits for it is not reported. After a 404 the document counts as deleted.
+  - **These reads are in the queue of the document (`work()`), not in a request hook.** A hook would abort the one a change
+    is waiting for as soon as the panel moves on, and could overlap with a PATCH. One request at a time per document gives
+    the order that `isCurrent()` gives elsewhere.
+  - News that the list does not have goes to it with a `documentsChanged` of the panel's own.
+  - What someone changes between the last read and the PATCH is lost all the same, as in the web interface of
+    Paperless-ngx. Its API has no conditional write; do not try to close this.
+- **One field per request, one request after the other for a document.** Each is built from the last confirmed state
+  when its turn comes, not from what was on screen: a PATCH of the tags carries the whole list, so two at a time would
+  lose one of them. A tag is therefore added to or removed from the list; never pass a list of tags in.
+- **Never send the document from here, and never use the Save bar of the full page here.** A storage path the user cannot
+  see would go along, and a change by someone else would be overwritten.
+- What the panel shows is the stored state with the waiting changes on top. A late answer replaces the
+  stored state only, so it cannot overwrite a newer value.
+- **The hook lives in `PreviewPanel`, not in its content**, and its functions are bound to the document they were made for.
+  Requests finish after the panel has moved on; their messages and errors do not appear at the other document. Only a
+  failure is reported, with the title of its document. The same goes for a panel that is closed or behind the full page:
+  the hook is told `open` and `covered`, since the panel keeps its last document while it slides out.
+- **After an edit, Previous and Next go on from where the document was**, whether the edit moved its row or took it out of
+  the list. `DocumentsPage` notes the order of the list in which it was changed (`movedIn`), and `useRowNeighbours` keeps the
+  neighbours from before until another row is shown or the list is ordered, grouped or filtered differently.
+- A field that was opened and left as it was saves nothing: its text may be older than what the server has by now
+  (`PreviewTitle.tsx`).
+- Only the latest change offers Undo. The message has a `key`, so that the next one replaces it.
+- `EntityPicker` gets `emptyIsNone={false}` where a change is saved at once: emptying the text is the start of typing
+  another name. The date is saved when it is picked, or when typing ends.
+- Rules and texts for the fields are those of the full page: `documentForm.ts` and `problemText.ts` in
+  `frontend/src/features/document-detail/`.
+
+Enforced by `useQuickEdit.test.tsx`, `PreviewPanel.test.tsx`, `DocumentsPage.test.tsx`, `useRowNeighbours.test.tsx` and `frontend/e2e/documents.spec.ts`.
 
 ## Documents and the list below
 
