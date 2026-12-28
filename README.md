@@ -1,8 +1,9 @@
-<p align="center">
-  <img src="docs/logo.svg" width="112" alt="">
-</p>
-
-<h1 align="center">Simple Paperless</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+    <img src="docs/logo.svg" width="420" alt="Simple Paperless">
+  </picture>
+</h1>
 
 <p align="center">
   A clean, mobile-friendly web client for your existing
@@ -17,7 +18,7 @@ It shows the archive as one fast list that you can search, filter and group by t
 storage path or date, and it works as well on a phone as on a desktop. It runs beside Paperless-ngx, uses its accounts
 and permissions, and stores no documents of its own.
 
-**Status**: 0.4.1, an early version. It has been tested against the simulated Paperless-ngx server in
+**Status**: 0.4.2, an early version. It has been tested against the simulated Paperless-ngx server in
 this repository, not yet against a real one.
 
 ![Document list grouped by tag, with the filter sidebar on the left](docs/screenshots/documents-by-tag.png)
@@ -274,12 +275,12 @@ Open <http://localhost:5173> and sign in as `demo` / `demo`.
 | `make format` | Formats the backend |
 | `make demo` | Serves the built client with the simulated server on <http://localhost:8989>, configured as in production; run `npm run build` in `frontend/` first |
 
-The app icons, the logo above and the picture shown with links to this project are generated from
+The app icons, the header of this page and the picture shown with links to this project are generated from
 `frontend/src/components/logo.ts` and the design tokens. After a change to either, run in `frontend/`:
 
 | Command | Writes |
 | --- | --- |
-| `npm run gen:app-icons` | The icons in `frontend/public/` and `docs/logo.svg` |
+| `npm run gen:app-icons` | The icons in `frontend/public/`, `docs/logo.svg` and `docs/logo-dark.svg` |
 | `npm run gen:social-preview` | `docs/social-preview.png`, with photographs of the app; `make demo` has to be running |
 
 GitHub does not take the social picture from the repository: upload `docs/social-preview.png` by hand under

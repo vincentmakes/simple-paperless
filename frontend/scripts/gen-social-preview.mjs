@@ -12,7 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { brand, ink, radius, typography } from "../src/theme/tokens.ts";
-import { invertedLogo } from "./logo-svg.mjs";
+import { lockupOnBrand } from "./logo-svg.mjs";
 
 const APP_URL = process.env.APP_URL ?? "http://localhost:8989";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -81,9 +81,8 @@ const html = `<!doctype html>
     font-family: ${typography.fontFamily};
   }
   .text { position: absolute; left: 72px; top: 50%; width: 440px; transform: translateY(-50%); }
-  .text svg { display: block; width: 104px; margin: 0 0 28px -13px; }
-  h1 { font-size: 88px; font-weight: 700; line-height: 1; letter-spacing: -0.04em; }
-  p { margin-top: 28px; font-size: 30px; font-weight: 500; line-height: 1.35; }
+  .text svg { display: block; width: 460px; margin-left: -6px; }
+  p { margin-top: 32px; font-size: 30px; font-weight: 500; line-height: 1.35; }
   img { position: absolute; display: block; }
   .desktop {
     left: 560px;
@@ -102,8 +101,7 @@ const html = `<!doctype html>
   }
 </style>
 <div class="text">
-  ${invertedLogo}
-  <h1>Simple<br>Paperless</h1>
+  ${lockupOnBrand}
   <p>A mobile-friendly client for Paperless-ngx</p>
 </div>
 <img class="desktop" src="${desktop}" alt="">

@@ -28,6 +28,11 @@ it("signs in with username and password on Enter", async () => {
   expect(login).toHaveBeenCalledWith({ username: "alex", password: " pw " });
 });
 
+it("is headed by the logo with the app's name", () => {
+  setup();
+  expect(screen.getByRole("heading", { level: 1, name: "Simple Paperless" })).toBeInTheDocument();
+});
+
 it("points out empty fields instead of asking the server", async () => {
   const { user, login } = setup();
   expect(screen.queryByText("Fill in this field.")).not.toBeInTheDocument();

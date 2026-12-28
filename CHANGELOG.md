@@ -4,6 +4,13 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.2] - 2026-12-28
+
+### Changed
+
+- The app has a new logo: a document with a leaf over its corner, in the same colours. The icon in the browser tab
+  is a simpler form of it that stays clear when it is small.
+
 ## [0.4.1] - 2026-12-28
 
 ### Added

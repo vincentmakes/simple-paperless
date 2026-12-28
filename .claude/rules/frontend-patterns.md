@@ -257,7 +257,8 @@ production builds only; tests use `frontend/src/test/pwaRegister.ts` in its plac
   shown again, at most once an hour.
 - `frontend/src/pwa/install.ts` keeps the browser's install offer for the button in Settings. iOS has no
   such offer, so Settings explains the two steps there. Where neither applies, the section is absent.
-- The app icons and `docs/logo.svg` are made by `npm run gen:app-icons`.
+- The app icons, `docs/logo.svg` and `docs/logo-dark.svg` are made by `npm run gen:app-icons`. `frontend/src/components/LogoMark.test.tsx`
+  fails when the shapes in `logo.ts` have changed and the tab icon has not.
 - `index.html`, `sw.js` and the manifest are served with `no-cache` by `backend/app/static.py`. A cached
   `sw.js` would keep an old version alive.
 
