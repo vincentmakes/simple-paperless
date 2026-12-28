@@ -539,18 +539,29 @@ icons only. On phones it is docked at the bottom, with actions at least 48 px hi
 ### 6.3 Manage
 
 - Four tabs: tags, correspondents, document types, storage paths. On phones the row of tabs scrolls.
-- From 600 px a table, below that rows of 68 px with two lines and a menu.
+- From 600 px a table, below that rows of at least 68 px with two lines, three for a storage path, and a menu.
 - The number of documents links to the list, filtered by that entry.
 - The dialog for a tag has the 24 swatches, 12 in a row or 6 on phones, a free colour, a preview of
   the chip, and the inbox switch.
 - **Nested tags** stand below their parent, moved in by `layout.treeIndent`; a sort is among siblings, and a search keeps
   the way to each match. The dialog has a field for the parent, which offers only what Paperless-ngx accepts. When a tag
   with documents gets a parent, the text below the field says how many documents get which tags.
+- **Tree lines** (`TreeLines.tsx`) join what is nested to what it is in, for tags and storage paths. They are drawn inside
+  the indent, so that nothing moves for them: 1 px, in `text.disabled`, since `divider` is lost among the lines between the
+  rows. They turn into a row at the middle of its first line of text and meet from row to row. A screen reader gets
+  "in Finance" instead.
+- **Storage paths stand in their folders**, with the `folder` icon. A folder that is no storage path itself says "Folder
+  only" where the template would be, and counts the documents of all it holds. Row actions keep the full name in their
+  label ("Edit Finance/Bank"). Every row offers *New storage path here*, a mere folder *Rename folder*, and no *Delete*.
+- Their dialog has *Folder* above *Name*: free text with the folders there are. The text below says what the full name will
+  be, how many storage paths inside go along, and which stay because the user may not change them.
+- Renaming many can stop halfway. The message then says how many were renamed, where it stopped, and why.
 - A storage path shows its template under the name, in `fontFamilyMono` and on one line. Its dialog has a field
   of several lines for the template, with the usual placeholders listed below. What the server says against a
   template stands at the field.
 - Deleting says how many documents carry the entry, and that the documents themselves stay. For a storage path
   it adds that their files move to the default location; for a tag it names the tags below, which are deleted too.
+  Storage paths inside the one that is deleted are named as well: they are kept.
 
 ### 6.4 Settings
 

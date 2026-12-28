@@ -33,7 +33,7 @@ desktop.
 It runs beside Paperless-ngx, uses its accounts and permissions, and stores no documents of its own. This is
 an independent project, not affiliated with or endorsed by the Paperless-ngx project.
 
-**Status**: 0.5.1, an early version. It has been tested against the simulated Paperless-ngx server in
+**Status**: 0.6.0, an early version. It has been tested against the simulated Paperless-ngx server in
 this repository, not yet against a real one.
 
 ![Documents grouped by storage path, shown as folders inside each other: Taxes in Finance is open, with 2024 and 2025 inside it and Receipts inside 2025, each with its documents indented below it; the filter sidebar has the same folders](docs/screenshots/storage-paths.png)
@@ -124,7 +124,7 @@ open it. "Open in Paperless-ngx" leads nowhere here, because there is no real se
 - **Editing of many documents** at once
 - **Full page** for a document, with a preview of PDFs and images and the extracted text
 - **Upload** by button, drag and drop, or phone camera
-- **Management** of tags, correspondents, document types and storage paths
+- **Management** of tags, correspondents, document types and storage paths, with nested tags and folders as a tree
 - **Installable** on phones and computers, with a light and a dark theme
 
 The interface is in English. It is prepared for other languages.
@@ -146,9 +146,15 @@ folder in the filter selects everything in it; while you search there, everythin
 plain list with the full names, turn off *Show as folders* under *Group by*, or with the button in the header of
 the filter.
 
+*Manage → Storage paths* has the same folders. There you choose the folder of a storage path, add one to a folder, and
+rename or move a whole folder. That renames every storage path in it, one after the other, since Paperless-ngx has no
+folders of its own to rename. If one fails, the app stops, and says how many were renamed and where it stopped; those
+after it are still in the old folder. Storage paths you may not change stay where they are, and the dialog names them
+before you save.
+
 The folders are a view of this app. They say nothing about the folders on the disk of your server, which
 follow the template, and turning them on or off moves no file. Paperless-ngx does move files when you give a
-document another storage path, or change the template.
+document another storage path, or change the template; renaming a folder changes neither.
 
 ### Nested tags
 
