@@ -69,6 +69,8 @@ Enforced by `test_csrf_header_is_required`, `test_origin_check` and
   the client. Files of 100 MB pass through here.
 - `SecurityHeadersMiddleware` is outermost, so errors, 404s and refused bodies carry the headers as
   well. `test_security_headers_on_every_kind_of_response` checks each kind.
+- `ConnectionMiddleware` finds uvicorn's transport through `receive`, so it stays outside of every layer that
+  wraps `receive`, as `BodyLimitMiddleware` does.
 - `BodyLimitMiddleware` looks at `Content-Length` first and then counts what arrives, since the
   header can be missing or wrong. JSON bodies may have 1 MiB, uploads `MAX_UPLOAD_MB` plus room for
   the form around the file.
@@ -232,6 +234,24 @@ which becomes a `paperless_error` that names the reason. To move to another vers
 - **The upstream response is closed on every path**, also when the browser goes away in the middle.
   Otherwise each abandoned preview keeps a connection of the shared pool
   (`test_upstream_is_closed_when_the_browser_goes_away`).
+- **At most 60 files are open at once, and 16 per user** (`backend/app/services/file_slots.py`). A file keeps
+  its upstream connection until the browser has the last byte, and all users share 100 connections
+  (`MAX_CONNECTIONS`): without a limit, one user whose downloads do not move stops every call of everybody. The
+  limit has to stay below the pool, so that JSON calls always find a connection
+  (`test_files_leave_connections_for_everything_else`).
+- **Above a limit a request waits**, because a list asks for many thumbnails at once. After
+  `PAPERLESS_TIMEOUT_SECONDS` it is a 429 `rate_limited` (`test_too_many_files_at_once`). A user at their own
+  limit holds up nobody else (`test_limit_per_user`).
+- **A slot is taken before `open_file` and given back where the upstream response is closed**, in the `finally` of
+  `ProxiedFileResponse` (`test_the_slot_is_given_back_after_the_response`). If no response comes about, the route
+  gives it back (`test_a_refused_file_gives_its_slot_back`). A new route that streams from upstream needs the same.
+- **A browser that takes nothing for 60 seconds is dropped** (`STALL_SECONDS`); the server itself waits for it
+  without a limit (`test_a_browser_that_stops_reading_is_dropped`). Returning or raising is not enough: uvicorn
+  closes a connection only after all of it has been sent, which never happens here. `drop_connection` in
+  `backend/app/core/connection.py` therefore aborts uvicorn's transport, which is no public interface; a test with
+  a real uvicorn notices when an update changes it (`test_the_connection_of_a_stalled_download_is_cut`).
+- The same module keeps the kernel from taking in megabytes of a file ahead. Otherwise a browser that reads slowly
+  but steadily looks like one that does not read (`test_the_kernel_holds_little_of_a_file`).
 
 ## Uploads
 
@@ -248,6 +268,11 @@ which becomes a `paperless_error` that names the reason. To move to another vers
 Only sign-in is limited, by client address, in the memory of one process. All attempts count, not
 only failures. Run one worker: a second one has counters of its own. Behind a proxy that is not in
 `FORWARDED_ALLOW_IPS`, everybody shares one bucket.
+
+**An IPv6 address counts as its /64 network** (`client_key` in `backend/app/core/rate_limit.py`). A client usually
+has a whole one, and would get a fresh allowance with every address
+(`test_login_is_rate_limited_per_ipv6_network`). An IPv4 address in IPv6 form (`::ffff:…`) counts as the IPv4
+address, or all of them would share one count (`test_client_key`).
 
 ## Fake Paperless-ngx
 
@@ -289,3 +314,10 @@ button "Try the demo" in `README.md`). It is not in the image.
 - Runs as an unprivileged user on a read-only file system; only `/tmp` is writable. CI starts it
   that way. Anything that wants to write elsewhere fails there.
 - No access log: its lines would hold searches and document ids.
+- **The image installs `backend/requirements.txt`, CI and `make install` `backend/requirements-dev.txt`**, both
+  with `--require-hashes`. `make lock` writes them from `backend/pyproject.toml`, where a dependency and its
+  range are declared; never edit them by hand. Without exact versions Dependabot cannot warn about a package,
+  and a rebuild keeps the old layer. `backend/tests/test_lockfile.py` fails when they do not fit
+  `pyproject.toml` or each other.
+- **Nothing installs the backend itself as a package**: the app, the fake and the tests run from `backend/`.
+  `pip install -e` would fetch a build tool that no lock pins.

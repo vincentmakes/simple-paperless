@@ -1056,6 +1056,49 @@ describe("storage paths", () => {
     expect(screen.queryByText("Lease")).not.toBeInTheDocument();
   });
 
+  it("stores no part of a folder's name when it is collapsed, and still has it closed after a reload", async () => {
+    store({ groupBy: "storage_path" });
+    const { user, unmount } = setup();
+    await user.click(await screen.findByRole("button", { name: "Collapse Home/Contracts" }));
+    await waitFor(() => expect(screen.queryByText("Lease")).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Collapse Finance" }));
+    await waitFor(() => expect(screen.queryByText("Statement")).not.toBeInTheDocument());
+    const stored = localStorage.getItem("simplepaperless.documents")!;
+    expect(JSON.parse(stored).collapsed).toEqual({ storage_path: ["f2:14", "f1:11"] });
+    expect(stored).not.toMatch(/finance|bank|home|contracts/i);
+    unmount();
+
+    setup();
+    expect(await screen.findByText("Keys")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Expand Finance" })).toBeInTheDocument();
+    expect(screen.queryByText("Lease")).not.toBeInTheDocument();
+  });
+
+  it("takes the names an older version has stored out of the browser", async () => {
+    store({
+      groupBy: "storage_path",
+      hiddenColumns: ["added"],
+      collapsed: { storage_path: ["/finance", "/home/contracts", "13"], year: ["2024"] },
+    });
+    setup();
+    await screen.findByText("Statement");
+    const stored = localStorage.getItem("simplepaperless.documents")!;
+    expect(stored).not.toMatch(/finance|contracts/);
+    expect(JSON.parse(stored)).toMatchObject({
+      groupBy: "storage_path",
+      hiddenColumns: ["added"],
+      collapsed: { storage_path: ["13"], year: ["2024"] },
+    });
+  });
+
+  it("writes nothing on a visit when there is nothing to take out", async () => {
+    const before = { groupBy: "storage_path", collapsed: { storage_path: ["f1:11"] }, fromNewerVersion: 1 };
+    store(before);
+    setup();
+    await screen.findByText("Keys");
+    expect(JSON.parse(localStorage.getItem("simplepaperless.documents")!)).toEqual(before);
+  });
+
   it("has a column that is hidden at first, for old preferences too", async () => {
     const columnOrder = ["title", "correspondent", "document_type", "tags", "created", "added"];
     store({ columnOrder, hiddenColumns: ["added"] });

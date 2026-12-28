@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from fake_paperless.store import USERS
-from tests.conftest import assert_error, sign_in
+from tests.conftest import assert_error, browser, running_app, sign_in
 
 DEMO, READER, MFA = USERS
 LOGIN = "/api/v1/auth/login"
@@ -39,7 +39,7 @@ async def test_cookie_works_over_http_in_development(gateway):
     assert (await client.get(BOOTSTRAP)).status_code == 200
 
 
-async def test_running_without_https_drops_the_secure_flag_and_hsts_and_nothing_else(gateway):
+async def test_running_without_https_drops_only_what_needs_https(gateway):
     client = await gateway(session_cookie_secure=False, base_url="http://nas.local:8989")
     response = await sign_in(client)
     cookie = response.headers["set-cookie"].lower()
@@ -47,6 +47,9 @@ async def test_running_without_https_drops_the_secure_flag_and_hsts_and_nothing_
     assert cookie.startswith("sp_session=") and "secure" not in cookie
     assert "httponly" in cookie and "samesite=strict" in cookie
     assert "strict-transport-security" not in response.headers
+    # Browsers ignore this one over plain http, and report an error on every page.
+    assert "cross-origin-opener-policy" not in response.headers
+    assert response.headers["cross-origin-resource-policy"] == "same-origin"
     assert "content-security-policy" in response.headers
     assert (await client.get(BOOTSTRAP)).status_code == 200
     # The API docs belong to development.
@@ -131,6 +134,20 @@ async def test_login_is_rate_limited_per_client(gateway, upstream):
     response = await client.post(LOGIN, json=bad, headers={"X-Forwarded-For": "203.0.113.9"})
     assert_error(response, 429, "rate_limited")
     assert len(upstream.requests) == seen
+
+
+async def test_login_is_rate_limited_per_ipv6_network(upstream):
+    """A client has all addresses of its /64, and could use another one for every attempt."""
+    bad = {"username": "demo", "password": "wrong"}
+    async with running_app(upstream, login_rate_limit="2/minute") as app:
+        for address, status in (
+            ("2001:db8:0:1::1", 401),
+            ("2001:db8:0:1:ffff::2", 401),
+            ("2001:db8:0:1::3", 429),
+            ("2001:db8:0:2::1", 401),
+        ):
+            async with browser(app, address) as client:
+                assert (await client.post(LOGIN, json=bad)).status_code == status, address
 
 
 async def test_upstream_throttling_is_passed_on(anonymous, upstream):

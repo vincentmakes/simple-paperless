@@ -9,6 +9,7 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi import FastAPI
 
 from app.config import Settings
 from app.main import create_app
@@ -86,15 +87,29 @@ def upstream(store: Store) -> Upstream:
 
 
 @asynccontextmanager
+async def running_app(
+    upstream: httpx.AsyncBaseTransport, **settings: Any
+) -> AsyncIterator[FastAPI]:
+    app = create_app(make_settings(**settings), transport=upstream)
+    async with app.router.lifespan_context(app):
+        yield app
+
+
+def browser(
+    app: FastAPI, address: str = "127.0.0.1", base_url: str = "https://gateway.test"
+) -> httpx.AsyncClient:
+    """A browser with cookies of its own. Several can use one gateway."""
+    transport = httpx.ASGITransport(app, client=(address, 123))
+    return httpx.AsyncClient(transport=transport, base_url=base_url, headers=CSRF)
+
+
+@asynccontextmanager
 async def running_gateway(
     upstream: httpx.AsyncBaseTransport, base_url: str = "https://gateway.test", **settings: Any
 ) -> AsyncIterator[httpx.AsyncClient]:
-    app = create_app(make_settings(**settings), transport=upstream)
     async with (
-        app.router.lifespan_context(app),
-        httpx.AsyncClient(
-            transport=httpx.ASGITransport(app), base_url=base_url, headers=CSRF
-        ) as client,
+        running_app(upstream, **settings) as app,
+        browser(app, base_url=base_url) as client,
     ):
         yield client
 

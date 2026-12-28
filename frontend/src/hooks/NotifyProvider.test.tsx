@@ -56,6 +56,20 @@ it("lets other messages pass one that stays, and shows that one again", async ()
   await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
 });
 
+it("takes everything away but what stays", async () => {
+  act(() => {
+    notify.info("New version", { persistent: true });
+    notify.success("Saved");
+    notify.success("Deleted");
+  });
+  expect(await screen.findByText("Saved")).toBeInTheDocument();
+  act(() => notify.clear());
+  expect(await screen.findByText("New version")).toBeInTheDocument();
+  expect(screen.queryByText("Saved")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+});
+
 it("shows a message that comes while another one is closing", async () => {
   act(() => notify.info("New version", { action: { label: "Reload", onClick: vi.fn() }, persistent: true }));
   const close = await screen.findByRole("button", { name: "Close" });

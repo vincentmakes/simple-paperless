@@ -1,0 +1,27 @@
+version: 2
+updates:
+  # The actions are pinned by commit, and GitHub gives no alerts for those. Weekly updates are what
+  # brings their fixes in; Dependabot moves the commit and the version in the comment beside it.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # One pull request for all of them.
+      actions:
+        patterns: ["*"]
+
+  # A limit of 0 switches version updates off and leaves security updates on: a pull request comes
+  # when a locked version has a known vulnerability, not for every release.
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+
+  # The same for the web client.
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0

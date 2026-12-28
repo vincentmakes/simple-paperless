@@ -17,6 +17,7 @@ export function makeAuth(overrides: Partial<AuthValue> = {}): AuthValue {
     bootstrap,
     error: null,
     signedOutReason: null,
+    sessionSignal: new AbortController().signal,
     login: vi.fn(async () => {}),
     logout: vi.fn(async () => {}),
     retry: vi.fn(),

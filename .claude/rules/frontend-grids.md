@@ -78,9 +78,10 @@ For both:
 - **A group that a flat axis may have too ("Not set", unknown keys) gives its members other row ids when nested**
   (`__not_set__/:7`). With the same id the grid takes them for the same rows when the folders are switched on or
   off, and draws neither the indent nor the new height.
-- A folder's key is its path with a leading slash (`/finance/bank`), and that of a nested tag its id with one (`/7`),
-  so that neither can be an id. Flat and
-  nested keys share the stored list of collapsed groups.
+- A folder's key is its level and the smallest storage path id in it (`f2:12`, `folderKey` in
+  `frontend/src/features/documents/groupKeys.ts`), since keys are stored and must hold no name; that of a nested tag is its
+  id with a slash (`/7`). Neither can be an id. Flat and nested keys share the stored list of collapsed groups
+  (`useGroupAxes.test.tsx`).
 - `GroupHeaderRow` writes `aria-level` and `aria-expanded` on the grid's row, and `StickyGroupBars` makes the
   grid a `treegrid` while it is nested, since levels mean nothing in a `grid`. AG Grid does neither for
   rows of our own.

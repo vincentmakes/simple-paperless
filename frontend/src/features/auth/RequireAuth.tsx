@@ -1,6 +1,6 @@
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation } from "react-router";
 import { ApiError } from "@/api/client";
@@ -13,14 +13,15 @@ import { loginPath } from "@/lib/returnPath";
 /** Shows its children to a signed-in user; anyone else goes to sign in. */
 export default function RequireAuth({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
-  const { status, error, retry, signedOutReason } = useAuth();
+  const { status, bootstrap, error, retry, signedOutReason } = useAuth();
   const signOut = useSignOut();
   const location = useLocation();
   const here = location.pathname + location.search + location.hash;
 
   switch (status) {
     case "signedIn":
-      return children;
+      // Whatever the way from one user to another: nothing on the page is carried over.
+      return <Fragment key={bootstrap?.user.id}>{children}</Fragment>;
     case "loading":
       return (
         <Box sx={{ height: "100dvh" }}>

@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+
 import httpx
 import pytest
 
-from tests.conftest import assert_error
+from app.services.file_slots import FileSlots
+from tests.conftest import assert_error, browser, running_app, sign_in
 
 PDF, PHOTO = "application/pdf", "image/jpeg"
 
@@ -28,6 +31,8 @@ async def test_preview_of_a_pdf(client, store, upstream):
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["cache-control"].startswith("private, max-age=")
     assert response.headers["vary"] == "Cookie"
+    assert response.headers["cross-origin-resource-policy"] == "same-origin"
+    assert response.headers["cross-origin-opener-policy"] == "same-origin"
     assert upstream.last.headers["accept-encoding"] == "identity"
 
 
@@ -168,3 +173,56 @@ async def test_upstream_errors_become_json(client, upstream, store):
     response = await client.get("/api/v1/documents/1/thumb")
     assert_error(response, 401, "not_authenticated")
     assert "max-age=0" in response.headers["set-cookie"].lower()
+
+
+@pytest.mark.parametrize("variant", ["thumb", "preview", "download"])
+async def test_a_file_holds_a_slot_of_the_signed_in_user_until_it_is_sent(upstream, variant):
+    seen = []
+    async with running_app(upstream) as app, browser(app) as client:
+        await sign_in(client, "reader")
+        slots: FileSlots = app.state.file_slots
+
+        class Body(httpx.AsyncByteStream):
+            async def __aiter__(self) -> AsyncIterator[bytes]:
+                seen.append((slots.open_files("reader"), slots.open_files()))
+                yield b"%PDF-"
+
+        upstream.respond(200, stream=Body(), headers={"Content-Type": PDF})
+        assert (await client.get(f"/api/v1/documents/1/{variant}")).content == b"%PDF-"
+        assert seen == [(1, 1)]
+        assert slots.open_files() == slots.open_files("reader") == 0
+
+
+@pytest.mark.parametrize("variant", ["thumb", "preview", "download"])
+async def test_a_refused_file_gives_its_slot_back(upstream, variant):
+    async with running_app(upstream) as app, browser(app) as client:
+        await sign_in(client)
+        slots: FileSlots = app.state.file_slots
+        during = []
+
+        def missing(_: httpx.Request) -> httpx.Response:
+            during.append(slots.open_files("demo"))
+            return httpx.Response(404, json={"detail": "Not found."})
+
+        upstream.override = missing
+        response = await client.get(f"/api/v1/documents/999999/{variant}")
+        assert_error(response, 404, "not_found")
+        assert during == [1]
+        assert slots.open_files() == 0
+
+
+@pytest.mark.parametrize("variant", ["thumb", "preview", "download"])
+async def test_too_many_files_at_once(upstream, variant):
+    async with running_app(upstream) as app, browser(app) as client:
+        await sign_in(client)
+        app.state.file_slots = slots = FileSlots(0.01, total=5, per_user=1)
+        slot = await slots.acquire("demo")
+        upstream.requests.clear()
+        response = await client.get(f"/api/v1/documents/1/{variant}")
+        detail = assert_error(response, 429, "rate_limited")
+        assert "files" in detail["message"]
+        assert upstream.requests == []
+        # Everything else goes on, and so do the files once there is room.
+        assert (await client.get("/api/v1/documents")).status_code == 200
+        slot.release()
+        assert (await client.get(f"/api/v1/documents/1/{variant}")).status_code == 200

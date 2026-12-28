@@ -1,7 +1,10 @@
-import { screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { ApiError } from "@/api/client";
-import type { AuthValue } from "@/hooks/useAuth";
-import { renderRoutes } from "@/test/render";
+import { useBootstrap, type AuthValue } from "@/hooks/useAuth";
+import { makeBootstrap } from "@/test/fixtures";
+import { makeAuth, Providers, renderRoutes } from "@/test/render";
 import RequireAuth from "./RequireAuth";
 
 const setup = (auth: Partial<AuthValue>) =>
@@ -16,6 +19,24 @@ const setup = (auth: Partial<AuthValue>) =>
 it("shows its children to a signed-in user", () => {
   setup({});
   expect(screen.getByText("secret")).toBeInTheDocument();
+});
+
+it("carries nothing over from one user to the next, also when no sign-out is in between", () => {
+  function Page() {
+    const { user } = useBootstrap();
+    const [loadedFor] = useState(user.username);
+    return <p>documents of {loadedFor}</p>;
+  }
+  const router = createMemoryRouter([{ path: "*", element: <RequireAuth><Page /></RequireAuth> }]);
+  const signedInAs = (id: number, username: string) => (
+    <Providers auth={makeAuth({ bootstrap: makeBootstrap({ user: { id, username, display_name: username, is_superuser: false } }) })}>
+      <RouterProvider router={router} />
+    </Providers>
+  );
+  const { rerender } = render(signedInAs(3, "alex"));
+  expect(screen.getByText("documents of alex")).toBeInTheDocument();
+  rerender(signedInAs(8, "kim"));
+  expect(screen.getByText("documents of kim")).toBeInTheDocument();
 });
 
 it("shows neither the page nor the sign-in while it does not know", () => {

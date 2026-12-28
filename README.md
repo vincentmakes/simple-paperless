@@ -33,9 +33,6 @@ desktop.
 It runs beside Paperless-ngx, uses its accounts and permissions, and stores no documents of its own. This is
 an independent project, not affiliated with or endorsed by the Paperless-ngx project.
 
-**Status**: 0.7.0, an early version. It has been tested against the simulated Paperless-ngx server in
-this repository, not yet against a real one.
-
 ![Documents grouped by storage path, shown as folders inside each other: Taxes in Finance is open, with 2024 and 2025 inside it and Receipts inside 2025, each with its documents indented below it; the filter sidebar has the same folders](docs/screenshots/storage-paths.png)
 
 <table>
@@ -214,7 +211,12 @@ docker compose up -d --build
 ```
 
 Sign in with your Paperless-ngx account. From another device, use HTTPS or read [Running without
-https](#running-without-https) first. To update, get the new source and run the same command again.
+https](#running-without-https) first. To update, get the new source, then rebuild with a fresh base image:
+
+```bash
+docker compose build --pull
+docker compose up -d
+```
 
 If Paperless-ngx runs in Docker on the same host, the app can join its network and reach it by its
 service name; `docker-compose.yml` has an example. Set `PAPERLESS_PUBLIC_URL` as well then, so that
@@ -231,6 +233,7 @@ The most common settings of `.env`. The complete list is in
 | `SECRET_KEY` | required | Encrypts the sessions; at least 32 characters |
 | `PAPERLESS_PUBLIC_URL` | `PAPERLESS_URL` | Where your browser reaches Paperless-ngx |
 | `PORT` | `8989` | Port on the host |
+| `BIND_ADDRESS` | all | Address of the host on which the port is open; `127.0.0.1` behind a [reverse proxy](#reverse-proxy) on the same host |
 | `SESSION_COOKIE_SECURE` | `true` | `false` allows plain `http://`, see [below](#running-without-https) |
 | `SESSION_MAX_AGE_DAYS` | `30` | Days until you have to sign in again |
 | `MAX_UPLOAD_MB` | `100` | Largest file for upload |
@@ -260,14 +263,20 @@ location / {
 }
 ```
 
+If the proxy runs on the same host, as in the example, set `BIND_ADDRESS=127.0.0.1` in `.env`. The port is
+open on every interface of the host otherwise, and the app can be reached past the proxy and its TLS.
+
 Set `FORWARDED_ALLOW_IPS` to the address the proxy has *as the container sees it*, usually the gateway
 of the Docker network. Until then, all users share one limit for sign-in attempts. The proxy must
 **overwrite** `X-Forwarded-For`, as in the example, not pass on or extend what the client sent
 (`$proxy_add_x_forwarded_for` in nginx): a client could otherwise invent a new address for every attempt
-and get around the limit. The app needs a host name of its own; it cannot run under a path such as
+and get around the limit. For the same reason, do not name an address from which the port can also be
+reached directly. The app needs a host name of its own; it cannot run under a path such as
 `/simple-paperless/`.
 
-**A sign-on in front** (an authenticating proxy) needs no setting in the app. When it expires while the app is open,
+**A sign-on in front** (an authenticating proxy) protects the app only if it is the only way in: set
+`BIND_ADDRESS` as above, or close the port with a firewall that also covers the ports Docker publishes. It
+needs no other setting. When it expires while the app is open,
 the app says so and offers **Sign on again**, which leads through your sign-on and back to the page you were on.
 An address that the app does not know, such as the `/oauth2/callback` of a sign-on, is left to the network. One limit:
 an upload that meets an expired sign-on still fails as if the server could not be reached.
@@ -337,6 +346,7 @@ Open <http://localhost:5173> and sign in as `demo` / `demo`.
 | `make test` | Runs the backend and frontend tests |
 | `make test-e2e` | Builds the client and tests it in a browser; needs `npx playwright install chromium` in `frontend/` once |
 | `make format` | Formats the backend |
+| `make lock` | Writes the backend's lockfiles again after a change of its dependencies; needs [uv](https://docs.astral.sh/uv/) |
 | `make demo` | Serves the built client with the simulated server on <http://localhost:8989>, configured as in production; run `npm run build:demo` in `frontend/` first, which also fills in the sign-in |
 
 Safari does not keep the session cookie of `make demo`, because the address is not `https://`. Use

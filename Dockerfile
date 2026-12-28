@@ -14,10 +14,9 @@ WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 STATIC_DIR=/app/static
 
 # Dependencies only, in a layer of their own: the app runs from its source directory.
-COPY backend/pyproject.toml ./
-RUN python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml', 'rb'))['project']['dependencies']))" > /tmp/requirements.txt \
-    && pip install --no-cache-dir -r /tmp/requirements.txt \
-    && rm /tmp/requirements.txt
+# The lockfile has exact versions and hashes; `make lock` writes it from pyproject.toml.
+COPY backend/requirements.txt ./
+RUN pip install --no-cache-dir --require-hashes -r requirements.txt
 
 COPY VERSION LICENSE THIRD_PARTY_NOTICES.md ./
 COPY backend/app ./app

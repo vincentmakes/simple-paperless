@@ -4,6 +4,33 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.8.0] - 2026-12-28
+
+### Added
+
+- `BIND_ADDRESS` in `.env` opens the port on one address of the host only, for example `127.0.0.1` behind a reverse
+  proxy on the same host.
+
+### Changed
+
+- The image installs exactly the dependency versions that were tested. To update, get the new source, then run
+  `docker compose build --pull` and `docker compose up -d`.
+
+### Fixed
+
+- Downloads and previews that a browser had stopped reading could block the app for everybody. The number of files
+  open at once is now limited per user, and one that makes no progress for a minute is dropped.
+- Signing out, or signing in as someone else, reaches the other open tabs of the browser.
+- Renaming a folder of storage paths stops when you sign out, and no longer goes on as the user who signs in next.
+- The names of collapsed storage path folders no longer stay in the browser after signing out. Folders you had
+  collapsed are open once after this update.
+- Sign-in attempts from one IPv6 network (/64) count together, so a new address no longer gets around the limit.
+
+### Security
+
+- Pages on other addresses, a sibling subdomain included, can no longer embed thumbnails or, when the app runs over
+  https, keep a handle on its window.
+
 ## [0.7.0] - 2026-12-28
 
 ### Added

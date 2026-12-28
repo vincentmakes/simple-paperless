@@ -34,5 +34,7 @@ def get_paperless(
 
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
+# Who is signed in. For a client of Paperless-ngx use `PaperlessDep`, never the token in here.
+SessionDep = Annotated[Session, Depends(get_session)]
 PaperlessDep = Annotated[PaperlessClient, Depends(get_paperless)]
 PathId = Annotated[int, Path(ge=1, le=MAX_ID)]

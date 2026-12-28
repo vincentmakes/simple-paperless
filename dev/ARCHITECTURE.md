@@ -40,7 +40,7 @@ An empty value means the default. A wrong one stops the gateway at start with a 
 | `PAPERLESS_PUBLIC_URL` | `PAPERLESS_URL` | Base URL the *browser* uses for "Open in Paperless" links (differs when the gateway reaches Paperless over an internal network name). |
 | `SECRET_KEY` | — (required, ≥ 32 chars) | Derives the key that encrypts the session cookie. Random, not a phrase, since a captured cookie can be attacked offline: `openssl rand -base64 48`. Changing it signs everybody out. |
 | `ENVIRONMENT` | `production` | `development` serves API docs at `/api/docs` and implies `SESSION_COOKIE_SECURE=false`. For work on the app only. |
-| `SESSION_COOKIE_SECURE` | `true` | `false` drops the cookie's `Secure` flag and HSTS, so that the app works at a plain `http://` address. Only for a network you trust: anyone who can observe the traffic can read the password at sign-in and take over the session. |
+| `SESSION_COOKIE_SECURE` | `true` | `false` drops the cookie's `Secure` flag, HSTS and `Cross-Origin-Opener-Policy`, so that the app works at a plain `http://` address. Only for a network you trust: anyone who can observe the traffic can read the password at sign-in and take over the session. |
 | `SESSION_MAX_AGE_DAYS` | `30` | Lifetime of a session cookie, 1–3650. |
 | `MAX_UPLOAD_MB` | `100` | Largest file the gateway forwards. A reverse proxy in front needs the same limit. |
 | `MAX_DOCUMENTS` | `10000` | Up to this many documents, the list is loaded whole and sorted and grouped in the browser. A longer list loads while scrolling and is sorted by Paperless-ngx; grouped, it covers the first this-many. |
@@ -50,12 +50,13 @@ An empty value means the default. A wrong one stops the gateway at start with a 
 | `PAPERLESS_CA_BUNDLE` | empty | Path to a CA bundle for a Paperless-ngx server with a private certificate. |
 | `STATIC_DIR` | `/app/static` | Where the built SPA lives; when the directory is absent the gateway serves the API only. |
 
-Two more variables are read by the tools around the gateway, not by its own settings:
+Three more variables are read by the tools around the gateway, not by its own settings:
 
 | Variable | Default | Read by | Meaning |
 | --- | --- | --- | --- |
-| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | uvicorn | Addresses or networks of the reverse proxy whose `X-Forwarded-For` is believed. It decides which address the sign-in rate limit counts. Never `*` while the port can be reached directly. |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | uvicorn | Addresses or networks of the reverse proxy whose `X-Forwarded-For` is believed. It decides which address the sign-in rate limit counts. Never an address from which the port can also be reached directly, and so never `*` unless the proxy is the only way in. |
 | `PORT` | `8989` | Docker Compose | Port on the host. In the container it is always 8000. |
+| `BIND_ADDRESS` | empty | Docker Compose | Address of the host on which `PORT` is open. Empty means every interface, IPv6 included. `127.0.0.1` keeps clients from going past a reverse proxy or sign-on on the same host. |
 
 Requests to Paperless-ngx ignore proxy variables such as `HTTPS_PROXY`, follow no redirects, and
 neither store nor send cookies: one connection pool serves all users.
@@ -88,7 +89,8 @@ neither store nor send cookies: one connection pool serves all users.
   safe because the custom header is a barrier of its own: no page of another origin can send it without
   a CORS preflight, which the gateway never answers.
 - **Rate limit**: `LOGIN_RATE_LIMIT` counts every sign-in attempt per client address, in the memory of
-  the one process. Behind a proxy that is not in `FORWARDED_ALLOW_IPS`, all users share one count.
+  the one process. An IPv6 address counts as its /64 network, since a client usually has all of its addresses.
+  Behind a proxy that is not in `FORWARDED_ALLOW_IPS`, all users share one count.
 
 ## Content Security Policy
 
@@ -102,6 +104,15 @@ Sent with every response except files (which get `sandbox`) and the API docs in 
 | `object-src`, `frame-ancestors` | `'none'` | — |
 
 Every end-to-end test fails when the browser reports a violation.
+
+Two more headers keep pages of other origins away, a sibling subdomain included. They are on every response, files too,
+except as noted:
+
+- `Cross-Origin-Resource-Policy: same-origin`: no other page can embed a response. A sibling subdomain is the same
+  site, so `SameSite=Strict` does send the cookie from there, and an `<img>` with a thumbnail would tell whether a
+  document exists.
+- `Cross-Origin-Opener-Policy: same-origin`: a page that opened the app has no handle on its window. Not sent
+  with `SESSION_COOKIE_SECURE=false`: over plain http browsers ignore it and report an error on every page.
 
 ## Errors
 
@@ -126,7 +137,7 @@ translated sentence has room for. The frontend translates by `code` and falls ba
 | 405 | `method_not_allowed` | The path exists, but not with this method. |
 | 413 | `file_too_large` | Upload above `MAX_UPLOAD_MB`, or a JSON body above 1 MiB. |
 | 422 | `invalid_request` | The request does not match the gateway's own schema. |
-| 429 | `rate_limited` | Too many sign-in attempts. |
+| 429 | `rate_limited` | Too many sign-in attempts, or too many files at once (see [Documents](#documents)). |
 | 500 | `internal_error` | An error in the gateway itself. |
 | 502 | `paperless_unreachable` | The Paperless-ngx server did not answer. |
 | 502 | `paperless_error` | The Paperless-ngx server answered with an unexpected error, a redirect, or does not support the API version. |
@@ -260,6 +271,10 @@ show their old values. Wrong input and missing permissions are reported at once 
 File responses are streamed and carry `X-Content-Type-Options: nosniff` and
 `Content-Security-Policy: sandbox`. Anything that is not a PDF or a raster image is sent as
 `application/octet-stream` and `attachment`. `Range`, `If-Range` and `If-None-Match` are supported.
+
+At most 60 files are sent at once, and 16 per user, out of 100 connections to Paperless-ngx for all users. A request
+above that waits for up to `PAPERLESS_TIMEOUT_SECONDS` and is then a 429 `rate_limited`. A browser that takes nothing
+of a file for 60 seconds is disconnected. These numbers are not configurable.
 
 | Response | `Cache-Control` |
 | --- | --- |

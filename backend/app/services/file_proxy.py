@@ -7,16 +7,21 @@ else is a download, whatever Paperless-ngx says about it.
 
 from __future__ import annotations
 
+import logging
 import re
 import unicodedata
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Literal
 from urllib.parse import quote, unquote
 
 import anyio
 import httpx
 from starlette.responses import StreamingResponse
-from starlette.types import Receive, Scope, Send
+from starlette.types import Message, Receive, Scope, Send
+
+from app.core.connection import drop_connection, notice_slow_reading
+
+logger = logging.getLogger(__name__)
 
 Disposition = Literal["inline", "attachment"]
 
@@ -33,6 +38,9 @@ _INLINE_EXTENSIONS = {
 _REQUEST_HEADERS = ("range", "if-range", "if-none-match")
 _RESPONSE_HEADERS = ("content-range", "accept-ranges", "etag")
 _MAX_FILE_NAME_LENGTH = 150
+# How long a browser may take nothing of a file before it is dropped. Generous, because a phone can
+# lose its connection for a while; it only has to end at some time.
+STALL_SECONDS = 60
 
 
 def conditional_headers(request_headers: httpx.Headers | dict[str, str]) -> dict[str, str]:
@@ -78,7 +86,11 @@ class ProxiedFileResponse(StreamingResponse):
 
     The close belongs here rather than in the body iterator: when the browser goes away, or
     before the first byte is read, nothing would run the iterator's clean-up, and the upstream
-    connection would stay checked out of the pool.
+    connection would stay checked out of the pool. ``release`` is called at the same point; it
+    gives back the slot this file has (``file_slots.py``).
+
+    A browser that stays but stops reading never ends the response by itself: the server's
+    ``send`` waits for it without a limit. It is dropped after ``STALL_SECONDS``.
     """
 
     def __init__(
@@ -88,8 +100,10 @@ class ProxiedFileResponse(StreamingResponse):
         disposition: Disposition,
         fallback_name: str,
         max_age: int,
+        release: Callable[[], None] | None = None,
     ) -> None:
         self._upstream = upstream
+        self._release = release
         media_type = upstream.headers.get("content-type", "").split(";")[0].strip().lower()
         extension = _INLINE_EXTENSIONS.get(media_type, "")
         if not extension:
@@ -128,12 +142,35 @@ class ProxiedFileResponse(StreamingResponse):
             yield chunk
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        # Cancelled, not ended by an exception: that would have to pass through Starlette, which
+        # wraps it in different ways depending on the server's ASGI version.
+        transfer = anyio.CancelScope()
+
+        async def send_or_give_up(message: Message) -> None:
+            with anyio.move_on_after(STALL_SECONDS) as limit:
+                await send(message)
+            if limit.cancelled_caught:
+                transfer.cancel()
+                await anyio.sleep_forever()  # Ends at once, by the cancellation.
+
         try:
-            await super().__call__(scope, receive, send)
+            notice_slow_reading(scope)
+            with transfer:
+                await super().__call__(scope, receive, send_or_give_up)
+            if transfer.cancel_called:
+                logger.warning(
+                    "A browser took nothing of a file for %s seconds and was dropped.",
+                    STALL_SECONDS,
+                )
+                await drop_connection(scope)
         finally:
-            # Shielded: after a disconnect this task is being cancelled.
-            with anyio.CancelScope(shield=True):
-                await self._upstream.aclose()
+            try:
+                # Shielded: after a disconnect this task is being cancelled.
+                with anyio.CancelScope(shield=True):
+                    await self._upstream.aclose()
+            finally:
+                if self._release is not None:
+                    self._release()
 
 
 async def _no_body() -> AsyncIterator[bytes]:

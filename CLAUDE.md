@@ -133,6 +133,9 @@ Paperless-ngx   PAPERLESS_URL, REST API version 9
   `backend/app/services/upstream_errors.py`, never in a route and never in the frontend.
 - A new setting goes into `Settings` (`backend/app/config.py`), `.env.example` and the table in
   `dev/ARCHITECTURE.md`. `test_defaults_match_the_documented_ones` pins the defaults.
+- Dependencies and their ranges are declared in `backend/pyproject.toml`. The image and CI install the
+  hashed lockfiles `backend/requirements.txt` and `backend/requirements-dev.txt`; run `make lock` after
+  a change to write them. `backend/tests/test_lockfile.py` fails when they do not fit.
 - Ruff, line length 100, rules E, F, I, N, W. Run `make format` and `make lint` before finishing.
 
 Detail → `.claude/rules/gateway.md`
@@ -195,8 +198,9 @@ Detail → `.claude/rules/frontend-patterns.md`, `.claude/rules/frontend-grids.m
 ## Security requirements
 
 - **Session**: an encrypted cookie, `__Host-sp_session`, `HttpOnly; Secure; SameSite=Strict`. The
-  token never reaches JavaScript, a response body, a log line or an error message. `Secure`, the prefix
-  and HSTS are dropped only with `SESSION_COOKIE_SECURE=false`, which `ENVIRONMENT=development` implies.
+  token never reaches JavaScript, a response body, a log line or an error message. `Secure`, the prefix,
+  HSTS and `Cross-Origin-Opener-Policy` are dropped only with `SESSION_COOKIE_SECURE=false`, which
+  `ENVIRONMENT=development` implies.
   Never decide it from the request: a TLS proxy that does not announce itself looks like plain http.
 - **CSRF**: every unsafe method needs `X-Requested-With: SimplePaperless` and an accepted `Origin`.
   The check is a dependency of the whole API router; do not mount a router beside it.
@@ -258,6 +262,7 @@ Detail → `.claude/rules/frontend-patterns.md`, `.claude/rules/frontend-grids.m
 make lint      # ruff format --check, ruff check, eslint
 make test      # pytest, vitest
 make format    # ruff format and import sorting for the backend
+make lock      # write the backend's lockfiles from pyproject.toml (needs uv)
 make test-e2e  # production build, then Playwright against the fake server
 
 cd frontend && npm run build        # type check + production build
@@ -281,6 +286,9 @@ workflow.
 - `VERSION` is the only place to change a version. The backend reads it in `backend/app/config.py`,
   the frontend in `frontend/vite.config.ts`. `backend/pyproject.toml` and `frontend/package.json`
   keep the placeholder `0.0.0`.
+- **The README and the other docs name no version of the app that would need a bump, and say nothing about
+  how far it has been tested or how mature it is.** What a session did not verify is that session's own
+  observation: it belongs in the pull request (*Not verified*), not in the documentation.
 - **Every change a user can notice gets a line in `CHANGELOG.md`** in the
   [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format: one concise sentence from the
   user's point of view, under a concrete version. There is no `[Unreleased]` section.

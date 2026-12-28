@@ -64,6 +64,23 @@ it("does not sort by the file type", () => {
   expect(validatePrefs({ sort: { column: "file_type", direction: "asc" } }).sort).toBeNull();
 });
 
+it("keeps the collapsed groups of every axis, and no name among them", () => {
+  const valid = {
+    tags: ["7", "/7", "__not_set__"],
+    correspondent: ["4", "__not_set__"],
+    document_type: ["6"],
+    storage_path: ["12", "f1:12", "f10:3", "__not_visible__", "__not_set__"],
+    year: ["2024"],
+    month: ["2024-05"],
+  };
+  expect(validatePrefs({ collapsed: valid }).collapsed).toEqual(valid);
+  const names = ["/medical/dr. meier", "/2024", "Bank", "/7/8", "f1:12/meier", "f1:x", "x\n12", "12 ", "0", ""];
+  const stored = Object.fromEntries(
+    Object.entries(valid).map(([axis, keys]) => [axis, [...names.filter((name) => axis !== "tags" || name !== "/2024"), ...keys]]),
+  );
+  expect(validatePrefs({ collapsed: stored }).collapsed).toEqual(valid);
+});
+
 describe("storage paths as folders", () => {
   const stored = (prefs: object) => {
     localStorage.setItem("simplepaperless.test", JSON.stringify(prefs));
