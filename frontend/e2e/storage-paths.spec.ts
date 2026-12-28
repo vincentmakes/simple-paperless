@@ -49,7 +49,8 @@ test("groups by storage path, in folders, and remembers which are closed", async
   await openList(page);
   await groupByStoragePath(page);
   await page.getByRole("button", { name: "Collapse all" }).click();
-  const top = ["1 No storage path", "1 Car", "1 Finance", "1 Health", "1 Home", "1 Work"];
+  const top = ["1 Car", "1 Finance", "1 Health", "1 Home", "1 Work", "1 No storage path"];
+  const workOpen = [...top.slice(0, -1), "2 Work/Invoices", "2 Work/Travel", "1 No storage path"];
   await expect.poll(() => headers(page)).toEqual(top);
 
   // The arrow keys open and close it; what is inside is moved in.
@@ -58,13 +59,13 @@ test("groups by storage path, in folders, and remembers which are closed", async
   if ((await work.getAttribute("aria-expanded")) === "true") await page.keyboard.press("ArrowLeft");
   await expect(work).toHaveAttribute("aria-expanded", "false");
   await page.keyboard.press("ArrowRight");
-  await expect.poll(() => headers(page)).toEqual([...top, "2 Work/Invoices", "2 Work/Travel"]);
+  await expect.poll(() => headers(page)).toEqual(workOpen);
   const left = async (name: string) => (await page.getByRole("button", { name }).boundingBox())!.x;
   expect(await left("Expand Work/Invoices")).toBe((await left("Collapse Work")) + 20);
   await expect(page.getByRole("treegrid")).toBeVisible();
 
   await page.reload();
-  await expect.poll(() => headers(page)).toEqual([...top, "2 Work/Invoices", "2 Work/Travel"]);
+  await expect.poll(() => headers(page)).toEqual(workOpen);
   // By force: the pinned bar lies over the header and takes the click.
   await page.getByRole("button", { name: "Collapse Work" }).click({ force: true });
   await expect.poll(() => headers(page)).toEqual(top);
@@ -74,7 +75,7 @@ test("shows full names when the folders are switched off, and remembers it", asy
   await openList(page);
   await groupByStoragePath(page);
   await page.getByRole("button", { name: "Collapse all" }).click();
-  const folders = ["No storage path", "Car", "Finance", "Health", "Home", "Work"];
+  const folders = ["Car", "Finance", "Health", "Home", "Work", "No storage path"];
   const names = async () => (await headers(page)).map((header) => header.replace(/^\S+ /, ""));
   await expect.poll(names).toEqual(folders);
 
@@ -218,16 +219,39 @@ test.describe("on a phone", () => {
     await page.getByRole("button", { name: "View options" }).click();
     await page.getByRole("button", { name: "Storage path" }).first().click();
     await page.getByRole("button", { name: "Close" }).click();
-    await expect.poll(async () => (await headers(page))[0]).toBe("1 No storage path");
-    // Past rows the grid has never drawn, whose heights it only guesses, to the header of Taxes.
-    await page.locator(".ag-body-viewport").evaluate((node) => node.scrollTo({ top: node.scrollHeight * 0.4 }));
+    await expect.poll(async () => (await headers(page))[0]).toBe("1 Car");
+    // Past rows the grid has never drawn, whose heights it only guesses, to the header of Home.
+    await page.locator(".ag-body-viewport").evaluate((node) => node.scrollTo({ top: node.scrollHeight * 0.42 }));
     const top = (selector: string) =>
       page.locator(selector).evaluate((node) => Math.round(node.getBoundingClientRect().top));
-    const taxes = '.ag-full-width-row[row-id$=":/finance/taxes"]';
-    await page.locator(taxes).waitFor();
+    const home = '.ag-full-width-row[row-id$=":/home"]';
+    await page.locator(home).waitFor();
     await expect
-      .poll(async () => (await top('.sp-group-range:has([aria-label="Collapse Finance/Taxes"])')) - (await top(taxes)))
+      .poll(async () => (await top('.sp-group-range:has([aria-label="Collapse Home"])')) - (await top(home)))
       .toBe(0);
+  });
+
+  test("begins with a folder and ends with the documents without a storage path", async ({ page }) => {
+    await openList(page);
+    await page.getByRole("button", { name: "View options" }).click();
+    await page.getByRole("button", { name: "Storage path" }).first().click();
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(page.locator('.ag-full-width-row[row-index="0"]')).toHaveAttribute("row-id", "header:storage_path:/car");
+    await expect(page.getByRole("button", { name: "Collapse Car" }).first()).toBeInViewport();
+
+    // Each jump gives the rows it comes to their real heights, which moves the end.
+    const bar = page.locator('.sp-group-range:has([aria-label="Collapse No storage path"]) > *');
+    await expect(async () => {
+      await page.locator(".ag-body-viewport").evaluate((node) => node.scrollTo({ top: node.scrollHeight }));
+      await expect(bar).toBeInViewport({ timeout: 500 });
+    }).toPass();
+    // The pinned bar of the last group is the only one left, and says no more than its name.
+    await expect(bar).toHaveText("No storage path49");
+    await page.getByRole("button", { name: "View options" }).click();
+    await page.getByRole("button", { name: "Collapse all" }).click();
+    await expect
+      .poll(() => headers(page))
+      .toEqual(["1 Car", "1 Finance", "1 Health", "1 Home", "1 Work", "1 No storage path"]);
   });
 
   test("fits the folders on the screen, large enough for a finger", async ({ page }) => {

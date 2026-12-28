@@ -380,7 +380,8 @@ A header row has a checkbox, a chevron, the label and the count, in this order. 
 on phones) on the page background, so that it stands back from the rows.
 
 - The label is a pill in the tag's own colour, or a categorical colour for other groups.
-- The group without a value comes first, in italics and without a colour: "No tags".
+- The group without a value comes first, in italics and without a colour: "No tags". Only among storage paths shown
+  as folders it comes last, like loose files below the folders in a file manager.
 - The header of the group you are in stays at the top while scrolling, and the next one pushes it
   out.
 - A click anywhere on the header, except on the checkbox, expands or collapses it. With the keyboard, Left

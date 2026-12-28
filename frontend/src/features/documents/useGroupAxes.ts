@@ -48,6 +48,8 @@ function storagePathGroups(paths: readonly StoragePath[], nested: boolean, langu
   const nodes = flattenTree(buildStoragePathTree(paths, language));
   return {
     nested,
+    // Like loose files below the folders of a file manager. On top they would hide the folders.
+    notSetLast: true,
     vocab: nodes.map(({ key, label, parent }) => ({ key, label, parent })),
     keyOf: new Map(nodes.flatMap(({ key, own }) => own.map(({ id }) => [id, key] as const))),
   };

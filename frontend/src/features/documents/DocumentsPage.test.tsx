@@ -626,7 +626,7 @@ describe("storage paths", () => {
     setup();
     await screen.findByText("Statement");
     expect(headers()).toEqual([
-      "No storage path1", "Finance1", "Bank1", "Home2", "Contracts1", "Not visible to you2",
+      "Finance1", "Bank1", "Home2", "Contracts1", "Not visible to you2", "No storage path1",
     ]);
     expect(screen.getByRole("checkbox", { name: "Finance, 8 documents" })).toBeInTheDocument();
   });
@@ -664,7 +664,7 @@ describe("storage paths", () => {
     expect(headers()).toContain("Home2");
     await user.click(screen.getByRole("button", { name: "Collapse all" }));
     await waitFor(() =>
-      expect(headers()).toEqual(["No storage path1", "Finance1", "Home2", "Not visible to you2"]),
+      expect(headers()).toEqual(["Finance1", "Home2", "Not visible to you2", "No storage path1"]),
     );
     await user.click(screen.getByRole("button", { name: "Expand Home" }));
     // What is inside was collapsed as well.

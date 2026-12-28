@@ -19,6 +19,7 @@ All notable changes to Simple Paperless are listed here. The format follows
 - The sidebar beside the document list has tabs: *Filters*, *Columns* and *Views*. The *Columns* button of the
   toolbar has moved there.
 - Storage paths are shown as folders, in the grouped list and in the filter, unless you switch *Show as folders* off.
+  In the list, documents without a storage path come after the folders.
 
 ### Fixed
 

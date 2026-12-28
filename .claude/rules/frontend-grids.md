@@ -33,9 +33,11 @@ grid; `frontend/src/components/grid/useRowGrouping.tsx` connects it to AG Grid.
   object tells the grid that the row did not change. A new copy each time would re-render
   everything.
 - **Groups keep their order whatever the sort**: rows without a value first, then the vocabulary in
-  its order, then keys the vocabulary does not know. A column sort applies inside the groups. The
-  grid sorts headers among the members; `glueGroups` runs in `postSortRows` and puts each back on
-  top. It works in place, on the array it is given.
+  its order, then keys the vocabulary does not know. An axis with `notSetLast` puts the rows without a value
+  after all of these. Only storage paths as folders have it: these documents are like loose files, which a file
+  manager lists below the folders, and on top they filled the first screen of a phone, with no folder in sight.
+  A column sort applies inside the groups. The grid sorts headers among the members; `glueGroups` runs in
+  `postSortRows` and puts each back on top. It works in place, on the array it is given.
 - **Totals count documents, not rows.** The sum of the group counts is larger than the number of
   documents when the axis has several values per row.
 - `rows`, `axis`, `collapsed` and `isSelectable` must be memoised by the caller. A new object on
@@ -67,7 +69,8 @@ storage paths; `useGroupAxes.ts` makes the entries from `frontend/src/lib/storag
   rows of our own.
 - A pinned bar is a breadcrumb only after it has left its header. Before that it lies on the header and has to
   look the same.
-- **Ids the user may not see share one group at the end**, `HIDDEN_PATHS_KEY`. They are not "No storage path".
+- **Ids the user may not see share one group after the folders**, `HIDDEN_PATHS_KEY`. They are not
+  "No storage path", which comes after them, as the very last group.
 
 Enforced by `nestedGrouping.test.ts` and `nestedGrid.test.tsx` in `frontend/src/components/grid/`,
 `storagePathTree.test.ts` and `frontend/e2e/storage-paths.spec.ts`.
