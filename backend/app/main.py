@@ -10,10 +10,12 @@ from fastapi import FastAPI
 
 from app.api.v1.router import api_router
 from app.config import APP_VERSION, Settings, load_settings
+from app.core.connection import ConnectionMiddleware
 from app.core.errors import install_error_handlers, not_found
 from app.core.rate_limit import create_limiter
 from app.core.security import DOCS_PATH, BodyLimitMiddleware, SecurityHeadersMiddleware
 from app.core.session import SessionCodec
+from app.services.file_slots import FileSlots
 from app.services.paperless_client import create_http_client
 from app.static import mount_spa
 
@@ -42,10 +44,13 @@ def create_app(
     app.state.settings = settings
     app.state.session_codec = SessionCodec(settings)
     app.state.limiter = create_limiter()
+    app.state.file_slots = FileSlots(settings.paperless_timeout_seconds)
 
     install_error_handlers(app)
     # The one added last is the outermost.
     app.add_middleware(BodyLimitMiddleware, settings=settings)
+    # Outside of the body limit, which wraps `receive`.
+    app.add_middleware(ConnectionMiddleware)
     app.add_middleware(SecurityHeadersMiddleware, settings=settings)
 
     app.include_router(api_router)

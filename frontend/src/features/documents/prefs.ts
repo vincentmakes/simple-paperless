@@ -1,5 +1,7 @@
 /** How this browser shows the document list. What it shows is in the address. */
+import { loadPrefs } from "@/hooks/usePrefs";
 import { FILTER_SECTIONS, type FilterSection } from "./filters";
+import { isGroupKey } from "./groupKeys";
 
 export const COLUMN_IDS = [
   "file_type",
@@ -37,6 +39,7 @@ export interface SortChoice {
 
 export interface DocumentPrefs {
   groupBy: AxisKey | null;
+  /** Ids, dates and fixed words, never a name: see `groupKeys.ts`. */
   collapsed: Partial<Record<AxisKey, string[]>>;
   columnOrder: ColumnId[];
   hiddenColumns: ColumnId[];
@@ -60,6 +63,9 @@ export interface DocumentPrefs {
   /** Show tags inside their parents, when grouping by them and in their filter. */
   nestedTags: boolean;
 }
+
+/** What `usePrefs` stores them under. */
+export const PREFS_KEY = "documents";
 
 /** What is stored for a column is within these; the grid keeps to the upper one while dragging. */
 const MIN_COLUMN_WIDTH = 40;
@@ -122,9 +128,11 @@ export function validatePrefs(raw: Record<string, unknown>): Partial<DocumentPre
     groupBy: oneOf(AXIS_KEYS, raw.groupBy) ? raw.groupBy : null,
     collapsed: isRecord(raw.collapsed)
       ? Object.fromEntries(
-          Object.entries(raw.collapsed)
-            .filter(([axis, keys]) => oneOf(AXIS_KEYS, axis) && Array.isArray(keys))
-            .map(([axis, keys]) => [axis, (keys as unknown[]).filter((k) => typeof k === "string")]),
+          Object.entries(raw.collapsed).flatMap(([axis, keys]) =>
+            oneOf(AXIS_KEYS, axis) && Array.isArray(keys)
+              ? [[axis, keys.filter((key) => isGroupKey(axis, key))]]
+              : [],
+          ),
         )
       : undefined,
     columnOrder: order && completeOrder(order),
@@ -154,4 +162,19 @@ export function validatePrefs(raw: Record<string, unknown>): Partial<DocumentPre
       typeof raw.storagePathFolders === "boolean" ? raw.storagePathFolders : undefined,
     nestedTags: typeof raw.nestedTags === "boolean" ? raw.nestedTags : undefined,
   };
+}
+
+/**
+ * Whether the browser still has keys of collapsed groups that are not valid any more. Up to version
+ * 0.5.1 those of folders were the names of storage paths. Not reading them is not enough, they have
+ * to leave the browser.
+ */
+export function storesInvalidGroupKeys(): boolean {
+  let invalid = false;
+  loadPrefs(PREFS_KEY, DEFAULT_PREFS, (raw) => {
+    const valid = validatePrefs(raw);
+    invalid = JSON.stringify(raw.collapsed) !== JSON.stringify(valid.collapsed);
+    return valid;
+  });
+  return invalid;
 }

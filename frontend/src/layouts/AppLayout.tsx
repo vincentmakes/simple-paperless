@@ -6,7 +6,7 @@ import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { alpha } from "@mui/material/styles";
-import { Suspense } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation, useMatch } from "react-router";
 import LoadingState from "@/components/LoadingState";
@@ -15,6 +15,7 @@ import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
 import { UploadProvider, useUpload } from "@/features/upload/UploadProvider";
 import ReferenceDataProvider from "@/hooks/ReferenceDataProvider";
 import { useAuth } from "@/hooks/useAuth";
+import { useNotify } from "@/hooks/useNotify";
 import { useThemeMode } from "@/hooks/useThemeMode";
 import { useIsCompact, useIsPhone } from "@/hooks/useViewport";
 import { iconSize, layout, radius } from "@/theme";
@@ -50,6 +51,15 @@ function useNavItems(): Record<"documents" | "manage" | "settings", NavItem> {
 
 /** Frame around every signed-in page: navigation, upload, and the session's data. */
 export default function AppLayout() {
+  const notify = useNotify();
+  // A change of language makes a new `notify`, and is no reason to clear anything.
+  const latestNotify = useRef(notify);
+  useEffect(() => {
+    latestNotify.current = notify;
+  });
+  // The messages are shown further up and would outlive it: they name documents, and offer to undo
+  // a change. In a tab in the background they stay until someone looks at it.
+  useEffect(() => () => latestNotify.current.clear(), []);
   return (
     <ReferenceDataProvider>
       <UploadProvider>

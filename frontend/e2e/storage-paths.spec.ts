@@ -1,6 +1,10 @@
 import type { Page } from "@playwright/test";
 import { expect, listReady, openList, test, touchSize, unique } from "./fixtures";
 
+/** Folders of the fake server's archive, as the list knows them: level and smallest id of a storage path. */
+const FOLDER = { home: "f1:4", contracts: "f2:5", car: "f1:7", work: "f1:9", receipts: "f3:10" };
+const headerId = (folder: string) => `header:storage_path:${folder}`;
+
 const toggle = (page: Page) => page.getByRole("button", { name: "Show as folders" });
 const openSection = async (page: Page) => {
   const section = page.getByRole("button", { name: /^Storage path/ });
@@ -55,7 +59,7 @@ test("groups by storage path, in folders, and remembers which are closed", async
   await expect.poll(() => headers(page)).toEqual(top);
 
   // The arrow keys open and close it; what is inside is moved in.
-  const work = page.locator('.ag-full-width-row[row-id$=":/work"]');
+  const work = page.locator(`.ag-full-width-row[row-id="${headerId(FOLDER.work)}"]`);
   await work.click({ position: { x: 600, y: 20 } });
   if ((await work.getAttribute("aria-expanded")) === "true") await page.keyboard.press("ArrowLeft");
   await expect(work).toHaveAttribute("aria-expanded", "false");
@@ -131,10 +135,10 @@ test("moves documents in with their folder, and only there", async ({ page }) =>
   await expect.poll(() => headers(page)).toEqual([
     "1 Home", "2 Home/Contracts", "1 Work", "2 Work/Travel", "3 Work/Travel/Receipts",
   ]);
-  expect(await firstIn(page, "/home/contracts", eye)).toBe(plain + 40);
-  expect(await firstIn(page, "/work/travel/receipts", eye)).toBe(plain + 60);
+  expect(await firstIn(page, FOLDER.contracts, eye)).toBe(plain + 40);
+  expect(await firstIn(page, FOLDER.receipts, eye)).toBe(plain + 60);
   const type = async (folder: string) => firstIn(page, folder, '[col-id="file_type"]');
-  expect(await type("/home/contracts")).toBe(await type("/work/travel/receipts"));
+  expect(await type(FOLDER.contracts)).toBe(await type(FOLDER.receipts));
 
   await page.getByRole("button", { name: "Group by: Storage path" }).click();
   await page.getByRole("menuitemcheckbox", { name: "Show as folders" }).click();
@@ -168,7 +172,7 @@ test("steps from one folder to the next in the preview", async ({ page }) => {
   await expect(rows).toHaveCount(5);
   const panel = page.getByRole("complementary", { name: "Document preview" });
   const path = panel.getByRole("combobox", { name: "Storage path" });
-  await page.locator('.ag-row[row-id^="/home/contracts:"]').last().waitFor();
+  await page.locator(`.ag-row[row-id^="${FOLDER.contracts}:"]`).last().waitFor();
   await page.locator('.ag-center-cols-container [row-index="4"]').getByRole("button", { name: "Preview" }).click();
   await expect(panel.getByRole("heading")).toBeVisible();
   await expect(path).toHaveValue("Home/Contracts");
@@ -294,7 +298,7 @@ test.describe("on a phone", () => {
       .poll(() => headers(page))
       .toEqual(["1 Home", "2 Home/Contracts", "1 Work", "2 Work/Travel", "3 Work/Travel/Receipts"]);
     // 12 px a level, one more than the header has.
-    const [outer, inner] = [await firstIn(page, "/home/contracts", "img"), await firstIn(page, "/work/travel/receipts", "img")];
+    const [outer, inner] = [await firstIn(page, FOLDER.contracts, "img"), await firstIn(page, FOLDER.receipts, "img")];
     expect(inner - outer).toBe(12);
     expect(outer).toBeGreaterThan(16 + 24);
   });
@@ -309,7 +313,7 @@ test.describe("on a phone", () => {
     await page.locator(".ag-body-viewport").evaluate((node) => node.scrollTo({ top: node.scrollHeight * 0.46 }));
     const top = (selector: string) =>
       page.locator(selector).evaluate((node) => Math.round(node.getBoundingClientRect().top));
-    const home = '.ag-full-width-row[row-id$=":/home"]';
+    const home = `.ag-full-width-row[row-id="${headerId(FOLDER.home)}"]`;
     await page.locator(home).waitFor();
     await expect
       .poll(async () => (await top('.sp-group-range:has([aria-label="Collapse Home"])')) - (await top(home)))
@@ -321,7 +325,7 @@ test.describe("on a phone", () => {
     await page.getByRole("button", { name: "View options" }).click();
     await page.getByRole("button", { name: "Storage path" }).first().click();
     await page.getByRole("button", { name: "Close" }).click();
-    await expect(page.locator('.ag-full-width-row[row-index="0"]')).toHaveAttribute("row-id", "header:storage_path:/car");
+    await expect(page.locator('.ag-full-width-row[row-index="0"]')).toHaveAttribute("row-id", headerId(FOLDER.car));
     await expect(page.getByRole("button", { name: "Collapse Car" }).first()).toBeInViewport();
 
     // Each jump gives the rows it comes to their real heights, which moves the end.

@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import type { ApiError } from "@/api/client";
+import type { SignOutReason } from "@/lib/sessionChannel";
 import type { Bootstrap, LoginRequest, Permission } from "@/types";
 
 /** `error`: the session could not be checked, so it is unknown, not absent. */
@@ -20,7 +21,7 @@ export interface AuthValue {
   /** Why the check failed, while `status` is `error`. */
   error: ApiError | Error | null;
   /** Why there is no session; null when there was none to begin with. */
-  signedOutReason: "expired" | "signedOut" | null;
+  signedOutReason: SignOutReason | null;
   /**
    * Rejects with an `ApiError` when the credentials are refused, and with a
    * `SessionNotKeptError` when they were accepted in vain.

@@ -24,6 +24,19 @@ test("signs out", async ({ page }) => {
   await expect(page.getByLabel("Username")).toBeVisible();
 });
 
+test("signs out the other tabs too", async ({ page, context }) => {
+  await openList(page);
+  const other = await context.newPage();
+  await other.goto("/documents");
+  await listReady(other);
+  await page.getByRole("button", { name: /^Open user menu/ }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  // Nobody has touched it.
+  await expect(other.getByLabel("Username")).toBeVisible();
+  await expect(other).toHaveURL(/\/login$/);
+  await expect(other.getByRole("grid")).toHaveCount(0);
+});
+
 test("leaves nothing of the documents in the browser's cache after signing out", async ({ page }) => {
   await openList(page);
   const row = page.getByRole("row", { name: /housing association/ });

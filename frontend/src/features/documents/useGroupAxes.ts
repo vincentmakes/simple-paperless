@@ -5,11 +5,12 @@ import { useAuth } from "@/hooks/useAuth";
 import { useReferenceData, useReferenceName } from "@/hooks/useReferenceData";
 import { isHexColor } from "@/lib/color";
 import { parseDate } from "@/lib/dates";
-import { buildStoragePathTree } from "@/lib/storagePathTree";
+import { buildStoragePathTree, type StoragePathNode } from "@/lib/storagePathTree";
 import { inboxFirst, tagTree } from "@/lib/tagTree";
 import { flattenTree } from "@/lib/tree";
 import { brand } from "@/theme";
 import type { DocumentRow, Permission, StoragePath, Tag } from "@/types";
+import { folderKey, HIDDEN_PATHS_KEY } from "./groupKeys";
 import type { AxisKey } from "./prefs";
 
 export type DocumentAxis = GroupAxis<DocumentRow> & { key: AxisKey };
@@ -30,8 +31,23 @@ function monthLabel(key: string, language: string | undefined): string {
     : key;
 }
 
-/** The one group of all storage paths that this user may not see. */
-export const HIDDEN_PATHS_KEY = "__not_visible__";
+interface FolderGroup {
+  key: string;
+  label: string;
+  parent?: string;
+  own: StoragePathNode["own"];
+}
+
+/** Every folder, each before what is inside it. Not by the keys of the tree, which are names. */
+const folderGroups = (
+  nodes: readonly StoragePathNode[],
+  depth = 1,
+  parent?: string,
+): FolderGroup[] =>
+  nodes.flatMap(({ label, ids, own, children }) => {
+    const key = folderKey(depth, ids);
+    return [{ key, label, parent, own }, ...folderGroups(children, depth + 1, key)];
+  });
 
 /** Storage paths by their full names, or as the folders these names stand for. */
 function storagePathGroups(paths: readonly StoragePath[], nested: boolean, language?: string) {
@@ -41,13 +57,13 @@ function storagePathGroups(paths: readonly StoragePath[], nested: boolean, langu
       keyOf: new Map(paths.map(({ id }) => [id, String(id)])),
     };
   }
-  const nodes = flattenTree(buildStoragePathTree(paths, language));
+  const folders = folderGroups(buildStoragePathTree(paths, language));
   return {
     nested,
     // Like loose files below the folders of a file manager. On top they would hide the folders.
     notSetLast: true,
-    vocab: nodes.map(({ key, label, parent }) => ({ key, label, parent })),
-    keyOf: new Map(nodes.flatMap(({ key, own }) => own.map(({ id }) => [id, key] as const))),
+    vocab: folders.map(({ key, label, parent }) => ({ key, label, parent })),
+    keyOf: new Map(folders.flatMap(({ key, own }) => own.map(({ id }) => [id, key] as const))),
   };
 }
 

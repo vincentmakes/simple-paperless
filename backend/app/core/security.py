@@ -115,6 +115,9 @@ _SECURITY_HEADERS = {
     "Permissions-Policy": (
         "camera=(self), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()"
     ),
+    # A sibling subdomain is the same site, so `SameSite=Strict` sends the cookie with its requests.
+    # A page there could load a thumbnail in an `<img>` to learn whether a document exists.
+    "Cross-Origin-Resource-Policy": "same-origin",
 }
 
 
@@ -132,6 +135,9 @@ class SecurityHeadersMiddleware:
         # Without the Secure flag people use plain http, and HSTS would lock them out.
         if settings.cookie_secure:
             self._headers["Strict-Transport-Security"] = "max-age=31536000"
+            # A page that opened this app keeps no handle on its window. Over plain http browsers
+            # ignore the header and report an error on every page.
+            self._headers["Cross-Origin-Opener-Policy"] = "same-origin"
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":

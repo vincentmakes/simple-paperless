@@ -1,4 +1,4 @@
-.PHONY: help install dev-fake dev-backend dev-frontend demo lint format test test-e2e
+.PHONY: help install lock dev-fake dev-backend dev-frontend demo lint format test test-e2e
 
 PYTHON ?= python3
 VENV := $(CURDIR)/backend/.venv
@@ -15,16 +15,29 @@ DEV_ENV := ENVIRONMENT=development \
 	SECRET_KEY=local-development-only-not-a-secret \
 	ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173$(CODESPACE_ORIGIN)
 
+# --universal: one file for every platform and for every Python from 3.11 (requires-python) on.
+LOCK := uv pip compile --quiet --universal --python-version 3.11 --generate-hashes \
+	--custom-compile-command "make lock" $(LOCK_ARGS)
+
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
 
-$(VENV): backend/pyproject.toml
+# Only the dependencies: the app, the fake and the tests run from backend/, not from an installed
+# package. Building one would fetch a setuptools that no lock pins.
+$(VENV): backend/requirements-dev.txt
 	$(PYTHON) -m venv $(VENV)
-	$(BIN)/pip install --quiet -e "backend[dev]"
+	$(BIN)/pip install --quiet --require-hashes -r backend/requirements-dev.txt
 	touch $(VENV)
 
 install: $(VENV) ## Install backend and frontend dependencies
 	cd frontend && npm ci
+
+# The versions in the files are kept where they still fit; LOCK_ARGS=--upgrade takes the newest
+# ones. The runtime lock follows the dev lock, so that what is tested is what the image installs.
+lock: ## Write the backend's lockfiles from pyproject.toml (LOCK_ARGS=--upgrade for newer versions)
+	@command -v uv >/dev/null || { echo "'make lock' needs uv: https://docs.astral.sh/uv/" >&2; exit 1; }
+	cd backend && $(LOCK) --extra dev --output-file requirements-dev.txt pyproject.toml
+	cd backend && $(LOCK) --constraints requirements-dev.txt --output-file requirements.txt pyproject.toml
 
 dev-fake: $(VENV) ## Fake Paperless-ngx on :8010 (demo/demo, reader/reader, mfa/mfa + 123456)
 	cd backend && $(BIN)/python -m fake_paperless --port 8010

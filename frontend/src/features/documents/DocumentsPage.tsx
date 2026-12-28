@@ -46,6 +46,8 @@ import {
   AXIS_KEYS,
   columnsChanged,
   DEFAULT_PREFS,
+  PREFS_KEY,
+  storesInvalidGroupKeys,
   validatePrefs,
   type AxisKey,
   type SidebarTab,
@@ -91,7 +93,11 @@ export default function DocumentsPage() {
   const { nested } = useTagTree();
   const isPhone = useIsPhone();
   const isCompact = useIsCompact();
-  const [prefs, setPrefs] = usePrefs("documents", DEFAULT_PREFS, validatePrefs);
+  const [prefs, setPrefs] = usePrefs(PREFS_KEY, DEFAULT_PREFS, validatePrefs);
+  // Only what is written leaves the browser, and what was loaded is without them already.
+  useEffect(() => {
+    if (storesInvalidGroupKeys()) setPrefs({});
+  }, [setPrefs]);
   const address = useDocumentFilters();
   const { params, filters, viewId, setFilters } = address;
   const savedViews = useSavedViews();
