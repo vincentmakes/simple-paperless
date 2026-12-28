@@ -26,6 +26,9 @@ Paperless-ngx  (PAPERLESS_URL, fixed in server configuration; REST API version 9
   them as they are.
 - *No preview of storage path templates.* Paperless-ngx can render a template for a document
   (`/api/storage_paths/test/`); the gateway does not offer it. A wrong template is refused on saving.
+- *No other settings of saved views.* Showing a view on the dashboard or in the sidebar of Paperless-ngx,
+  its icon, its columns, display mode and page size, its owner and with whom it is shared are neither
+  returned nor changed.
 
 ## Configuration (environment variables)
 
@@ -151,14 +154,15 @@ unknown field in a request body is refused with 422.
                   "view_tag", "add_tag", "change_tag", "delete_tag",
                   "view_correspondent", "add_correspondent", "change_correspondent", "delete_correspondent",
                   "view_documenttype", "add_documenttype", "change_documenttype", "delete_documenttype",
-                  "view_storagepath", "add_storagepath", "change_storagepath", "delete_storagepath"],
+                  "view_storagepath", "add_storagepath", "change_storagepath", "delete_storagepath",
+                  "view_savedview", "add_savedview", "change_savedview", "delete_savedview"],
   "paperless": { "url": "https://paperless.example.com", "host": "paperless.example.com", "version": "2.20.0" },
   "limits": { "max_upload_mb": 100, "max_documents": 10000 }
 }
 ```
 
-`permissions` is filtered to the four actions on `document`, `tag`, `correspondent`, `documenttype` and
-`storagepath`; a superuser gets all twenty. `paperless.version` is `null` when unknown.
+`permissions` is filtered to the four actions on `document`, `tag`, `correspondent`, `documenttype`,
+`storagepath` and `savedview`; a superuser gets all twenty-four. `paperless.version` is `null` when unknown.
 
 `GET /health` → `{ "status": "ok", "version": "0.1.0" }` (no session, does not call Paperless-ngx).
 
@@ -297,6 +301,65 @@ becomes `{{ title }}`). The list is flat on the server; folders are the client's
 name. Deleting a storage path leaves its documents without one, and Paperless-ngx moves their files in the
 background, as it does when the template changes.
 
+### Saved views
+
+Views are kept in Paperless-ngx and are the same ones its own web interface shows.
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `GET /saved-views` | | 200 `{ "results": SavedView[] }`, all of them, in the order of the server (by name) |
+| `POST /saved-views` | `{ "name", "filters", "ordering"? }` | 201 `SavedView`; private to the user |
+| `PATCH /saved-views/{id}` | any of `name`, `filters`, `ordering` | 200 `SavedView` |
+| `DELETE /saved-views/{id}` | | 204 |
+
+```json
+SavedView { "id": 2, "name": "Invoices this year",
+            "filters": { "document_types": [1], "created_from": "2026-01-01" },
+            "ordering": "-created" | null, "unsupported": 0, "owner": 1 | null, "user_can_change": true }
+```
+
+- `filters` has the filters of `GET /documents` under the same names and with the same limits, ids as JSON
+  lists: `query`, `tags_all`, `tags_any`, `tags_none`, `untagged`, `correspondents`, `document_types`,
+  `storage_paths`, `no_correspondent`, `no_document_type`, `no_storage_path`, `created_from`, `created_to`,
+  `added_from`, `added_to`, `inbox`. Not `storage_paths_none`. An answer contains only what is set. In a
+  request, `false`, an empty list and an empty text mean "not set"; `null` is refused.
+- In a `PATCH`, `filters` replaces all filters at once: what is missing in it is removed.
+- `ordering` takes the values of `GET /documents`. In an answer, `null` means the default order of the server,
+  or one that is not offered here (relevance, a custom field, …). In a `POST`, `null` is stored as `-created`,
+  in a `PATCH` it leaves the order as it is.
+- `unsupported` is how many rules of the view have no filter here. With more than 0 the list shows more
+  documents than the view does in Paperless-ngx. These rules survive every change made here.
+- `owner` is a user id. A view of somebody else is one they shared; `null` is a view for everybody. Servers
+  up to 2.20 list only the user's own views.
+
+A taken name is a 400 `validation_error` with `fields.name`, on servers from 3.0 on; before, two views can
+have the same name. Two errors come from the gateway itself, before anything is saved:
+`fields.query` when the search has more than 255 characters, which is all a rule can hold (above 500 it is
+a 422, as in the document list), and `fields.inbox` as described below.
+
+**Rules.** Paperless-ngx stores a view's filters as rules, `{ "rule_type": 6, "value": "3" }`. The translation
+is in `backend/app/services/view_rules.py`:
+
+| Filter | Written as | Also read from |
+| --- | --- | --- |
+| `tags_all`, `tags_any`, `tags_none` | 6, 22, 17, one rule per id | several ids in one value, with commas |
+| `correspondents`, `document_types`, `storage_paths` | 26, 28, 30, one rule per id | the same; 3, 4, 25 with an id |
+| `no_correspondent`, `no_document_type`, `no_storage_path` | 3, 4, 25 with `null` | the same with an empty value |
+| `untagged` | 7 with `"false"` | 7 with `"0"` |
+| `created_from`, `created_to` | 44, 43 | 9, 8: exclusive, so one day later or earlier |
+| `added_from`, `added_to` | 46, 45 | 14, 13: the same |
+| `query` | 20 | |
+| `inbox` | 22, one rule per inbox tag | 5 with `"true"` |
+
+- All of these are exact except **`inbox`**. It is saved as "any of the inbox tags" that exist at that moment,
+  comes back as `tags_any`, and does not follow when the inbox tags change. It cannot be saved together with
+  `tags_any`, which uses the same rule, nor when there is no inbox tag.
+- **Everything else is carried**: other rule types, unknown ones, values that cannot be read, "is set, whatever
+  it is" (3, 4, 25 with `"-1"`), and 3, 4 or 25 with an id next to a list of the same kind, where both have to
+  hold. Such a rule counts in `unsupported` and is written back unchanged.
+- **Of a type that takes one value, only the last rule counts**, as in the web interface of Paperless-ngx.
+  Earlier ones have no effect; they are not counted and disappear when the filters are next saved.
+
 ## Web client
 
 ### Addresses
@@ -315,11 +378,32 @@ parameters: `query`, `tags_all`, `tags_any`, `tags_none`, `untagged`, `correspon
 `created_from`, `created_to`, `added_from`, `added_to`, `inbox`. A value that is not valid is ignored. The
 gateway's `storage_paths_none` has no control in the client, so the address does not take it. Grouping,
 sorting and columns are not in the address; they are preferences, stored in the browser under
-`simplepaperless.documents`.
+`simplepaperless.documents`, as is the tab of the sidebar.
+
+`view` holds the id of the open saved view, after the filters: `?tags_any=2&view=3`. It never goes to the gateway.
+The filters beside it are what the list shows; the view is what they are compared with. An id that is not in the list
+of views is taken out of the address, and the filters stay.
+
+### Saved views
+
+The document list has a sidebar with the tabs Filters, Columns and Views; on a phone, the filter sheet has Filters and
+Views. The parts are in `frontend/src/features/documents/views/`.
+
+| What | Where it is kept |
+| --- | --- |
+| Name, search, filters, order | Paperless-ngx, through `/saved-views` |
+| Grouping, folders, visible columns and their order | This browser, `simplepaperless.documentViews.<user id>`, by the id of the view |
+| Which view is open | The address |
+| An order chosen while a view is open | Nowhere; it ends with the view, or is saved by Update |
+
+- Saving and updating a view writes its entry in the browser, opening it brings it back. A view without an entry
+  leaves grouping and columns as they are. Entries of views the server does not list any more are dropped.
+- Relevance and the orders by tags, storage path and file name cannot be saved, since the gateway has no `ordering` for them. A new view
+  gets `-created` then, and an update leaves the order of the view; the client says so.
 
 ### Storage paths as folders
 
-The preference `nestStoragePaths` (off by default) shows storage paths as a tree, in the grouping and in the
+The preference `storagePathFolders` (on by default) shows storage paths as a tree, in the grouping and in the
 filter. The tree is made in the client from the names, split at `/` (`frontend/src/lib/storagePathTree.ts`).
 It does not exist in the API: a folder ticked in the filter is the ids of all storage paths below it (during
 a search, of those the search shows), in the same `storage_paths=` list, and an address with such a list means the same with the preference on or off.
@@ -344,7 +428,7 @@ make demo          # built client + gateway on :8989 and the fake on :8010, conf
 
 | User | Password | May |
 | --- | --- | --- |
-| `demo` | `demo` | Everything on documents, tags, correspondents, document types and storage paths |
+| `demo` | `demo` | Everything on documents, tags, correspondents, document types, storage paths and saved views |
 | `reader` | `reader` | Only look, and not at the storage path "Health" |
 | `mfa` | `mfa`, code `123456` | Everything (superuser) |
 
@@ -354,6 +438,10 @@ Its ten storage paths have names that nest at `/`, up to three levels (`Work/Tra
 both a folder and a storage path. 49 documents have none. The 27 documents in `Health` are visible to
 `reader`, so that user sees documents with a storage path missing from the list. Two of the five photos have
 an archived PDF.
+
+`demo` has five saved views: "Inbox", "Invoices this year", "Finance", "Bank statements, oldest first", and
+"Contracts with a notice period (made in Paperless-ngx)", which has a rule on a custom field that this app
+cannot show. "Finance" is shared with `reader`, read-only.
 
 ### Demo and dev container
 

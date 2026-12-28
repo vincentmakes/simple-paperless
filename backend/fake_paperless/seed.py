@@ -87,6 +87,22 @@ class Document:
     upload: bytes | None = None
 
 
+@dataclass
+class SavedView:
+    """A view belongs to one user, may be shared read-only, and is everybody's without an owner."""
+
+    id: int
+    name: str
+    # (rule type, value), as the real server stores them.
+    rules: list[tuple[int, str | None]]
+    sort_field: str | None = "created"
+    sort_reverse: bool = True
+    show_on_dashboard: bool = False
+    show_in_sidebar: bool = False
+    owner: int | None = 1
+    viewers: frozenset[int] = frozenset()
+
+
 @dataclass(frozen=True)
 class _Draft:
     created: dt.date
@@ -560,3 +576,43 @@ def _add_notes(documents: list[Document]) -> None:
                 "user": user,
             }
         )
+
+
+def seed_saved_views() -> list[SavedView]:
+    """The views of `demo`, one of them shared with `reader`."""
+
+    def number(names: list[str], name: str) -> str:
+        return str(names.index(name) + 1)
+
+    tags = [name for name, _ in TAGS]
+    paths = [name for name, _ in STORAGE_PATHS]
+    return [
+        SavedView(1, "Inbox", [(22, number(tags, "Inbox"))], sort_field="added"),
+        SavedView(
+            2,
+            "Invoices this year",
+            [(28, number(DOCUMENT_TYPES, "Invoice")), (44, f"{TODAY.year}-01-01")],
+        ),
+        SavedView(
+            3,
+            "Finance",
+            [(30, number(paths, name)) for name in paths if name.startswith("Finance/")],
+            viewers=frozenset({2}),
+        ),
+        SavedView(
+            4,
+            "Bank statements, oldest first",
+            [
+                (26, number(CORRESPONDENTS, "Harbour Bank")),
+                (28, number(DOCUMENT_TYPES, "Statement")),
+            ],
+            sort_reverse=False,
+        ),
+        # Made in the official interface: this app has the tag, but no filter for custom fields.
+        SavedView(
+            5,
+            "Contracts with a notice period (made in Paperless-ngx)",
+            [(6, number(tags, "Contract")), (42, '["Notice period", "exists", true]')],
+            show_in_sidebar=True,
+        ),
+    ]

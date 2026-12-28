@@ -41,7 +41,7 @@ async function photograph({ prepare, ...options }) {
 const desktop = await photograph({
   viewport: { width: 1180, height: 820 },
   prepare: async (page) => {
-    await page.getByRole("button", { name: "Hide filters" }).click();
+    await page.getByRole("button", { name: "Hide sidebar" }).click();
     await page.getByRole("button", { name: "Group by" }).click();
     await page.getByRole("menuitemradio", { name: "Tags" }).click();
     await page.getByRole("button", { name: "Collapse No tags" }).click();

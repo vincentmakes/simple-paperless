@@ -16,11 +16,13 @@ export interface BottomSheetProps {
   headerAction?: ReactNode;
   /** Stays in place under the scrolling content. */
   footer?: ReactNode;
+  /** As high as it gets, for content that comes in different heights. */
+  tall?: boolean;
   children: ReactNode;
 }
 
 /** A panel that slides up from the bottom edge of a phone. */
-export default function BottomSheet({ open, onClose, title, headerAction, footer, children }: BottomSheetProps) {
+export default function BottomSheet({ open, onClose, title, headerAction, footer, tall, children }: BottomSheetProps) {
   const { t } = useTranslation();
   const titleId = useId();
   return (
@@ -34,6 +36,7 @@ export default function BottomSheet({ open, onClose, title, headerAction, footer
           "aria-labelledby": titleId,
           sx: {
             maxHeight: "88dvh",
+            height: tall ? "88dvh" : undefined,
             borderTopLeftRadius: radius.surface + 4,
             borderTopRightRadius: radius.surface + 4,
           },

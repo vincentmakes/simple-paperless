@@ -21,8 +21,8 @@ from app.core.errors import (
 _MAX_MESSAGE_LENGTH = 300
 # Keys Paperless-ngx uses for errors that belong to no particular field.
 _GENERAL_KEYS = frozenset({"non_field_errors", "error", "detail", "__all__"})
-# The multipart field Paperless-ngx calls `document` is `file` in the gateway's API.
-_FIELD_NAMES = {"document": "file"}
+# Fields that have another name in the gateway's API.
+_FIELD_NAMES = {"document": "file", "filter_rules": "filters", "sort_field": "ordering"}
 
 
 def json_body(response: httpx.Response) -> Any:

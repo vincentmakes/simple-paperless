@@ -1,4 +1,4 @@
-import type { ReferenceKind } from "@/types";
+import type { ReferenceKind, SavedView } from "@/types";
 
 /** App-wide notifications that data changed on the server. */
 export interface AppEvents {
@@ -9,6 +9,11 @@ export interface AppEvents {
   documentsChanged: { ids?: number[]; deleted?: false } | { ids: number[]; deleted: true };
   /** Tags, correspondents, document types or storage paths changed. No `kind` means all. */
   referenceDataChanged: { kind?: ReferenceKind };
+  /**
+   * A saved view was created or changed (`saved`, as the gateway returned it) or
+   * deleted (its id). Neither when it is not known what changed.
+   */
+  savedViewsChanged: { saved?: SavedView; deleted?: number };
 }
 
 type Handler<K extends keyof AppEvents> = (payload: AppEvents[K]) => void;
@@ -16,6 +21,7 @@ type Handler<K extends keyof AppEvents> = (payload: AppEvents[K]) => void;
 const handlers: { [K in keyof AppEvents]: Set<Handler<K>> } = {
   documentsChanged: new Set(),
   referenceDataChanged: new Set(),
+  savedViewsChanged: new Set(),
 };
 
 export const appEvents = {

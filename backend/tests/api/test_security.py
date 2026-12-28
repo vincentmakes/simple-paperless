@@ -21,7 +21,7 @@ PROTECTED = [
     ("GET", "/tasks/7b0c2f0e-6a59-4d21-9a3e-0a3f9b1c2d4e"),
 ] + [
     (method, f"/{collection}{suffix}")
-    for collection in ("tags", "correspondents", "document-types", "storage-paths")
+    for collection in ("tags", "correspondents", "document-types", "storage-paths", "saved-views")
     for method, suffix in (("GET", ""), ("POST", ""), ("PATCH", "/1"), ("DELETE", "/1"))
 ]
 UNSAFE = [route for route in PROTECTED if route[0] != "GET"] + [

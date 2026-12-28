@@ -41,6 +41,14 @@ it("leaves the rows alone without an axis", () => {
   expect(gridRowId(rows[0])).toBe("1");
 });
 
+it("puts the rows without a value last where the axis says so", () => {
+  const list = headers(buildGroupedRows(rows, { ...axis, notSetLast: true }, OPEN));
+  expect(list.map(({ key }) => key)).toEqual(["work", "home", "ghost", NOT_SET_KEY]);
+  // The colours go by the place in the vocabulary, which is the same.
+  const first = headers(buildGroupedRows(rows, axis, OPEN));
+  expect(list.map(({ color }) => color)).toEqual([...first.slice(1), first[0]].map(({ color }) => color));
+});
+
 it("shows a row under each of its keys, once per key, with unique ids", () => {
   const list = buildGroupedRows(rows, axis, OPEN);
   expect(ids(list)).toEqual([

@@ -90,6 +90,37 @@ it("knows every group, those inside collapsed ones too", () => {
   ]);
 });
 
+describe("with the rows without a value last", () => {
+  const last = { ...axis, notSetLast: true };
+  const keys = (list: GroupedRow<Row>[]) => list.flatMap((r) => (r.__group ? [r.__group.key] : []));
+
+  it("puts them after every folder and after unknown keys, collapsed or not", () => {
+    const list = buildGroupedRows(rows, last, new Set());
+    expect(outline(list)).toEqual([
+      "Finance 1", "  Bank 1", "4",
+      "Home 4", "1", "3", "  Utilities 2", "    Power 2", "2", "7",
+      "Hidden 1", "6",
+      "Nowhere 1", "5",
+    ]);
+    expect(header(list, "__not_set__")).toMatchObject({ ancestors: [], folder: false, selectableIds: [5] });
+    const all = allGroupKeys(rows, last);
+    expect(all).toEqual(["finance", "bank", "home", "utilities", "power", "ghost", "__not_set__"]);
+    expect(outline(buildGroupedRows(rows, last, new Set(all)))).toEqual([
+      "Finance 1", "Home 4", "Hidden 1", "Nowhere 1",
+    ]);
+  });
+
+  it.each([1, -1])("keeps them there after a sort (direction %i)", (direction) => {
+    const list = buildGroupedRows(rows, last, new Set());
+    const nodes = list
+      .map((data) => ({ data }))
+      .sort((a, b) => direction * a.data.title.localeCompare(b.data.title));
+    glueGroups(nodes);
+    expect(keys(nodes.map((n) => n.data))).toEqual(keys(list));
+    expect(nodes.at(-1)!.data.id).toBe(5);
+  });
+});
+
 it("hands out the same instances when a folder is collapsed", () => {
   const find = (list: GroupedRow<Row>[]) => list.find((r) => gridRowId(r) === "power:2");
   expect(find(build())).toBeDefined();

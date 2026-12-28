@@ -33,9 +33,11 @@ grid; `frontend/src/components/grid/useRowGrouping.tsx` connects it to AG Grid.
   object tells the grid that the row did not change. A new copy each time would re-render
   everything.
 - **Groups keep their order whatever the sort**: rows without a value first, then the vocabulary in
-  its order, then keys the vocabulary does not know. A column sort applies inside the groups. The
-  grid sorts headers among the members; `glueGroups` runs in `postSortRows` and puts each back on
-  top. It works in place, on the array it is given.
+  its order, then keys the vocabulary does not know. An axis with `notSetLast` puts the rows without a value
+  after all of these. Only storage paths as folders have it: these documents are like loose files, which a file
+  manager lists below the folders, and on top they filled the first screen of a phone, with no folder in sight.
+  A column sort applies inside the groups. The grid sorts headers among the members; `glueGroups` runs in
+  `postSortRows` and puts each back on top. It works in place, on the array it is given.
 - **Totals count documents, not rows.** The sum of the group counts is larger than the number of
   documents when the axis has several values per row.
 - `rows`, `axis`, `collapsed` and `isSelectable` must be memoised by the caller. A new object on
@@ -67,7 +69,8 @@ storage paths; `useGroupAxes.ts` makes the entries from `frontend/src/lib/storag
   rows of our own.
 - A pinned bar is a breadcrumb only after it has left its header. Before that it lies on the header and has to
   look the same.
-- **Ids the user may not see share one group at the end**, `HIDDEN_PATHS_KEY`. They are not "No storage path".
+- **Ids the user may not see share one group after the folders**, `HIDDEN_PATHS_KEY`. They are not
+  "No storage path", which comes after them, as the very last group.
 
 Enforced by `nestedGrouping.test.ts` and `nestedGrid.test.tsx` in `frontend/src/components/grid/`,
 `storagePathTree.test.ts` and `frontend/e2e/storage-paths.spec.ts`.
@@ -117,6 +120,9 @@ handler that could lag behind.
 
 - The bar covers the real header row, which is made transparent but stays focusable and readable.
   The bar is hidden from assistive technology.
+- **The grid guesses row heights until a row comes near**, and moves the rows below when it knows better. It says
+  so only through `viewportChanged`, which is why the bars are measured again then. Without it they lie on
+  documents of another group, far off on a phone (`frontend/e2e/storage-paths.spec.ts`).
 - **This depends on AG Grid's DOM**, which is not a public interface. When you upgrade to another
   major version, check by hand, on a desktop and on a phone, in both themes:
   1. `.ag-full-width-container` and `.ag-full-width-row` still exist, and the first scrolls with
@@ -183,13 +189,37 @@ A folder of storage paths is never a filter of its own: `storage_paths` holds th
 **What is ticked is what is seen**: in a search result a folder stands for the storage paths shown in it, for its
 ids, count and tick alike (`searchTree` in `frontend/src/lib/storagePathTree.ts`, `StoragePathFilter.test.tsx`).
 
+## Saved views
+
+`frontend/src/features/documents/views/`. `useViewActions.ts` has everything that can be done with one.
+
+- **Compare the list with what the gateway returned, never with what was sent.** A view saved with `inbox` comes
+  back with `tags_any`; compared with the request, it would be "changed" as soon as it is saved. After saving,
+  the filters of the answer go into the address for the same reason.
+- **Send the order with every view that is created or updated**, the default included. The web interface of
+  Paperless-ngx expects one. The only exception is an update of a view whose `ordering` is `null`, an order this app has
+  no name for, while the user has not chosen another: sending one would destroy it.
+- **`unsupported` is no reason to forbid anything.** The gateway keeps the rules it cannot show when the filters are
+  updated. The page says that the list shows more than the view.
+- **An `ordering` that cannot be saved is said, not replaced in silence** (`toOrdering` returns `null`).
+- Grouping and columns do not make a view "changed": they are not in Paperless-ngx. The menu of the open view
+  offers the update all the same, which stores them.
+- The id of a view is only taken out of the address when the list has been loaded. A list that failed to load says
+  nothing about what exists; the same goes for dropping stored entries.
+
+Enforced by `savedViews.test.tsx`, `viewOrder.test.ts` and `viewDisplay.test.ts` in that folder, and
+`frontend/e2e/saved-views.spec.ts`.
+
 ## Where state lives
 
 | State | Place | Why |
 | --- | --- | --- |
 | Search and filters | URL | Can be shared, bookmarked, and undone with Back |
-| Group, folders, sort, columns, widths, collapsed groups, open sections | `usePrefs("documents")` | A habit of this person on this device |
+| Group, folders, sort, columns, widths, collapsed groups, open sections, sidebar tab | `usePrefs("documents")` | A habit of this person on this device |
 | Sort chosen during a search | Component state | A search starts by relevance; it must not overwrite the usual sort |
+| Open saved view | URL (`view`) | A reload and Back keep it |
+| Grouping and columns of a saved view | `usePrefs("documentViews")` | Paperless-ngx has no place for them |
+| Sort chosen in a saved view | Component state | It must not overwrite the usual sort, nor the view before Update |
 | Selection | Selection store | Ends with the visit |
 
 Everything read from the URL or from storage is validated, and what is not valid is dropped

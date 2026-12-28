@@ -13,6 +13,8 @@ from typing import Any
 
 from app.schemas.documents import DocumentDetail, DocumentRow, Note, Task
 from app.schemas.metadata import Correspondent, DocumentType, StoragePath, Tag
+from app.schemas.saved_views import SavedView
+from app.services.view_rules import read_ordering, read_rules
 
 Raw = Mapping[str, Any]
 
@@ -145,5 +147,19 @@ def storage_path(raw: Raw) -> StoragePath:
         name=raw["name"],
         path=raw.get("path") or "",
         document_count=raw.get("document_count") or 0,
+        user_can_change=raw.get("user_can_change", True),
+    )
+
+
+def saved_view(raw: Raw) -> SavedView:
+    # Without the key this fails on purpose: a view that looks empty would be saved as empty.
+    rules = read_rules(raw["filter_rules"])
+    return SavedView(
+        id=raw["id"],
+        name=raw["name"],
+        filters=rules.filters,
+        ordering=read_ordering(raw.get("sort_field"), bool(raw.get("sort_reverse"))),
+        unsupported=len(rules.carried),
+        owner=raw.get("owner"),
         user_can_change=raw.get("user_can_change", True),
     )

@@ -8,6 +8,7 @@ from typing import Annotated, Generic, TypeVar
 from pydantic import BaseModel, StringConstraints
 
 from app.schemas.common import Name, RequestModel
+from app.schemas.saved_views import SavedView
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
 # A template of Paperless-ngx, which alone knows whether it is valid. It has no limit there.
@@ -50,7 +51,7 @@ class StoragePath(BaseModel):
     user_can_change: bool
 
 
-Item = TypeVar("Item", Tag, Correspondent, DocumentType, StoragePath)
+Item = TypeVar("Item", Tag, Correspondent, DocumentType, StoragePath, SavedView)
 
 
 class ItemList(BaseModel, Generic[Item]):

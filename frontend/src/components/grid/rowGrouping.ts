@@ -19,7 +19,7 @@
  */
 import { categoricalColor } from "@/theme/tokens";
 
-/** The group of the rows without a value on the axis. Always the first one. */
+/** The group of the rows without a value on the axis. The first one, unless the axis has `notSetLast`. */
 export const NOT_SET_KEY = "__not_set__";
 
 export interface GroupVocabEntry {
@@ -48,6 +48,8 @@ export interface GroupAxis<T> {
    * it, and a folder is shown as soon as there is a row anywhere below it.
    */
   nested?: boolean;
+  /** Rows without a value come after all other groups, not before them. */
+  notSetLast?: boolean;
 }
 
 export interface GroupInfo {
@@ -111,17 +113,18 @@ function bucketsOf<T>(rows: readonly T[], axis: GroupAxis<T>): Map<string, T[]> 
   return buckets;
 }
 
-/** "Not set", then the vocabulary, then keys nobody knows in first-seen order. */
+/** The vocabulary, then keys nobody knows in first-seen order; "Not set" before or after them all. */
 function groupOrder<T>(axis: GroupAxis<T>, present: Iterable<string>): GroupVocabEntry[] {
-  const order: GroupVocabEntry[] = [
-    { key: NOT_SET_KEY, label: axis.notSetLabel },
-    ...axis.vocab.map((entry, i) => ({ ...entry, color: entry.color ?? categoricalColor(i) })),
-  ];
-  const known = new Set(order.map((entry) => entry.key));
+  const order: GroupVocabEntry[] = axis.vocab.map((entry, i) => ({
+    ...entry,
+    color: entry.color ?? categoricalColor(i),
+  }));
+  const known = new Set([NOT_SET_KEY, ...order.map((entry) => entry.key)]);
   for (const key of present) {
     if (!known.has(key)) order.push({ key, label: axis.strayLabel?.(key) ?? key });
   }
-  return order;
+  const notSet = { key: NOT_SET_KEY, label: axis.notSetLabel };
+  return axis.notSetLast ? [...order, notSet] : [notSet, ...order];
 }
 
 function headerRow<T>(member: T, info: GroupInfo): GroupedRow<T> {

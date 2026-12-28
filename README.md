@@ -17,7 +17,7 @@ It shows the archive as one fast list that you can search, filter and group by t
 storage path or date, and it works as well on a phone as on a desktop. It runs beside Paperless-ngx, uses its accounts
 and permissions, and stores no documents of its own.
 
-**Status**: 0.2.0, an early version. It has been tested against the simulated Paperless-ngx server in
+**Status**: 0.3.0, an early version. It has been tested against the simulated Paperless-ngx server in
 this repository, not yet against a real one.
 
 ![Document list grouped by tag, with the filter sidebar on the left](docs/screenshots/documents-by-tag.png)
@@ -25,6 +25,8 @@ this repository, not yet against a real one.
 ![Preview of an invoice in a panel on the right, as high as the window, beside the document list](docs/screenshots/quick-preview.png)
 
 ![Documents grouped by storage path, shown as folders inside each other, with the same folders in the filter sidebar](docs/screenshots/storage-paths.png)
+
+![The tab with the saved views in the sidebar; the list differs from the open view, which offers Update and Reset](docs/screenshots/saved-views.png)
 
 | Phone: documents | Phone: filters |
 | --- | --- |
@@ -56,7 +58,7 @@ install or to configure; you need a GitHub account, and the time counts towards 
 
 | User | Password | May |
 | --- | --- | --- |
-| `demo` | `demo` | Everything on documents, tags, correspondents, document types and storage paths |
+| `demo` | `demo` | Everything on documents, tags, correspondents, document types, storage paths and saved views |
 | `reader` | `reader` | Only look, and not at the storage path "Health" |
 | `mfa` | `mfa`, then the code `123456` | Everything; shows the sign-in with a second factor |
 
@@ -72,8 +74,9 @@ The codespace is also a complete [development environment](#in-a-codespace).
 - **Document list** with sortable, movable and hideable columns
 - **Grouping** by tag, correspondent, document type, storage path, year or month; a document with several tags is in
   each of their groups
-- **Storage paths as folders**, if you like, in the list and in the filter, see [below](#storage-paths-as-folders)
+- **Storage paths as folders** inside each other, in the list and in the filter, see [below](#storage-paths-as-folders)
 - **Search and filters** that are part of the address, so you can bookmark them
+- **Saved views** for a search, filters and an order, shared with Paperless-ngx, see [below](#saved-views)
 - **Quick preview** beside the list, which follows as you click or move through the rows with the arrow keys
 - **Preview** of PDFs and images, with the extracted text beside it
 - **Editing** of one document, or of many at once
@@ -86,7 +89,7 @@ The interface is in English. It is prepared for other languages.
 ### Storage paths as folders
 
 In Paperless-ngx, storage paths are a plain list: each has a name, and a template that decides where the
-files are kept. This app can show them as folders inside each other. The folders come from the **names**:
+files are kept. This app shows them as folders inside each other. The folders come from the **names**:
 
 | Storage path | Shown as |
 | --- | --- |
@@ -94,13 +97,26 @@ files are kept. This app can show them as folders inside each other. The folders
 | `Home`, `Home/Utilities` | *Utilities* in *Home*, next to the documents that are directly in *Home* |
 | `Car` | *Car*, at the top |
 
-So name your storage paths with a `/` wherever you want a folder. Then choose *Group by → Storage path* and
-turn on *Show as folders*, or use the button in the header of the storage path filter. Ticking a folder in
-the filter selects everything in it; while you search there, everything you see in it.
+So name your storage paths with a `/` wherever you want a folder. The folders are in the storage path filter, and in
+the list when you choose *Group by → Storage path*; on a phone, *Group by* is behind the sliders icon. Ticking a
+folder in the filter selects everything in it; while you search there, everything you see in it. If you prefer a
+plain list with the full names, turn off *Show as folders* under *Group by*, or with the button in the header of
+the filter.
 
 The folders are a view of this app. They say nothing about the folders on the disk of your server, which
-follow the template, and turning them on moves no file. Paperless-ngx does move files when you give a
+follow the template, and turning them on or off moves no file. Paperless-ngx does move files when you give a
 document another storage path, or change the template.
+
+### Saved views
+
+*Views* in the sidebar, or in the filter sheet on a phone, lists the saved views of your Paperless-ngx account. *Save
+current view* adds one. It is a real saved view of Paperless-ngx, private to you, and is there on every device.
+
+- **Grouping and columns are not part of it**, because Paperless-ngx has no place for them. This browser remembers
+  them for each view.
+- **A view made in Paperless-ngx may have rules that this app does not know**, such as custom fields. It is marked
+  *Partly shown*: the list then has more documents than the view has there. Updating it here keeps those rules.
+- The inbox filter is saved as the inbox tags there are at that moment.
 
 ## Requirements
 

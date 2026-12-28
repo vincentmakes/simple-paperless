@@ -23,6 +23,11 @@ function Harness({ nested }: { nested: boolean }) {
       onOpenChange={() => {}}
       openSections={["storagePath"]}
       onOpenSectionsChange={() => {}}
+      onClearAll={() => {}}
+      tab="filters"
+      onTabChange={() => {}}
+      columns={{ order: [], hidden: [], onHiddenChange: () => {}, onReset: null }}
+      views={null}
       nesting={{ label: "Show as folders", hint: "Made from the names.", checked, onChange: setChecked }}
     />
   );
@@ -47,12 +52,15 @@ it("lists the full names, with their counts", async () => {
   expect(address).toBe("storage_paths=13");
 });
 
-it("turns into folders and back", async () => {
-  const { user } = setup(false);
+it("turns from folders into a list and back", async () => {
+  const { user } = setup(true);
   const toggle = screen.getByRole("button", { name: "Show as folders" });
-  expect(toggle).toHaveAttribute("aria-pressed", "false");
-  await user.click(toggle);
   expect(toggle).toHaveAttribute("aria-pressed", "true");
+  expect(names()).toEqual(["No storage path", "Finance 8", "Home 3"]);
+  await user.click(toggle);
+  expect(toggle).toHaveAttribute("aria-pressed", "false");
+  expect(names()).toContain("Finance/Bank 3");
+  await user.click(toggle);
   expect(names()).toEqual(["No storage path", "Finance 8", "Home 3"]);
 });
 

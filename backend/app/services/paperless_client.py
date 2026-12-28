@@ -20,10 +20,18 @@ from app.config import Settings
 from app.core.errors import ApiError, not_found, paperless_error
 from app.schemas.documents import DocumentDetail, DocumentPage, Task
 from app.schemas.metadata import Correspondent, DocumentType, StoragePath, Tag
+from app.schemas.saved_views import SavedView, ViewFilters
 from app.services import mappers
 from app.services.upstream_errors import error_from, json_body
+from app.services.view_rules import (
+    DEFAULT_ORDERING,
+    check_filters,
+    read_rules,
+    write_ordering,
+    write_rules,
+)
 
-ItemT = TypeVar("ItemT", Tag, Correspondent, DocumentType, StoragePath)
+ItemT = TypeVar("ItemT", Tag, Correspondent, DocumentType, StoragePath, SavedView)
 T = TypeVar("T")
 
 logger = logging.getLogger(__name__)
@@ -48,6 +56,8 @@ class Collection(Generic[ItemT]):
     path: str
     mapper: Callable[[Mapping[str, Any]], ItemT]
     list_params: Mapping[str, str] = field(default_factory=dict)
+    # Otherwise the list keeps the order of the server.
+    sort_by_name: bool = True
 
 
 TAGS = Collection("tags", mappers.tag)
@@ -59,6 +69,7 @@ DOCUMENT_TYPES = Collection("document_types", mappers.document_type)
 # Never with `full_perms`, not even `false`: servers of the 2.16 line take any value for true and
 # then leave out `user_can_change`.
 STORAGE_PATHS = Collection("storage_paths", mappers.storage_path)
+SAVED_VIEWS = Collection("saved_views", mappers.saved_view, sort_by_name=False)
 
 
 class FileVariant(StrEnum):
@@ -256,10 +267,10 @@ class PaperlessClient:
             raise not_found("Paperless-ngx does not know this task (yet).")
         return _mapped(lambda raw: mappers.task(raw[0]), tasks)
 
-    # ── Tags, correspondents, document types, storage paths ──────────────────
+    # ── Tags, correspondents, document types, storage paths, saved views ─────
 
     async def list_items(self, collection: Collection[ItemT]) -> list[ItemT]:
-        """The whole collection, page by page, sorted by name.
+        """The whole collection, page by page.
 
         ``next`` only tells whether there is another page. Its URL is never fetched: the
         upstream server builds it from a host name that need not be ``PAPERLESS_URL``.
@@ -275,6 +286,8 @@ class PaperlessClient:
             items += results
             if not has_next:
                 break
+        if not collection.sort_by_name:
+            return items
         return sorted(items, key=lambda item: (item.name.casefold(), item.id))
 
     async def create_item(self, collection: Collection[ItemT], values: dict[str, Any]) -> ItemT:
@@ -289,6 +302,51 @@ class PaperlessClient:
 
     async def delete_item(self, collection: Collection[Any], item_id: int) -> None:
         await self._request("DELETE", f"/api/{collection.path}/{item_id:d}/")
+
+    async def create_saved_view(
+        self, name: str, filters: ViewFilters, ordering: str | None
+    ) -> SavedView:
+        """A private view of the user. No ``owner``: sent as null, it makes a view for everybody."""
+        check_filters(filters)
+        values = {
+            "name": name,
+            # Required by servers of the 2.x line. Both belong to Paperless-ngx's own interface.
+            "show_on_dashboard": False,
+            "show_in_sidebar": False,
+            # Always an order: without one, the web interface of Paperless-ngx trips over its own
+            # error handling when a request of the view fails, and shows no message.
+            **write_ordering(ordering or DEFAULT_ORDERING),
+            "filter_rules": write_rules(filters, inbox_tags=await self._inbox_tags(filters)),
+        }
+        return await self.create_item(SAVED_VIEWS, values)
+
+    async def update_saved_view(
+        self, view_id: int, *, name: str | None, filters: ViewFilters | None, ordering: str | None
+    ) -> SavedView:
+        """Change what is not ``None``.
+
+        Paperless-ngx replaces all rules of a view at once. Those that have no counterpart here are
+        therefore read first and sent back with the new ones.
+        """
+        values: dict[str, Any] = {}
+        if name is not None:
+            values["name"] = name
+        if ordering is not None:
+            values |= write_ordering(ordering)
+        if filters is not None:
+            check_filters(filters)
+            response = await self._request("GET", f"/api/{SAVED_VIEWS.path}/{view_id:d}/")
+            current = _mapped(lambda raw: read_rules(raw["filter_rules"]), _json(response))
+            values["filter_rules"] = write_rules(
+                filters, carried=current.carried, inbox_tags=await self._inbox_tags(filters)
+            )
+        return await self.update_item(SAVED_VIEWS, view_id, values)
+
+    async def _inbox_tags(self, filters: ViewFilters) -> list[int]:
+        """The inbox tags, when the filters need them."""
+        if not filters.inbox:
+            return []
+        return [tag.id for tag in await self.list_items(TAGS) if tag.is_inbox_tag]
 
     async def _request(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
         request = self._http.build_request(

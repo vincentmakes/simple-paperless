@@ -3,12 +3,13 @@ import type {
   Correspondent,
   DocumentType,
   Permission,
+  SavedView,
   StoragePath,
   Tag,
 } from "@/types";
 
 export const ALL_PERMISSIONS = (
-  ["document", "tag", "correspondent", "documenttype", "storagepath"] as const
+  ["document", "tag", "correspondent", "documenttype", "storagepath", "savedview"] as const
 ).flatMap((object) =>
   (["view", "add", "change", "delete"] as const).map((a): Permission => `${a}_${object}`),
 );
@@ -64,6 +65,22 @@ export const makeStoragePath = (
   name,
   path: "{{ created_year }}/{{ title }}",
   document_count: 3,
+  user_can_change: true,
+  ...overrides,
+});
+
+/** Owned by the user of `makeBootstrap`. */
+export const makeSavedView = (
+  id: number,
+  name: string,
+  overrides: Partial<SavedView> = {},
+): SavedView => ({
+  id,
+  name,
+  filters: {},
+  ordering: "-created",
+  unsupported: 0,
+  owner: 3,
   user_can_change: true,
   ...overrides,
 });

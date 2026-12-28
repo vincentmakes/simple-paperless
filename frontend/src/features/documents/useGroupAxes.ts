@@ -48,13 +48,15 @@ function storagePathGroups(paths: readonly StoragePath[], nested: boolean, langu
   const nodes = flattenTree(buildStoragePathTree(paths, language));
   return {
     nested,
+    // Like loose files below the folders of a file manager. On top they would hide the folders.
+    notSetLast: true,
     vocab: nodes.map(({ key, label, parent }) => ({ key, label, parent })),
     keyOf: new Map(nodes.flatMap(({ key, own }) => own.map(({ id }) => [id, key] as const))),
   };
 }
 
 /** The ways to group documents, without those about data the user may not see. */
-export function useGroupAxes(rows: readonly DocumentRow[], nestStoragePaths = false): DocumentAxis[] {
+export function useGroupAxes(rows: readonly DocumentRow[], storagePathFolders: boolean): DocumentAxis[] {
   const { t, i18n } = useTranslation("documents");
   const language = i18n.resolvedLanguage;
   const { can } = useAuth();
@@ -65,7 +67,7 @@ export function useGroupAxes(rows: readonly DocumentRow[], nestStoragePaths = fa
     const entity = (id: number | null) => (id === null ? [] : [String(id)]);
     const vocabOf = (items: readonly { id: number; name: string }[]) =>
       items.map(({ id, name }) => ({ key: String(id), label: name }));
-    const { keyOf, ...pathGroups } = storagePathGroups(storagePaths, nestStoragePaths, language);
+    const { keyOf, ...pathGroups } = storagePathGroups(storagePaths, storagePathFolders, language);
     /** They share one group, which has a name when all of them have been looked for. */
     const hiddenPathsLabel = () => {
       const ids = rows.flatMap(({ storage_path: id }) => (id === null || keyOf.has(id) ? [] : [id]));
@@ -136,7 +138,7 @@ export function useGroupAxes(rows: readonly DocumentRow[], nestStoragePaths = fa
     correspondents,
     documentTypes,
     storagePaths,
-    nestStoragePaths,
+    storagePathFolders,
     statusOf,
     nameOf,
     can,

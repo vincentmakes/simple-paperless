@@ -14,6 +14,7 @@ export interface ApiQueryResult<S> {
   loading: boolean;
   /** Never an abort. The previous data stays available next to it. */
   error: Error | null;
+  /** Ask again. An answer to a request from before this call is not taken any more. */
   refetch: () => void;
 }
 
@@ -60,6 +61,11 @@ export function useApiQuery<T, S = T>(
     });
   }, [path, nonce, keepPreviousData, run, cancel]);
 
-  const refetch = useCallback(() => setNonce((n) => n + 1), []);
+  const refetch = useCallback(() => {
+    // The effect above sends the new request, but only after the next render. An
+    // older answer that arrives until then may be from before what the caller knows of.
+    cancel();
+    setNonce((n) => n + 1);
+  }, [cancel]);
   return { data, loading, error, refetch };
 }

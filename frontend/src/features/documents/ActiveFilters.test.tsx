@@ -1,17 +1,25 @@
 import { screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/render";
-import ActiveFilters from "./ActiveFilters";
+import ActiveFilters, { type ActiveFiltersProps } from "./ActiveFilters";
 import { NO_FILTERS, type DocumentFilters } from "./filters";
 import { REFERENCE } from "./testRows";
 
 const onChange = vi.fn();
-const setup = (filters: Partial<DocumentFilters>, nested = false) => {
+const onClearAll = vi.fn();
+const setup = (
+  filters: Partial<DocumentFilters>,
+  nested = false,
+  view?: ActiveFiltersProps["view"],
+) => {
   onChange.mockClear();
+  onClearAll.mockClear();
   return renderWithProviders(
     <ActiveFilters
       filters={{ ...NO_FILTERS, ...filters }}
       onChange={onChange}
-      nestStoragePaths={nested}
+      onClearAll={onClearAll}
+      view={view}
+      storagePathFolders={nested}
     />,
     { reference: REFERENCE },
   );
@@ -50,10 +58,27 @@ it("shows a range as one chip", async () => {
   });
 });
 
-it("clears all of them but the search", async () => {
+it("has a button for all of them", async () => {
   const { user } = setup({ query: "bill", inbox: true, no_document_type: true });
   await user.click(screen.getByRole("button", { name: "Clear all" }));
-  expect(onChange).toHaveBeenCalledWith({ ...NO_FILTERS, query: "bill" });
+  expect(onClearAll).toHaveBeenCalledTimes(1);
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+describe("the open view", () => {
+  it("comes first, also without a filter, and can be left", async () => {
+    const onLeave = vi.fn();
+    const { user } = setup({}, false, { name: "Taxes", changed: false, onLeave });
+    expect(screen.getByRole("group")).toHaveTextContent(/^Taxes$/);
+    expect(screen.queryByRole("button", { name: "Clear all" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Leave view Taxes" }));
+    expect(onLeave).toHaveBeenCalledTimes(1);
+  });
+
+  it("says when the list differs from it", () => {
+    setup({ tags_any: [2] }, false, { name: "Taxes", changed: true, onLeave: vi.fn() });
+    expect(screen.getByRole("group")).toHaveTextContent("Taxes· changedBankClear all");
+  });
 });
 
 describe("storage paths", () => {

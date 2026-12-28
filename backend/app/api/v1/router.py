@@ -12,6 +12,7 @@ from app.api.v1 import (
     documents,
     files,
     health,
+    saved_views,
     storage_paths,
     tags,
     uploads,
@@ -30,3 +31,4 @@ api_router.include_router(tags.router)
 api_router.include_router(correspondents.router)
 api_router.include_router(document_types.router)
 api_router.include_router(storage_paths.router)
+api_router.include_router(saved_views.router)

@@ -11,14 +11,17 @@ import { formatDate } from "@/lib/dates";
 import { buildStoragePathTree, summarizeSelection } from "@/lib/storagePathTree";
 import { iconSize, layout, radius } from "@/theme";
 import ColorDot from "./ColorDot";
-import { clearFilters, countFilters, TAG_MODES, type DocumentFilters } from "./filters";
+import { countFilters, TAG_MODES, type DocumentFilters } from "./filters";
 import { useCellNames } from "./useColumnText";
 
 export interface ActiveFiltersProps {
   filters: DocumentFilters;
   onChange: (filters: DocumentFilters) => void;
+  onClearAll: () => void;
+  /** The open view; `changed` when the list does not show it as it was saved. */
+  view?: { name: string; changed: boolean; onLeave: () => void };
   /** Name a folder of storage paths that is selected as a whole by its own name. */
-  nestStoragePaths?: boolean;
+  storagePathFolders: boolean;
 }
 
 interface Item {
@@ -29,11 +32,13 @@ interface Item {
   change: Partial<DocumentFilters>;
 }
 
-/** Each active filter as a chip that can be taken away. Nothing without filters. */
+/** The open view and each active filter, as chips that can be taken away. Nothing without either. */
 export default function ActiveFilters({
   filters,
   onChange,
-  nestStoragePaths = false,
+  onClearAll,
+  view,
+  storagePathFolders,
 }: ActiveFiltersProps) {
   const { t } = useTranslation("documents");
   const { byId, storagePaths, statusOf } = useReferenceData();
@@ -51,7 +56,8 @@ export default function ActiveFilters({
       [filters],
     ),
   );
-  if (countFilters(filters) === 0) return null;
+  const count = countFilters(filters);
+  if (count === 0 && !view) return null;
 
   const tagText = {
     tags_any: (tag: string) => t("chips.tag", { tag }),
@@ -70,7 +76,7 @@ export default function ActiveFilters({
     icon: "folder",
     change: { storage_paths: filters.storage_paths.filter((id) => !ids.includes(id)) },
   });
-  const folders = nestStoragePaths ? buildStoragePathTree(storagePaths) : [];
+  const folders = storagePathFolders ? buildStoragePathTree(storagePaths) : [];
   const inFolders = summarizeSelection(folders, new Set(filters.storage_paths)).flatMap((choice) =>
     choice.kind === "folder" ? [choice.node] : [],
   );
@@ -159,20 +165,27 @@ export default function ActiveFilters({
         minHeight: isPhone ? layout.touchTarget : undefined,
       }}
     >
+      {view && (
+        <FilterChip
+          item={{ label: view.name, icon: "bookmark-fill" }}
+          note={view.changed ? t("views.changed") : undefined}
+          removeLabel={t("views.leave", { view: view.name })}
+          onRemove={view.onLeave}
+        />
+      )}
       {items.map((item) => (
         <FilterChip
           key={item.key}
           item={item}
+          removeLabel={t("chips.remove", { filter: item.label })}
           onRemove={() => onChange({ ...filters, ...item.change })}
         />
       ))}
-      <Button
-        size="small"
-        onClick={() => onChange(clearFilters(filters))}
-        sx={{ flexShrink: 0, whiteSpace: "nowrap" }}
-      >
-        {t("filters.clearAll")}
-      </Button>
+      {count > 0 && (
+        <Button size="small" onClick={onClearAll} sx={{ flexShrink: 0, whiteSpace: "nowrap" }}>
+          {t("filters.clearAll")}
+        </Button>
+      )}
     </Box>
   );
 }
@@ -180,12 +193,19 @@ export default function ActiveFilters({
 /** Height of a chip, and width and height of its button. */
 const CHIP_SIZE = { xs: 36, sm: 28 } as const;
 
+interface FilterChipProps {
+  item: Pick<Item, "label" | "icon" | "color">;
+  /** After the label, and never cut off. */
+  note?: string;
+  removeLabel: string;
+  onRemove: () => void;
+}
+
 /**
  * A text with one button in it. Not MUI's `Chip`: one that can be deleted is a
  * button itself, and a button must not hold another.
  */
-function FilterChip({ item, onRemove }: { item: Item; onRemove: () => void }) {
-  const { t } = useTranslation("documents");
+function FilterChip({ item, note, removeLabel, onRemove }: FilterChipProps) {
   return (
     <Box
       sx={{
@@ -210,8 +230,13 @@ function FilterChip({ item, onRemove }: { item: Item; onRemove: () => void }) {
       <Typography noWrap sx={{ fontSize: 13, color: "text.primary", ml: 0.75 }}>
         {item.label}
       </Typography>
+      {note && (
+        <Typography noWrap sx={{ fontSize: 13, flexShrink: 0, ml: 0.5 }}>
+          · {note}
+        </Typography>
+      )}
       <ButtonBase
-        aria-label={t("chips.remove", { filter: item.label })}
+        aria-label={removeLabel}
         onClick={onRemove}
         disableRipple
         sx={{

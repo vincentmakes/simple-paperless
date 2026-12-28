@@ -110,6 +110,34 @@ Enforced by `test_csrf_header_is_required`, `test_origin_check` and
 - Only `name` and `path` are sent. Matching rules and the owner belong to Paperless-ngx's own interface;
   sending a default would reset them (`test_update_sends_only_what_was_sent`).
 
+### Saved views
+
+The translation between filters and rules is `backend/app/services/view_rules.py`, pure and tested in both
+directions; the table is in `dev/ARCHITECTURE.md`. What a change must not break:
+
+- **A `PATCH` with `filter_rules` replaces every rule of the view.** Rules without a counterpart here are read
+  first and sent back unchanged; otherwise saving a view here would destroy what somebody built in the web
+  interface (`test_new_filters_keep_the_rules_that_cannot_be_shown`). Never drop or guess a rule that cannot
+  be read: count it in `unsupported`.
+- **Send both `show_on_dashboard` and `show_in_sidebar` on `POST`.** Servers of the 2.x line answer 400 without
+  them. Never send them on `PATCH`: they are the user's settings of the other interface
+  (`test_create_sends_exactly_what_is_needed`, `test_rename_sends_the_name_only`).
+- **Never write rule 5 ("is in inbox").** The web interface of Paperless-ngx sends it in a form its own server
+  ignores, and the view would show every document there. The inbox is written as its tags
+  (`test_the_inbox_is_written_as_its_tags`).
+- **Never store a view without an order** (`sort_field: null`). Paperless-ngx accepts it, but when a request for
+  such a view fails, its web interface trips over the missing field and shows no error
+  (`test_create_without_an_order`).
+- **Never send `owner`.** `null` makes the view everybody's. Never `full_perms` either, as for storage paths.
+- **The value of a rule is a string of at most 255 characters or `null`**, never a boolean or a number. A longer
+  search is refused before anything is sent (`test_filters_a_view_cannot_hold`).
+- Carried rules go first in the list. Of a type with one value the last rule counts, and that has to be the
+  one the user has just chosen (`test_a_new_filter_wins_over_a_carried_rule_of_its_type`).
+- One view the gateway cannot fully read must not break the list. Whatever is wrong with a rule's value, the
+  rule is carried (`test_a_value_that_cannot_be_read_is_carried`).
+- A new filter of the document list needs its field in `ViewFilters` and its rule in `view_rules.py`, or views
+  saved here lose it.
+
 ### Bulk edits
 
 Up to 3.4 Paperless-ngx has made the change when it answers. **From 3.5 on it queues every bulk edit** and

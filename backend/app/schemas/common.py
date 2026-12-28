@@ -13,7 +13,18 @@ Id = Annotated[int, Field(ge=1, le=MAX_ID)]
 # 128 characters is the length of these columns in Paperless-ngx.
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
 # Comma-separated ids, passed on as they are once they match.
-IdList = Annotated[str, Field(max_length=4000, pattern=r"^[0-9]{1,10}(,[0-9]{1,10})*$")]
+MAX_ID_LIST_LENGTH = 4000
+IdList = Annotated[
+    str, Field(max_length=MAX_ID_LIST_LENGTH, pattern=r"^[0-9]{1,10}(,[0-9]{1,10})*$")
+]
+MAX_QUERY_LENGTH = 500
+
+# What the document list can be sorted by; a leading "-" means descending.
+SORT_FIELDS = (
+    "created", "added", "modified", "title", "archive_serial_number",
+    "correspondent__name", "document_type__name", "page_count",
+)  # fmt: skip
+Ordering = Annotated[str, Field(pattern=rf"^-?({'|'.join(SORT_FIELDS)})$")]
 
 
 class RequestModel(BaseModel):

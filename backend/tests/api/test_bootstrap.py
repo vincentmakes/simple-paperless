@@ -17,15 +17,16 @@ async def test_shape(client):
 
 async def test_permissions_are_filtered(client, reader):
     full = (await client.get("/api/v1/bootstrap")).json()["permissions"]
-    assert len(full) == 20
-    assert full[-4:] == [
+    assert len(full) == 24
+    assert full[-8:] == [
         "view_storagepath", "add_storagepath", "change_storagepath", "delete_storagepath",
+        "view_savedview", "add_savedview", "change_savedview", "delete_savedview",
     ]  # fmt: skip
     assert "view_uisettings" not in full and "view_note" not in full
     body = (await reader.get("/api/v1/bootstrap")).json()
     assert body["permissions"] == [
         "view_document", "view_tag", "view_correspondent", "view_documenttype",
-        "view_storagepath",
+        "view_storagepath", "view_savedview",
     ]  # fmt: skip
     assert body["user"]["display_name"] == "reader"
 
@@ -33,7 +34,7 @@ async def test_permissions_are_filtered(client, reader):
 async def test_a_superuser_has_every_permission(anonymous):
     # The fake lists none for this user, as a superuser's rights do not depend on the list.
     body = (await sign_in(anonymous, "mfa", code="123456")).json()
-    assert len(body["permissions"]) == 20
+    assert len(body["permissions"]) == 24
 
 
 async def test_public_url_and_limits_come_from_the_configuration(gateway):

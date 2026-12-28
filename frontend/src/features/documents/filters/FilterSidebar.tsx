@@ -3,20 +3,42 @@ import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import MaterialSymbol from "@/components/MaterialSymbol";
 import { iconSize, layout } from "@/theme";
+import ColumnsPanel, { type ColumnsPanelProps } from "../ColumnsPanel";
 import CountBadge from "../CountBadge";
-import { clearFilters, countFilters } from "../filters";
+import { countFilters } from "../filters";
+import type { SidebarTab } from "../prefs";
 import FilterPanel, { type FilterPanelProps } from "./FilterPanel";
+import PanelTabs from "./PanelTabs";
 
 export interface FilterSidebarProps extends FilterPanelProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  tab: SidebarTab;
+  onTabChange: (tab: SidebarTab) => void;
+  onClearAll: () => void;
+  columns: ColumnsPanelProps;
+  /** The saved views; `null` when the user may not see any. */
+  views: ReactNode;
 }
 
-/** The filters beside the list; collapses to a rail that still says how many are active. */
-export default function FilterSidebar({ open, onOpenChange, ...panel }: FilterSidebarProps) {
+/**
+ * Filters, columns and saved views beside the list; collapses to a rail that
+ * still says how many filters are active.
+ */
+export default function FilterSidebar({
+  open,
+  onOpenChange,
+  tab: chosen,
+  onTabChange,
+  onClearAll,
+  columns,
+  views,
+  ...panel
+}: FilterSidebarProps) {
   const { t } = useTranslation("documents");
   const count = countFilters(panel.filters);
   const frame = {
@@ -29,14 +51,19 @@ export default function FilterSidebar({ open, onOpenChange, ...panel }: FilterSi
 
   if (!open) {
     const label = count ? t("filters.openWithCount", { count }) : t("filters.open");
+    const show = () => {
+      // The rail speaks of the filters, so that is what it opens.
+      onTabChange("filters");
+      onOpenChange(true);
+    };
     return (
       <Box
         component="aside"
-        aria-label={t("filters.title")}
+        aria-label={t("panelTabs.label")}
         sx={{ ...frame, width: layout.sidebarCollapsedWidth, pt: 1.5, display: "grid", justifyItems: "center", alignContent: "start", gap: 0.75 }}
       >
         <Tooltip title={label} placement="right">
-          <IconButton aria-label={label} aria-expanded={false} onClick={() => onOpenChange(true)}>
+          <IconButton aria-label={label} aria-expanded={false} onClick={show}>
             <MaterialSymbol
               icon="filter_alt"
               size={iconSize.md}
@@ -49,49 +76,78 @@ export default function FilterSidebar({ open, onOpenChange, ...panel }: FilterSi
     );
   }
 
+  const tab = chosen === "views" && !views ? "filters" : chosen;
+  const content = {
+    filters: (
+      <>
+        {/* Always there: the first filter must not move what is under the pointer. */}
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 1,
+            height: 40,
+            pl: 2,
+            pr: 1,
+            borderBottom: 1,
+            borderColor: "divider",
+          }}
+        >
+          <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
+            {count ? t("filters.activeCount", { count }) : t("filters.noneActive")}
+          </Typography>
+          {count > 0 && (
+            <Button size="small" onClick={onClearAll}>
+              {t("filters.clearAll")}
+            </Button>
+          )}
+        </Box>
+        <FilterPanel {...panel} />
+      </>
+    ),
+    columns: <ColumnsPanel {...columns} />,
+    views,
+  }[tab];
+
   return (
     <Box
       component="aside"
-      aria-label={t("filters.title")}
+      aria-label={t("panelTabs.label")}
       sx={{ ...frame, width: layout.sidebarWidth, display: "flex", flexDirection: "column" }}
     >
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          gap: 1,
-          flexShrink: 0,
-          height: 60,
-          pl: 2,
-          pr: 1,
-          borderBottom: 1,
-          borderColor: "divider",
-        }}
+      <PanelTabs
+        value={tab}
+        onChange={onTabChange}
+        tabs={[
+          {
+            key: "filters",
+            label: t("panelTabs.filters"),
+            mark: count ? t("filters.activeCount", { count }) : undefined,
+          },
+          {
+            key: "columns",
+            label: t("panelTabs.columns"),
+            mark: columns.onReset ? t("panelTabs.changed") : undefined,
+          },
+          ...(views ? [{ key: "views" as const, label: t("panelTabs.views") }] : []),
+        ]}
+        action={
+          <Tooltip title={t("filters.collapse")}>
+            <IconButton
+              size="small"
+              aria-label={t("filters.collapse")}
+              aria-expanded
+              onClick={() => onOpenChange(false)}
+              sx={{ color: "text.secondary" }}
+            >
+              <MaterialSymbol icon="chevron_left" size={iconSize.md} />
+            </IconButton>
+          </Tooltip>
+        }
       >
-        <Typography component="h2" sx={{ fontSize: 15, fontWeight: 600 }}>
-          {t("filters.title")}
-        </Typography>
-        <Box sx={{ flex: 1 }} />
-        {count > 0 && (
-          <Button size="small" onClick={() => panel.onChange(clearFilters(panel.filters))}>
-            {t("filters.clearAll")}
-          </Button>
-        )}
-        <Tooltip title={t("filters.collapse")}>
-          <IconButton
-            size="small"
-            aria-label={t("filters.collapse")}
-            aria-expanded
-            onClick={() => onOpenChange(false)}
-            sx={{ color: "text.secondary" }}
-          >
-            <MaterialSymbol icon="chevron_left" size={iconSize.md} />
-          </IconButton>
-        </Tooltip>
-      </Box>
-      <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", scrollbarWidth: "thin" }}>
-        <FilterPanel {...panel} />
-      </Box>
+        {content}
+      </PanelTabs>
     </Box>
   );
 }

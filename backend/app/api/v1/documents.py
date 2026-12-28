@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from app.core.dependencies import PaperlessDep, PathId
-from app.schemas.common import IdList
+from app.schemas.common import MAX_QUERY_LENGTH, IdList, Ordering
 from app.schemas.documents import (
     BulkEdit,
     BulkEditAccepted,
@@ -21,19 +21,14 @@ from app.schemas.documents import (
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
-_ORDERING_PATTERN = (
-    r"^-?(created|added|modified|title|archive_serial_number|"
-    r"correspondent__name|document_type__name|page_count)$"
-)
-
 
 @router.get("")
 async def list_documents(
     paperless: PaperlessDep,
     page: Annotated[int, Query(ge=1, le=1_000_000)] = 1,
     page_size: Annotated[int, Query(ge=1, le=500)] = 250,
-    ordering: Annotated[str | None, Query(pattern=_ORDERING_PATTERN)] = None,
-    query: Annotated[str | None, Query(max_length=500)] = None,
+    ordering: Annotated[Ordering | None, Query()] = None,
+    query: Annotated[str | None, Query(max_length=MAX_QUERY_LENGTH)] = None,
     tags_all: Annotated[IdList | None, Query()] = None,
     tags_any: Annotated[IdList | None, Query()] = None,
     tags_none: Annotated[IdList | None, Query()] = None,

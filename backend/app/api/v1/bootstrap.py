@@ -13,7 +13,14 @@ router = APIRouter(tags=["session"])
 
 _PERMISSIONS = [
     f"{action}_{model}"
-    for model in ("document", "tag", "correspondent", "documenttype", "storagepath")
+    for model in (
+        "document",
+        "tag",
+        "correspondent",
+        "documenttype",
+        "storagepath",
+        "savedview",
+    )  # fmt: skip
     for action in ("view", "add", "change", "delete")
 ]
 

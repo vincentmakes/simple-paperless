@@ -63,8 +63,16 @@
   "toolbar": {
     "refresh": "Refresh"
   },
-  "columnsMenu": {
-    "open": "Columns",
+  "panelTabs": {
+    "label": "Filters, columns and views",
+    "filters": "Filters",
+    "columns": "Columns",
+    "views": "Views",
+    "changed": "changed"
+  },
+  "columnsPanel": {
+    "title": "Columns",
+    "hint": "To change the order, drag the header of a column in the list.",
     "reset": "Reset columns"
   },
   "sort": {
@@ -92,12 +100,14 @@
   },
   "filters": {
     "title": "Filters",
+    "titleWithViews": "Filters and views",
     "open": "Show filters",
     "openWithCount_one": "Show filters, {{count, number}} active",
     "openWithCount_other": "Show filters, {{count, number}} active",
-    "collapse": "Hide filters",
+    "collapse": "Hide sidebar",
     "activeCount_one": "{{count, number}} active filter",
     "activeCount_other": "{{count, number}} active filters",
+    "noneActive": "No active filters",
     "clearAll": "Clear all",
     "clearSection": "Clear {{section}} filters",
     "show_one": "Show {{count, number}} document",
@@ -132,6 +142,44 @@
       "thisYear": "This year",
       "lastYear": "Last year"
     }
+  },
+  "views": {
+    "list": "Saved views",
+    "save": "Save current view",
+    "saveTitle": "Save current view",
+    "saveHint": "The view keeps the search, the filters and the order in Paperless-ngx. Grouping and columns are remembered in this browser.",
+    "orderReplaced": "It cannot keep the order the list has now. It will show the newest documents first.",
+    "name": "Name",
+    "nameRequired": "Enter a name.",
+    "nameTooLong": "Use at most {{max}} characters.",
+    "saved": "“{{name}}” saved",
+    "queryTooLong": "A view can keep a search of at most {{max}} characters. Shorten the search and try again.",
+    "inboxWithTags": "The inbox filter cannot be saved together with “Any of” tags. Take one of them away and try again.",
+    "noInboxTag": "There is no inbox tag in Paperless-ngx, so the inbox filter cannot be saved.",
+    "actions": "Actions for {{name}}",
+    "update": "Update",
+    "updateToList": "Update to current list",
+    "updated": "View updated",
+    "reset": "Reset",
+    "rename": "Rename",
+    "renameTitle": "Rename view",
+    "renamed": "View renamed",
+    "deleteTitle": "Delete the view “{{name}}”?",
+    "deleteBody": "It is deleted in Paperless-ngx too, for everyone who uses it. The documents stay.",
+    "deleted": "“{{name}}” deleted",
+    "changed": "changed",
+    "changedHint": "The list differs from this view.",
+    "orderKept": "Its order cannot be saved; the view keeps its own.",
+    "leave": "Leave view {{view}}",
+    "shared": "Shared",
+    "partly": "Partly shown",
+    "partlyHint_one": "{{count, number}} rule of this view was made in Paperless-ngx and cannot be applied here, so the list shows more documents than the view.",
+    "partlyHint_other": "{{count, number}} rules of this view were made in Paperless-ngx and cannot be applied here, so the list shows more documents than the view.",
+    "partlyKept": "Updating the view keeps what is not shown.",
+    "openInPaperless": "Open in Paperless-ngx",
+    "emptyTitle": "No saved views",
+    "emptyHint": "Set a search, filters and an order, and save them under a name. Views are the same on every device, and in Paperless-ngx.",
+    "emptyHintReadOnly": "Views made in Paperless-ngx show up here."
   },
   "chips": {
     "label": "Active filters",
