@@ -1,0 +1,235 @@
+name: Code Scanning Report
+
+# Dumps the repository's *open* code scanning alerts (CodeQL default setup) to a place that is
+# readable without the Security tab: the job log, the run summary, and a JSON artifact. A Claude
+# Code session can read Actions logs but cannot call the code scanning alerts API, so this workflow
+# bridges that gap: run it, then read the result from the run. How: .github/SECURITY_PIPELINE.md.
+#
+# It also dumps the recent *analyses* (one row per upload: tool, category, ref, commit, when, how
+# many results, and any processing `error` / `warning`). GitHub closes an alert when a newer analysis
+# of main in the same category (one per language) no longer reports it.
+#
+# It also dumps the open *Dependabot* and *secret scanning* alerts, the two finding classes that are
+# not code scanning. GITHUB_TOKEN is not enough for either, so those two steps use the optional
+# SECURITY_ALERTS_TOKEN secret: a fine-grained personal access token for this repository with
+# "Dependabot alerts: read" and "Secret scanning alerts: read". Without it they are skipped and the
+# summary says so, rather than reading as "no alerts". A secret's value is never copied.
+#
+# This repository is public, so whatever is printed here can be read by anyone signed in to GitHub.
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Weekly snapshot so the latest list is always one click away.
+    - cron: "0 7 * * 1"
+  # TEMPORARY: workflow_dispatch needs this file on main. Removed before the pull request.
+  push:
+    branches: [claude/ecstatic-feynman-ujf5if]
+
+permissions:
+  contents: read
+  security-events: read
+
+concurrency:
+  group: code-scanning-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    name: Dump open code-scanning alerts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Optional, see above. On the job, because a step's `if:` cannot read `secrets`.
+      SECURITY_ALERTS_TOKEN: ${{ secrets.SECURITY_ALERTS_TOKEN }}
+    steps:
+      - name: Fetch and render open alerts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          # --slurp folds the pages into one array, so a second page of
+          # alerts is counted rather than printed as a second table.
+          gh api --paginate --slurp \
+            "repos/$REPO/code-scanning/alerts?state=open&per_page=100" \
+            | jq '[.[][]]' > alerts.json
+
+          count=$(jq 'length' alerts.json)
+          echo "Open code-scanning alerts: $count"
+          echo
+
+          # Human-readable table -> stdout (lands in the job logs).
+          jq -r '.[] | [
+            (.number | tostring),
+            .tool.name,
+            (.most_recent_instance.category // "n/a"),
+            .rule.id,
+            (.rule.security_severity_level // .rule.severity // "n/a"),
+            "\(.most_recent_instance.location.path):\(.most_recent_instance.location.start_line)",
+            (.rule.description // .most_recent_instance.message.text | gsub("\n"; " "))
+          ] | @tsv' alerts.json | column -t -s "$(printf '\t')" || true
+
+          # The rule's description is generic; the message says what the finding is about.
+          # Log only: it is the one place every reader can get at.
+          echo
+          echo "Messages:"
+          jq -r '.[] | "#\(.number) \(.state) \(.created_at) \(.most_recent_instance.location | "\(.path):\(.start_line)-\(.end_line)") \(.most_recent_instance.message.text // "n/a" | gsub("[\r\n]+"; " "))"' alerts.json
+
+          # Same data as the table, as markdown -> run summary.
+          {
+            echo "## Open code-scanning alerts ($count)"
+            echo
+            echo "| # | Tool | Category | Rule | Severity | Location | Title |"
+            echo "| - | ---- | -------- | ---- | -------- | -------- | ----- |"
+            jq -r '.[] | "| \(.number) | \(.tool.name) | `\(.most_recent_instance.category // "n/a")` | `\(.rule.id)` | \(.rule.security_severity_level // .rule.severity // "n/a") | `\(.most_recent_instance.location.path):\(.most_recent_instance.location.start_line)` | \(.rule.description // .most_recent_instance.message.text | gsub("\n"; " ")) |"' alerts.json
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fetch and render recent analyses
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          # Newest first; the ref tells a pull request's analysis from main's.
+          gh api "repos/$REPO/code-scanning/analyses?per_page=100" > analyses.json
+
+          count=$(jq 'length' analyses.json)
+          echo
+          echo "Recent code-scanning analyses: $count"
+          echo
+
+          jq -r '.[] | [
+            (.id | tostring),
+            .tool.name,
+            (.category // "n/a"),
+            (.ref // "n/a"),
+            (.commit_sha[0:8] // "n/a"),
+            .created_at,
+            (.results_count | tostring),
+            (.error // ""),
+            (.warning // "")
+          ] | @tsv' analyses.json | column -t -s "$(printf '\t')" || true
+
+          {
+            echo
+            echo "## Recent code-scanning analyses ($count)"
+            echo
+            echo "| Id | Tool | Category | Ref | Commit | Created | Results | Error | Warning |"
+            echo "| -- | ---- | -------- | --- | ------ | ------- | ------- | ----- | ------- |"
+            jq -r '.[] | "| \(.id) | \(.tool.name) | `\(.category // "n/a")` | `\(.ref // "n/a")` | `\(.commit_sha[0:8] // "n/a")` | \(.created_at) | \(.results_count) | \(.error // "") | \(.warning // "") |"' analyses.json
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Note skipped Dependabot and secret-scanning sections
+        if: env.SECURITY_ALERTS_TOKEN == ''
+        run: |
+          msg="Dependabot and secret-scanning alerts: skipped, SECURITY_ALERTS_TOKEN is not set"
+          echo "$msg"
+          { echo; echo "## Dependabot and secret-scanning alerts"; echo; echo "_${msg}._"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fetch and render open Dependabot alerts
+        if: env.SECURITY_ALERTS_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ env.SECURITY_ALERTS_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          gh api --paginate --slurp \
+            "repos/$REPO/dependabot/alerts?state=open&per_page=100" \
+            | jq '[.[][]]' > dependabot.json
+
+          count=$(jq 'length' dependabot.json)
+          echo
+          echo "Open Dependabot alerts: $count"
+          echo
+
+          jq -r '.[] | [
+            (.number | tostring),
+            .security_advisory.severity,
+            .dependency.package.ecosystem,
+            .dependency.package.name,
+            .dependency.manifest_path,
+            .security_vulnerability.vulnerable_version_range,
+            (.security_vulnerability.first_patched_version.identifier // "none"),
+            .security_advisory.ghsa_id,
+            .created_at
+          ] | @tsv' dependabot.json | column -t -s "$(printf '\t')" || true
+
+          {
+            echo
+            echo "## Open Dependabot alerts ($count)"
+            echo
+            echo "| # | Severity | Ecosystem | Package | Manifest | Vulnerable | Patched | Advisory | Created |"
+            echo "| - | -------- | --------- | ------- | -------- | ---------- | ------- | -------- | ------- |"
+            jq -r '.[] | "| \(.number) | \(.security_advisory.severity) | \(.dependency.package.ecosystem) | `\(.dependency.package.name)` | `\(.dependency.manifest_path)` | `\(.security_vulnerability.vulnerable_version_range)` | \(.security_vulnerability.first_patched_version.identifier // "none") | \(.security_advisory.ghsa_id) | \(.created_at) |"' dependabot.json
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The projection below deliberately never reads the alert's `secret`
+      # field: the report lands in job logs, a run summary and an artifact,
+      # and a leaked credential must not be copied into any of them.
+      - name: Fetch and render open secret-scanning alerts
+        if: env.SECURITY_ALERTS_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ env.SECURITY_ALERTS_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          # 404 = secret scanning is not enabled on the repository. Say so
+          # instead of failing the whole report.
+          if ! raw=$(gh api --paginate --slurp \
+              "repos/$REPO/secret-scanning/alerts?state=open&per_page=100" 2>err.txt); then
+            if grep -q "HTTP 404" err.txt; then
+              msg="Secret scanning is not enabled on this repository (Settings, Code security)"
+              echo "$msg"
+              { echo; echo "## Open secret-scanning alerts"; echo; echo "_${msg}._"; } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            cat err.txt >&2
+            exit 1
+          fi
+
+          jq '[.[][] | {
+            number, state, created_at, html_url,
+            secret_type, secret_type_display_name, validity,
+            push_protection_bypassed,
+            location_path: (.first_location_detected.path // null)
+          }]' <<<"$raw" > secret-scanning.json
+
+          count=$(jq 'length' secret-scanning.json)
+          echo
+          echo "Open secret-scanning alerts: $count"
+          echo
+
+          jq -r '.[] | [
+            (.number | tostring),
+            (.secret_type_display_name // .secret_type),
+            (.validity // "unknown"),
+            "push-protection-bypassed=\(.push_protection_bypassed // false)",
+            (.location_path // "n/a"),
+            .created_at
+          ] | @tsv' secret-scanning.json | column -t -s "$(printf '\t')" || true
+
+          {
+            echo
+            echo "## Open secret-scanning alerts ($count)"
+            echo
+            echo "| # | Type | Validity | Push protection bypassed | First location | Created |"
+            echo "| - | ---- | -------- | ------------------------ | -------------- | ------- |"
+            jq -r '.[] | "| \(.number) | \(.secret_type_display_name // .secret_type) | \(.validity // "unknown") | \(.push_protection_bypassed // false) | `\(.location_path // "n/a")` | \(.created_at) |"' secret-scanning.json
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the alerts and analyses as JSON
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: code-scanning-alerts
+          # The last two exist only with SECURITY_ALERTS_TOKEN; a missing file is passed over.
+          path: |
+            alerts.json
+            analyses.json
+            dependabot.json
+            secret-scanning.json
+          if-no-files-found: warn

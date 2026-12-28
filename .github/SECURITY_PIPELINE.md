@@ -1,0 +1,100 @@
+# Security findings
+
+To "check vulnerabilities and code scanning findings", work through *Listing the current findings*.
+
+## What scans this repository
+
+All of it is switched on in the repository settings; there is no workflow file for any of it.
+
+| Scanner | Covers | Results |
+| --- | --- | --- |
+| CodeQL, default setup | Actions, JavaScript/TypeScript and Python; on pushes to `main`, on pull requests and weekly | Security tab, *Code scanning*; the *CodeQL* check of a pull request |
+| Code scanning AI findings | Pull requests | Review comments by `github-advanced-security[bot]` |
+| Dependabot alerts | Dependencies with a known vulnerability | Security tab, *Dependabot* |
+| Dependabot security updates | The same; there is no `dependabot.yml` | Pull requests |
+| Secret scanning, with push protection | Committed secrets; a push that contains one is refused | Security tab, *Secret scanning* |
+
+## Listing the current findings
+
+What a Claude Code cloud session can read (verified on 2026-12-28):
+
+| Findings | Directly? | Otherwise |
+| --- | --- | --- |
+| Dependabot alerts | Yes | |
+| Code scanning alerts and analyses | No: `403 Resource not accessible by integration` | *Code Scanning Report* workflow |
+| Findings on one pull request | Yes | |
+| Secret scanning alerts | No: the session's proxy refuses the path | The same workflow, only with `SECURITY_ALERTS_TOKEN` |
+
+### Dependabot alerts
+
+```bash
+gh api "repos/vincentmakes/simple-paperless/dependabot/alerts?state=open&per_page=100"
+```
+
+Without `state=open` it also lists dismissed and fixed alerts. The endpoint refuses the `page`
+parameter; it pages by cursor.
+
+### Code scanning alerts
+
+The [*Code Scanning Report*](workflows/code-scanning-report.yml) workflow prints every open alert
+and the recent analyses. It runs weekly; start it for a current list:
+
+```bash
+gh api -X POST repos/vincentmakes/simple-paperless/actions/workflows/code-scanning-report.yml/dispatches -f ref=main
+```
+
+<!-- OBSERVED: dispatch -->
+
+With a normal `gh`, `gh workflow run code-scanning-report.yml` does the same, as does *Run workflow*
+in the Actions tab. Then find the run, its job, and read the job's log:
+
+```bash
+gh api "repos/vincentmakes/simple-paperless/actions/workflows/code-scanning-report.yml/runs?per_page=5"
+gh api repos/vincentmakes/simple-paperless/actions/runs/<run id>/jobs
+gh api repos/vincentmakes/simple-paperless/actions/jobs/<job id>/logs
+```
+
+For people, the run summary shows the same tables and the `code-scanning-alerts` artifact holds the
+raw JSON. On your own machine, with a signed-in `gh` and `jq`, `./scripts/security/code-scanning-report.sh`
+prints the alerts (`--json` for the raw payload).
+
+A workflow that is not on `main` yet cannot be dispatched. To try a change to the report before it is
+merged, add a temporary `push` trigger for your own branch, read that run, and remove the trigger
+before the pull request.
+
+### Findings on one pull request
+
+Read the comments of `github-advanced-security[bot]` in
+`gh api repos/vincentmakes/simple-paperless/pulls/<n>/comments`. The *CodeQL* check run on the head
+commit says whether the pull request adds alerts.
+
+### Secret scanning alerts
+
+The workflow's `GITHUB_TOKEN` cannot read them. They need the optional repository secret
+`SECURITY_ALERTS_TOKEN`: a fine-grained personal access token for this repository with *Dependabot
+alerts: read* and *Secret scanning alerts: read*. With it the report lists both; without it, it
+prints *skipped* for both, which does not mean "no alerts". It never copies a secret's value.
+
+## The repository is public
+
+Anyone signed in to GitHub can read the report's log, summary and artifact, and they list rule, file,
+line and message of every open finding. `turbo-ea` does it the same way, and it is the maintainer's
+decision. So fix or dismiss a finding rather than letting it sit.
+
+## How an alert closes
+
+- **Dependabot**: when the lockfile on `main` no longer holds a vulnerable version.
+- **CodeQL**: when the next analysis of `main` in the same category (one per language, such as
+  `/language:python`) no longer reports it. The report shows a fix only after the merge and that
+  analysis.
+- **False positive**: the maintainer dismisses it in the Security tab, with a reason. An assistant
+  does not write on GitHub (see `CLAUDE.md`).
+
+## Overrides in force
+
+A vulnerable transitive npm package whose parents have no fixed release gets an `overrides` entry in
+`frontend/package.json`, scoped to the parent, and a row here.
+
+| Package | Override | Why | Remove when |
+| --- | --- | --- | --- |
+| `glob` under `workbox-build` | `^15.0.17` | glob 11 and its minimatch 10 carry GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4; `workbox-build` 7.4.1, the latest, still asks for `glob ^11.0.1` | `workbox-build` depends on glob 14.0.2 or later |
