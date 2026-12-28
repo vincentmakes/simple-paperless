@@ -102,7 +102,8 @@ it("names each document at once, but fetches only the one you stay on", async ()
   const { setRow } = await setup();
   for (const id of [2, 3, 4]) {
     act(() => setRow(makeRow(id)));
-    expect(await screen.findByRole("heading", { name: `Document ${id}` })).toBeInTheDocument();
+    // Without an `await`: on a slow machine, the panel would settle on the document meanwhile.
+    expect(screen.getByRole("heading", { name: `Document ${id}` })).toBeInTheDocument();
     expect(screen.queryByTestId("file")).not.toBeInTheDocument();
   }
   expect(await screen.findByText(/documents\/4\/preview/)).toBeInTheDocument();

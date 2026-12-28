@@ -272,7 +272,9 @@ describe("storage paths", () => {
     fireEvent.change(templateField(), { target: { value: "{title}" } });
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(api.patch).toHaveBeenCalledWith("/storage-paths/11", { name: "Finance/Bank", path: "{title}" });
-    expect(await screen.findByText("{{ title }}")).toBeVisible();
+    // The field in the dialog has the same text until the dialog is gone.
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByText("{{ title }}")).toBeVisible();
   });
 
   it("says what a deletion does to documents and files", async () => {
