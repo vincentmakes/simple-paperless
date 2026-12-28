@@ -33,9 +33,6 @@ desktop.
 It runs beside Paperless-ngx, uses its accounts and permissions, and stores no documents of its own. This is
 an independent project, not affiliated with or endorsed by the Paperless-ngx project.
 
-**Status**: 0.7.0, an early version. It has been tested against the simulated Paperless-ngx server in
-this repository, not yet against a real one.
-
 ![Documents grouped by storage path, shown as folders inside each other: Taxes in Finance is open, with 2024 and 2025 inside it and Receipts inside 2025, each with its documents indented below it; the filter sidebar has the same folders](docs/screenshots/storage-paths.png)
 
 <table>

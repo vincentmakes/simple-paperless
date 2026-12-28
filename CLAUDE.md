@@ -285,6 +285,9 @@ workflow.
 - `VERSION` is the only place to change a version. The backend reads it in `backend/app/config.py`,
   the frontend in `frontend/vite.config.ts`. `backend/pyproject.toml` and `frontend/package.json`
   keep the placeholder `0.0.0`.
+- **The README and the other docs name no version of the app that would need a bump, and say nothing about
+  how far it has been tested or how mature it is.** What a session did not verify is that session's own
+  observation: it belongs in the pull request (*Not verified*), not in the documentation.
 - **Every change a user can notice gets a line in `CHANGELOG.md`** in the
   [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format: one concise sentence from the
   user's point of view, under a concrete version. There is no `[Unreleased]` section.
