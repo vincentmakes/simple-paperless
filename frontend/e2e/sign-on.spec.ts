@@ -14,7 +14,7 @@ const listen = async (handler: http.RequestListener) => {
   };
 };
 
-const CALLBACK = "/oauth2/callback";
+const CALLBACK = "/oauth2/callback?code=1";
 
 /**
  * An authenticating proxy in front of the gateway, with its login page on another origin, from which
@@ -23,35 +23,40 @@ const CALLBACK = "/oauth2/callback";
  * leaves to the network.
  */
 async function startSignOn(gateway: string) {
+  const { hostname, port } = new URL(gateway);
   let expired = false;
+  /** The query of the `/sign-on` page that was sent to the login: where the callback goes back to. */
+  let signOnQuery = "";
   /** Addresses of the pages that were asked for here, and not answered by the service worker. */
   const pages: string[] = [];
   const login = await listen((request, response) => {
-    const { pathname, searchParams } = new URL(request.url ?? "/", "http://login");
-    const back = searchParams.get("back") ?? "";
-    if (pathname === "/accept") {
-      const callback = `${app.url}${CALLBACK}?back=${encodeURIComponent(back)}`;
-      response.writeHead(302, { Location: callback }).end();
+    if (request.url === "/accept") {
+      response.writeHead(302, { Location: app.url + CALLBACK }).end();
       return;
     }
     response.writeHead(200, { "Content-Type": "text/html" });
-    response.end(`<a href="/accept?back=${encodeURIComponent(back)}">Log in</a>`);
+    response.end('<a href="/accept">Log in</a>');
   });
   const app = await listen((request, response) => {
     const { method, headers, url: path = "/" } = request;
+    // A path on this host and nothing else: no `//host`, no full address.
+    if (!/^\/(?!\/)/.test(path)) {
+      response.writeHead(400).end();
+      return;
+    }
     if (headers["sec-fetch-mode"] === "navigate") pages.push(path);
-    const { pathname, searchParams } = new URL(path, app.url);
-    if (pathname === CALLBACK) {
+    if (path === CALLBACK) {
       expired = false;
-      response.writeHead(302, { Location: searchParams.get("back") ?? "/" }).end();
+      response.writeHead(302, { Location: `/sign-on?${signOnQuery}` }).end();
       return;
     }
     if (expired) {
-      const back = encodeURIComponent(app.url + path);
-      response.writeHead(302, { Location: `${login.url}/?back=${back}` }).end();
+      const [pathname, query = ""] = path.split("?", 2);
+      if (pathname === "/sign-on") signOnQuery = query;
+      response.writeHead(302, { Location: `${login.url}/` }).end();
       return;
     }
-    const upstream = http.request(gateway + path, { method, headers }, (answer) => {
+    const upstream = http.request({ hostname, port, path, method, headers }, (answer) => {
       response.writeHead(answer.statusCode ?? 502, answer.headers);
       answer.pipe(response);
     });
@@ -109,7 +114,6 @@ test("offers to sign on again once a sign-on in front has expired, and comes bac
   await page.getByRole("link", { name: "Log in" }).click();
   await listReady(page);
   expect(page.url()).toBe(address);
-  const callback = `${CALLBACK}?back=${encodeURIComponent(signOn.url + way)}`;
-  expect(signOn.pages).toEqual([way, callback, way]);
+  expect(signOn.pages).toEqual([way, CALLBACK, way]);
   await expect(notice).toHaveCount(0);
 });
