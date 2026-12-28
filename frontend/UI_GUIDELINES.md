@@ -366,17 +366,24 @@ scrolls sideways, and the button's touch area reaches out of the chip to 44 × 4
 - The frame has a border and a radius of 12 px.
 - A row is one line. Text that does not fit ends in "…" and has a tooltip.
 - An empty cell is empty: no dash, no "None".
-- **File type** is the first column: an icon (PDF, picture, other) under an icon, 44 px wide, neither sortable nor
-  resizable. Its name is the tooltip and the accessible name.
+- **File type** is the first column: an icon (PDF, picture, other) under an icon, 44 px wide at first and not
+  sortable. Its name is the tooltip and the accessible name. In a wider column it stands beside the icon, but only
+  when all of it fits: a cut-off "PDF doc…" says less than the icon.
 - `Title` is the widest column and takes the remaining room (at least 260 px). `Modified`,
   `File name` and `Storage path` are hidden by default.
+- **Every column can be resized**, up to 2000 px, and a double click on its edge fits it to its content. The title goes
+  down to 120 px by its own edge; the edge of another column leaves it at least 260 px. A width is remembered; *Reset columns* forgets them all. After a column was resized, the title does not take
+  up the slack at once: the edge stays where it was let go. The checkboxes are not a column in this sense.
 - **Tags** are chips in their own colour. As many as fit are shown, then "+2", whose tooltip names the
   rest.
-- Pointing at a title for 450 ms shows a thumbnail, 220 px wide. It is an extra: nothing depends on
-  it, and it does not exist on touch screens.
+- Pointing at a title or its eye for 450 ms shows a thumbnail, 220 px wide. It is an extra: nothing depends on
+  it, and it does not exist on touch screens. From the title it stands beside the mouse. From the eye it is below the
+  row, or above it near the end of the window, so that the title can still be read. A click puts it away until
+  the mouse has left the cell.
 - **The eye** before the title shows the document in the preview panel (5.8), and closes the panel when
   it is the one shown. It is 28 px large with a wider hit area, `text.secondary`, and in the primary colour
-  while pressed. It has its own tooltip, so the thumbnail stays away. Phone rows have none: a tap there
+  while pressed. Its tooltip is for the keyboard. The mouse gets it only while the panel is open and there are no
+  thumbnails: never both. Phone rows have none: a tap there
   opens the document on its preview.
 - A click on a row opens the document; while the preview panel is open, it shows the document there
   instead. Enter always opens it. A click beside the checkbox selects, since it was most likely
@@ -398,8 +405,11 @@ on phones) on the page background, so that it stands back from the rows.
 **Nested groups** ("Show as folders" for storage paths, on by default) have a folder icon, open or closed, and a neutral bold
 label in place of the pill: place and icon say what it is, and one colour per level would mean nothing.
 
-- Only the header moves in, by `layout.treeIndent` per level and for at most `max` levels. The checkboxes and
-  the documents stay in their columns.
+- The header moves in by `layout.treeIndent` per level, for at most `max` levels. **Its documents stand one step further
+  in than the header**, at the last of these levels too: eye and title, on a phone thumbnail and text. The
+  checkboxes and all other columns stay in their place. "No storage path" follows the same rule.
+- Where the user has made the title too narrow for the step, the step gives way, not the eye.
+- Flat groups have no levels, and their documents are not moved in.
 - In a folder its own documents come first, then the folders in it. The count is of all documents below.
 - Once the pinned header has left its place, it says where you are: "Finance › Bank". On phones it names the
   last two levels, with "…" for those above.

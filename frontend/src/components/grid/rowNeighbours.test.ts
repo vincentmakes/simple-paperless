@@ -1,6 +1,6 @@
 import type { GridApi } from "ag-grid-community";
 import { buildGroupedRows, type GroupAxis } from "./rowGrouping";
-import { displayedNode, neighbour, positionOf, type RowPosition } from "./rowNeighbours";
+import { displayedNode, instanceOf, neighbour, positionOf, type RowPosition } from "./rowNeighbours";
 
 interface Row {
   id: number;
@@ -66,4 +66,17 @@ it("goes on from another row of the document when its own is gone", () => {
   expect(go(grid(AXIS, ["bank"]), at(2, "bank"), 1)).toBe("car:3");
   expect(displayedNode(grid(AXIS, ["bank"]), at(1, "bank"))).toBeNull();
   expect(go(grid(AXIS, ["bank"]), at(1, "bank"), 1)).toBeNull();
+});
+
+it("finds the same row in a new list, or else the first open one of the document", () => {
+  const find = (axis: GroupAxis<Row> | null, collapsed: string[], from: RowPosition) => {
+    const row = instanceOf(buildGroupedRows(ROWS, axis, new Set(collapsed)), from);
+    return row && positionOf(row).rowId;
+  };
+  expect(find(AXIS, [], at(2, "car"))).toBe("car:2");
+  expect(find(AXIS, [], at(2))).toBe("bank:2");
+  expect(find(AXIS, ["bank"], at(2))).toBe("car:2");
+  // Of a closed group there is only the header, a copy of its first member.
+  expect(find(AXIS, ["bank"], at(1))).toBeUndefined();
+  expect(find(null, [], at(2, "car"))).toBe("2");
 });

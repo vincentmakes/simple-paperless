@@ -73,6 +73,8 @@ export interface GroupInfo {
 export type GroupedRow<T> = T & {
   __rowId?: string;
   __groupKey?: string;
+  /** Only on the members of a nested axis: how many groups their own one is in. */
+  __level?: number;
   /** Only on header rows. */
   __group?: GroupInfo;
 };
@@ -88,13 +90,19 @@ export const headerRowId = (axis: string, key: string) => `header:${axis}:${key}
 // tells the grid that nothing about that row changed.
 const instances = new WeakMap<object, Map<string, object>>();
 
-function instanceIn<T extends { id: number }>(row: T, key: string): GroupedRow<T> {
-  let byKey = instances.get(row);
-  if (!byKey) instances.set(row, (byKey = new Map()));
-  let instance = byKey.get(key) as GroupedRow<T> | undefined;
-  if (!instance) {
-    instance = { ...row, __rowId: `${key}:${row.id}`, __groupKey: key };
-    byKey.set(key, instance);
+function instanceIn<T extends { id: number }>(
+  row: T,
+  key: string,
+  level?: number,
+  rowId = `${key}:${row.id}`,
+): GroupedRow<T> {
+  let byId = instances.get(row);
+  if (!byId) instances.set(row, (byId = new Map()));
+  let instance = byId.get(rowId) as GroupedRow<T> | undefined;
+  if (!instance || instance.__level !== level) {
+    instance = { ...row, __rowId: rowId, __groupKey: key };
+    if (level !== undefined) instance.__level = level;
+    byId.set(rowId, instance);
   }
   return instance;
 }
@@ -186,7 +194,12 @@ function buildNestedRows<T extends { id: number }>(
       }),
     );
     if (isCollapsed) return;
-    for (const member of buckets.get(key) ?? []) out.push(instanceIn(member, key));
+    for (const member of buckets.get(key) ?? []) {
+      // A flat axis may have this group too ("Not set"). With the same id the grid would take it
+      // for the same row, and leave its cells, and on a phone its height, as they were there.
+      const rowId = inTree.has(key) ? undefined : `${key}/:${member.id}`;
+      out.push(instanceIn(member, key, ancestors.length, rowId));
+    }
     const inside = [...ancestors, { key, label }];
     for (const child of childrenOf.get(key) ?? []) add(child, inside);
   };

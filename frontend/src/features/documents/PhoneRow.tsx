@@ -3,6 +3,7 @@ import Typography from "@mui/material/Typography";
 import type { ICellRendererParams } from "ag-grid-community";
 import { useContext, useEffect, useRef, type PointerEvent } from "react";
 import { fileUrl } from "@/api/client";
+import type { GroupedRow } from "@/components/grid/rowGrouping";
 import { useSelectedIds } from "@/components/grid/selection";
 import MaterialSymbol from "@/components/MaterialSymbol";
 import TagChips from "@/components/TagChips";
@@ -10,7 +11,7 @@ import { formatDate } from "@/lib/dates";
 import { iconSize, radius } from "@/theme";
 import type { DocumentRow } from "@/types";
 import { PhoneListContext } from "./phoneListContext";
-import { PHONE_ROW as P } from "./phoneRowHeight";
+import { PHONE_ROW as P, phoneRowIndent } from "./phoneRowHeight";
 import { useCellNames } from "./useColumnText";
 
 const LONG_PRESS_MS = 450;
@@ -46,7 +47,7 @@ function useLongPress(onLongPress: () => void) {
 }
 
 /** A document on a phone: page thumbnail, title, who and when, tags. */
-export default function PhoneRow({ data }: ICellRendererParams<DocumentRow>) {
+export default function PhoneRow({ data }: ICellRendererParams<GroupedRow<DocumentRow>>) {
   const { selecting, selection, startSelecting } = useContext(PhoneListContext);
   const { name, sortTags } = useCellNames();
   const selected = useSelectedIds(selection).has(data?.id ?? 0);
@@ -63,7 +64,8 @@ export default function PhoneRow({ data }: ICellRendererParams<DocumentRow>) {
         alignItems: "flex-start",
         gap: `${P.gap}px`,
         height: "100%",
-        px: `${P.paddingX}px`,
+        pl: `${P.paddingX + phoneRowIndent(data)}px`,
+        pr: `${P.paddingX}px`,
         py: `${P.paddingY}px`,
         userSelect: "none",
         WebkitTouchCallout: "none",

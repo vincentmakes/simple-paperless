@@ -288,6 +288,14 @@ worker, `frontend/e2e/pwa.spec.ts`.
 
 - `renderWithProviders` takes a session and reference data; `makeAuth` and `makeReferenceData` build
   them, and `frontend/src/test/fixtures.ts` has bootstrap and tag objects.
+- **After a dialog was confirmed or closed, wait until it is gone before you query the page by role**:
+  `await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())`. While it fades out, the page is
+  `aria-hidden`: `findByRole` finds nothing, and `queryByRole(…).not` passes whatever the page shows. Do not leave the
+  waiting to `findByRole`. Each attempt on a large page keeps the thread busy for hundreds of milliseconds, in which the
+  dialog cannot leave, and on a busy machine two or three attempts use up its second.
+- **`router.state.location` is ahead of the page.** The router renders a navigation as a React transition, so a new
+  address there does not mean that the page shows it. Before you read the page, wait for something it renders, like
+  `Address` in `savedViews.test.tsx`.
 - Set the width with `setViewportWidth(390)` for a phone. jsdom has no layout: whatever depends on
   measured sizes belongs into a pure function with its own test, like `phoneRowHeight.ts` or
   `pageLayout.ts`.

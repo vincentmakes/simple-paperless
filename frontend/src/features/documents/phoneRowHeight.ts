@@ -1,3 +1,5 @@
+import type { GroupedRow } from "@/components/grid/rowGrouping";
+import { memberIndent } from "@/components/grid/treeIndent";
 import { layout, typography } from "@/theme";
 import type { DocumentRow } from "@/types";
 
@@ -30,13 +32,17 @@ function textWidth(text: string): number {
   return canvas.measureText(text).width;
 }
 
+/** How far a document in a folder is moved in. */
+export const phoneRowIndent = ({ __level }: GroupedRow<DocumentRow>) =>
+  __level === undefined ? 0 : memberIndent(__level).phone;
+
 /**
  * The grid positions rows before it draws them, so the height has to be known
  * from the data: a title may take a second line, a document may have no tags.
  */
-export function phoneRowHeight(row: DocumentRow, gridWidth: number, measure = textWidth): number {
+export function phoneRowHeight(row: GroupedRow<DocumentRow>, gridWidth: number, measure = textWidth): number {
   const p = PHONE_ROW;
-  const available = gridWidth - 2 * p.paddingX - p.thumbWidth - p.gap;
+  const available = gridWidth - 2 * p.paddingX - phoneRowIndent(row) - p.thumbWidth - p.gap;
   // Wrapping at words wastes some room, so a title that barely fits gets two lines.
   const lines = gridWidth > 0 && measure(row.title) > available - 2 ? 2 : 1;
   const text =

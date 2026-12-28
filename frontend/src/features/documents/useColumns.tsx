@@ -7,7 +7,7 @@ import { useFileTypeText } from "@/hooks/useFileTypeText";
 import { formatDate } from "@/lib/dates";
 import type { DocumentRow } from "@/types";
 import { FileTypeCell, FileTypeHeader, TagsCell, TextCell, TitleCell } from "./cells";
-import type { ColumnId, DocumentPrefs, SortChoice } from "./prefs";
+import { MAX_COLUMN_WIDTH, type ColumnId, type DocumentPrefs, type SortChoice } from "./prefs";
 import { useCellNames, useColumnLabels } from "./useColumnText";
 
 type Column = ColDef<DocumentRow> & { colId: ColumnId };
@@ -19,6 +19,10 @@ const A_TO_Z: ColDef["sortingOrder"] = ["asc", "desc"];
 const NUMBER_CLASS = "sp-number";
 /** An icon and the padding of its cell. */
 const FILE_TYPE_WIDTH = 44;
+/** What the title gets without a width of its own, however little room there is. */
+const TITLE_ROOM = 260;
+/** The user may make it narrower than that, by its own edge. */
+const TITLE_MIN_WIDTH = 120;
 
 const asText = ({ value }: Value) => (value == null ? "" : String(value));
 const asDate = ({ value }: Value) => formatDate(value);
@@ -52,6 +56,7 @@ function useBaseColumns(): Column[] {
       valueFormatter: asText,
       sortingOrder: A_TO_Z,
       minWidth: 80,
+      maxWidth: MAX_COLUMN_WIDTH,
       ...def,
     } as Column);
     const date = (colId: ColumnId) =>
@@ -62,16 +67,15 @@ function useBaseColumns(): Column[] {
           field: "mime_type",
           width: FILE_TYPE_WIDTH,
           minWidth: FILE_TYPE_WIDTH,
-          maxWidth: FILE_TYPE_WIDTH,
-          resizable: false,
           sortable: false,
           valueFormatter: ({ value }: Value) => fileTypeText(value),
           cellRenderer: FileTypeCell,
           headerComponent: FileTypeHeader,
         }),
         column("title", {
-          flex: 1,
-          minWidth: 260,
+          minWidth: TITLE_MIN_WIDTH,
+          // On a very wide screen the rest of the grid may be more than a column can be dragged to.
+          maxWidth: undefined,
           cellRenderer: TitleCell,
           suppressKeyboardEvent: keyBelongsToEye,
         }),
@@ -113,25 +117,53 @@ function useBaseColumns(): Column[] {
   }, [labels, name, sortTags, fileTypeText, canSeePaths, language]);
 }
 
-/** The columns as the user arranged them. The preferences own order, width, visibility and sort. */
-export function useDesktopColumns(prefs: DocumentPrefs, sort: SortChoice | null): Column[] {
+/** What the title has to go by as long as the user has not given it a width. */
+export interface TitleSpace {
+  /** Pixels for all columns of documents; `null`: not measured yet. */
+  room: number | null;
+  /** Keep the title at this width, see `useTitleSpace`. */
+  held: number | null;
+  /** The user has the title's own edge, not that of another column. */
+  grabbed: boolean;
+}
+
+/**
+ * The columns as the user arranged them. The preferences own order, width, visibility and sort.
+ *
+ * The title stretches. The grid has one minimum for that and for dragging, and the title needs
+ * two: so it only stretches where that gives it `TITLE_ROOM`, and else has exactly this width.
+ * While it stretches, only its own edge makes it narrower than that, not one that pushes it.
+ */
+export function useDesktopColumns(
+  prefs: DocumentPrefs,
+  sort: SortChoice | null,
+  { room, held, grabbed }: TitleSpace,
+): Column[] {
   const base = useBaseColumns();
   const { columnOrder, columnWidths, hiddenColumns } = prefs;
+  const others = base
+    .filter(({ colId }) => colId !== "title" && !hiddenColumns.includes(colId))
+    .reduce((sum, { colId, width, minWidth }) => sum + Math.max(columnWidths[colId] ?? width!, minWidth!), 0);
+  const stretches = held === null && (room === null || room - others >= TITLE_ROOM);
   return useMemo(
     () =>
       columnOrder.flatMap((id) => {
         const column = base.find((c) => c.colId === id);
         if (!column) return [];
         const width = columnWidths[id];
+        const title = stretches
+          ? { flex: 1, minWidth: grabbed ? TITLE_MIN_WIDTH : TITLE_ROOM }
+          : { width: held ?? TITLE_ROOM, flex: null };
         return {
           ...column,
+          ...(id === "title" && title),
           hide: hiddenColumns.includes(id),
           sort: sort?.column === id ? sort.direction : null,
           // `undefined` would leave the title stretching.
-          ...(width !== undefined && { width, flex: null }),
+          ...(width !== undefined && { width, flex: null, minWidth: column.minWidth }),
         } as Column;
       }),
-    [base, columnOrder, columnWidths, hiddenColumns, sort],
+    [base, columnOrder, columnWidths, hiddenColumns, sort, grabbed, stretches, held],
   );
 }
 

@@ -113,6 +113,46 @@ test("shows in the pinned bar which folder this is", async ({ page }) => {
   await expect(page.locator(".sp-group-range > *").filter({ hasText: "Finance›Bank" })).toBeInViewport();
 });
 
+/** Where the first document of a folder begins, by what is first in its cell. */
+const firstIn = async (page: Page, folder: string, what: string) =>
+  (await page.locator(`.ag-row[row-id^="${folder}:"]`).first().locator(what).first().boundingBox())!.x;
+
+test("moves documents in with their folder, and only there", async ({ page }) => {
+  await openList(page, { search: "storage_paths=5,10&created_to=2025-12-31" });
+  const eye = 'button[aria-pressed="false"]';
+  const plain = (await page.locator(".ag-row").first().locator(eye).boundingBox())!.x;
+  await groupByStoragePath(page);
+  await expect.poll(() => headers(page)).toEqual([
+    "1 Home", "2 Home/Contracts", "1 Work", "2 Work/Travel", "3 Work/Travel/Receipts",
+  ]);
+  expect(await firstIn(page, "/home/contracts", eye)).toBe(plain + 40);
+  expect(await firstIn(page, "/work/travel/receipts", eye)).toBe(plain + 60);
+  const type = async (folder: string) => firstIn(page, folder, '[col-id="file_type"]');
+  expect(await type("/home/contracts")).toBe(await type("/work/travel/receipts"));
+
+  await page.getByRole("button", { name: "Group by: Storage path" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Show as folders" }).click();
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await headers(page)).length).toBe(2);
+  expect((await page.locator(".ag-center-cols-container .ag-row").first().locator(eye).boundingBox())!.x).toBe(plain);
+});
+
+test("moves the documents without a storage path back and forth with the switch", async ({ page }) => {
+  // The group is there both ways, and the grid must not take its rows for unchanged.
+  await openList(page, { search: "no_storage_path=true&created_to=2024-12-31&created_from=2023-06-01" });
+  const eye = () =>
+    page.locator(".ag-center-cols-container .ag-row").first().getByRole("button").boundingBox().then((box) => box!.x);
+  const plain = await eye();
+  await groupByStoragePath(page);
+  await expect.poll(eye).toBe(plain + 20);
+  for (const x of [plain, plain + 20]) {
+    await page.getByRole("button", { name: "Group by: Storage path" }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Show as folders" }).click();
+    await page.keyboard.press("Escape");
+    await expect.poll(eye).toBe(x);
+  }
+});
+
 test("steps from one folder to the next in the preview", async ({ page }) => {
   await openList(page, { search: "storage_paths=5,10" });
   await groupByStoragePath(page);
@@ -130,6 +170,40 @@ test("steps from one folder to the next in the preview", async ({ page }) => {
   await expect(path).toHaveValue("Work/Travel/Receipts");
   await panel.getByRole("button", { name: "Previous document" }).click();
   await expect(path).toHaveValue("Home/Contracts");
+});
+
+test("goes on among the loose documents after one got a path, also when the folders were switched", async ({ page }) => {
+  // The open panel covers the menu; the switch of the filter does the same. High enough for all rows.
+  await page.setViewportSize({ width: 1920, height: 1700 });
+  await openList(page, { search: "created_to=2024-04-30&created_from=2024-02-01" });
+  await groupByStoragePath(page);
+  await openSection(page);
+  const panel = page.getByRole("complementary", { name: "Document preview" });
+  const loose = (prefix: string) =>
+    page
+      .locator(`.ag-center-cols-container .ag-row[row-id^="${prefix}:"]`)
+      .evaluateAll((rows) =>
+        rows
+          .sort((a, b) => Number(a.getAttribute("row-index")) - Number(b.getAttribute("row-index")))
+          .map((row) => Number(row.getAttribute("row-id")!.split(":")[1])),
+      );
+  await expect.poll(async () => (await loose("__not_set__/")).length).toBeGreaterThan(2);
+  const [, id, next] = await loose("__not_set__/");
+  const row = (rowId: string) => page.locator(`.ag-center-cols-container [row-id="${rowId}"]`);
+  const title = await row(`__not_set__/:${next}`).locator('[col-id="title"]').innerText();
+  await row(`__not_set__/:${id}`).getByRole("button", { name: "Preview" }).click();
+  await toggle(page).click();
+  await expect.poll(() => loose("__not_set__")).toEqual(expect.arrayContaining([id, next]));
+  // Nothing is stored: the other tests look at the same documents.
+  await page.route(`**/api/v1/documents/${id}`, async (route) => {
+    const answer = await route.fetch({ method: "GET" });
+    await route.fulfill({ json: { ...(await answer.json()), storage_path: 5 } });
+  });
+  await panel.getByRole("combobox", { name: "Storage path" }).click();
+  await page.getByRole("option", { name: "Home/Contracts" }).click();
+  await expect(row(`5:${id}`)).toBeVisible();
+  await panel.getByRole("button", { name: "Next document" }).click();
+  await expect(panel.getByRole("heading")).toHaveText(title);
 });
 
 test("sets the storage path of several documents while Paperless-ngx queues the change", async ({ page, request }) => {
@@ -213,6 +287,10 @@ test.describe("on a phone", () => {
     await expect
       .poll(() => headers(page))
       .toEqual(["1 Home", "2 Home/Contracts", "1 Work", "2 Work/Travel", "3 Work/Travel/Receipts"]);
+    // 12 px a level, one more than the header has.
+    const [outer, inner] = [await firstIn(page, "/home/contracts", "img"), await firstIn(page, "/work/travel/receipts", "img")];
+    expect(inner - outer).toBe(12);
+    expect(outer).toBeGreaterThan(16 + 24);
   });
 
   test("keeps the bars on their headers far down the list", async ({ page }) => {

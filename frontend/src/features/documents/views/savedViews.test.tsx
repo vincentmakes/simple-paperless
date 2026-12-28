@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { useLocation } from "react-router";
 import { api, ApiError } from "@/api/client";
 import { UploadProvider } from "@/features/upload/UploadProvider";
 import { appEvents } from "@/lib/appEvents";
@@ -77,10 +78,17 @@ beforeEach(() => {
   });
 });
 
+/**
+ * The address that is on screen. The router has a new one before the page is
+ * rendered for it: a test that waits for the router's reads the page too early.
+ */
+const Address = () => <output data-testid="address">{useLocation().search}</output>;
+
 const setup = (search = "", without: Permission[] = [], userId = 3) => {
   const view = renderWithProviders(
     <UploadProvider>
       <DocumentsPage />
+      <Address />
     </UploadProvider>,
     {
       route: `/documents${search}`,
@@ -91,13 +99,19 @@ const setup = (search = "", without: Permission[] = [], userId = 3) => {
       },
     },
   );
-  return { ...view, search: () => view.router.state.location.search };
+  return { ...view, search: () => screen.getByTestId("address").textContent };
 };
 type Setup = ReturnType<typeof setup>;
 const openTab = async ({ user }: Setup) => user.click(await screen.findByRole("tab", { name: "Views" }));
 const viewButton = (name: string) => screen.findByRole("button", { name: new RegExp(`^${name}`) });
 const grid = () => screen.findByTestId("grid");
 const chips = () => screen.getByRole("group", { name: "Active filters" });
+/** Until a dialog has faded out, the page behind it is hidden from every query by role. */
+const dialogGone = () =>
+  waitFor(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
 const menuItem = async ({ user }: Setup, view: string, item: string) => {
   await user.click(await screen.findByRole("button", { name: `Actions for ${view}` }));
   await user.click(await screen.findByRole("menuitem", { name: item }));
@@ -306,6 +320,7 @@ describe("saving a view", () => {
       ordering: "created",
     });
     await waitFor(() => expect(page.search()).toBe("?query=water&tags_any=3&view=9"));
+    await dialogGone();
     expect(await screen.findByRole("button", { name: "Leave view Water" })).toBeInTheDocument();
     expect(screen.queryByText("The list differs from this view.")).not.toBeInTheDocument();
   });
@@ -328,6 +343,7 @@ describe("saving a view", () => {
     const dialog = await openDialog(page);
     await page.user.type(dialog.getByRole("textbox", { name: "Name" }), "New{Enter}");
     await waitFor(() => expect(page.search()).toBe("?tags_any=1&view=9"));
+    await dialogGone();
     expect(await viewButton("New")).toHaveAttribute("aria-current", "true");
     expect(screen.queryByText("The list differs from this view.")).not.toBeInTheDocument();
   });
@@ -386,6 +402,7 @@ describe("renaming and deleting", () => {
     await page.user.type(name, "House{Enter}");
     expect(await screen.findByText("View renamed")).toBeInTheDocument();
     expect(patch).toHaveBeenCalledWith("/saved-views/7", { name: "House" });
+    await dialogGone();
     expect(await screen.findByRole("button", { name: "Leave view House" })).toBeInTheDocument();
     // It was changed before, and is still.
     expect(page.search()).toBe("?tags_any=2&view=7");
@@ -402,6 +419,7 @@ describe("renaming and deleting", () => {
     expect(await screen.findByText("“Home” deleted")).toBeInTheDocument();
     expect(del).toHaveBeenCalledWith("/saved-views/7");
     await waitFor(() => expect(page.search()).toBe("?tags_any=3"));
+    await dialogGone();
     expect(screen.queryByRole("button", { name: "Actions for Home" })).not.toBeInTheDocument();
   });
 });
@@ -568,9 +586,9 @@ describe("grouping and columns", () => {
     await act(async () => save());
     off();
 
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(page.search()).toBe("?tags_any=3&view=9"));
+    await dialogGone();
     expect(await viewButton("New")).toHaveAttribute("aria-current", "true");
-    expect(page.search()).toBe("?tags_any=3&view=9");
     await groupBy(page, "None");
     await page.user.click(await viewButton("Home"));
     await page.user.click(await viewButton("New"));
@@ -600,8 +618,8 @@ describe("on a phone", () => {
     const sheet = await openSheet(page);
     await page.user.click(sheet.getByRole("tab", { name: "Views" }));
     await page.user.click(await sheet.findByRole("button", { name: "Home" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(page.search()).toBe("?tags_any=3&view=7");
+    await waitFor(() => expect(page.search()).toBe("?tags_any=3&view=7"));
+    await dialogGone();
     expect(screen.getByRole("button", { name: "Leave view Home" })).toBeInTheDocument();
   });
 });

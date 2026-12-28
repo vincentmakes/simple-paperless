@@ -9,7 +9,7 @@ import { visuallyHidden } from "@mui/utils";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { GroupedRow } from "@/components/grid/rowGrouping";
-import { displayedNode, positionOf } from "@/components/grid/rowNeighbours";
+import { displayedNode, instanceOf, positionOf } from "@/components/grid/rowNeighbours";
 import { createSelectionStore, useSelectedIds } from "@/components/grid/selection";
 import { useRowGrouping } from "@/components/grid/useRowGrouping";
 import { useRowNeighbours } from "@/components/grid/useRowNeighbours";
@@ -69,6 +69,8 @@ const BULK_BAR_MIN_WIDTH = 340;
 interface Previewed {
   row: DocumentRow;
   rowId: string;
+  /** The order of the list in which it had this `rowId`. */
+  order: string;
   /** The filters under which the panel had news of it, from an edit or from the server. */
   editedIn?: string;
   /** The order of the list in which it was changed, see `useRowNeighbours`. */
@@ -119,10 +121,6 @@ export default function DocumentsPage() {
   // ── Preview ────────────────────────────────────────────────────────────
   // The row itself stays as well: a reload may be without it for a moment.
   const [preview, setPreview] = useState<Previewed | null>(null);
-  const showPreview = useCallback(
-    (row: GroupedRow<DocumentRow>) => setPreview({ row, rowId: positionOf(row).rowId }),
-    [],
-  );
   const listed = useMemo(() => rows.find((row) => row.id === preview?.row.id), [rows, preview]);
   // An edit in the panel may take the document out of the list: that is no reason to take it
   // from under the user's hands. Other filters are.
@@ -136,14 +134,6 @@ export default function DocumentsPage() {
   const showsRows = rows.length > 0 && !(error && stale);
   const previewed = preview && !isPhone && (showsRows || keepsPreview) ? (listed ?? preview.row) : null;
   const previewedId = previewed?.id ?? null;
-  const previewActions = useMemo(
-    () => ({
-      shownId: previewedId,
-      toggle: (row: GroupedRow<DocumentRow>) =>
-        row.id === previewedId ? setPreview(null) : showPreview(row),
-    }),
-    [previewedId, showPreview],
-  );
 
   // ── Order ──────────────────────────────────────────────────────────────
   const searching = filters.query !== "";
@@ -182,6 +172,19 @@ export default function DocumentsPage() {
   const axis = axes.find((a) => a.key === prefs.groupBy) ?? null;
   const collapsedKeys = axis && prefs.collapsed[axis.key];
   const collapsed = useMemo(() => new Set(collapsedKeys ?? []), [collapsedKeys]);
+  const listOrder = [params, axis?.key, axis?.nested, sort?.column, sort?.direction].join("|");
+  const showPreview = useCallback(
+    (row: GroupedRow<DocumentRow>) => setPreview({ row, rowId: positionOf(row).rowId, order: listOrder }),
+    [listOrder],
+  );
+  const previewActions = useMemo(
+    () => ({
+      shownId: previewedId,
+      toggle: (row: GroupedRow<DocumentRow>) =>
+        row.id === previewedId ? setPreview(null) : showPreview(row),
+    }),
+    [previewedId, showPreview],
+  );
 
   // The tap that ends a long press is not a tap on the row.
   const longPressed = useRef(false);
@@ -212,11 +215,18 @@ export default function DocumentsPage() {
     },
   });
   const { api } = grouping;
+  // Grouped differently, a document has other rows. Go on from one of these, while it is where the
+  // new order puts it: an edit may move it next. In a closed group it has none, until that is opened.
+  const { rowData } = grouping.gridProps;
+  useEffect(() => {
+    if (!preview || preview.order === listOrder) return;
+    const instance = instanceOf(rowData, { id: preview.row.id, rowId: preview.rowId });
+    if (instance) setPreview({ ...preview, rowId: positionOf(instance).rowId, order: listOrder });
+  }, [preview, listOrder, rowData]);
   const position = useMemo(
     () => preview && { id: preview.row.id, rowId: preview.rowId },
     [preview],
   );
-  const listOrder = [params, axis?.key, axis?.nested, sort?.column, sort?.direction].join("|");
   const { previous, next } = useRowNeighbours<DocumentRow>(
     api,
     previewed && position,
@@ -371,7 +381,6 @@ export default function DocumentsPage() {
                 ? can("add_document") && !bulkBar ? ROOM_FOR_FAB : 0
                 : bulkBar ? ROOM_FOR_BULK_BAR : 0
             }
-            thumbnails={!previewed}
             onWidthChange={setGridWidth}
           />
         </Box>

@@ -9,28 +9,27 @@ import { fileUrl } from "@/api/client";
 const WIDTH = 220;
 const HEIGHT = Math.round(WIDTH * Math.SQRT2);
 
-export interface ThumbnailPreviewProps {
-  id: number;
-  /** Where the pointer is. */
-  x: number;
-  y: number;
+export interface ThumbnailPlace {
+  /** What it stands beside: the pointer, or a row. */
+  rect: DOMRect;
+  /** Below `rect`, or above it where there is no room; not to its right. */
+  below: boolean;
 }
 
-/** The first page of a document, next to the pointer. */
-export default function ThumbnailPreview({ id, x, y }: ThumbnailPreviewProps) {
+/** The first page of a document, next to what is pointed at. */
+export default function ThumbnailPreview({ id, place: { rect, below } }: { id: number; place: ThumbnailPlace }) {
   const [loaded, setLoaded] = useState(false);
-  const anchor = useMemo(
-    () => ({ getBoundingClientRect: () => new DOMRect(x, y, 0, 0) }),
-    [x, y],
-  );
+  const anchor = useMemo(() => ({ getBoundingClientRect: () => rect }), [rect]);
   return (
     <Popper
       open
       transition
+      // A picture for the eye only; the grid has the same in words.
+      role="presentation"
       anchorEl={anchor}
-      placement="right-start"
+      placement={below ? "bottom-start" : "right-start"}
       // Never under the pointer: it would flicker and block the rows.
-      modifiers={[{ name: "offset", options: { offset: [-24, 24] } }]}
+      modifiers={[{ name: "offset", options: { offset: below ? [0, 6] : [-24, 24] } }]}
       sx={{ pointerEvents: "none", zIndex: "tooltip" }}
     >
       {({ TransitionProps }) => (

@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import type { ComponentType, MouseEvent, ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ComponentType, type MouseEvent, type ReactNode } from "react";
 import { api, ApiError } from "@/api/client";
 import { UploadProvider } from "@/features/upload/UploadProvider";
 import { appEvents } from "@/lib/appEvents";
@@ -39,9 +39,44 @@ interface StubProps {
   onCellClicked: (event: unknown) => void;
   onCellDoubleClicked: (event: unknown) => void;
   onCellKeyDown: (event: unknown) => void;
+  onGridReady: (event: unknown) => void;
+}
+
+/** Whether the grid has an api, which only the neighbours of the previewed document need. */
+let withApi = false;
+
+/** What the page asks the grid about the rows it was given. */
+function useStubApi({ rowData, onGridReady }: StubProps) {
+  const rows = useRef(rowData);
+  const listeners = useRef(new Set<() => void>());
+  const api = useMemo(() => {
+    const nodeAt = (rowIndex: number) =>
+      rows.current[rowIndex] && { data: rows.current[rowIndex], rowIndex, isSelected: () => false };
+    return {
+      isDestroyed: () => false,
+      addEventListener: (type: string, listener: () => void) =>
+        type === "modelUpdated" && listeners.current.add(listener),
+      removeEventListener: (_type: string, listener: () => void) => listeners.current.delete(listener),
+      getDisplayedRowCount: () => rows.current.length,
+      getDisplayedRowAtIndex: nodeAt,
+      getRowNode: (id: string) => nodeAt(rows.current.findIndex((r) => (r.__rowId ?? String(r.id)) === id)),
+      getVerticalPixelRange: () => ({ top: 0, bottom: 0 }),
+      forEachNode: () => {},
+      ensureIndexVisible: () => {},
+      refreshClientSideRowModel: () => {},
+    };
+  }, []);
+  useEffect(() => {
+    if (withApi) onGridReady({ api });
+  }, [api, onGridReady]);
+  useEffect(() => {
+    rows.current = rowData;
+    listeners.current.forEach((listener) => listener());
+  }, [rowData]);
 }
 
 function GridStub(props: StubProps): ReactNode {
+  useStubApi(props);
   const { rowData, columnDefs, rowSelection, fullWidthCellRenderer: Header } = props;
   const columns = columnDefs.filter((c) => !c.hide);
   const sorted = columnDefs.find((c) => c.sort);
@@ -620,6 +655,79 @@ describe("the preview", () => {
     await file(1);
   });
 
+  describe("goes on from where the document was after an edit has moved it", () => {
+    const LOOSE = [
+      makeRow(10, { title: "In a folder", storage_path: 11, correspondent: 4 }),
+      makeRow(11, { title: "After it", storage_path: 11, correspondent: 4 }),
+      ...[6, 7, 8].map((id) => makeRow(id, { title: `Loose ${id}`, tags: [2] })),
+    ];
+    beforeEach(() => {
+      withApi = true;
+    });
+    afterEach(() => {
+      withApi = false;
+    });
+
+    async function start(prefs: object) {
+      localStorage.setItem("simplepaperless.documents", JSON.stringify(prefs));
+      const rows = new Map(LOOSE.map((row) => [row.id, row]));
+      get.mockImplementation(async (path) =>
+        path.startsWith("/documents?") ? makePage([...rows.values()]) : rows.get(Number(path.split("/").at(-1))),
+      );
+      const view = setup();
+      await screen.findByText("Loose 7");
+      await view.user.click(eye("Loose 7"));
+      return {
+        ...view,
+        change: async (values: Partial<DocumentRow>) => {
+          rows.set(7, { ...rows.get(7)!, ...values });
+          act(() => appEvents.emit("documentsChanged", { ids: [7] }));
+        },
+        next: async () => {
+          await view.user.click(within(panel()!).getByRole("button", { name: "Next document" }));
+          return within(panel()!).getByRole("heading").textContent;
+        },
+      };
+    }
+    const headers = () => screen.queryAllByTestId("group").map((g) => g.textContent);
+
+    it.each([true, false])("when folders were switched, from %s", async (storagePathFolders) => {
+      const { user, change, next } = await start({ groupBy: "storage_path", storagePathFolders });
+      await user.click(screen.getByRole("button", { name: "Group by: Storage path" }));
+      await user.click(await screen.findByRole("menuitemcheckbox", { name: "Show as folders" }));
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+      await change({ storage_path: 11 });
+      await waitFor(() => expect(headers()).toContain("No storage path2"));
+      expect(await next()).toBe("Loose 8");
+    });
+
+    it("when it was grouped by something else", async () => {
+      const { user, change, next } = await start({ groupBy: "tags" });
+      await user.click(screen.getByRole("button", { name: "Group by: Tags" }));
+      await user.click(await screen.findByRole("menuitemradio", { name: "Correspondent" }));
+      await waitFor(() => expect(headers()).toContain("No correspondent3"));
+      await change({ correspondent: 4 });
+      await waitFor(() => expect(headers()).toContain("No correspondent2"));
+      expect(await next()).toBe("Loose 8");
+    });
+
+    it("when its folder was closed while the grouping changed", async () => {
+      const { user, change, next } = await start({
+        groupBy: "tags",
+        collapsed: { correspondent: ["__not_set__"] },
+      });
+      await user.click(screen.getByRole("button", { name: "Group by: Tags" }));
+      await user.click(await screen.findByRole("menuitemradio", { name: "Correspondent" }));
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+      await user.click(await screen.findByRole("button", { name: "Expand No correspondent" }));
+      await screen.findByText("Loose 8");
+      await change({ correspondent: 4 });
+      await waitFor(() => expect(headers()).toContain("No correspondent2"));
+      expect(await next()).toBe("Loose 8");
+    });
+  });
+
   it("marks a document in every group it is in", async () => {
     localStorage.setItem("simplepaperless.documents", JSON.stringify({ groupBy: "tags" }));
     const { user } = setup();
@@ -761,6 +869,22 @@ describe("storage paths", () => {
     await user.click(screen.getByRole("button", { name: "Show as folders" }));
     await waitFor(() => expect(headers()).toContain("Contracts1"));
     expect(screen.getByRole("checkbox", { name: "Finance, 8 documents" })).toBeInTheDocument();
+  });
+
+  it("moves the documents in with their folder, also on a phone", async () => {
+    setViewportWidth(390);
+    store({ groupBy: "storage_path" });
+    const { unmount } = setup();
+    const start = async (title: string) => {
+      const text = await screen.findByText(title);
+      return getComputedStyle(text.parentElement!.parentElement!).paddingLeft;
+    };
+    // Home, Home/Contracts and the documents without one; 16 px is where a row starts.
+    expect([await start("Keys"), await start("Lease"), await start("Loose")]).toEqual(["28px", "40px", "28px"]);
+    unmount();
+    store({ groupBy: "storage_path", storagePathFolders: false });
+    setup();
+    expect([await start("Keys"), await start("Lease")]).toEqual(["16px", "16px"]);
   });
 
   it("collapses a folder with everything in it, also at once for all", async () => {

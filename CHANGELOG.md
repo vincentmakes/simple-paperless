@@ -4,6 +4,26 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.1] - 2026-12-28
+
+### Added
+
+- The column with the type of the file can be made wider. As soon as there is room, the name of the type stands beside
+  the icon.
+
+### Changed
+
+- Pointing at the eye in the document list shows the small picture of the document again, as pointing at the title does.
+- The title column can be made narrower, down to 120 pixels.
+- While storage paths are shown as folders, documents are moved in with their folder, on a phone too.
+
+### Fixed
+
+- The edge of a column stays where you let go of it, also when the title had room to spare.
+- In the preview, "Previous" and "Next" go on from where the document was after an edit, also when the list was grouped
+  differently in the meantime.
+- A column that was made very wide is no longer back at its old width after a reload.
+
 ## [0.4.0] - 2026-12-28
 
 ### Added

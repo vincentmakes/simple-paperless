@@ -59,6 +59,10 @@ export interface DocumentPrefs {
   storagePathFolders: boolean;
 }
 
+/** What is stored for a column is within these; the grid keeps to the upper one while dragging. */
+const MIN_COLUMN_WIDTH = 40;
+export const MAX_COLUMN_WIDTH = 2000;
+
 export const DEFAULT_SORT: SortChoice = { column: "created", direction: "desc" };
 
 export const DEFAULT_PREFS: DocumentPrefs = {
@@ -128,7 +132,10 @@ export function validatePrefs(raw: Record<string, unknown>): Partial<DocumentPre
       ? Object.fromEntries(
           Object.entries(raw.columnWidths).filter(
             ([id, width]) =>
-              oneOf(COLUMN_IDS, id) && typeof width === "number" && width >= 40 && width <= 2000,
+              oneOf(COLUMN_IDS, id) &&
+              typeof width === "number" &&
+              width >= MIN_COLUMN_WIDTH &&
+              width <= MAX_COLUMN_WIDTH,
           ),
         )
       : undefined,
