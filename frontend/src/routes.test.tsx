@@ -48,6 +48,30 @@ it("has a page for an unknown address", async () => {
   expect(await screen.findByText("Page not found")).toBeInTheDocument();
 });
 
+it.each([
+  ["?to=%2Fmanage%2Ftags%3Fq%3Dx%23y", "/manage/tags?q=x#y"],
+  ["?to=https%3A%2F%2Fevil.example%2Fmanage", "/documents"],
+  ["?to=%2F%2Fevil.example", "/documents"],
+  ["", "/documents"],
+])("comes back from a sign-on with %j to %s", async (search, address) => {
+  const { router } = renderRoutes(routes, { route: `/sign-on${search}` });
+  await waitFor(() => {
+    const { pathname, search, hash } = router.state.location;
+    expect(pathname + search + hash).toBe(address);
+  });
+  // The address of the way back is not kept: Back would lead there again.
+  expect(router.state.historyAction).toBe("REPLACE");
+});
+
+it("comes back from a sign-on to the sign-in, which knows the page", async () => {
+  const { router } = renderRoutes(routes, {
+    route: "/sign-on?to=%2Fmanage%2Ftags",
+    auth: { status: "signedOut", bootstrap: null },
+  });
+  expect(await screen.findByLabelText("Username")).toBeInTheDocument();
+  expect(router.state.location).toMatchObject({ pathname: "/login", search: "?next=%2Fmanage%2Ftags" });
+});
+
 it("asks a visitor to sign in first", async () => {
   const { router } = renderRoutes(routes, {
     route: "/manage/tags",

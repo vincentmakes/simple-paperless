@@ -140,3 +140,9 @@ it("stays signed in when the sign-out did not reach the gateway", async () => {
   await act(() => result.current.logout());
   expect(result.current.status).toBe("signedOut");
 });
+
+it("asks to sign in when a proxy has replaced the body of the 401", async () => {
+  get.mockRejectedValueOnce(new ApiError(401, "http_error", "HTTP 401"));
+  const { result } = mount();
+  await waitFor(() => expect(result.current).toMatchObject({ status: "signedOut", error: null }));
+});

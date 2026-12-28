@@ -3,6 +3,7 @@ import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { APP_ADDRESSES } from "./src/pwa/appAddresses";
 import { surface } from "./src/theme/tokens";
 
 /** The repository's VERSION file is the single source of the app version. */
@@ -180,8 +181,10 @@ const pwa = VitePWA({
     // pdf.js is large and of no use without a document: fetched when needed.
     globIgnores: ["assets/pdfjs/**", "assets/pdfjs-*.js", "assets/pdf.worker*.js"],
     navigateFallback: "/index.html",
-    // The licences are a page to open, not a part of the app, and not stored either.
-    navigateFallbackDenylist: [/^\/api\b/, /^\/licences\.txt$/],
+    // Only the pages of the app. What it does not know, a sign-on in front may.
+    navigateFallbackAllowlist: APP_ADDRESSES,
+    // Not on the list above either. Said twice, because the rule is about private documents.
+    navigateFallbackDenylist: [/^\/api\b/],
     cleanupOutdatedCaches: true,
     // One file to serve and to keep fresh.
     inlineWorkboxRuntime: true,

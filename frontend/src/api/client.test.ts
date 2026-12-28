@@ -1,4 +1,4 @@
-import { api, ApiError, fileUrl, isAbortError, onSessionEnded } from "./client";
+import { api, ApiError, fileUrl, isAbortError, onSessionEnded, onSignOnRequired } from "./client";
 
 const fetchMock = vi.fn<typeof fetch>();
 beforeEach(() => {
@@ -32,6 +32,7 @@ describe("requests", () => {
     for (const [, init] of fetchMock.mock.calls) {
       expect(init?.headers).toMatchObject({ "X-Requested-With": "SimplePaperless" });
       expect(init?.credentials).toBe("same-origin");
+      expect(init?.redirect).toBe("manual");
     }
     expect(fetchMock.mock.calls[1][1]?.body).toBe('{"name":"a"}');
     expect(fetchMock.mock.calls[1][1]?.headers).toMatchObject({ "Content-Type": "application/json" });
@@ -108,6 +109,82 @@ describe("session end", () => {
     off();
     await caught(api.get(path));
     expect(listener).toHaveBeenCalledTimes(times);
+  });
+});
+
+describe("a sign-on in front", () => {
+  const html = (status: number) =>
+    new Response("<html>Log in</html>", { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
+  // Only a browser can make a real one; see e2e/sign-on.spec.ts.
+  const redirect = () =>
+    Object.defineProperties(Response.error(), { type: { value: "opaqueredirect" } }) as Response;
+  const listener = vi.fn();
+  const ended = vi.fn();
+  let off: (() => void)[] = [];
+  /** The gateway has answered: whatever comes next is news again. */
+  const gatewayAnswers = async (answer = json(200, {})) => {
+    fetchMock.mockResolvedValueOnce(answer);
+    await api.get("/tags").catch(() => {});
+  };
+  beforeEach(async () => {
+    await gatewayAnswers();
+    vi.clearAllMocks();
+    off = [onSignOnRequired(listener), onSessionEnded(ended)];
+  });
+  afterEach(() => off.forEach((stop) => stop()));
+
+  it.each([
+    ["a redirect", redirect, 0],
+    ["a page in place of the answer", () => html(200), 200],
+  ])("is recognised by %s", async (_, answer, status) => {
+    fetchMock.mockImplementation(async () => answer());
+    expect(await caught(api.get("/documents"))).toMatchObject({ status, code: "sign_on_required" });
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(ended).not.toHaveBeenCalled();
+    await gatewayAnswers();
+    off[0]();
+    await caught(api.get("/documents"));
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("is reported once, however often something asks", async () => {
+    fetchMock.mockImplementation(async () => redirect());
+    for (const path of ["/tasks/1", "/bootstrap", "/auth/login", "/tasks/1"]) {
+      expect(await caught(api.get(path))).toMatchObject({ code: "sign_on_required" });
+    }
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["an answer of the gateway", () => json(200, {}), 2],
+    ["an empty one", () => new Response(null, { status: 204 }), 2],
+    ["a refusal of the gateway", () => refusal(403, "permission_denied"), 2],
+    ["the error page of a proxy", () => html(502), 1],
+    ["a 401 that is not the gateway's", () => html(401), 1],
+  ])("after %s in between, counts the reports", async (_, between, times) => {
+    fetchMock.mockImplementation(async () => redirect());
+    await caught(api.get("/documents"));
+    await gatewayAnswers(between());
+    await caught(api.get("/documents"));
+    expect(listener).toHaveBeenCalledTimes(times);
+  });
+
+  it.each([
+    ["the end of the session", () => refusal(401, "not_authenticated"), "not_authenticated", 1],
+    ["the error page of a proxy", () => html(502), "http_error", 0],
+    // A proxy may replace the gateway's error bodies, with no sign-on anywhere.
+    ["a 401 with a page", () => html(401), "http_error", 0],
+    ["a 401 with other JSON", () => json(401, { detail: "Unauthorized" }), "http_error", 0],
+    ["an empty 401", () => new Response(null, { status: 401 }), "http_error", 0],
+  ])("is not taken for %s", async (_, answer, code, times) => {
+    fetchMock.mockImplementation(async () => answer());
+    expect(await caught(api.get("/documents"))).toMatchObject({ code });
+    expect(listener).not.toHaveBeenCalled();
+    expect(ended).toHaveBeenCalledTimes(times);
+    // And the real thing is still news afterwards.
+    fetchMock.mockImplementation(async () => redirect());
+    await caught(api.get("/documents"));
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 });
 

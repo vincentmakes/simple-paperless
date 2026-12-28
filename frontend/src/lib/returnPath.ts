@@ -28,6 +28,16 @@ export function safeReturnPath(raw: string | null | undefined): string | null {
   return url.pathname + url.search + url.hash;
 }
 
+/**
+ * The address that leads through a sign-on in front of the app and back to
+ * `path`. From the sign-in page, back to where the user was heading.
+ */
+export function signOnPath(path: string): string {
+  const url = new URL(path, window.location.origin);
+  const to = safeReturnPath(url.pathname === "/login" ? url.searchParams.get("next") : path);
+  return to ? `/sign-on?to=${encodeURIComponent(to)}` : "/sign-on";
+}
+
 /** The sign-in URL that returns to `path` afterwards. */
 export function loginPath(path: string | null): string {
   const next = safeReturnPath(path);

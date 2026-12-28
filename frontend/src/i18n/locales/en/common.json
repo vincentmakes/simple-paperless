@@ -100,7 +100,14 @@
     "paperless_too_old": "This app needs Paperless-ngx {{required}} or later. This server has version {{version}}.",
     "network_error": "The server cannot be reached. Check your connection.",
     "http_error": "The server answered with an error (HTTP {{status}}).",
+    "sign_on_required": "The sign-on in front of this app has expired.",
     "unexpected": "Something unexpected happened. Please try again."
+  },
+  "signOn": {
+    "title": "Your sign-on has expired",
+    "body": "The sign-on in front of this app has to be renewed. You come back to this page afterwards.",
+    "again": "Sign on again",
+    "notNow": "Not now"
   },
   "update": {
     "available": "A new version is available."
