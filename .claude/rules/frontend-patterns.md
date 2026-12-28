@@ -102,7 +102,7 @@ browser. What refers to objects that not every user sees has the user's id in it
 ## Pickers
 
 - **`EntityPicker` for a correspondent or document type, `TagPicker` for tags**, and `TagAdder` to add one tag at a time
-  from a popover. Do not build an
+  from a popover, `TagParentPicker` for the parent of a tag. Do not build an
   `Autocomplete` by hand.
 - Both can create what was typed if the user may add it. The new entry is saved at once, before the
   form around it is.
@@ -111,6 +111,14 @@ browser. What refers to objects that not every user sees has the user's id in it
 - **A storage path id that is not in the list is common**: Paperless-ngx names it on a document although the
   user may not see it. Once it has been looked for, it reads "Not visible to you" (`useReferenceName`), never "None" and never the number,
   and a form that was not touched does not send it (`pickers.test.tsx`, `DocumentDetailPage.test.tsx`).
+- **Which tags come and go together is known to `frontend/src/lib/tagTree.ts` alone.** Paperless-ngx adds the tags above
+  a tag that is added and removes those below one that is removed. The user is to see that before it is saved, so every
+  list of tags that is sent goes through `change`, `withAbove` or `withBelow`: in `TagPicker` (document form, upload, bulk
+  dialog) and `useQuickEdit`. In the bulk dialog, `purpose="remove"` turns the rule round.
+- **Say what came along**: below the field in a picker, in the message after a quick edit. Undo puts back exactly what
+  the change did, and leaves what was there before (`useQuickEdit.test.tsx`).
+- **Tags stand in the order of `sort` of that tree wherever chips are in a row**: a parent before those below it, inbox
+  tags first, then by name. Without nested tags that is inbox first, then by name.
 - The picker cannot create a storage path, since a name is not enough for one. That is done in Manage.
 
 ## Dialogs

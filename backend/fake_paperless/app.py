@@ -20,6 +20,7 @@ from fake_paperless.files import archived_file, original_file, thumbnail
 from fake_paperless.seed import Document, SavedView
 from fake_paperless.store import (
     REFERENCES,
+    SERVER_VERSION,
     USERS,
     BulkEditTask,
     ConsumeTask,
@@ -28,7 +29,6 @@ from fake_paperless.store import (
     User,
 )
 
-SERVER_VERSION = "2.20.3"
 API_VERSION = 9
 TROUBLES = ("", "down", "slow", "error", "revoked")
 SLOW_SECONDS = 3.0
@@ -54,6 +54,7 @@ def create_app(store: Store | None = None) -> FastAPI:
     app.state.store = store or Store(
         trouble=os.environ.get("FAKE_TROUBLE", ""),
         bulk_async=os.environ.get("FAKE_BULK_ASYNC") == "1",
+        version=os.environ.get("FAKE_VERSION", SERVER_VERSION),
     )
 
     @app.exception_handler(UpstreamError)
@@ -85,7 +86,7 @@ def create_app(store: Store | None = None) -> FastAPI:
         store.advance_tasks()
         response = await call_next(request)
         if "authorization" in request.headers and response.status_code != 401:
-            response.headers["X-Version"] = SERVER_VERSION
+            response.headers["X-Version"] = store.version
             response.headers["X-Api-Version"] = "10"
         return response
 
@@ -163,7 +164,7 @@ def _add_session_routes(app: FastAPI) -> None:
         raise UpstreamError(400, {"non_field_errors": [message]})
 
     @app.get("/api/ui_settings/")
-    async def ui_settings(user: UserDep) -> dict[str, Any]:
+    async def ui_settings(store: StoreDep, user: UserDep) -> dict[str, Any]:
         info: dict[str, Any] = {
             "id": user.id,
             "username": user.username,
@@ -175,7 +176,7 @@ def _add_session_routes(app: FastAPI) -> None:
             info |= {"first_name": user.first_name, "last_name": user.last_name}
         return {
             "user": info,
-            "settings": {"version": SERVER_VERSION, "app_title": None},
+            "settings": {"version": store.version, "app_title": None},
             "permissions": list(user.permissions),
         }
 
@@ -393,6 +394,8 @@ def _add_document_routes(app: FastAPI) -> None:
             raise UpstreamError(400, {"archive_serial_number": [message]})
         if "created" in changes:
             changes["created"] = dt.date.fromisoformat(changes["created"])
+        if "tags" in changes:
+            changes["tags"] = sorted(store.tag_tree().replace(document.tags, changes["tags"]))
         for name, value in changes.items():
             setattr(document, name, value)
         document.modified = store.now()
@@ -447,8 +450,11 @@ def _bulk_edit_one(store: Store, document: Document, method: str, parameters: di
         del store.documents[document.id]
         return
     if method == "modify_tags":
-        tags = set(document.tags) - set(parameters["remove_tags"]) | set(parameters["add_tags"])
-        document.tags = sorted(tags)
+        document.tags = sorted(
+            store.tag_tree().modify(
+                document.tags, add=parameters["add_tags"], remove=parameters["remove_tags"]
+            )
+        )
     else:
         name, _ = _BULK_REFERENCES[method]
         setattr(document, name, parameters[name])
@@ -565,16 +571,25 @@ def _item_json(
         "matching_algorithm": 6,
         "is_insensitive": True,
         "document_count": len(documents),
-        "owner": 1,
-        "user_can_change": user.is_superuser or change in user.permissions,
+        "owner": item.owner,
+        "user_can_change": user.is_superuser
+        or (change in user.permissions and item.belongs_to(user)),
     }
     if collection == "tags":
         result |= {
             "color": item.color,
             "text_color": _text_color(item.color),
             "is_inbox_tag": item.is_inbox_tag,
-            "parent": None,
-            "children": [],
+        }
+        children = [tag for tag in store.items["tags"].values() if tag.parent == item.id]
+        children.sort(key=lambda tag: tag.name.lower())
+        result |= {
+            # Also the id of a tag that this user may not see.
+            "parent": item.parent,
+            # Whole tags once more, although the list has each of them at the top level too.
+            "children": [
+                _item_json(store, collection, tag, user) for tag in children if tag.visible_to(user)
+            ],
         }
     if collection == "storage_paths":
         result["path"] = item.path
@@ -600,14 +615,34 @@ def _check_name(store: Store, collection: str, name: str, own_id: int | None = N
     raise UpstreamError(400, shapes[(store.name_conflicts - 1) % len(shapes)])
 
 
+def _check_parent(store: Store, body: dict[str, Any], tag: Item | None) -> None:
+    """`TagSerializer`: first whether the parent exists, then `validate` with `Tag.clean`."""
+    parent = body.get("parent")
+    if parent is not None and parent not in store.items["tags"]:
+        message = f'Invalid pk "{parent}" - object does not exist.'
+        raise UpstreamError(400, {"parent": [message]})
+    if message := store.tag_tree().refusal(tag.id if tag else None, parent):
+        raise UpstreamError(400, {"parent": [message]})
+
+
+def _writable(body: dict[str, Any]) -> dict[str, Any]:
+    """The real server ignores every other field, `id` above all: a tag that took the number of its
+    parent would be above itself."""
+    fields = ("name", "color", "is_inbox_tag", "parent", "path", "owner")
+    return {name: body[name] for name in fields if name in body}
+
+
 def _add_collection_routes(app: FastAPI, collection: str) -> None:
     model = _PERMISSION_MODEL[collection]
     path = f"/api/{collection}/"
 
-    def find(store: Store, item_id: int, user: User) -> Item:
+    def find(store: Store, item_id: int, user: User, *, to_change: bool = False) -> Item:
         item = store.items[collection].get(item_id)
         if item is None or not item.visible_to(user):
             raise UpstreamError(404, {"detail": "Not found."})
+        if to_change and not item.belongs_to(user):
+            message = "You do not have permission to perform this action."
+            raise UpstreamError(403, {"detail": message})
         return item
 
     @app.get(path)
@@ -618,6 +653,9 @@ def _add_collection_routes(app: FastAPI, collection: str) -> None:
         visible = [item for item in store.items[collection].values() if item.visible_to(user)]
         items, envelope = _page(request, visible)
         results = [_item_json(store, collection, i, user, with_last=with_last) for i in items]
+        if collection == "tags":
+            # `TagViewSet.list` counts and names all tags here, whatever the page holds.
+            envelope |= {"all": [tag.id for tag in visible], "display_count": len(visible)}
         return {**envelope, "results": results}
 
     @app.post(path, status_code=201)
@@ -628,10 +666,11 @@ def _add_collection_routes(app: FastAPI, collection: str) -> None:
             if "path" not in body:
                 raise UpstreamError(400, {"path": ["This field is required."]})
             body["path"] = _check_template(body["path"])
+        if collection == "tags":
+            _check_parent(store, body, None)
         _check_name(store, collection, body["name"])
-        items = store.items[collection]
-        item = Item(id=max(items, default=0) + 1, **body)
-        items[item.id] = item
+        item = Item(id=store.next_id(collection), **_writable(body))
+        store.items[collection][item.id] = item
         return _item_json(store, collection, item, user)
 
     @app.patch(path + "{item_id}/")
@@ -639,20 +678,35 @@ def _add_collection_routes(app: FastAPI, collection: str) -> None:
         item_id: int, request: Request, store: StoreDep, user: UserDep
     ) -> dict[str, Any]:
         _require(user, f"change_{model}")
-        item = find(store, item_id, user)
+        item = find(store, item_id, user, to_change=True)
         body = await request.json()
         if "path" in body:
             body["path"] = _check_template(body["path"])
+        if collection == "tags":
+            _check_parent(store, body, item)
         if "name" in body:
             _check_name(store, collection, body["name"], own_id=item_id)
-        for name, value in body.items():
+        old_parent = item.parent
+        for name, value in _writable(body).items():
             setattr(item, name, value)
+        if item.parent not in (None, old_parent):
+            # `TagViewSet.perform_update`: the documents of the tag get the new parents and keep
+            # the old ones. A tag that only loses its parent changes no document.
+            above = store.tag_tree().above(item.id)
+            for document in store.documents_with("tags", item.id):
+                document.tags = sorted({*document.tags, *above})
         return _item_json(store, collection, item, user)
 
     @app.delete(path + "{item_id}/", status_code=204)
     async def delete_item(item_id: int, store: StoreDep, user: UserDep) -> None:
         _require(user, f"delete_{model}")
-        store.delete_item(collection, find(store, item_id, user).id)
+        item = find(store, item_id, user, to_change=True)
+        if collection == "tags":
+            # `TagViewSet.perform_destroy`.
+            below = store.tag_tree().below(item.id)
+            if not all(store.items["tags"][tag].belongs_to(user) for tag in below):
+                raise UpstreamError(403, {"detail": "Insufficient permissions."})
+        store.delete_item(collection, item.id)
 
 
 # ── Saved views ──────────────────────────────────────────────────────────────
@@ -772,7 +826,7 @@ def _add_saved_view_routes(app: FastAPI) -> None:
         if missing := [name for name in _REQUIRED if name not in body]:
             raise UpstreamError(400, {name: ["This field is required."] for name in missing})
         values = {"owner": user.id, **_saved_view_values(store, body, owner=user.id)}
-        number = max(store.saved_views, default=0) + 1
+        number = store.next_id("saved_views")
         defaults = {"sort_field": None, "sort_reverse": False}
         view = store.saved_views[number] = SavedView(id=number, **{**defaults, **values})
         return _saved_view_json(view, user)

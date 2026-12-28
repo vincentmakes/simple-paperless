@@ -5,18 +5,14 @@ import { useAuth } from "@/hooks/useAuth";
 import { useReferenceData, useReferenceName } from "@/hooks/useReferenceData";
 import { isHexColor } from "@/lib/color";
 import { parseDate } from "@/lib/dates";
-import { buildStoragePathTree, flattenTree } from "@/lib/storagePathTree";
+import { buildStoragePathTree } from "@/lib/storagePathTree";
+import { inboxFirst, tagTree } from "@/lib/tagTree";
+import { flattenTree } from "@/lib/tree";
 import { brand } from "@/theme";
 import type { DocumentRow, Permission, StoragePath, Tag } from "@/types";
 import type { AxisKey } from "./prefs";
 
 export type DocumentAxis = GroupAxis<DocumentRow> & { key: AxisKey };
-
-/** Inbox tags first, then by name. The list arrives sorted by name. */
-export const inboxFirst = (tags: readonly Tag[]): Tag[] => [
-  ...tags.filter((tag) => tag.is_inbox_tag),
-  ...tags.filter((tag) => !tag.is_inbox_tag),
-];
 
 /** The periods that occur, newest first. All in one colour: time has an order of its own. */
 function periods(rows: readonly DocumentRow[], length: number, label: (key: string) => string) {
@@ -55,8 +51,49 @@ function storagePathGroups(paths: readonly StoragePath[], nested: boolean, langu
   };
 }
 
+/**
+ * Tags side by side, a document under each it has; or inside their parents, a document only under
+ * the deepest it has. Paperless-ngx gives it the parents as well, where it would be a second time.
+ */
+function tagGroups(tags: readonly Tag[], nested: boolean) {
+  const colorOf = ({ color }: Tag) => (isHexColor(color) ? color : undefined);
+  const tree = tagTree(tags);
+  if (!nested || !tree.nested) {
+    return {
+      groupKeysOf: (row: DocumentRow) => row.tags.map(String),
+      vocab: inboxFirst(tags).map((tag) => ({
+        key: String(tag.id),
+        label: tag.name,
+        color: colorOf(tag),
+      })),
+    };
+  }
+  return {
+    nested: true,
+    pills: true,
+    notSetLast: true,
+    // Not the id: the rows of a flat list have that, and the grid would take them for the same.
+    groupKeysOf: (row: DocumentRow) =>
+      tree.deepest(row.tags).map((id) => tree.node(id)?.key ?? String(id)),
+    vocab: flattenTree(tree.roots).map(({ key, label, tag, parent }) => ({
+      key,
+      label,
+      parent,
+      color: colorOf(tag),
+    })),
+  };
+}
+
+export interface Nesting {
+  storagePathFolders: boolean;
+  nestedTags: boolean;
+}
+
 /** The ways to group documents, without those about data the user may not see. */
-export function useGroupAxes(rows: readonly DocumentRow[], storagePathFolders: boolean): DocumentAxis[] {
+export function useGroupAxes(
+  rows: readonly DocumentRow[],
+  { storagePathFolders, nestedTags }: Nesting,
+): DocumentAxis[] {
   const { t, i18n } = useTranslation("documents");
   const language = i18n.resolvedLanguage;
   const { can } = useAuth();
@@ -80,13 +117,8 @@ export function useGroupAxes(rows: readonly DocumentRow[], storagePathFolders: b
         needs: "view_tag",
         label: t("axes.tags"),
         notSetLabel: t("axes.noTags"),
-        groupKeysOf: (row) => row.tags.map(String),
-        vocab: inboxFirst(tags).map((tag) => ({
-          key: String(tag.id),
-          label: tag.name,
-          color: isHexColor(tag.color) ? tag.color : undefined,
-        })),
         strayLabel: (key) => nameOf("tags", Number(key)) ?? key,
+        ...tagGroups(tags, nestedTags),
       },
       {
         key: "correspondent",
@@ -139,6 +171,7 @@ export function useGroupAxes(rows: readonly DocumentRow[], storagePathFolders: b
     documentTypes,
     storagePaths,
     storagePathFolders,
+    nestedTags,
     statusOf,
     nameOf,
     can,

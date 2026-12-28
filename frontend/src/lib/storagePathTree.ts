@@ -4,26 +4,19 @@
  * inside Finance. It is a view of this app and says nothing about the disk.
  */
 import type { StoragePath } from "@/types";
+import { fold, pruneTree, type TreeNode } from "./tree";
 
 type Item = Pick<StoragePath, "id" | "name" | "document_count">;
 
-export interface StoragePathNode {
-  /** The folded name with a leading "/", so that it is never mistaken for an id. */
-  key: string;
-  label: string;
-  /** The labels from the top down to this one: "Finance/Taxes". */
-  fullName: string;
+/** Its key is the folded name with a leading "/", its full name reads "Finance/Taxes". */
+export interface StoragePathNode extends TreeNode<StoragePathNode> {
   /** The storage paths with exactly this name. Usually one; none for a mere folder. */
   own: Item[];
-  children: StoragePathNode[];
   /** Every storage path in here, its own first. */
   ids: number[];
   /** Documents in here. A document has one storage path, so nothing counts twice. */
   documentCount: number;
 }
-
-/** Text as it is compared: case, and how an accent is stored, make no difference. */
-export const fold = (text: string) => text.normalize("NFC").toLowerCase();
 
 /** The folders a name stands for. One made of slashes alone is taken as it is. */
 export function splitName(name: string): string[] {
@@ -80,21 +73,13 @@ export function buildStoragePathTree(items: readonly Item[], language?: string):
  */
 export function searchTree(nodes: readonly StoragePathNode[], query: string): StoragePathNode[] {
   const wanted = fold(query);
-  return nodes.flatMap((node) => {
-    // With a slash it is a longer piece of the name that is wanted.
-    const text = wanted.includes("/") ? node.fullName : node.label;
-    if (fold(text).includes(wanted)) return [node];
-    const kept = { own: [], children: searchTree(node.children, wanted) };
-    return kept.children.length > 0 ? [{ ...node, ...kept, ...contentsOf(kept) }] : [];
-  });
-}
-
-/** Every node, each before what is inside it. */
-export function flattenTree(
-  nodes: readonly StoragePathNode[],
-  parent?: string,
-): (StoragePathNode & { parent?: string })[] {
-  return nodes.flatMap((node) => [{ ...node, parent }, ...flattenTree(node.children, node.key)]);
+  // With a slash it is a longer piece of the name that is wanted.
+  const textOf = (node: StoragePathNode) => (wanted.includes("/") ? node.fullName : node.label);
+  return pruneTree(
+    nodes,
+    (node) => fold(textOf(node)).includes(wanted),
+    (node, children) => ({ ...node, own: [], children, ...contentsOf({ own: [], children }) }),
+  );
 }
 
 export type StoragePathChoice =

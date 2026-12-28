@@ -111,12 +111,14 @@ def _color(value: Any, default: str) -> str:
 
 
 def tag(raw: Raw) -> Tag:
+    """``children`` is left out: the list has every child as an entry of its own."""
     return Tag(
         id=raw["id"],
         name=raw["name"],
         color=_color(raw.get("color"), "#a6cee3"),
         text_color=_color(raw.get("text_color"), "#000000"),
         is_inbox_tag=bool(raw.get("is_inbox_tag")),
+        parent=raw.get("parent"),
         document_count=raw.get("document_count") or 0,
         user_can_change=raw.get("user_can_change", True),
     )

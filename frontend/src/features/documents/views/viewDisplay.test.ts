@@ -5,7 +5,7 @@ const DISPLAY = displayOf({ ...DEFAULT_PREFS, groupBy: "tags", storagePathFolder
 const validate = (byView: unknown) => validateDisplays({ byView }).byView;
 
 it("holds the display of the list and nothing else of its preferences", () => {
-  expect(Object.keys(DISPLAY).sort()).toEqual(["columnOrder", "groupBy", "hiddenColumns", "storagePathFolders"]);
+  expect(Object.keys(DISPLAY).sort()).toEqual(["columnOrder", "groupBy", "hiddenColumns", "nestedTags", "storagePathFolders"]);
 });
 
 it("accepts what it wrote itself", () => {
@@ -50,4 +50,12 @@ it("keeps a view that was saved after the ids were looked up", () => {
   const seen = { byView: { 3: DISPLAY, 4: DISPLAY } };
   const now = { byView: { ...seen.byView, 9: DISPLAY } };
   expect(keepExisting(now, [4], seen)).toEqual({ byView: { 4: DISPLAY, 9: DISPLAY } });
+});
+
+it("remembers whether tags were nested, and leaves it as it is for a view from before that", () => {
+  expect(validate({ 3: { nestedTags: false }, 4: { groupBy: "tags" }, 5: { nestedTags: "no", groupBy: "tags" } })).toEqual({
+    3: { nestedTags: false },
+    4: { groupBy: "tags" },
+    5: { groupBy: "tags" },
+  });
 });

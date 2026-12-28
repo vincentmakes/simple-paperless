@@ -18,7 +18,7 @@ it("switches the theme and remembers it", async () => {
 it("lists the versions, the server and the user", () => {
   renderWithProviders(<SettingsPage />);
   expect(screen.getByText("0.0.0-test")).toBeInTheDocument();
-  expect(screen.getByText("2.20.0")).toBeInTheDocument();
+  expect(screen.getByText("3.6.3")).toBeInTheDocument();
   expect(screen.getByText("Alex Doe (alex)")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "paperless.example.com" })).toHaveAttribute(
     "href",

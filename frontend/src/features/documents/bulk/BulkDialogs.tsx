@@ -57,7 +57,8 @@ export function BulkTagsDialog({ count, busy, onSubmit, onClose }: DialogProps) 
     >
       {({ autoFocus }) => (
         <Stack spacing={3}>
-          {/* A tag cannot be both: the last choice counts. */}
+          {/* A tag cannot be both: the last choice counts. Each picker brings the relatives of a tag
+              along, so what is left of the other list is still whole. */}
           <TagPicker
             label={t("bulk.addTags")}
             value={add}
@@ -70,6 +71,7 @@ export function BulkTagsDialog({ count, busy, onSubmit, onClose }: DialogProps) 
           <TagPicker
             label={t("bulk.removeTags")}
             value={remove}
+            purpose="remove"
             allowCreate={false}
             onChange={(ids) => {
               setRemove(ids);

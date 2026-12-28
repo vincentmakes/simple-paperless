@@ -43,8 +43,12 @@ const desktop = await photograph({
   prepare: async (page) => {
     await page.getByRole("button", { name: "Hide sidebar" }).click();
     await page.getByRole("button", { name: "Group by" }).click();
-    await page.getByRole("menuitemradio", { name: "Tags" }).click();
-    await page.getByRole("button", { name: "Collapse No tags" }).click();
+    await page.getByRole("menuitemradio", { name: "Storage path" }).click();
+    // Folders inside each other, down to the documents.
+    await page.getByRole("button", { name: "Collapse all" }).click();
+    for (const folder of ["Finance", "Finance/Taxes"]) {
+      await page.getByRole("button", { name: `Expand ${folder}`, exact: true }).click();
+    }
     await page.locator(".ag-body-viewport").evaluate((list) => list.scrollTo(0, 0));
   },
 });
@@ -82,7 +86,7 @@ const html = `<!doctype html>
   }
   .text { position: absolute; left: 72px; top: 50%; width: 440px; transform: translateY(-50%); }
   .text svg { display: block; width: 460px; margin-left: -6px; }
-  p { margin-top: 32px; font-size: 30px; font-weight: 500; line-height: 1.35; }
+  p { margin-top: 32px; font-size: 30px; font-weight: 500; line-height: 1.35; text-wrap: balance; }
   img { position: absolute; display: block; }
   .desktop {
     left: 560px;
@@ -102,7 +106,7 @@ const html = `<!doctype html>
 </style>
 <div class="text">
   ${lockupOnBrand}
-  <p>A mobile-friendly client for Paperless-ngx</p>
+  <p>Your Paperless-ngx archive as folders</p>
 </div>
 <img class="desktop" src="${desktop}" alt="">
 <img class="phone" src="${phone}" alt="">`;

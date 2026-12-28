@@ -48,6 +48,11 @@ export interface GroupAxis<T> {
    * it, and a folder is shown as soon as there is a row anywhere below it.
    */
   nested?: boolean;
+  /**
+   * On a nested axis: the groups are values with a colour of their own, not folders. Their
+   * headers keep the pill they have on a flat axis, in place of a folder icon.
+   */
+  pills?: boolean;
   /** Rows without a value come after all other groups, not before them. */
   notSetLast?: boolean;
 }
@@ -56,7 +61,7 @@ export interface GroupInfo {
   axis: string;
   key: string;
   label: string;
-  /** Unset for the "Not set" group and for keys that are not in the vocabulary. */
+  /** Unset for folders, the "Not set" group and keys that are not in the vocabulary. */
   color?: string;
   count: number;
   /** What the header's checkbox selects: the members that can be selected. */
@@ -66,7 +71,7 @@ export interface GroupInfo {
   index: number;
   /** Only on a nested axis: the groups this one is in, the outermost first. */
   ancestors?: readonly { key: string; label: string }[];
-  /** Only on a nested axis: a group of the tree, not "Not set" or an unknown key. */
+  /** Only on a nested axis without `pills`: a group of the tree, not "Not set" or an unknown key. */
   folder?: boolean;
 }
 
@@ -176,7 +181,7 @@ function buildNestedRows<T extends { id: number }>(
   const out: GroupedRow<T>[] = [];
   let index = 0;
   const add = (entry: GroupVocabEntry, ancestors: readonly { key: string; label: string }[]) => {
-    const { key, label } = entry;
+    const { key, label, color } = entry;
     const members = membersBelow.get(key)!;
     if (members.length === 0) return;
     const isCollapsed = collapsed.has(key);
@@ -185,12 +190,13 @@ function buildNestedRows<T extends { id: number }>(
         axis: axis.key,
         key,
         label,
+        color: axis.pills ? color : undefined,
         count: members.length,
         selectableIds: members.filter(isSelectable).map((member) => member.id),
         collapsed: isCollapsed,
         index: index++,
         ancestors,
-        folder: inTree.has(key),
+        folder: !axis.pills && inTree.has(key),
       }),
     );
     if (isCollapsed) return;

@@ -6,7 +6,8 @@ import TextField from "@mui/material/TextField";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCreateReference, useReferenceData } from "@/hooks/useReferenceData";
-import { filterPickerOptions, pickerOptionKey, tagOption, type PickerOption } from "@/lib/pickerOptions";
+import { useTagTree } from "@/hooks/useTagTree";
+import { filterPickerOptions, pickerOptionKey, tagOptions, type PickerOption } from "@/lib/pickerOptions";
 import TagOptionRow from "./TagOptionRow";
 
 export interface TagAdderProps {
@@ -33,10 +34,11 @@ export default function TagAdder({ chosen, onAdd, onClose, label }: TagAdderProp
   const { canCreate, create } = useCreateReference("tags");
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
-  const all = useMemo(() => tags.map(tagOption), [tags]);
+  const tree = useTagTree();
+  const all = useMemo(() => tagOptions(tags, tree, chosen), [tags, tree, chosen]);
   const options = useMemo<PickerOption[]>(() => {
     const taken = new Set(chosen);
-    return all.filter((option) => !taken.has(option.id));
+    return all.filter((option) => option.kind !== "item" || !taken.has(option.id));
   }, [all, chosen]);
 
   const pick = async (option: PickerOption | null) => {
@@ -83,8 +85,13 @@ export default function TagAdder({ chosen, onAdd, onClose, label }: TagAdderProp
         paper: { elevation: 0, sx: { border: 0, borderRadius: 0, boxShadow: "none" } },
         listbox: { sx: { maxHeight: 264 } },
       }}
-      renderOption={(optionProps, option) => (
-        <TagOptionRow key={pickerOptionKey(option)} optionProps={optionProps} option={option} />
+      renderOption={(optionProps, option, { inputValue }) => (
+        <TagOptionRow
+          key={pickerOptionKey(option)}
+          optionProps={optionProps}
+          option={option}
+          searching={inputValue.trim() !== ""}
+        />
       )}
       renderInput={(params) => (
         <Box sx={{ p: 1, borderBottom: 1, borderColor: "divider" }}>

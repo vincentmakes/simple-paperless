@@ -16,16 +16,16 @@ test("groups by tag, and folds a group", async ({ page }) => {
   await openList(page);
   await page.getByRole("button", { name: "Group by" }).click();
   await page.getByRole("menuitemradio", { name: "Tags" }).click();
-  const bank = page.getByRole("button", { name: "Collapse Bank" });
-  await expect(bank).toBeVisible();
+  const car = page.getByRole("button", { name: "Collapse Car" });
+  await expect(car).toBeVisible();
   await page.getByRole("button", { name: "Collapse all" }).click();
   await expect(page.getByRole("button", { name: "Expand Car" })).toBeVisible();
-  const cells = page.getByRole("grid").getByRole("gridcell", { name: "Bank" });
+  const cells = page.getByRole("treegrid").getByRole("gridcell", { name: "Car" });
   await expect(cells).toHaveCount(0);
-  await page.getByRole("button", { name: "Expand Bank" }).click();
-  await expect(bank).toBeVisible();
+  await page.getByRole("button", { name: "Expand Car" }).click();
+  await expect(car).toBeVisible();
   await expect(cells.first()).toBeVisible();
-  await bank.click();
+  await car.click();
   await expect(cells).toHaveCount(0);
 });
 
@@ -270,7 +270,7 @@ test.describe("the preview beside the list", () => {
     await page.getByRole("menuitemradio", { name: "Tags" }).click();
     await page.getByRole("button", { name: "Collapse all" }).click();
     await page.getByRole("button", { name: "Expand Contract" }).click();
-    const eyes = page.getByRole("grid").getByRole("button", { name: "Preview" });
+    const eyes = page.getByRole("treegrid").getByRole("button", { name: "Preview" });
     await expect(eyes.first()).toBeVisible();
     const contracts = await eyes.count();
     await page.getByRole("button", { name: "Expand Health" }).click();

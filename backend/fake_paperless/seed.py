@@ -33,7 +33,20 @@ TAGS = [
     ("Home", "#a6cee3"),
     ("Work", "#cab2d6"),
     ("To do", "#ffe066"),
+    ("Money", "#2b4c7e"),
+    ("Taxes", "#8c510a"),
+    ("Utilities", "#5ab4ac"),
+    ("Devices", "#c7a76c"),
 ]
+# Two branches: "Money" with three levels, and "Home", which has documents of its own as well.
+TAG_PARENTS = {
+    "Bank": "Money",
+    "Taxes": "Money",
+    "Tax 2024": "Taxes",
+    "Tax 2025": "Taxes",
+    "Utilities": "Home",
+    "Devices": "Home",
+}
 CORRESPONDENTS = [
     "City Power", "Aqua Water Works", "Northwind Telecom", "Fibernet", "Harbour Bank",
     "Evergreen Insurance", "Medica Health Insurance", "Dr. Lindqvist Dental Practice",
@@ -384,7 +397,8 @@ def _one_offs() -> list[_Draft]:
 
 
 def _with_situational_tags(draft: _Draft) -> _Draft:
-    """Tax tags on what a freelancer files with the return, and the inbox on the newest."""
+    """Tax tags on what a freelancer files with the return, the tags below "Home", and the inbox
+    on the newest."""
     tags = list(draft.tags)
     for year in (2024, 2025):
         deductible = "Work" in tags and draft.type in ("Invoice", "Receipt")
@@ -392,9 +406,25 @@ def _with_situational_tags(draft: _Draft) -> _Draft:
             tags.append(f"Tax {year}")
         if draft.title == f"Income tax assessment {year}":
             tags.append(f"Tax {year}")
+    if draft.correspondent in ("City Power", "Aqua Water Works") or draft.title.startswith(
+        "Internet "
+    ):
+        tags.append("Utilities")
+    if draft.title.startswith(("Dishwasher", "Espresso machine", "Washing machine")):
+        tags.append("Devices")
     if draft.created > TODAY - dt.timedelta(days=14):
         tags.insert(0, "Inbox")
-    return replace(draft, tags=tuple(tags))
+    return replace(draft, tags=_with_parent_tags(tags))
+
+
+def _with_parent_tags(tags: list[str]) -> tuple[str, ...]:
+    """As on the real server, a document with a tag has all the tags above it."""
+    complete = list(tags)
+    for name in complete:  # grows while it is walked, so parents of parents get their turn
+        parent = TAG_PARENTS.get(name)
+        if parent and parent not in complete:
+            complete.append(parent)
+    return tuple(complete)
 
 
 _BY_CORRESPONDENT = {

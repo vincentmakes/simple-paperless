@@ -45,8 +45,10 @@
     "sortHint": "Press Enter to sort"
   },
   "nesting": {
-    "label": "Show as folders",
-    "hint": "Made from the names: “Finance/Taxes” is Taxes in Finance. Files stay where they are."
+    "tags": "Show nested",
+    "tagsHint": "Tags inside their parents. A document is only under the deepest tags it has.",
+    "storagePaths": "Show as folders",
+    "storagePathsHint": "Made from the names: “Finance/Taxes” is Taxes in Finance. Files stay where they are."
   },
   "preview": {
     "show": "Preview",
@@ -69,7 +71,11 @@
     "storagePathChanged": "Storage path changed",
     "createdChanged": "Date changed",
     "tagAdded": "Tag “{{name}}” added",
+    "tagAddedWithAbove_one": "Tag “{{name}}” added, with {{count}} tag above it",
+    "tagAddedWithAbove_other": "Tag “{{name}}” added, with {{count}} tags above it",
     "tagRemoved": "Tag “{{name}}” removed",
+    "tagRemovedWithBelow_one": "Tag “{{name}}” removed, with {{count}} tag below it",
+    "tagRemovedWithBelow_other": "Tag “{{name}}” removed, with {{count}} tags below it",
     "notSaved": "“{{title}}” was not changed. {{reason}}"
   },
   "search": {

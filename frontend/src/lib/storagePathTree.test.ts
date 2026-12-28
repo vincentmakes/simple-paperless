@@ -1,12 +1,12 @@
 import { makeStoragePath } from "@/test/fixtures";
 import {
   buildStoragePathTree,
-  flattenTree,
   searchTree,
   splitName,
   summarizeSelection,
   type StoragePathNode,
 } from "./storagePathTree";
+import { flattenTree } from "./tree";
 
 const path = (id: number, name: string, document_count = 1) => makeStoragePath(id, name, { document_count });
 /** "Finance (3): 1 2" with what is inside it below, moved in. */

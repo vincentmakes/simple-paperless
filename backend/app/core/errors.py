@@ -23,18 +23,31 @@ class ApiError(HTTPException):
     """
 
     def __init__(
-        self, status_code: int, code: str, message: str, fields: FieldErrors | None = None
+        self,
+        status_code: int,
+        code: str,
+        message: str,
+        fields: FieldErrors | None = None,
+        params: Mapping[str, str] | None = None,
     ) -> None:
-        super().__init__(status_code, detail=error_detail(code, message, fields))
+        super().__init__(status_code, detail=error_detail(code, message, fields, params))
         self.code = code
         self.message = message
         self.fields = fields
 
 
-def error_detail(code: str, message: str, fields: FieldErrors | None = None) -> dict[str, Any]:
+def error_detail(
+    code: str,
+    message: str,
+    fields: FieldErrors | None = None,
+    params: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """``params`` are the values that the client puts into its own sentence for the code."""
     detail: dict[str, Any] = {"code": code, "message": message}
     if fields:
         detail["fields"] = fields
+    if params:
+        detail["params"] = dict(params)
     return detail
 
 

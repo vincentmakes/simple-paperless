@@ -50,6 +50,7 @@ export const GATEWAY_ERROR_CODES = [
   "internal_error",
   "paperless_unreachable",
   "paperless_error",
+  "paperless_too_old",
 ] as const;
 
 export type ApiErrorCode =
@@ -215,6 +216,8 @@ export interface Tag {
   color: string;
   text_color: string;
   is_inbox_tag: boolean;
+  /** Can be the id of a tag missing from the list, when the user may not see that one. */
+  parent: number | null;
   document_count: number;
   user_can_change: boolean;
 }
@@ -252,6 +255,8 @@ export interface TagInput {
   name: string;
   color?: string;
   is_inbox_tag?: boolean;
+  /** `null` takes the tag out of its parent. */
+  parent?: number | null;
 }
 
 export interface ListResponse<T> {

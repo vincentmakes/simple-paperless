@@ -13,5 +13,5 @@ export function apiErrorMessage(err: unknown, t: TFunction): string {
   if (details.length > 0) {
     return t("common:errors.validation_error_details", { details: details.join(" ") });
   }
-  return t(`common:errors.${err.code}`, { defaultValue: err.message });
+  return t(`common:errors.${err.code}`, { ...err.params, defaultValue: err.message });
 }

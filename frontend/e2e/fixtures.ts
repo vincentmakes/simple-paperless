@@ -1,4 +1,4 @@
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, test as base, type Locator, type Page } from "@playwright/test";
 
 export { expect };
 
@@ -43,6 +43,15 @@ export async function openList(page: Page, { user = "demo", search = "" } = {}):
 /** A name no other test, and no other run against the same server, uses. */
 export const unique = (name: string) =>
   `${name} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+/**
+ * The shorter side of a control, to a tenth of a pixel: the browser computes a box from its edges, in
+ * single precision, so that a control of 44 px can come out as 43.99997.
+ */
+export async function touchSize(control: Locator): Promise<number> {
+  const { width, height } = (await control.boundingBox())!;
+  return Math.round(Math.min(width, height) * 10) / 10;
+}
 
 /** A one-page PDF that says `text`. */
 export function makePdf(text: string): Buffer {

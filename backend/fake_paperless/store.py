@@ -13,6 +13,7 @@ from typing import Any
 
 from fake_paperless import seed
 from fake_paperless.seed import Document, SavedView
+from fake_paperless.tag_tree import TagTree
 
 _MODELS = ("document", "tag", "correspondent", "documenttype", "storagepath", "savedview")
 _VIEW = [f"view_{model}" for model in _MODELS]
@@ -24,6 +25,12 @@ REFERENCES = {
     "correspondents": "correspondent",
     "document_types": "document_type",
     "storage_paths": "storage_path",
+}
+_MODEL_NAMES = {
+    "tags": "Tag",
+    "correspondents": "Correspondent",
+    "document_types": "DocumentType",
+    "storage_paths": "StoragePath",
 }
 
 
@@ -55,19 +62,25 @@ USERS = (
 class Item:
     """A tag, correspondent, document type or storage path.
 
-    Colour and inbox flag are for tags only, the path for storage paths only. A private item is
-    visible to its owner `demo` and to superusers.
+    Colour, inbox flag and parent are for tags only, the path for storage paths only. A private
+    item is visible to its owner and to superusers; any other is shared with everybody, read-only.
     """
 
     id: int
     name: str
     color: str = "#a6cee3"
     is_inbox_tag: bool = False
+    parent: int | None = None
     path: str = ""
     private: bool = False
+    owner: int = 1
 
     def visible_to(self, user: User) -> bool:
-        return not self.private or user.is_superuser or user.id == 1
+        return not self.private or self.belongs_to(user)
+
+    def belongs_to(self, user: User) -> bool:
+        """Only then may the user change or delete it, if they may change such items at all."""
+        return user.is_superuser or user.id == self.owner
 
 
 @dataclass
@@ -96,6 +109,10 @@ class BulkEditTask:
     status: str = "PENDING"
 
 
+# The version whose rules it follows.
+SERVER_VERSION = "3.6.3"
+
+
 @dataclass
 class Store:
     """``clock`` and ``task_seconds`` let tests walk through a task without waiting."""
@@ -105,17 +122,26 @@ class Store:
     trouble: str = ""
     # Queue bulk edits as Paperless-ngx does from 3.5 on.
     bulk_async: bool = False
+    # What it says it is. It behaves like `SERVER_VERSION` all the same.
+    version: str = SERVER_VERSION
     items: dict[str, dict[int, Item]] = field(default_factory=dict)
     documents: dict[int, Document] = field(default_factory=dict)
     saved_views: dict[int, SavedView] = field(default_factory=dict)
     tasks: dict[str, ConsumeTask | BulkEditTask] = field(default_factory=dict)
     name_conflicts: int = 0
-    _last_document_id: int = 0
+    _last_ids: dict[str, int] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        tag_ids = {name: number for number, (name, _) in enumerate(seed.TAGS, start=1)}
         self.items = {
             "tags": {
-                number: Item(number, name, color, is_inbox_tag=name == "Inbox")
+                number: Item(
+                    number,
+                    name,
+                    color,
+                    is_inbox_tag=name == "Inbox",
+                    parent=tag_ids.get(seed.TAG_PARENTS.get(name, "")),
+                )
                 for number, (name, color) in enumerate(seed.TAGS, start=1)
             },
             "correspondents": {
@@ -133,7 +159,19 @@ class Store:
         }
         self.documents = {document.id: document for document in seed.seed_documents()}
         self.saved_views = {view.id: view for view in seed.seed_saved_views()}
-        self._last_document_id = max(self.documents)
+        collections = {
+            **self.items, "documents": self.documents, "saved_views": self.saved_views,
+        }  # fmt: skip
+        self._last_ids = {name: max(rows) for name, rows in collections.items()}
+
+    def next_id(self, collection: str) -> int:
+        """As a database gives them out: never one that was used before, also after a delete.
+
+        Someone may still hold the number of what was deleted, and would then change or delete
+        something else with it.
+        """
+        self._last_ids[collection] += 1
+        return self._last_ids[collection]
 
     def now(self) -> dt.datetime:
         """The demo's "now": later for every upload, but always on the fixed day."""
@@ -147,7 +185,23 @@ class Store:
         attribute = REFERENCES[collection]
         return [doc for doc in self.documents.values() if getattr(doc, attribute) == item_id]
 
+    def tag_tree(self) -> TagTree:
+        """The nesting as it is now."""
+        tags = self.items["tags"].values()
+        return TagTree({tag.id: tag.parent for tag in tags})
+
     def delete_item(self, collection: str, item_id: int) -> None:
+        if collection == "tags":
+            # The foreign key to the parent cascades.
+            for tag_id in self.tag_tree().with_below([item_id]):
+                self._delete_one("tags", tag_id)
+            for tag in self.items["tags"].values():
+                if tag.parent == item_id:
+                    tag.parent = None
+        else:
+            self._delete_one(collection, item_id)
+
+    def _delete_one(self, collection: str, item_id: int) -> None:
         for document in self.documents_with(collection, item_id):
             if collection == "tags":
                 document.tags.remove(item_id)
@@ -198,14 +252,20 @@ class Store:
             task.status = "FAILURE"
             task.result = f"{task.file_name}: Error occurred while consuming the document."
             return
+        if missing := self._missing_reference(task.metadata):
+            task.status = "FAILURE"
+            task.result = (
+                f"{task.file_name}: The following error occurred while storing document "
+                f"{task.file_name} after parsing: {missing} matching query does not exist."
+            )
+            return
         path = PurePath(task.file_name)
         mime_type = {
             ".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg",
             ".jpeg": "image/jpeg", ".webp": "image/webp", ".txt": "text/plain",
         }.get(path.suffix.lower(), "application/octet-stream")  # fmt: skip
-        self._last_document_id += 1
         document = Document(
-            id=self._last_document_id,
+            id=self.next_id("documents"),
             title=task.metadata.get("title") or path.stem,
             created=task.metadata.get("created") or seed.TODAY,
             added=task.created_at,
@@ -213,10 +273,13 @@ class Store:
             correspondent=task.metadata.get("correspondent"),
             document_type=task.metadata.get("document_type"),
             storage_path=task.metadata.get("storage_path"),
-            # Paperless-ngx puts every inbox tag on a new document.
+            # Paperless-ngx puts every inbox tag on a new document, and for each tag its parents
+            # (`Document.add_nested_tags`).
             tags=sorted(
-                {*task.metadata.get("tags", [])}
-                | {tag.id for tag in self.items["tags"].values() if tag.is_inbox_tag}
+                self.tag_tree().with_above(
+                    {*task.metadata.get("tags", [])}
+                    | {tag.id for tag in self.items["tags"].values() if tag.is_inbox_tag}
+                )
             ),
             content=f"{path.stem}\n\nText recognised in the uploaded file.",
             original_file_name=task.file_name,
@@ -230,3 +293,16 @@ class Store:
         task.status = "SUCCESS"
         task.document_id = document.id
         task.result = f"Success. New document id {document.id} created"
+
+    def _missing_reference(self, metadata: dict[str, Any]) -> str | None:
+        """What was chosen at the upload and deleted before the file's turn came.
+
+        The real server looks each of them up again when it stores the document, and stores none
+        when one is gone (`ConsumerPlugin.apply_overrides`).
+        """
+        chosen = [("tags", tag) for tag in metadata.get("tags", [])]
+        chosen += [(name, metadata.get(attribute)) for name, attribute in REFERENCES.items()]
+        for collection, item_id in chosen:
+            if item_id is not None and item_id not in self.items[collection]:
+                return _MODEL_NAMES[collection]
+        return None

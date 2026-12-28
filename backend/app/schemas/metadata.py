@@ -7,7 +7,7 @@ from typing import Annotated, Generic, TypeVar
 
 from pydantic import BaseModel, StringConstraints
 
-from app.schemas.common import Name, RequestModel
+from app.schemas.common import Id, Name, RequestModel
 from app.schemas.saved_views import SavedView
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
@@ -24,6 +24,8 @@ class Tag(BaseModel):
     color: str
     text_color: str
     is_inbox_tag: bool
+    # May be the id of a tag that the list does not contain, when the user may not see it.
+    parent: int | None
     document_count: int
     user_can_change: bool
 
@@ -65,12 +67,15 @@ class TagCreate(RequestModel):
     name: Name
     color: Color = None  # type: ignore[assignment]
     is_inbox_tag: bool = False
+    parent: Id | None = None
 
 
 class TagPatch(RequestModel):
     name: Name = None  # type: ignore[assignment]
     color: Color = None  # type: ignore[assignment]
     is_inbox_tag: bool = None  # type: ignore[assignment]
+    # The exception: `null` is a value here and makes it a tag without a parent.
+    parent: Id | None = None
 
 
 class NameCreate(RequestModel):

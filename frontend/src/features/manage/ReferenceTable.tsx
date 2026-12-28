@@ -14,6 +14,7 @@ import Typography from "@mui/material/Typography";
 import { visuallyHidden } from "@mui/utils";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink } from "react-router";
+import { treeIndent } from "@/components/grid/treeIndent";
 import MaterialSymbol from "@/components/MaterialSymbol";
 import TagChip from "@/components/TagChip";
 import { formatDate } from "@/lib/dates";
@@ -23,6 +24,7 @@ import { documentsWith } from "./kinds";
 import {
   lastCorrespondence,
   type ReferenceItem,
+  type ReferenceRow,
   type Sort,
   type SortKey,
 } from "./referenceRows";
@@ -36,15 +38,18 @@ export interface RowActions {
 
 interface Props extends RowActions {
   kind: ReferenceKind;
-  rows: ReferenceItem[];
+  rows: ReferenceRow[];
   sort: Sort;
   onSort: (key: SortKey) => void;
   /** Whether the counts lead to the document list. */
   linkDocuments: boolean;
 }
 
-/** How an entry is named everywhere on this page: a tag by its chip, a storage path with its template. */
-export function ItemName({ item }: { item: ReferenceItem }) {
+/**
+ * How an entry is named everywhere on this page: a tag by its chip, moved in below its parent, and
+ * a storage path with its template.
+ */
+export function ItemName({ row: { item, level, parent } }: { row: ReferenceRow }) {
   const { t } = useTranslation("manage");
   if (!("color" in item)) {
     const name = (
@@ -68,8 +73,11 @@ export function ItemName({ item }: { item: ReferenceItem }) {
     );
   }
   return (
-    <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+    <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0, pl: treeIndent(level) }}>
       <TagChip tag={item} sx={{ maxWidth: 280 }} />
+      {parent && (
+        <span style={visuallyHidden as React.CSSProperties}>{t("tags.inside", { name: parent })}</span>
+      )}
       {item.is_inbox_tag && (
         <Chip
           size="small"
@@ -122,7 +130,8 @@ export default function ReferenceTable({
           </TableRow>
         </TableHead>
         <TableBody>
-          {rows.map((item) => {
+          {rows.map((row) => {
+            const { item } = row;
             const edit = onEdit(item);
             const remove = onDelete(item);
             const date = lastCorrespondence(item);
@@ -133,7 +142,7 @@ export default function ReferenceTable({
                 sx={{ "& td": { height: 52, py: 0 }, "&:last-of-type td": { borderBottom: 0 } }}
               >
                 <TableCell component="td" sx={{ overflow: "hidden" }}>
-                  <ItemName item={item} />
+                  <ItemName row={row} />
                 </TableCell>
                 <TableCell align="right" sx={{ fontVariantNumeric: "tabular-nums" }}>
                   <DocumentCount kind={kind} item={item} link={linkDocuments} />

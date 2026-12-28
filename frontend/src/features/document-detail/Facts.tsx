@@ -6,6 +6,7 @@ import TagChips from "@/components/TagChips";
 import { useAuth } from "@/hooks/useAuth";
 import { useFileTypeText } from "@/hooks/useFileTypeText";
 import { useReferenceName } from "@/hooks/useReferenceData";
+import { useTagTree } from "@/hooks/useTagTree";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import type { DocumentDetail } from "@/types";
 
@@ -43,6 +44,7 @@ export function ReadOnlyDetails({ document }: { document: DocumentDetail }) {
   const { t } = useTranslation("detail");
   const { can } = useAuth();
   const nameOf = useReferenceName();
+  const tree = useTagTree();
   return (
     <Box component="dl" sx={{ m: 0 }}>
       <Fact label={t("form.title")}>{document.title}</Fact>
@@ -52,7 +54,7 @@ export function ReadOnlyDetails({ document }: { document: DocumentDetail }) {
         <Fact label={t("form.storagePath")}>{nameOf("storagePaths", document.storage_path)}</Fact>
       )}
       <Fact label={t("form.tags")}>
-        {document.tags.length > 0 ? <TagChips tagIds={document.tags} wrap /> : null}
+        {document.tags.length > 0 ? <TagChips tagIds={tree.sort(document.tags)} wrap /> : null}
       </Fact>
       <Fact label={t("form.created")}>{formatDate(document.created)}</Fact>
       <Fact label={t("form.asn")}>{document.archive_serial_number}</Fact>

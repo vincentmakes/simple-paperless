@@ -29,6 +29,13 @@ it("adds what the server said about the fields", () => {
   expect(message(err)).toBe("The server refused these values: Already exists.");
 });
 
+it("fills in what the gateway sends for the sentence", () => {
+  const params = { required: "3.5", version: "3.4.2" };
+  expect(message(new ApiError(502, "paperless_too_old", "RAW", undefined, params))).toBe(
+    "This app needs Paperless-ngx 3.5 or later. This server has version 3.4.2.",
+  );
+});
+
 it("falls back to the server's message, the status, or a general sentence", () => {
   expect(message(new ApiError(400, "brand_new", "Said so"))).toBe("Said so");
   expect(message(new ApiError(504, "http_error", "HTTP 504"))).toContain("504");

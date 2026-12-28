@@ -134,3 +134,17 @@ def test_storage_path_drops_what_the_contract_does_not_name():
 def test_storage_path_with_missing_or_null_fields(extra):
     path = mappers.storage_path({"id": 1, "name": "Bank", **extra})
     assert (path.path, path.document_count, path.user_can_change) == ("", 0, True)
+
+
+@pytest.mark.parametrize(
+    ("extra", "parent"),
+    [
+        ({}, None),
+        ({"parent": None, "children": []}, None),
+        ({"parent": 7, "children": [{"id": 3, "name": "z", "parent": 1, "children": []}]}, 7),
+    ],
+)
+def test_tag_parent(extra, parent):
+    tag = mappers.tag({"id": 1, "name": "x", **extra}).model_dump()
+    assert tag["parent"] == parent
+    assert "children" not in tag

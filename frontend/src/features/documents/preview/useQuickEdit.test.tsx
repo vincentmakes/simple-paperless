@@ -2,8 +2,9 @@ import { act, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { api, ApiError } from "@/api/client";
 import { appEvents } from "@/lib/appEvents";
+import { NESTED_TAGS } from "@/test/fixtures";
 import { renderWithProviders } from "@/test/render";
-import type { DocumentPatch, DocumentRow } from "@/types";
+import type { DocumentPatch, DocumentRow, ReferenceLists } from "@/types";
 import { makeRow, REFERENCE } from "../testRows";
 import { useQuickEdit, type QuickEdit } from "./useQuickEdit";
 
@@ -66,7 +67,7 @@ type Shown = { open?: boolean; covered?: boolean };
 const elsewhere = (id: number, change: Partial<DocumentRow>) =>
   stored.set(id, { ...stored.get(id)!, ...change });
 
-function mount(first: DocumentRow = BILL) {
+function mount(first: DocumentRow = BILL, reference: Partial<ReferenceLists> = REFERENCE) {
   let edit!: QuickEdit;
   let show!: (row: DocumentRow) => void;
   let setShown!: (shown: Shown) => void;
@@ -80,7 +81,7 @@ function mount(first: DocumentRow = BILL) {
   }
   const off = appEvents.on("documentsChanged", changed);
   onTestFinished(off);
-  const view = renderWithProviders(<Host />, { reference: REFERENCE });
+  const view = renderWithProviders(<Host />, { reference });
   /** The panel has settled on its document and asked for it. */
   const wasRead = async (times = 1) => {
     await waitFor(() => expect(reads).toHaveLength(times));
@@ -97,8 +98,8 @@ function mount(first: DocumentRow = BILL) {
 }
 
 /** With the document as the server has it, which is how it is in the list. */
-async function setup(first?: DocumentRow) {
-  const view = mount(first);
+async function setup(first?: DocumentRow, reference?: Partial<ReferenceLists>) {
+  const view = mount(first, reference);
   await view.wasRead();
   return view;
 }
@@ -494,4 +495,47 @@ it.each([
   await requests[0].fail(refused({ correspondent: ["it does not exist."] }));
   expect(await screen.findByText(/^“Water bill” was not changed\. .*it does not exist/)).toBeInTheDocument();
   expect(view.edit().errors).toEqual({});
+});
+
+describe("nested tags", () => {
+  const [HOME, BANK, MONEY, TAXES, TAX_2025] = [3, 2, 20, 21, 22];
+  const open = (...tags: number[]) => setup({ ...BILL, tags }, { ...REFERENCE, tags: NESTED_TAGS });
+  const undo = async (view: Awaited<ReturnType<typeof open>>) =>
+    view.user.click(await screen.findByRole("button", { name: "Undo" }));
+
+  it("shows the tags above a new one at once, says so, and undoes just that", async () => {
+    stored.set(1, { ...BILL, tags: [HOME, MONEY] });
+    const view = await open(HOME, MONEY);
+    view.do((edit) => edit.addTag(TAX_2025));
+    expect(view.edit().document.tags).toEqual([HOME, MONEY, TAXES, TAX_2025]);
+    expect(requests[0].patch).toEqual({ tags: [HOME, MONEY, TAXES, TAX_2025] });
+    await requests[0].ok();
+    expect(await screen.findByText("Tag “Tax 2025” added, with 1 tag above it")).toBeInTheDocument();
+    await undo(view);
+    // Money was there before.
+    expect(requests[1].patch).toEqual({ tags: [HOME, MONEY] });
+  });
+
+  it("takes the tags below along that the document has, and brings all of them back", async () => {
+    const tags = [MONEY, BANK, HOME, TAXES, TAX_2025];
+    stored.set(1, { ...BILL, tags });
+    const view = await open(...tags);
+    view.do((edit) => edit.removeTag(TAXES));
+    expect(requests[0].patch).toEqual({ tags: [MONEY, BANK, HOME] });
+    await requests[0].ok();
+    expect(await screen.findByText("Tag “Taxes” removed, with 1 tag below it")).toBeInTheDocument();
+    await undo(view);
+    expect([...requests[1].patch.tags!].sort()).toEqual([...tags].sort());
+  });
+
+  it("speaks of the one tag when no other came or went", async () => {
+    stored.set(1, { ...BILL, tags: [MONEY] });
+    const view = await open(MONEY);
+    view.do((edit) => edit.addTag(BANK));
+    await requests[0].ok();
+    expect(await screen.findByText("Tag “Bank” added")).toBeInTheDocument();
+    view.do((edit) => edit.removeTag(BANK));
+    await requests[1].ok();
+    expect(await screen.findByText("Tag “Bank” removed")).toBeInTheDocument();
+  });
 });

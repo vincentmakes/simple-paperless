@@ -95,6 +95,14 @@ Enforced by `test_csrf_header_is_required`, `test_origin_check` and
   (`test_every_parameter_is_translated_and_nothing_else_is_forwarded`). A new filter is a new typed
   parameter plus its line in that test.
 
+### The version of the server
+
+**Paperless-ngx 3.5 is the oldest that works** (`MIN_SERVER_VERSION`, in `ui_settings()` because sign-in and
+bootstrap both go through it). An older one is refused with `paperless_too_old`: half of the app would work there,
+and changes of nested tags would be lost without an error. A version that cannot be read is let through
+(`test_other_servers_are_accepted_also_unreadable_ones`). Write nothing for servers before 3.5. Differences between
+later versions belong into `mappers.py` and `upstream_errors.py`.
+
 ### Storage paths
 
 - **Never send `full_perms`**, not even `false`. Servers of the 2.16 line take any value for true and then
@@ -109,6 +117,22 @@ Enforced by `test_csrf_header_is_required`, `test_origin_check` and
   error's place, `fields.path`, is the contract.
 - Only `name` and `path` are sent. Matching rules and the owner belong to Paperless-ngx's own interface;
   sending a default would reset them (`test_update_sends_only_what_was_sent`).
+
+### Nested tags
+
+- **The list is flat and stays so.** Paperless-ngx has every tag at the top level and embeds each one again in
+  the `children` of its parent. The mapper leaves `children` out; reading both would double them
+  (`test_every_tag_is_listed_once_with_its_parent`).
+- **Pass `parent` on as it is**, also when the list has no tag with this id: it is one the user may not see
+  (`test_a_parent_the_user_may_not_see_is_still_named`).
+- **`null` detaches, a missing field does not** (`test_a_new_parent_and_none`). `parent` is the one field of
+  `TagPatch` where `null` is allowed.
+- **Do not check depth or cycles here.** The gateway cannot see every tag, and the server refuses at
+  `fields.parent`.
+- The server changes more tags than it was told to (table in `dev/ARCHITECTURE.md`). Never compute the result
+  here; return what the server answered.
+- The fake's rules are in `backend/fake_paperless/tag_tree.py` and follow 3.6.3. Paperless-ngx is under the
+  GPL: write its rules anew, never copy its code.
 
 ### Saved views
 
@@ -238,6 +262,9 @@ is not in the image.
   `backend/fake_paperless/app.py` with the names and shapes of the real API. Check them against the
   documentation or source of Paperless-ngx, not against what the gateway expects: a fake that
   agrees with a wrong gateway proves nothing.
+- **It never gives an id twice**, like a database (`Store.next_id`). The browser tests share one fake and
+  create and delete side by side: with a reused id, one test's clean-up deletes another's tag
+  (`test_an_id_is_never_given_twice`).
 - Seed data (`backend/fake_paperless/seed.py`) is generated from a fixed seed and a fixed "today",
   2026-12-15. Everything in it is invented.
 - To see how the app behaves when things go wrong, start the fake with `FAKE_TROUBLE` or switch it
@@ -249,6 +276,8 @@ is not in the image.
   ```
 
   `/__fake__/bulk/async` (or `FAKE_BULK_ASYNC=1`) queues bulk edits as Paperless-ngx 3.5 does.
+
+  `FAKE_VERSION=3.4.2` makes it report a version that is too old.
 
   The modes and the special file names are listed in `dev/ARCHITECTURE.md`.
 - Passing against the fake is not the same as working with a real server. Say so in the pull
