@@ -11,7 +11,15 @@
 </p>
 
 <p align="center">
-  <a href="https://codespaces.new/vincentmakes/simple-paperless"><img src="https://github.com/codespaces/badge.svg" height="20" alt="Open in GitHub Codespaces"></a>
+  <a href="https://codespaces.new/vincentmakes/simple-paperless"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/demo-button-dark.svg">
+    <img src="docs/demo-button.svg" height="44" alt="Try the demo">
+  </picture></a>
+  <br>
+  <sub>Opens in GitHub Codespaces, with about 300 invented documents. Nothing to install.</sub>
+</p>
+
+<p align="center">
   <a href="https://github.com/vincentmakes/simple-paperless/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/vincentmakes/simple-paperless/actions/workflows/ci.yml/badge.svg?branch=main" height="20" alt="CI status of the main branch"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-0f766e" height="20" alt="Licence: MIT"></a>
 </p>
@@ -73,9 +81,15 @@ this repository, not yet against a real one.
 
 ## Try the demo
 
-The Codespaces button at the top opens the app in [GitHub Codespaces](https://docs.github.com/en/codespaces), with a
-simulated Paperless-ngx server and an archive of about 300 invented documents. There is nothing to
-install or to configure; you need a GitHub account, and the time counts towards its Codespaces quota.
+<p>
+  <a href="https://codespaces.new/vincentmakes/simple-paperless"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/demo-button-dark.svg">
+    <img src="docs/demo-button.svg" height="44" alt="Try the demo">
+  </picture></a>
+</p>
+
+The button opens the app in GitHub Codespaces, with a simulated Paperless-ngx server and an archive of about
+300 invented documents; you need a GitHub account, and the time counts towards its Codespaces quota.
 
 1. Create the codespace. The first start takes a few minutes, because it installs the dependencies and
    builds the app.
@@ -318,9 +332,10 @@ Safari does not keep the session cookie of `make demo`, because the address is n
 `SESSION_COOKIE_SECURE=false make demo` there.
 
 The logo is defined in `frontend/src/components/logo.ts`. After a change to it or to the design tokens, run
-`npm run gen:app-icons` in `frontend/`, which draws the app icons and the logos in `docs/` again, and with
-`make demo` running `npm run gen:social-preview`, which makes the picture for links to this project. GitHub does
-not take that one from the repository: upload `docs/social-preview.png` under *Settings → General → Social preview*.
+`npm run gen:app-icons` in `frontend/`, which draws the app icons and the logos in `docs/` again,
+`npm run gen:demo-button`, which does the same for the button "Try the demo" above, and with `make demo` running
+`npm run gen:social-preview`, which makes the picture for links to this project. GitHub does not take that one
+from the repository: upload `docs/social-preview.png` under *Settings → General → Social preview*.
 
 ### In a codespace
 
