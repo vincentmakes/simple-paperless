@@ -7,10 +7,12 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 .ruff_cache/
+.coverage
 
 # Node
 node_modules/
 dist/
+coverage/
 
 # Log of the demo
 .demo/

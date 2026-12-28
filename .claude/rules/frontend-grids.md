@@ -91,7 +91,7 @@ For both:
   "No storage path", which comes after them, as the very last group.
 
 Enforced by `nestedGrouping.test.ts` and `nestedGrid.test.tsx` in `frontend/src/components/grid/`,
-`storagePathTree.test.ts`, `tagTree.test.ts`, `DocumentsPage.test.tsx`, `frontend/e2e/storage-paths.spec.ts` and
+`storagePathTree.test.ts`, `tagTree.test.ts`, `DocumentsPage.folders.test.tsx`, `frontend/e2e/storage-paths.spec.ts` and
 `frontend/e2e/nested-tags.spec.ts`.
 
 ## Activating a row
@@ -149,7 +149,8 @@ Enforced by `DocumentGrid.test.tsx`, `cells.test.tsx` and `frontend/e2e/document
   leave no place to go on from.
 - How its edits are saved: "Quick edits in the preview" in `frontend-patterns.md`.
 
-Enforced by `DocumentsPage.test.tsx`, `PreviewPanel.test.tsx` and `frontend/e2e/documents.spec.ts`.
+Enforced by `DocumentsPage.preview.test.tsx`, `DocumentsPage.previewEdits.test.tsx`, `PreviewPanel.test.tsx` and
+`frontend/e2e/documents.spec.ts`.
 
 ## Pinned group headers
 

@@ -23,6 +23,7 @@ dependencies = [
 dev = [
     "pytest>=8.0.0,<10",
     "pytest-asyncio>=0.24.0,<2",
+    "pytest-cov>=6.0.0,<8",
     "ruff>=0.8.0,<1",
     # Only the fake Paperless-ngx server needs these: it draws its own PDFs and images.
     "fpdf2>=2.8.0,<3",
@@ -41,6 +42,16 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 pythonpath = ["."]
+
+# Only with --cov: `make coverage`, and CI on main for the badge in the README. The gateway is what
+# is measured; the fake Paperless-ngx is a tool of the tests.
+[tool.coverage.run]
+source = ["app"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
 
 [tool.ruff]
 line-length = 100

@@ -1,9 +1,15 @@
 name: CI
 
+# A pull request runs the jobs that its files concern, which scripts/ci/areas.sh decides. main runs
+# all of them with every commit: that is the net under those rules. The two long suites are cut
+# into shards that run side by side.
+
 on:
   pull_request:
   push:
     branches: [main]
+  # By hand, on any branch: everything.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,8 +20,47 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: Changed areas
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.areas.outputs.backend }}
+      frontend: ${{ steps.areas.outputs.frontend }}
+      unit: ${{ steps.areas.outputs.unit }}
+      e2e: ${{ steps.areas.outputs.e2e }}
+      demo: ${{ steps.areas.outputs.demo }}
+      image: ${{ steps.areas.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # A pull request is checked out as its merge into the base. With the commit before it,
+          # that shows what the pull request changes.
+          fetch-depth: 2
+      - name: The rules give the expected jobs for their examples
+        run: bash scripts/ci/areas.test.sh
+      - name: Jobs for this change
+        id: areas
+        env:
+          EVENT: ${{ github.event_name }}
+        # Anything but the merge commit of a pull request runs everything. --no-renames: a file
+        # that was moved counts in the place it left as well.
+        run: |
+          if [[ "$EVENT" == pull_request ]] && git rev-parse --quiet --verify HEAD^2 >/dev/null; then
+            git diff --name-only --no-renames HEAD^1 HEAD > "$RUNNER_TEMP/changed"
+            echo "Changed files:"
+            cat "$RUNNER_TEMP/changed"
+            echo
+            bash scripts/ci/areas.sh < "$RUNNER_TEMP/changed" | tee -a "$GITHUB_OUTPUT"
+          else
+            bash scripts/ci/areas.sh --all | tee -a "$GITHUB_OUTPUT"
+          fi
+
   backend:
     name: Backend lint and tests
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -36,7 +81,9 @@ jobs:
       - run: python -m pytest -q
 
   frontend:
-    name: Frontend lint, build and tests
+    name: Frontend lint and build
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -53,13 +100,49 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
+      # With the type check, also of the tests of both kinds.
       - run: npm run build
-      - run: npm run test:run
+
+  unit:
+    name: Frontend tests (${{ matrix.shard }}/3)
+    needs: changes
+    if: needs.changes.outputs.unit == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # The other shards still say what else is broken.
+      fail-fast: false
+      matrix:
+        # Vitest deals out whole files. One that runs much longer than the others sets the time of
+        # its shard, however many there are: split the file.
+        shard: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx vitest run --shard=${{ matrix.shard }}/3
 
   e2e:
-    name: End-to-end tests
+    name: End-to-end tests (${{ matrix.shard }}/3)
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each shard has a fake Paperless-ngx and gateways of its own. Setting one up takes longer
+        # than its tests by now, so a fourth would gain little.
+        shard: [1, 2, 3]
     defaults:
       run:
         working-directory: frontend
@@ -80,14 +163,19 @@ jobs:
       - run: pip install --require-hashes -r requirements-dev.txt
         working-directory: backend
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      # Builds the web client, then starts the gateway and the fake Paperless-ngx itself.
-      - run: npm run test:e2e
+      # The tests run headless, which needs this one download. Without --with-deps: the libraries
+      # are on the runner already, and the fonts it would fetch from the package mirror have taken
+      # up to three minutes. The app brings its own font.
+      - run: npx playwright install --only-shell chromium
+      # Without the type check of "npm run build": "Frontend lint and build" has it.
+      - run: npx vite build
+      # Starts the gateways and the fake Paperless-ngx itself.
+      - run: npx playwright test --shard=${{ matrix.shard }}/3
       - name: Playwright report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             frontend/playwright-report
             frontend/test-results
@@ -95,6 +183,8 @@ jobs:
 
   demo:
     name: Codespaces demo
+    needs: changes
+    if: needs.changes.outputs.demo == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -116,7 +206,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: shellcheck scripts/*.sh scripts/security/*.sh
+      - run: shellcheck scripts/*.sh scripts/security/*.sh scripts/ci/*.sh
       - name: Read the dev container definition
         # Fails on anything but JSON with comments on lines of their own.
         run: |
@@ -138,6 +228,8 @@ jobs:
 
   image:
     name: Docker image
+    needs: changes
+    if: needs.changes.outputs.image == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -172,3 +264,112 @@ jobs:
       - name: Container log
         if: failure()
         run: docker logs app
+
+  # How much of the code the two test suites reach, for the badges in the README. Not on a pull
+  # request: measuring slows the tests down, and nobody waits for main. "make coverage" gives the
+  # same figures on a desk.
+  coverage:
+    name: Coverage
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: pip install --require-hashes -r requirements-dev.txt
+        working-directory: backend
+      - run: npm ci
+        working-directory: frontend
+      - name: Backend
+        # What is measured is in backend/pyproject.toml: the gateway, lines and branches.
+        working-directory: backend
+        run: |
+          python -m pytest -q --cov
+          mkdir -p ../totals
+          python -m coverage report --format=total --precision=1 > ../totals/backend
+      - name: Frontend
+        # In frontend/vitest.config.ts: every file of the client, by lines. The browser tests
+        # are not counted, so the client is reached a little further than this says.
+        working-directory: frontend
+        run: |
+          npm run coverage
+          jq -e '.total.lines.pct' coverage/coverage-summary.json > ../totals/frontend
+      - name: Summary
+        run: |
+          {
+            echo "## Test coverage"
+            echo
+            echo "| Suite | Covered |"
+            echo "| --- | --- |"
+            echo "| Backend: the gateway, lines and branches | $(cat totals/backend) % |"
+            echo "| Frontend: lines, without the browser tests | $(cat totals/frontend) % |"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-totals
+          path: totals/
+          retention-days: 1
+
+  # Writes the two figures as files that shields.io reads (backend.json, frontend.json) to the
+  # branch "coverage", which holds nothing else and is never merged. Only for a push to main, and
+  # without a checkout, so the token that may write runs nothing from the repository.
+  coverage-badges:
+    name: Coverage badges
+    needs: coverage
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: coverage-badges
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-totals
+          path: totals
+      - name: Commit to the coverage branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git init -q branch && cd branch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch -q --depth 1 "$remote" coverage 2>/dev/null; then
+            git checkout -q -b coverage FETCH_HEAD
+          else
+            git checkout -q --orphan coverage
+          fi
+          for suite in backend frontend; do
+            # --argjson refuses what is not a number. The colour goes by the rounded figure that
+            # the badge shows: 90 and more is bright green, 75 green, 60 yellow-green.
+            jq -n --arg label "$suite coverage" --argjson pct "$(cat "../totals/$suite")" '
+              ($pct | round) as $shown | {
+              schemaVersion: 1,
+              label: $label,
+              message: "\($shown)%",
+              color: (if $shown >= 90 then "brightgreen" elif $shown >= 75 then "green"
+                      elif $shown >= 60 then "yellowgreen" else "orange" end)
+            }' > "$suite.json"
+          done
+          git add -A
+          if git diff --cached --quiet; then
+            echo "The figures are the same; nothing to commit."
+            exit 0
+          fi
+          git commit -q -m "Update the coverage badges [skip ci]"
+          git push -q "$remote" coverage

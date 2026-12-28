@@ -250,7 +250,7 @@ action. A `persistent` one stays until it is answered, and lets others pass.
 - Rules and texts for the fields are those of the full page: `documentForm.ts` and `problemText.ts` in
   `frontend/src/features/document-detail/`.
 
-Enforced by `useQuickEdit.test.tsx`, `PreviewPanel.test.tsx`, `DocumentsPage.test.tsx`, `useRowNeighbours.test.tsx` and `frontend/e2e/documents.spec.ts`.
+Enforced by `useQuickEdit.test.tsx`, `PreviewPanel.test.tsx`, `DocumentsPage.previewEdits.test.tsx`, `useRowNeighbours.test.tsx` and `frontend/e2e/documents.spec.ts`.
 
 ## Documents and the list below
 
@@ -352,6 +352,11 @@ worker, `frontend/e2e/pwa.spec.ts`.
   );
   ```
 
+- **A test file runs on one core from its first test to its last**, and CI deals whole files out to its shards. One
+  that takes much longer than the others is what everybody waits for, so split it before it gets there. The tests of
+  the documents page are five files for this reason, `DocumentsPage*.test.tsx`. They share
+  `frontend/src/test/documentsPage.tsx` (the rows, the gateway, `setup`) and `documentsPageStubs.tsx` (the grid as a
+  plain list); a mock counts for the file it is written in, so each of them has the three `vi.mock` lines.
 - `renderWithProviders` takes a session and reference data; `makeAuth` and `makeReferenceData` build
   them, and `frontend/src/test/fixtures.ts` has bootstrap and tag objects.
 - **After a dialog was confirmed or closed, wait until it is gone before you query the page by role**:

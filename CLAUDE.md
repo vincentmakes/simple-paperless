@@ -261,6 +261,7 @@ Detail → `.claude/rules/frontend-patterns.md`, `.claude/rules/frontend-grids.m
 ```bash
 make lint      # ruff format --check, ruff check, eslint
 make test      # pytest, vitest
+make coverage  # both again, with how much of the code they reach
 make format    # ruff format and import sorting for the backend
 make lock      # write the backend's lockfiles from pyproject.toml (needs uv)
 make test-e2e  # production build, then Playwright against the fake server
@@ -272,9 +273,22 @@ cd backend && .venv/bin/python -m pytest tests/api/test_documents.py -q
 
 `make test-e2e` needs a browser once: `cd frontend && npx playwright install chromium`.
 
-CI (`.github/workflows/ci.yml`) has five jobs: *Backend lint and tests*, *Frontend lint, build and
-tests*, *End-to-end tests*, *Codespaces demo* and *Docker image*. The last one starts the image read-only and checks that
-it serves the app.
+CI (`.github/workflows/ci.yml`) has six kinds of job: *Backend lint and tests*, *Frontend lint and build*,
+*Frontend tests* and *End-to-end tests* (three shards each, side by side), *Codespaces demo* and *Docker image*.
+The last one starts the image read-only and checks that it serves the app.
+
+**A pull request runs only the jobs that its files concern**; `main` runs all of them with every commit. Which
+files concern which job is decided by `scripts/ci/areas.sh`, whose examples are in `scripts/ci/areas.test.sh`.
+A path it does not know runs everything, so a new file needs no rule. What does need one, with its example:
+a test that reads a file outside its own area, as the error-code tests read `dev/ARCHITECTURE.md`. Without
+it, a change to that file skips the test. A job that was skipped did not pass: say so in the pull request
+instead of counting it as green.
+
+On `main`, the job *Coverage* runs both suites once more with measuring (`make coverage` does the same), and
+*Coverage badges* writes the two figures to the branch `coverage`, which the badges in `README.md` read through
+shields.io. That branch holds the two files and nothing else: never merge it, and never delete it. What is
+measured is set in `backend/pyproject.toml` (the gateway, lines and branches) and `frontend/vitest.config.ts`
+(every file of the client, lines). There is no floor that fails a build; a figure that drops is a reason to look.
 
 Security findings (Dependabot, code scanning, secret scanning) are listed as
 `.github/SECURITY_PIPELINE.md` describes; follow it when asked to check vulnerabilities. A session

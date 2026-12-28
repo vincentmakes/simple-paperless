@@ -21,6 +21,8 @@
 
 <p align="center">
   <a href="https://github.com/vincentmakes/simple-paperless/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/vincentmakes/simple-paperless/actions/workflows/ci.yml/badge.svg?branch=main" height="20" alt="CI status of the main branch"></a>
+  <a href="https://github.com/vincentmakes/simple-paperless/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/vincentmakes/simple-paperless/coverage/backend.json" height="20" alt="Test coverage of the backend"></a>
+  <a href="https://github.com/vincentmakes/simple-paperless/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/vincentmakes/simple-paperless/coverage/frontend.json" height="20" alt="Test coverage of the frontend"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-0f766e" height="20" alt="Licence: MIT"></a>
 </p>
 
@@ -344,6 +346,7 @@ Open <http://localhost:5173> and sign in as `demo` / `demo`.
 | --- | --- |
 | `make lint` | Checks format and style of both parts |
 | `make test` | Runs the backend and frontend tests |
+| `make coverage` | Runs them again and says how much of the code they reach |
 | `make test-e2e` | Builds the client and tests it in a browser; needs `npx playwright install chromium` in `frontend/` once |
 | `make format` | Formats the backend |
 | `make lock` | Writes the backend's lockfiles again after a change of its dependencies; needs [uv](https://docs.astral.sh/uv/) |
