@@ -372,7 +372,7 @@ scrolls sideways, and the button's touch area reaches out of the chip to 44 × 4
 - `Title` is the widest column and takes the remaining room (at least 260 px). `Modified`,
   `File name` and `Storage path` are hidden by default.
 - **Every column can be resized**, up to 2000 px, and a double click on its edge fits it to its content. The title goes
-  down to 120 px. A width is remembered; *Reset columns* forgets them all. After a column was resized, the title does not take
+  down to 120 px by its own edge; the edge of another column leaves it at least 260 px. A width is remembered; *Reset columns* forgets them all. After a column was resized, the title does not take
   up the slack at once: the edge stays where it was let go. The checkboxes are not a column in this sense.
 - **Tags** are chips in their own colour. As many as fit are shown, then "+2", whose tooltip names the
   rest.

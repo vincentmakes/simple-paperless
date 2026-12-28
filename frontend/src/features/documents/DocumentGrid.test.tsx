@@ -36,6 +36,11 @@ function GridStub(props: StubProps) {
   grid = props;
   return (
     <div className="ag-center-cols-viewport">
+      {props.columnDefs.map(({ colId }) => (
+        <div key={colId} className="ag-header-cell" col-id={colId}>
+          <div data-testid={`edge ${colId}`} className="ag-header-cell-resize" />
+        </div>
+      ))}
       {props.rowData.map((data) => (
         <div key={data.id} className="ag-row">
           <div
@@ -82,7 +87,6 @@ function Page() {
         onPrefsChange={update}
         scrollKey=""
         paddingBottom={0}
-        thumbnails={shownId === null}
         onWidthChange={() => {}}
       />
     </PreviewContext.Provider>
@@ -212,6 +216,18 @@ describe("widths", () => {
     act(() => setPrefs({ columnWidths: {} }));
     expect(column("file_type").width).toBe(44);
     expect(column("title").flex).toBe(1);
+  });
+
+  it("leave the title its 260 px while another edge is pulled, and 120 px while its own is", () => {
+    setup();
+    expect(column("title")).toMatchObject({ flex: 1, minWidth: 260 });
+    fireEvent.pointerDown(screen.getByTestId("edge title"));
+    expect(column("title")).toMatchObject({ flex: 1, minWidth: 120 });
+    // Letting go comes before the grid says so. With 260 px again, the title would jump.
+    fireEvent.pointerUp(screen.getByTestId("edge title"));
+    expect(column("title").minWidth).toBe(120);
+    fireEvent.pointerDown(screen.getByTestId("edge file_type"));
+    expect(column("title")).toMatchObject({ flex: 1, minWidth: 260 });
   });
 
   it("are never stored wider than what is read again", () => {

@@ -172,6 +172,40 @@ test("steps from one folder to the next in the preview", async ({ page }) => {
   await expect(path).toHaveValue("Home/Contracts");
 });
 
+test("goes on among the loose documents after one got a path, also when the folders were switched", async ({ page }) => {
+  // The open panel covers the menu; the switch of the filter does the same. High enough for all rows.
+  await page.setViewportSize({ width: 1920, height: 1700 });
+  await openList(page, { search: "created_to=2024-04-30&created_from=2024-02-01" });
+  await groupByStoragePath(page);
+  await openSection(page);
+  const panel = page.getByRole("complementary", { name: "Document preview" });
+  const loose = (prefix: string) =>
+    page
+      .locator(`.ag-center-cols-container .ag-row[row-id^="${prefix}:"]`)
+      .evaluateAll((rows) =>
+        rows
+          .sort((a, b) => Number(a.getAttribute("row-index")) - Number(b.getAttribute("row-index")))
+          .map((row) => Number(row.getAttribute("row-id")!.split(":")[1])),
+      );
+  await expect.poll(async () => (await loose("__not_set__/")).length).toBeGreaterThan(2);
+  const [, id, next] = await loose("__not_set__/");
+  const row = (rowId: string) => page.locator(`.ag-center-cols-container [row-id="${rowId}"]`);
+  const title = await row(`__not_set__/:${next}`).locator('[col-id="title"]').innerText();
+  await row(`__not_set__/:${id}`).getByRole("button", { name: "Preview" }).click();
+  await toggle(page).click();
+  await expect.poll(() => loose("__not_set__")).toEqual(expect.arrayContaining([id, next]));
+  // Nothing is stored: the other tests look at the same documents.
+  await page.route(`**/api/v1/documents/${id}`, async (route) => {
+    const answer = await route.fetch({ method: "GET" });
+    await route.fulfill({ json: { ...(await answer.json()), storage_path: 5 } });
+  });
+  await panel.getByRole("combobox", { name: "Storage path" }).click();
+  await page.getByRole("option", { name: "Home/Contracts" }).click();
+  await expect(row(`5:${id}`)).toBeVisible();
+  await panel.getByRole("button", { name: "Next document" }).click();
+  await expect(panel.getByRole("heading")).toHaveText(title);
+});
+
 test("sets the storage path of several documents while Paperless-ngx queues the change", async ({ page, request }) => {
   const FAKE = "http://localhost:8113/__fake__/bulk";
   // Few enough for the grid to draw every row.

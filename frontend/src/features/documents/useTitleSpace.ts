@@ -1,8 +1,10 @@
 import type { GridApi } from "ag-grid-community";
-import { useCallback, useLayoutEffect, useMemo, useState, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useMemo, useState, type PointerEvent, type RefObject } from "react";
 import { CHECKBOX_COLUMN_WIDTH } from "@/components/grid/GroupHeader";
 import type { DocumentPrefs } from "./prefs";
-import { TITLE_ROOM, type TitleSpace } from "./useColumns";
+import type { TitleSpace } from "./useColumns";
+
+const TITLE_EDGE = '.ag-header-cell[col-id="title"] .ag-header-cell-resize';
 
 type Arrangement = Pick<DocumentPrefs, "columnOrder" | "columnWidths" | "hiddenColumns">;
 
@@ -18,7 +20,10 @@ export function useTitleSpace(
   api: GridApi | null,
   { columnOrder, columnWidths, hiddenColumns }: Arrangement,
   checkboxes: boolean,
-): TitleSpace & { hold: (title: number, columnWidths: Arrangement["columnWidths"]) => void } {
+): TitleSpace & {
+  hold: (title: number, columnWidths: Arrangement["columnWidths"]) => void;
+  onPointerDown: (event: PointerEvent) => void;
+} {
   const [width, setWidth] = useState<number | null>(null);
   useLayoutEffect(() => {
     // Without the scroll bar, which the grid's own event about its size includes.
@@ -42,8 +47,15 @@ export function useTitleSpace(
     holding.columnOrder === columnOrder &&
     holding.hiddenColumns === hiddenColumns &&
     holding.columnWidths === columnWidths
-      ? Math.max(holding.title, TITLE_ROOM)
+      ? holding.title
       : null;
+
+  // Until the next press, not until this one ends: the grid takes the new width after that.
+  const [grabbed, setGrabbed] = useState(false);
+  const onPointerDown = useCallback(
+    ({ target }: PointerEvent) => setGrabbed(target instanceof Element && target.closest(TITLE_EDGE) !== null),
+    [],
+  );
   const room = width === null ? null : width - (checkboxes ? CHECKBOX_COLUMN_WIDTH : 0);
-  return useMemo(() => ({ room, held, hold }), [room, held, hold]);
+  return useMemo(() => ({ room, held, grabbed, hold, onPointerDown }), [room, held, grabbed, hold, onPointerDown]);
 }

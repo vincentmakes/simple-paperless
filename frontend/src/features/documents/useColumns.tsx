@@ -20,8 +20,8 @@ const NUMBER_CLASS = "sp-number";
 /** An icon and the padding of its cell. */
 const FILE_TYPE_WIDTH = 44;
 /** What the title gets without a width of its own, however little room there is. */
-export const TITLE_ROOM = 260;
-/** The user may make it narrower than that. */
+const TITLE_ROOM = 260;
+/** The user may make it narrower than that, by its own edge. */
 const TITLE_MIN_WIDTH = 120;
 
 const asText = ({ value }: Value) => (value == null ? "" : String(value));
@@ -123,6 +123,8 @@ export interface TitleSpace {
   room: number | null;
   /** Keep the title at this width, see `useTitleSpace`. */
   held: number | null;
+  /** The user has the title's own edge, not that of another column. */
+  grabbed: boolean;
 }
 
 /**
@@ -130,19 +132,19 @@ export interface TitleSpace {
  *
  * The title stretches. The grid has one minimum for that and for dragging, and the title needs
  * two: so it only stretches where that gives it `TITLE_ROOM`, and else has exactly this width.
+ * While it stretches, only its own edge makes it narrower than that, not one that pushes it.
  */
 export function useDesktopColumns(
   prefs: DocumentPrefs,
   sort: SortChoice | null,
-  { room, held }: TitleSpace,
+  { room, held, grabbed }: TitleSpace,
 ): Column[] {
   const base = useBaseColumns();
   const { columnOrder, columnWidths, hiddenColumns } = prefs;
   const others = base
     .filter(({ colId }) => colId !== "title" && !hiddenColumns.includes(colId))
     .reduce((sum, { colId, width, minWidth }) => sum + Math.max(columnWidths[colId] ?? width!, minWidth!), 0);
-  const measured = room !== null;
-  const stretches = held === null && (!measured || room - others >= TITLE_ROOM);
+  const stretches = held === null && (room === null || room - others >= TITLE_ROOM);
   return useMemo(
     () =>
       columnOrder.flatMap((id) => {
@@ -150,7 +152,7 @@ export function useDesktopColumns(
         if (!column) return [];
         const width = columnWidths[id];
         const title = stretches
-          ? { flex: 1, minWidth: measured ? TITLE_MIN_WIDTH : TITLE_ROOM }
+          ? { flex: 1, minWidth: grabbed ? TITLE_MIN_WIDTH : TITLE_ROOM }
           : { width: held ?? TITLE_ROOM, flex: null };
         return {
           ...column,
@@ -161,7 +163,7 @@ export function useDesktopColumns(
           ...(width !== undefined && { width, flex: null, minWidth: column.minWidth }),
         } as Column;
       }),
-    [base, columnOrder, columnWidths, hiddenColumns, sort, measured, stretches, held],
+    [base, columnOrder, columnWidths, hiddenColumns, sort, grabbed, stretches, held],
   );
 }
 

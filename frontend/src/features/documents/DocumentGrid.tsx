@@ -7,7 +7,7 @@ import type {
   SortChangedEvent,
 } from "ag-grid-community";
 import { AgGridReact } from "ag-grid-react";
-import { useEffect, useMemo, useRef } from "react";
+import { useContext, useEffect, useMemo, useRef } from "react";
 import { GroupHeaderContext } from "@/components/grid/groupHeaderContext";
 import { useGridLocaleText } from "@/components/grid/useGridLocaleText";
 import type { useRowGrouping } from "@/components/grid/useRowGrouping";
@@ -17,8 +17,9 @@ import { washOn } from "@/lib/color";
 import type { DocumentRow } from "@/types";
 import PhoneRow from "./PhoneRow";
 import { COLUMN_IDS, MAX_COLUMN_WIDTH, type ColumnId, type DocumentPrefs, type SortChoice } from "./prefs";
+import { PreviewContext } from "./previewContext";
 import { useDesktopColumns, usePhoneColumns } from "./useColumns";
-import { placeFor, useThumbnailPreview } from "./useThumbnailPreview";
+import { hasThumbnails, placeFor, useThumbnailPreview } from "./useThumbnailPreview";
 import { useTitleSpace } from "./useTitleSpace";
 
 export interface DocumentGridProps {
@@ -33,8 +34,6 @@ export interface DocumentGridProps {
   scrollKey: string;
   /** Room after the last row for what floats over the list. */
   paddingBottom: number;
-  /** Show a thumbnail of the document under the mouse. */
-  thumbnails: boolean;
   /** The phone's rows need their width to know their height. */
   onWidthChange: (width: number) => void;
 }
@@ -47,25 +46,26 @@ const defaultColDef = { filter: false, resizable: true, sortable: true } as cons
 
 /** The documents in AG Grid: columns on wide screens, one composite row on phones. */
 export default function DocumentGrid(props: DocumentGridProps) {
-  const { grouping, phone, sort, prefs, scrollKey, paddingBottom, thumbnails } = props;
+  const { grouping, phone, sort, prefs, scrollKey, paddingBottom } = props;
   const { mode } = useThemeMode();
   const { api } = grouping;
   const box = useRef<HTMLDivElement>(null);
-  const { hold, ...titleSpace } = useTitleSpace(box, api, prefs, grouping.gridProps.rowSelection?.checkboxes ?? false);
+  const { hold, onPointerDown, ...titleSpace } = useTitleSpace(box, api, prefs, grouping.gridProps.rowSelection?.checkboxes ?? false);
   const desktopColumns = useDesktopColumns(prefs, sort, titleSpace);
   const phoneColumns = usePhoneColumns(sort, PhoneRow);
   const columnDefs = phone ? phoneColumns : desktopColumns;
   const localeText = useGridLocaleText();
   const { show, move, hide, preview } = useThumbnailPreview();
 
+  const { shownId } = useContext(PreviewContext);
   // Another row may be under the mouse now.
   const { rowData } = grouping.gridProps;
-  useEffect(() => hide(), [rowData, thumbnails, hide]);
+  useEffect(() => hide(), [rowData, shownId, hide]);
 
   const clickedAt = useRef(-Infinity);
-  const latest = useRef({ ...props, hold });
+  const latest = useRef({ ...props, hold, shownId });
   useEffect(() => {
-    latest.current = { ...props, hold };
+    latest.current = { ...props, hold, shownId };
   });
 
   // Names can arrive after the rows; the sort goes by them.
@@ -112,7 +112,7 @@ export default function DocumentGrid(props: DocumentGridProps) {
       onCellMouseOver: ({ column, data, event }: CellMouseOverEvent<DocumentRow>) => {
         if (column.getColId() !== "title" || !data || !(event instanceof MouseEvent)) return;
         // The grid reports a little late, maybe after a click that came next.
-        if (latest.current.thumbnails && event.timeStamp > clickedAt.current) show(data.id, placeFor(event));
+        if (event.timeStamp > clickedAt.current && hasThumbnails(latest.current.shownId)) show(data.id, placeFor(event));
       },
       onCellMouseOut: hide,
       onBodyScroll: hide,
@@ -124,6 +124,7 @@ export default function DocumentGrid(props: DocumentGridProps) {
     <GroupHeaderContext.Provider value={grouping.headerActions}>
       <Box
         ref={box}
+        onPointerDownCapture={onPointerDown}
         // It stays away until the mouse has left the cell: the grid reports each cell once.
         onClick={({ timeStamp }) => {
           clickedAt.current = timeStamp;

@@ -500,7 +500,7 @@ test.describe("with a mouse", () => {
   const rowAt = (page: Page, index: number) => page.locator(`.ag-center-cols-container [row-index="${index}"]`);
   const headerOf = (page: Page, id: string) => page.locator(`.ag-header-cell[col-id="${id}"]`);
   const widthOf = async (page: Page, id: string) => Math.round((await headerOf(page, id).boundingBox())!.width);
-  /** Pulls the right edge of a column, and says where it is before and after the mouse lets go. */
+  /** Pulls the right edge of a column, and says where all edges are before and after the mouse lets go. */
   async function drag(page: Page, id: string, distance: number) {
     const handle = headerOf(page, id).locator(".ag-header-cell-resize");
     const middle = async () => {
@@ -513,7 +513,10 @@ test.describe("with a mouse", () => {
     await page.mouse.down();
     await page.mouse.move(from.x + distance, from.y, { steps: 10 });
     await expect.poll(() => widthOf(page, id)).toBe(width + distance);
-    const held = (await middle()).x;
+    /** Of all columns: none may jump. */
+    const edges = () =>
+      page.locator(".ag-header-cell").evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().right)));
+    const held = await edges();
     await page.mouse.up();
     // The new width is stored and has come back to the grid.
     await expect
@@ -525,7 +528,7 @@ test.describe("with a mouse", () => {
       )
       .toBe(width + distance);
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    return { held, released: (await middle()).x };
+    return { held, released: await edges() };
   }
 
   test("shows a thumbnail from the eye, below its row or above it", async ({ page }) => {
@@ -577,12 +580,29 @@ test.describe("with a mouse", () => {
     expect(title).toBeGreaterThan(400);
     for (const distance of [80, -50]) {
       const { held, released } = await drag(page, "correspondent", distance);
-      expect(released).toBeCloseTo(held, 0);
+      expect(released).toEqual(held);
     }
     // The next time it takes the room that is left again.
     await page.reload();
     await listReady(page);
     await expect.poll(() => widthOf(page, "title")).toBe(title - 30);
+  });
+
+  test("does not squeeze the title below 260 px by the edge of a column before it", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 900 });
+    await openList(page);
+    // Now there is less room to spare than the file type is about to take.
+    await page.setViewportSize({ width: 1920 - (await widthOf(page, "title")) + 326, height: 900 });
+    await expect.poll(() => widthOf(page, "title")).toBe(326);
+    const { held, released } = await drag(page, "file_type", 116);
+    expect(released).toEqual(held);
+    expect(await widthOf(page, "title")).toBe(260);
+    // Its own edge goes further, also while it still stretches.
+    await page.getByRole("tab", { name: "Columns" }).click();
+    await page.getByRole("button", { name: "Reset columns" }).click();
+    await expect.poll(() => widthOf(page, "title")).toBe(326);
+    const own = await drag(page, "title", 150 - 326);
+    expect(own.released).toEqual(own.held);
   });
 });
 

@@ -13,6 +13,15 @@ export const positionOf = (row: GroupedRow<{ id: number }>): RowPosition => ({
   rowId: gridRowId(row),
 });
 
+/** The same row in a new list, or else the first one of its document that is not in a closed group. */
+export function instanceOf<T extends { id: number }>(
+  rows: readonly GroupedRow<T>[],
+  { id, rowId }: RowPosition,
+): GroupedRow<T> | undefined {
+  const instances = rows.filter((row) => row.id === id && !row.__group);
+  return instances.find((row) => gridRowId(row) === rowId) ?? instances[0];
+}
+
 type Node<T> = IRowNode<GroupedRow<T>>;
 type Api = Pick<GridApi, "getRowNode" | "getDisplayedRowAtIndex" | "getDisplayedRowCount">;
 

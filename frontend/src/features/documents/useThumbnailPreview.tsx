@@ -3,6 +3,13 @@ import ThumbnailPreview, { type ThumbnailPlace } from "./ThumbnailPreview";
 
 const DELAY_MS = 450;
 
+/**
+ * Whether pointing at a document brings its thumbnail: not beside an open preview, and not where
+ * the pointer cannot hover. The eye has its tooltip instead then, so both have to ask this.
+ */
+export const hasThumbnails = (shownId: number | null) =>
+  shownId === null && window.matchMedia("(hover: hover)").matches;
+
 interface Target {
   id: number;
   place: ThumbnailPlace;
@@ -35,7 +42,6 @@ export function useThumbnailPreview() {
   }, [cancel]);
   const show = useCallback(
     (id: number, place: ThumbnailPlace) => {
-      if (!window.matchMedia("(hover: hover)").matches) return;
       cancel();
       const timer = window.setTimeout(() => {
         const target = waiting.current;

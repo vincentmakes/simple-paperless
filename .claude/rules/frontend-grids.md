@@ -105,7 +105,9 @@ Enforced by `useRowGrouping.test.tsx` and `rowNeighbours.test.ts`.
   Where the mouse is in the cell comes from React's `onMouseOver` (`move`), which does not start the wait again.
 - **A click hides it, and only entering a cell brings it back.** The grid reports late, so an entry that is
   older than the last click does not count.
-- **The eye has either its tooltip or the thumbnail.** `cells.tsx` opens the tooltip by hand. Do not use
+- **The eye has either its tooltip or the thumbnail.** Whether a thumbnail can come is asked in one place,
+  `hasThumbnails()`: not beside an open preview, and not where the primary pointer cannot hover. A tablet with a mouse
+  gets the tooltip. `cells.tsx` opens the tooltip by hand. Do not use
   `disableHoverListener` for it: that also takes away what closes the tooltip.
 
 Enforced by `DocumentGrid.test.tsx`, `cells.test.tsx` and `frontend/e2e/documents.spec.ts`.
@@ -129,6 +131,9 @@ Enforced by `DocumentGrid.test.tsx`, `cells.test.tsx` and `frontend/e2e/document
   once when the document is deleted. **Not after an edit in the panel itself** (`editedIn`): that must not take the
   document from under the user's hands. `useRowNeighbours` remembers the neighbours of a row that is gone or that an
   edit has moved, so Previous and Next go on from there.
+- **The previewed row is an instance, and another grouping has other instances.** `DocumentsPage` notes the order of the list
+  its `rowId` belongs to, and when that changes takes the instance shown now (`instanceOf`): with an old id, an edit would
+  leave no place to go on from.
 - How its edits are saved: "Quick edits in the preview" in `frontend-patterns.md`.
 
 Enforced by `DocumentsPage.test.tsx`, `PreviewPanel.test.tsx` and `frontend/e2e/documents.spec.ts`.
@@ -153,7 +158,7 @@ handler that could lag behind.
   3. The bar covers its header exactly, the next group pushes it out, and there is no double header
      while scrolling fast.
   4. Collapsing from the pinned bar leaves the bar where it is.
-  5. The selectors in `useRowGrouping.tsx` and `DocumentGrid.tsx` that start with `.ag-`.
+  5. The selectors in `useRowGrouping.tsx`, `DocumentGrid.tsx` and `useTitleSpace.ts` that start with `.ag-`.
   6. The selection event sources in `selection.ts`; the type check catches renamed ones.
   7. The mark of the previewed row, also while it is selected and hovered: the grid paints both in
      `.ag-row::before`, and the bar is in `::after`.
@@ -192,6 +197,9 @@ Enforced by `selection.test.ts` and `useRowGrouping.test.tsx`.
   above `MAX_COLUMN_WIDTH`, so the columns end there too.
 - **The title needs two minimums, and the grid has one**: at least 260 px while it stretches, 120 px for the user's hand.
   So it stretches (`flex`) only where that gives it 260 px, and else has this width (`useDesktopColumns`).
+  While it stretches its minimum is 260 px, and 120 px only once its own edge is pressed (`grabbed`): the edge of a column
+  before it would squeeze it below 260 px, and it would spring back. That lasts until the next press, because the grid
+  reports the new width after the pointer is up.
 - **After a resize the title is held** at the width it has (`useTitleSpace.ts`). If it stretched again at once, the edges of
   all columns after it would jump away from the mouse. The next change of the window, the order, the hidden columns or a
   reset ends that, and so does a reload: the held width is not stored.

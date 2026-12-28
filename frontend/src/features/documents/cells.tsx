@@ -14,6 +14,7 @@ import { iconSize } from "@/theme";
 import type { DocumentRow } from "@/types";
 import { PreviewContext } from "./previewContext";
 import { useCellNames } from "./useColumnText";
+import { hasThumbnails } from "./useThumbnailPreview";
 
 type CellParams = ICellRendererParams<GroupedRow<DocumentRow>>;
 
@@ -62,14 +63,13 @@ function PreviewButton({ data }: { data: DocumentRow }) {
   const { t } = useTranslation("documents");
   const { shownId, toggle } = useContext(PreviewContext);
   const shown = shownId === data.id;
-  // Pointing at the eye brings the thumbnail, unless a preview is open; one of the two is enough.
-  const thumbnails = shownId === null;
   const [named, setNamed] = useState(false);
   return (
     <Tooltip
       title={t("preview.show")}
       open={named}
-      onOpen={({ type }) => setNamed(!(thumbnails && type === "mouseover"))}
+      // Where pointing at the eye brings the thumbnail, one of the two is enough.
+      onOpen={({ type }) => setNamed(!(type === "mouseover" && hasThumbnails(shownId)))}
       onClose={() => setNamed(false)}
     >
       <IconButton
@@ -78,7 +78,7 @@ function PreviewButton({ data }: { data: DocumentRow }) {
         aria-pressed={shown}
         onClick={() => toggle(data)}
         // The keyboard may have opened it before the mouse came.
-        onMouseEnter={() => thumbnails && setNamed(false)}
+        onMouseEnter={() => hasThumbnails(shownId) && setNamed(false)}
         sx={{
           flexShrink: 0,
           p: 0.5,

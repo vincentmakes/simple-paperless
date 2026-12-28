@@ -20,6 +20,8 @@ All notable changes to Simple Paperless are listed here. The format follows
 ### Fixed
 
 - The edge of a column stays where you let go of it, also when the title had room to spare.
+- In the preview, "Previous" and "Next" go on from where the document was after an edit, also when the list was grouped
+  differently in the meantime.
 - A column that was made very wide is no longer back at its old width after a reload.
 
 ## [0.4.0] - 2026-12-28

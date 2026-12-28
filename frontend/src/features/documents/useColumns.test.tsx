@@ -3,7 +3,7 @@ import { DEFAULT_PREFS, MAX_COLUMN_WIDTH, type DocumentPrefs } from "./prefs";
 import { REFERENCE } from "./testRows";
 import { useDesktopColumns, type TitleSpace } from "./useColumns";
 
-const NOT_MEASURED: TitleSpace = { room: null, held: null };
+const NOT_MEASURED: TitleSpace = { room: null, held: null, grabbed: false };
 
 function columnsWith(prefs: Partial<DocumentPrefs> = {}, space = NOT_MEASURED) {
   let columns: ReturnType<typeof useDesktopColumns> = [];
@@ -44,8 +44,9 @@ describe("the title", () => {
   // 44 for the file type, and 810 for the others that are not hidden.
   const OTHERS = 854;
 
-  it("takes the room there is, and can be dragged down to 120 px", () => {
-    expect(title(undefined, { room: OTHERS + 260 })).toMatchObject({ flex: 1, minWidth: 120 });
+  it("takes the room there is, and can be made narrower than 260 px by its own edge only", () => {
+    expect(title(undefined, { room: OTHERS + 260 })).toMatchObject({ flex: 1, minWidth: 260 });
+    expect(title(undefined, { room: OTHERS + 260, grabbed: true })).toMatchObject({ flex: 1, minWidth: 120 });
     // Nothing is known about the room before the first measurement.
     expect(title()).toMatchObject({ flex: 1, minWidth: 260 });
   });

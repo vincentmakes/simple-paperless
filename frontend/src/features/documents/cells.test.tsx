@@ -1,6 +1,7 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import type { ICellRendererParams, IHeaderParams } from "ag-grid-community";
 import { useState } from "react";
+import { setHover } from "@/test/matchMedia";
 import { renderWithProviders } from "@/test/render";
 import type { DocumentRow } from "@/types";
 import type { GroupedRow } from "@/components/grid/rowGrouping";
@@ -63,6 +64,7 @@ it("shows the title without a picture of the file type, which has a column of it
 });
 
 it("says its name to the keyboard, and to the mouse only while a preview keeps the thumbnail away", async () => {
+  setHover(true);
   const { user } = renderWithProviders(<Cells />);
   const [first, second] = screen.getAllByRole("button", { name: "Preview" });
   await user.hover(first);
@@ -83,6 +85,14 @@ it("says its name to the keyboard, and to the mouse only while a preview keeps t
   expect(await screen.findByRole("tooltip")).toHaveTextContent("Preview");
   await user.unhover(second);
   await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
+});
+
+it("says its name to a mouse on a touch screen, where no thumbnail comes", async () => {
+  setHover(false);
+  const { user } = renderWithProviders(<Cells />);
+  const [first] = screen.getAllByRole("button", { name: "Preview" });
+  await user.hover(first);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("Preview");
 });
 
 it("writes the type of the file beside its icon, for a column that is wide enough", () => {
