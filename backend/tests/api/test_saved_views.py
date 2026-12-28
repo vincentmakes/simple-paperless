@@ -106,9 +106,10 @@ async def test_create_sends_exactly_what_is_needed(client, upstream):
 
 async def test_create_without_an_order(client, upstream):
     created = (await client.post(URL, json={"name": "All", "filters": {}})).json()
-    assert (created["filters"], created["ordering"]) == ({}, None)
+    assert (created["filters"], created["ordering"]) == ({}, "-created")
     body = body_of(upstream.last)
-    assert (body["sort_field"], body["sort_reverse"], body["filter_rules"]) == (None, False, [])
+    # Never null: Paperless-ngx takes it, but the web interface does not expect it.
+    assert (body["sort_field"], body["sort_reverse"], body["filter_rules"]) == ("created", True, [])
 
 
 async def test_rename_sends_the_name_only(client, upstream):

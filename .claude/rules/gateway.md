@@ -125,6 +125,9 @@ directions; the table is in `dev/ARCHITECTURE.md`. What a change must not break:
 - **Never write rule 5 ("is in inbox").** The web interface of Paperless-ngx sends it in a form its own server
   ignores, and the view would show every document there. The inbox is written as its tags
   (`test_the_inbox_is_written_as_its_tags`).
+- **Never store a view without an order** (`sort_field: null`). Paperless-ngx accepts it, but when a request for
+  such a view fails, its web interface trips over the missing field and shows no error
+  (`test_create_without_an_order`).
 - **Never send `owner`.** `null` makes the view everybody's. Never `full_perms` either, as for storage paths.
 - **The value of a rule is a string of at most 255 characters or `null`**, never a boolean or a number. A longer
   search is refused before anything is sent (`test_filters_a_view_cannot_hold`).

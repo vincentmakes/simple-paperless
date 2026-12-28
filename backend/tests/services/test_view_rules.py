@@ -230,7 +230,3 @@ def test_ordering_in_both_directions(field):
 @pytest.mark.parametrize("field", [None, "", "score", "custom_field_3", "num_notes", "-created"])
 def test_an_order_not_offered_here(field):
     assert read_ordering(field, True) is None
-
-
-def test_no_order_is_the_default_of_the_server():
-    assert write_ordering(None) == {"sort_field": None, "sort_reverse": False}

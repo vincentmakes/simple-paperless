@@ -23,7 +23,13 @@ from app.schemas.metadata import Correspondent, DocumentType, StoragePath, Tag
 from app.schemas.saved_views import SavedView, ViewFilters
 from app.services import mappers
 from app.services.upstream_errors import error_from, json_body
-from app.services.view_rules import check_filters, read_rules, write_ordering, write_rules
+from app.services.view_rules import (
+    DEFAULT_ORDERING,
+    check_filters,
+    read_rules,
+    write_ordering,
+    write_rules,
+)
 
 ItemT = TypeVar("ItemT", Tag, Correspondent, DocumentType, StoragePath, SavedView)
 T = TypeVar("T")
@@ -307,7 +313,9 @@ class PaperlessClient:
             # Required by servers of the 2.x line. Both belong to Paperless-ngx's own interface.
             "show_on_dashboard": False,
             "show_in_sidebar": False,
-            **write_ordering(ordering),
+            # Always an order: without one, the web interface of Paperless-ngx trips over its own
+            # error handling when a request of the view fails, and shows no message.
+            **write_ordering(ordering or DEFAULT_ORDERING),
             "filter_rules": write_rules(filters, inbox_tags=await self._inbox_tags(filters)),
         }
         return await self.create_item(SAVED_VIEWS, values)

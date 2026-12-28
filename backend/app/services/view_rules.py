@@ -27,6 +27,8 @@ Rule = dict[str, Any]
 
 # The length of the column in Paperless-ngx.
 MAX_RULE_VALUE = 255
+# What the web interface of Paperless-ngx starts with, and what its server does without an order.
+DEFAULT_ORDERING = "-created"
 
 
 class RuleType(IntEnum):
@@ -248,7 +250,5 @@ def read_ordering(sort_field: str | None, sort_reverse: bool) -> str | None:
     return f"-{sort_field}" if sort_reverse else sort_field
 
 
-def write_ordering(ordering: str | None) -> dict[str, Any]:
-    if ordering is None:
-        return {"sort_field": None, "sort_reverse": False}
+def write_ordering(ordering: str) -> dict[str, Any]:
     return {"sort_field": ordering.removeprefix("-"), "sort_reverse": ordering.startswith("-")}
