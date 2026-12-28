@@ -1,7 +1,7 @@
 import http from "node:http";
-import type { AddressInfo } from "node:net";
+import { buffer } from "node:stream/consumers";
 import type { Page } from "@playwright/test";
-import { expect, expectRenderedPdf, listReady, openList, test } from "./fixtures";
+import { expect, expectRenderedPdf, listReady, openList, startStandIn, test } from "./fixtures";
 
 /** Resolves once the service worker has stored the app shell and is active. */
 const shellStored = (page: Page) =>
@@ -109,26 +109,21 @@ test("starts without a connection, and says so", async ({ page, context }) => {
 
 /** Passes everything on to the gateway, and can bring out a new service worker. */
 async function startReleaseServer(gateway: string) {
+  const { hostname, port } = new URL(gateway);
   let extra = "";
-  const server = http.createServer(async (request, response) => {
-    // Playwright cannot replace a service worker's script for an update check.
-    const answer = await fetch(gateway + request.url);
-    const body = Buffer.from(await answer.arrayBuffer());
-    const headers = Object.fromEntries(
-      [...answer.headers].filter(([name]) => !/^(content-length|date|server)$/.test(name)),
-    );
-    response.writeHead(answer.status, headers);
-    response.end(request.url === "/sw.js" ? Buffer.concat([body, Buffer.from(extra)]) : body);
+  // Playwright cannot replace a service worker's script for an update check.
+  const server = await startStandIn((path, _, response) => {
+    const upstream = http.get({ hostname, port, path }, async (answer) => {
+      const body = await buffer(answer);
+      const headers = Object.fromEntries(
+        Object.entries(answer.headers).filter(([name]) => !/^(content-length|date|server)$/.test(name)),
+      );
+      response.writeHead(answer.statusCode ?? 502, headers);
+      response.end(path === "/sw.js" ? Buffer.concat([body, Buffer.from(extra)]) : body);
+    });
+    upstream.on("error", () => response.destroy());
   });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return {
-    url: `http://localhost:${(server.address() as AddressInfo).port}`,
-    release: () => void (extra = "\n// the next version"),
-    close: () => {
-      server.closeAllConnections();
-      server.close();
-    },
-  };
+  return { ...server, release: () => void (extra = "\n// the next version") };
 }
 
 test("offers a new version, and loads it when asked to", async ({ page, baseURL }) => {

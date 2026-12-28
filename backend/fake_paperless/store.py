@@ -47,7 +47,8 @@ class User:
 
     @property
     def token(self) -> str:
-        return hashlib.sha1(f"fake:{self.username}".encode()).hexdigest()
+        # As long as a real token, and derived so that a restart of the fake signs nobody out.
+        return hashlib.sha256(f"fake:{self.username}".encode()).hexdigest()[:40]
 
 
 USERS = (

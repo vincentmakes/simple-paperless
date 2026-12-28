@@ -1,18 +1,5 @@
 import http from "node:http";
-import type { AddressInfo } from "node:net";
-import { expect, listReady, openList, test as base } from "./fixtures";
-
-const listen = async (handler: http.RequestListener) => {
-  const server = http.createServer(handler);
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return {
-    url: `http://localhost:${(server.address() as AddressInfo).port}`,
-    close: () => {
-      server.closeAllConnections();
-      server.close();
-    },
-  };
-};
+import { expect, listReady, openList, startStandIn, test as base } from "./fixtures";
 
 const CALLBACK = "/oauth2/callback?code=1";
 
@@ -29,21 +16,16 @@ async function startSignOn(gateway: string) {
   let signOnQuery = "";
   /** Addresses of the pages that were asked for here, and not answered by the service worker. */
   const pages: string[] = [];
-  const login = await listen((request, response) => {
-    if (request.url === "/accept") {
+  const login = await startStandIn((path, _, response) => {
+    if (path === "/accept") {
       response.writeHead(302, { Location: app.url + CALLBACK }).end();
       return;
     }
     response.writeHead(200, { "Content-Type": "text/html" });
     response.end('<a href="/accept">Log in</a>');
   });
-  const app = await listen((request, response) => {
-    const { method, headers, url: path = "/" } = request;
-    // A path on this host and nothing else: no `//host`, no full address.
-    if (!/^\/(?!\/)/.test(path)) {
-      response.writeHead(400).end();
-      return;
-    }
+  const app = await startStandIn((path, request, response) => {
+    const { method, headers } = request;
     if (headers["sec-fetch-mode"] === "navigate") pages.push(path);
     if (path === CALLBACK) {
       expired = false;
