@@ -30,7 +30,7 @@ import ActiveFilters from "./ActiveFilters";
 import BulkBar from "./bulk/BulkBar";
 import { useBulkEdit } from "./bulk/useBulkEdit";
 import DocumentGrid from "./DocumentGrid";
-import { countFilters, matchesFilters, NO_FILTERS } from "./filters";
+import { clearFilters, countFilters, matchesFilters, NO_FILTERS } from "./filters";
 import FilterSheet from "./filters/FilterSheet";
 import FilterSidebar from "./filters/FilterSidebar";
 import GridSkeleton from "./GridSkeleton";
@@ -42,17 +42,21 @@ import { PreviewContext } from "./previewContext";
 import PreviewPanel from "./PreviewPanel";
 import {
   AXIS_KEYS,
+  columnsChanged,
   DEFAULT_PREFS,
-  DEFAULT_SORT,
   validatePrefs,
   type AxisKey,
-  type SortChoice,
+  type SidebarTab,
 } from "./prefs";
 import Toolbar from "./Toolbar";
 import { useDocumentFilters } from "./useDocumentFilters";
 import { useDocumentNavigation } from "./useDocumentNavigation";
 import { useDocuments } from "./useDocuments";
 import { useGroupAxes } from "./useGroupAxes";
+import { useListOrder } from "./useListOrder";
+import { useSavedViews } from "./views/useSavedViews";
+import { useViewActions } from "./views/useViewActions";
+import ViewsPanel from "./views/ViewsPanel";
 
 /** What floats over the end of the list must not hide the last row. */
 const ROOM_FOR_FAB = 88;
@@ -74,7 +78,10 @@ export default function DocumentsPage() {
   const isPhone = useIsPhone();
   const isCompact = useIsCompact();
   const [prefs, setPrefs] = usePrefs("documents", DEFAULT_PREFS, validatePrefs);
-  const { params, filters, setFilters } = useDocumentFilters();
+  const address = useDocumentFilters();
+  const { params, filters, viewId, setFilters } = address;
+  const savedViews = useSavedViews();
+  const activeView = savedViews.views?.find(({ id }) => id === viewId) ?? null;
 
   // ── Data ───────────────────────────────────────────────────────────────
   const inboxTagIds = useMemo(() => tags.filter((x) => x.is_inbox_tag).map((x) => x.id), [tags]);
@@ -123,15 +130,17 @@ export default function DocumentsPage() {
   );
 
   // ── Order ──────────────────────────────────────────────────────────────
-  // A search starts out by relevance; an order chosen meanwhile lasts as long
-  // as the search and leaves the one for browsing alone.
   const searching = filters.query !== "";
-  const [searchSort, setSearchSort] = useState<SortChoice | null>(null);
-  useEffect(() => {
-    if (!searching) setSearchSort(null);
-  }, [searching]);
-  const sort = searching ? searchSort : (prefs.sort ?? DEFAULT_SORT);
-  const setSort = (next: SortChoice) => (searching ? setSearchSort(next) : setPrefs({ sort: next }));
+  const order = useListOrder(activeView, searching, prefs.sort, (sort) => setPrefs({ sort }));
+  const { sort, setSort } = order;
+  const viewActions = useViewActions({
+    list: savedViews,
+    address,
+    active: activeView,
+    order,
+    prefs,
+    onPrefsChange: setPrefs,
+  });
 
   // ── Selection ──────────────────────────────────────────────────────────
   const canBulkEdit = can("change_document") || can("delete_document");
@@ -273,10 +282,11 @@ export default function DocumentsPage() {
     onExpandAll: grouping.expandAll,
     onCollapseAll: grouping.collapseAll,
     sort,
-    relevance: !searching ? null : searchSort ? "available" : "active",
-    onSortByRelevance: () => setSearchSort(null),
+    relevance: !searching ? null : sort ? "available" : "active",
+    onSortByRelevance: order.sortByRelevance,
     onRefresh: () => {
       documents.refresh();
+      savedViews.refetch();
       void refreshReferenceData();
     },
     countText,
@@ -288,11 +298,30 @@ export default function DocumentsPage() {
     onOpenSectionsChange: (openSections: typeof prefs.openSections) => setPrefs({ openSections }),
     nesting,
   };
+  const tabs = {
+    tab: prefs.sidebarTab,
+    onTabChange: (sidebarTab: SidebarTab) => setPrefs({ sidebarTab }),
+  };
+  const viewsPanel = (onApplied?: () => void) =>
+    can("view_savedview") ? (
+      <ViewsPanel list={savedViews} actions={viewActions} onApplied={onApplied} />
+    ) : null;
+  // A view without its filters is none.
+  const clearAll = () => viewActions.leave(clearFilters(filters));
+  const activeFilters = (
+    <ActiveFilters
+      filters={filters}
+      onChange={setFilters}
+      onClearAll={clearAll}
+      view={
+        activeView
+          ? { name: activeView.name, changed: viewActions.changed, onLeave: () => viewActions.leave() }
+          : undefined
+      }
+      nestStoragePaths={prefs.nestStoragePaths}
+    />
+  );
   const { columnOrder, hiddenColumns, columnWidths } = DEFAULT_PREFS;
-  const columnsChanged =
-    prefs.columnOrder.join() !== columnOrder.join() ||
-    [...prefs.hiddenColumns].sort().join() !== [...hiddenColumns].sort().join() ||
-    Object.keys(prefs.columnWidths).length > 0;
 
   // ── Content ────────────────────────────────────────────────────────────
   const bulkBar = (isPhone && selecting) || selectedList.length > 0;
@@ -336,7 +365,7 @@ export default function DocumentsPage() {
           title={t("empty.noMatchTitle")}
           hint={t("empty.noMatchHint")}
           action={
-            <Button variant="outlined" onClick={() => setFilters(NO_FILTERS)}>
+            <Button variant="outlined" onClick={() => viewActions.leave(NO_FILTERS)}>
               {t("empty.clear")}
             </Button>
           }
@@ -442,11 +471,7 @@ export default function DocumentsPage() {
               onSortChange={setSort}
               onSelect={canBulkEdit ? () => setSelecting(true) : undefined}
             />
-            <ActiveFilters
-              filters={filters}
-              onChange={setFilters}
-              nestStoragePaths={prefs.nestStoragePaths}
-            />
+            {activeFilters}
             {notices}
           </Box>
           {surface}
@@ -455,6 +480,9 @@ export default function DocumentsPage() {
             {...filterPanel}
             open={filtersOpen}
             onClose={() => setFiltersOpen(false)}
+            {...tabs}
+            onClearAll={clearAll}
+            views={viewsPanel(() => setFiltersOpen(false))}
             total={stale ? null : total}
           />
         </Box>
@@ -468,6 +496,17 @@ export default function DocumentsPage() {
         {...filterPanel}
         open={sidebarOpen}
         onOpenChange={(open) => setPrefs({ sidebarOpen: open })}
+        {...tabs}
+        onClearAll={clearAll}
+        columns={{
+          order: prefs.columnOrder,
+          hidden: prefs.hiddenColumns,
+          onHiddenChange: (hidden) => setPrefs({ hiddenColumns: hidden }),
+          onReset: columnsChanged(prefs)
+            ? () => setPrefs({ columnOrder, hiddenColumns, columnWidths })
+            : null,
+        }}
+        views={viewsPanel()}
       />
       <Box
         sx={{
@@ -481,23 +520,8 @@ export default function DocumentsPage() {
           pb: `${GUTTER}px`,
         }}
       >
-        <Toolbar
-          {...controls}
-          compact={narrow}
-          columns={{
-            order: prefs.columnOrder,
-            hidden: prefs.hiddenColumns,
-            onHiddenChange: (hidden) => setPrefs({ hiddenColumns: hidden }),
-            onReset: columnsChanged
-              ? () => setPrefs({ columnOrder, hiddenColumns, columnWidths })
-              : null,
-          }}
-        />
-        <ActiveFilters
-              filters={filters}
-              onChange={setFilters}
-              nestStoragePaths={prefs.nestStoragePaths}
-            />
+        <Toolbar {...controls} compact={narrow} />
+        {activeFilters}
         {notices}
         {surface}
       </Box>

@@ -3,7 +3,7 @@
  * the gateway uses, so a filtered list can be linked and "back" undoes a step.
  */
 import { parseDate, toIsoDate } from "@/lib/dates";
-import type { DocumentQuery, DocumentRow } from "@/types";
+import type { DocumentQuery, DocumentRow, ViewFilters } from "@/types";
 
 export type DocumentFilters = Required<
   Omit<DocumentQuery, "page" | "page_size" | "ordering" | "storage_paths_none" | DateParam>
@@ -59,6 +59,12 @@ function parseIds(value: string | null): number[] {
   return [...new Set(ids)];
 }
 
+/** The id of the saved view in the address. */
+export function parseViewId(params: URLSearchParams): number | null {
+  const ids = parseIds(params.get("view"));
+  return ids.length === 1 ? ids[0] : null;
+}
+
 const parseDay = (value: string | null) =>
   value && /^[1-9]\d{3}-\d{2}-\d{2}$/.test(value) && parseDate(value) ? value : null;
 
@@ -84,6 +90,37 @@ export function filterParams(filters: DocumentFilters): string {
   for (const name of FLAGS) if (filters[name]) parts.push(`${name}=true`);
   for (const name of DATES) if (filters[name]) parts.push(`${name}=${filters[name]}`);
   return parts.join("&");
+}
+
+// ── Saved views ──────────────────────────────────────────────────────────
+
+/** What the gateway stores for these filters: only those that are set. */
+export function toViewFilters(filters: DocumentFilters): ViewFilters {
+  const result: ViewFilters = {};
+  const query = filters.query.trim().slice(0, MAX_QUERY);
+  if (query) result.query = query;
+  for (const name of ID_LISTS) if (filters[name].length) result[name] = [...filters[name]];
+  for (const name of FLAGS) if (filters[name]) result[name] = true;
+  for (const name of DATES) {
+    const day = filters[name];
+    if (day) result[name] = day;
+  }
+  return result;
+}
+
+/** The filters of a view, exactly as the address will give them back. */
+export function fromViewFilters(view: ViewFilters): DocumentFilters {
+  return parseFilters(new URLSearchParams(filterParams({ ...NO_FILTERS, ...view })));
+}
+
+/** Whether both find the same documents. The order of the ids says nothing. */
+export function sameFilters(a: DocumentFilters, b: DocumentFilters): boolean {
+  const canonical = (filters: DocumentFilters) => {
+    const sorted = { ...filters };
+    for (const name of ID_LISTS) sorted[name] = [...filters[name]].sort((x, y) => x - y);
+    return filterParams(sorted);
+  };
+  return canonical(a) === canonical(b);
 }
 
 // ── Sections of the filter panel ─────────────────────────────────────────

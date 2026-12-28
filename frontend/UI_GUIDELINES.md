@@ -172,8 +172,8 @@ See section 8.
 | --- | --- | --- |
 | `layout.appBarHeight` | 56 | Top bar |
 | `layout.bottomNavHeight` | 60 | Bottom navigation, without the safe area |
-| `layout.sidebarWidth` | 288 | Filter sidebar |
-| `layout.sidebarCollapsedWidth` | 52 | Filter sidebar as a rail |
+| `layout.sidebarWidth` | 288 | Sidebar of the document list |
+| `layout.sidebarCollapsedWidth` | 52 | The same as a rail |
 | `layout.previewPanelWidth` | 560, 640 from 1200 px | Preview at the right edge of the window |
 | `layout.contentMaxWidth` | 760 | Settings and similar reading pages |
 | `layout.touchTarget` | 44 | Smallest control on a phone |
@@ -283,7 +283,7 @@ action: "Upload 2 files", not "OK".
 ## 5. Document grid
 
 `frontend/src/features/documents/`. The parts from top to bottom: toolbar, active filters, grid; the
-filter sidebar stands on the left.
+sidebar with filters, columns and views stands on the left.
 
 ### 5.1 Toolbar
 
@@ -294,15 +294,32 @@ filter sidebar stands on the left.
 | Sort by relevance | Only during a search |
 | Expand all, collapse all | Only while grouped |
 | Group by | Shows the current grouping: "Group by: Tags" |
-| Columns | Show and hide, reset |
 | Refresh | Reloads the documents and the names of tags and the like, and keeps the rows until the new ones are there |
 
 When there is little room, the buttons keep only their icons: below 1280 px with the sidebar open,
 below 960 px with it closed.
 
-### 5.2 Filter sidebar
+### 5.2 Sidebar
 
-288 px wide, or a rail of 52 px that shows how many filters are active. Its header is 60 px high.
+288 px wide, or a rail of 52 px that shows how many filters are active and opens on them. Its header is 60 px
+high and holds the tabs **Filters**, **Columns** and **Views** (`filters/PanelTabs.tsx`) and the button that hides it.
+
+- A dot of 6 px marks a tab in which something is set: a filter, or columns other than the usual ones. The tab's name
+  says the same to screen readers ("Filters, 3 active filters"). *Views* has no dot; the open view is a chip (5.3).
+- The tab is remembered. *Views* is absent for users who may not see any.
+
+**Columns** has a checkbox for each column and a reset button. Their weight does not change when ticked, unlike in the
+filters, because most of them are. The order is changed in the grid, by dragging a header, and a line says so.
+
+**Views** starts with "Save current view". Below it, one row per view (40 px, on phones 48 px):
+
+- Bookmark, name on up to two lines, and in a second line what is special: "Shared" (somebody else's), "Partly shown".
+  A click opens it, and the menu at the end has what the user may do. Without anything to do there is no menu.
+- The open view has a filled bookmark, bold text and a tint of the primary colour. What is to be said about it stands
+  under its name, not in a dialog: that the list differs, with Update and Reset, and why it is only partly shown,
+  with a link to Paperless-ngx.
+
+**Filters** starts with a line with the number of active filters and "Clear all".
 
 Sections in order: Inbox, Tags, Correspondent, Document type, Storage path, Created, Added. Each can be collapsed,
 and has a button to clear it while it is active.
@@ -328,7 +345,10 @@ and has a button to clear it while it is active.
 
 ### 5.3 Active filters
 
-One chip per filter above the grid, each with a remove button, and "Clear all" at the end. A date
+The open view comes first, with a bookmark, its name and "· changed" where the list differs. Its button leaves the
+view and keeps the filters.
+
+One chip per filter above the grid, each with a remove button, and "Clear all" at the end, which leaves the view too. A date
 range is one chip, and so is a whole folder of storage paths while they are shown as folders. A search is not a chip, because its field shows it. The chip itself is text, not a
 control; only its button is one. Chips are 28 px high; on phones they are 36 px high on one line that
 scrolls sideways, and the button's touch area reaches out of the chip to 44 × 44 px.
@@ -499,6 +519,8 @@ only a value does. Components that sit in a panel go by their own width.
 - **Bottom sheets** (`frontend/src/features/documents/BottomSheet.tsx`) replace menus and the sidebar:
   up to 88 % of the screen, 16 px radius at the top, a header of 56 px with title and close button.
 - The filter sheet applies at once, and its footer button names the result: "Show 27 documents".
+- It has the tabs Filters and Views; phone rows have no columns. Each fills half of the width. The sheet has its
+  full height in both, so that the tabs stay where they are. The footer belongs to Filters; opening a view closes the sheet.
 - Group, sort, select and refresh are in one view sheet behind one button.
 - One floating button at most. It disappears where it would cover something.
 

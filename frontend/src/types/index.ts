@@ -3,7 +3,7 @@
 // ── Session ──────────────────────────────────────────────────────────────
 
 export type PermissionAction = "view" | "add" | "change" | "delete";
-export type PermissionObject = "document" | "tag" | "correspondent" | "documenttype" | "storagepath";
+export type PermissionObject = "document" | "tag" | "correspondent" | "documenttype" | "storagepath" | "savedview";
 export type Permission = `${PermissionAction}_${PermissionObject}`;
 
 export interface SessionUser {
@@ -163,6 +163,31 @@ export type BulkEditRequest = { documents: number[] } & (
 export interface BulkEditAccepted {
   /** Set when Paperless-ngx queued the change: it is applied when this task succeeds. */
   task_id: string | null;
+}
+
+// ── Saved views ──────────────────────────────────────────────────────────
+
+/** The filters of a view, under the names of `DocumentQuery`. Only what is set is there. */
+export type ViewFilters = Omit<DocumentQuery, "page" | "page_size" | "ordering" | "storage_paths_none">;
+
+/** Kept in Paperless-ngx, and the same in its own web interface. */
+export interface SavedView {
+  id: number;
+  name: string;
+  filters: ViewFilters;
+  /** `null`: the server's default order, or one that is not offered here. */
+  ordering: DocumentOrdering | null;
+  /** Rules of the view that no filter here stands for. The gateway keeps them. */
+  unsupported: number;
+  /** `null`: nobody's, or not known. */
+  owner: number | null;
+  user_can_change: boolean;
+}
+
+export interface SavedViewInput {
+  name: string;
+  filters: ViewFilters;
+  ordering: DocumentOrdering;
 }
 
 // ── Upload ───────────────────────────────────────────────────────────────

@@ -1,25 +1,38 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { makeTag } from "@/test/fixtures";
 import { renderWithProviders, type RenderOptions } from "@/test/render";
-import { DEFAULT_PREFS } from "../prefs";
-import { NO_FILTERS, type DocumentFilters } from "../filters";
+import { COLUMN_IDS, DEFAULT_PREFS, type ColumnId } from "../prefs";
+import { clearFilters, NO_FILTERS, type DocumentFilters } from "../filters";
 import { REFERENCE } from "../testRows";
 import FilterSidebar from "./FilterSidebar";
 
 const onChange = vi.fn<(filters: DocumentFilters) => void>();
 
-function Harness({ initial }: { initial: DocumentFilters }) {
+function Harness({ initial, views }: { initial: DocumentFilters; views: ReactNode }) {
   const [filters, setFilters] = useState(initial);
   const [open, setOpen] = useState(true);
   const [sections, setSections] = useState(DEFAULT_PREFS.openSections);
+  const [tab, setTab] = useState(DEFAULT_PREFS.sidebarTab);
+  const [hidden, setHidden] = useState<ColumnId[]>([]);
+  const change = (next: DocumentFilters) => {
+    onChange(next);
+    setFilters(next);
+  };
   return (
     <FilterSidebar
       filters={filters}
-      onChange={(next) => {
-        onChange(next);
-        setFilters(next);
+      onChange={change}
+      onClearAll={() => change(clearFilters(filters))}
+      tab={tab}
+      onTabChange={setTab}
+      columns={{
+        order: COLUMN_IDS,
+        hidden,
+        onHiddenChange: setHidden,
+        onReset: hidden.length ? () => setHidden([]) : null,
       }}
+      views={views}
       open={open}
       onOpenChange={setOpen}
       openSections={sections}
@@ -27,9 +40,13 @@ function Harness({ initial }: { initial: DocumentFilters }) {
     />
   );
 }
-const setup = (initial: Partial<DocumentFilters> = {}, options: RenderOptions = {}) => {
+const setup = (
+  initial: Partial<DocumentFilters> = {},
+  options: RenderOptions = {},
+  views: ReactNode = <p>My views</p>,
+) => {
   onChange.mockClear();
-  return renderWithProviders(<Harness initial={{ ...NO_FILTERS, ...initial }} />, {
+  return renderWithProviders(<Harness initial={{ ...NO_FILTERS, ...initial }} views={views} />, {
     reference: REFERENCE,
     ...options,
   });
@@ -95,8 +112,8 @@ it("cuts a long list short, but not what is ticked, and searches all of it", asy
 
 it("collapses to a rail that says how many filters are active", async () => {
   const { user } = setup({ tags_any: [2, 3], created_from: "2026-01-01", created_to: "2026-02-01" });
-  await user.click(screen.getByRole("button", { name: "Hide filters" }));
-  const rail = within(screen.getByRole("complementary", { name: "Filters" }));
+  await user.click(screen.getByRole("button", { name: "Hide sidebar" }));
+  const rail = within(screen.getByRole("complementary", { name: "Filters, columns and views" }));
   await user.click(rail.getByRole("button", { name: "Show filters, 3 active" }));
   await user.click(screen.getByRole("button", { name: "Clear all" }));
   await waitFor(() => expect(last()).toEqual(NO_FILTERS));
@@ -107,4 +124,47 @@ it("leaves out what the user may not see", () => {
   expect(screen.getByRole("button", { name: "Tags" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Correspondent" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Document type" })).not.toBeInTheDocument();
+});
+
+describe("the tabs", () => {
+  const tab = (name: RegExp | string) => screen.getByRole("tab", { name });
+
+  it("switches between filters, columns and views, also with the keyboard", async () => {
+    const { user } = setup();
+    expect(tab("Filters")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel", { name: "Filters" })).toHaveTextContent("No active filters");
+    await user.click(tab("Views"));
+    expect(await screen.findByRole("tabpanel", { name: "Views" })).toHaveTextContent("My views");
+    expect(tab("Views")).toHaveAttribute("aria-controls", screen.getByRole("tabpanel").id);
+    await user.keyboard("{ArrowLeft}{Enter}");
+    expect(await screen.findByRole("tabpanel", { name: "Columns" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tags" })).not.toBeInTheDocument();
+  });
+
+  it("marks the ones in which something is set", async () => {
+    const { user } = setup({ tags_any: [2] });
+    expect(tab("Filters, 1 active filter")).toBeInTheDocument();
+    expect(screen.getByTestId("filters-mark")).toBeInTheDocument();
+    await user.click(tab("Columns"));
+    expect(screen.queryByTestId("columns-mark")).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("checkbox", { name: "ASN" }));
+    expect(tab("Columns, changed")).toBeInTheDocument();
+    await user.click(tab(/^Filters/));
+    await user.click(await screen.findByRole("button", { name: "Clear all" }));
+    expect(await screen.findByRole("tab", { name: "Filters" })).toBeInTheDocument();
+    expect(screen.queryByTestId("filters-mark")).not.toBeInTheDocument();
+  });
+
+  it("opens from the rail on the filters, whatever was shown last", async () => {
+    const { user } = setup();
+    await user.click(tab("Columns"));
+    await user.click(screen.getByRole("button", { name: "Hide sidebar" }));
+    await user.click(screen.getByRole("button", { name: "Show filters" }));
+    expect(await screen.findByRole("tab", { name: "Filters" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("has none for views the user may not see", () => {
+    setup({}, {}, null);
+    expect(screen.getAllByRole("tab").map((node) => node.textContent)).toEqual(["Filters", "Columns"]);
+  });
 });

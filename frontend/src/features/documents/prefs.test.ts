@@ -8,6 +8,7 @@ it("accepts what it wrote itself", () => {
     columnWidths: { title: 300 },
     sort: { column: "title", direction: "asc" },
     sidebarOpen: false,
+    sidebarTab: "views",
   };
   expect(validatePrefs(JSON.parse(JSON.stringify(prefs)))).toEqual(prefs);
 });
@@ -22,6 +23,7 @@ it("drops everything it does not know", () => {
       columnWidths: { title: 9, created: "wide", added: 120, nope: 100 },
       sort: { column: "nope", direction: "asc" },
       sidebarOpen: "yes",
+      sidebarTab: "tags",
       openSections: ["tags", "nope"],
     }),
   ).toEqual({
@@ -32,6 +34,7 @@ it("drops everything it does not know", () => {
     columnWidths: { added: 120 },
     sort: null,
     sidebarOpen: null,
+    sidebarTab: undefined,
     openSections: ["tags"],
   });
 });

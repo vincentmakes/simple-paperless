@@ -4,6 +4,21 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-28
+
+### Added
+
+- Saved views: keep a search, filters and an order under a name, and open them again with one click, in the
+  sidebar or in the filter sheet on a phone. They are stored in Paperless-ngx, so the views you have there are
+  listed here too, and the other way round.
+- A view that was changed says so, with *Update* and *Reset*. The browser remembers the grouping and the columns
+  of each view.
+
+### Changed
+
+- The sidebar beside the document list has tabs: *Filters*, *Columns* and *Views*. The *Columns* button of the
+  toolbar has moved there.
+
 ## [0.2.0] - 2026-12-27
 
 ### Added

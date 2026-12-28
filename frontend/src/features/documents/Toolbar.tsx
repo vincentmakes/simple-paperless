@@ -7,12 +7,10 @@ import { useTranslation } from "react-i18next";
 import GroupByMenu from "@/components/grid/GroupByMenu";
 import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
 import { iconSize } from "@/theme";
-import ColumnsMenu, { type ColumnsMenuProps } from "./ColumnsMenu";
 import SearchField from "./SearchField";
 import type { ListControls } from "./listControls";
 
 export interface ToolbarProps extends ListControls {
-  columns: Omit<ColumnsMenuProps, "compact">;
   /** Too narrow for words on the buttons. */
   compact: boolean;
 }
@@ -67,7 +65,6 @@ export default function Toolbar(props: ToolbarProps) {
           nesting={props.nesting}
           compact={compact}
         />
-        <ColumnsMenu {...props.columns} compact={compact} />
         {iconButton("refresh", t("toolbar.refresh"), props.onRefresh)}
       </Box>
     </Box>

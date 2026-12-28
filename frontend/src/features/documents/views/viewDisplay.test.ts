@@ -1,0 +1,40 @@
+import { COLUMN_IDS, DEFAULT_PREFS } from "../prefs";
+import { displayOf, keepExisting, validateDisplays } from "./viewDisplay";
+
+const DISPLAY = displayOf({ ...DEFAULT_PREFS, groupBy: "tags", nestStoragePaths: true });
+const validate = (byView: unknown) => validateDisplays({ byView }).byView;
+
+it("holds the display of the list and nothing else of its preferences", () => {
+  expect(Object.keys(DISPLAY).sort()).toEqual(["columnOrder", "groupBy", "hiddenColumns", "nestStoragePaths"]);
+});
+
+it("accepts what it wrote itself", () => {
+  const byView = { 3: DISPLAY, 12: { ...DISPLAY, groupBy: null } };
+  expect(validate(JSON.parse(JSON.stringify(byView)))).toEqual(byView);
+});
+
+it.each([["nothing", undefined], ["a list", [DISPLAY]], ["a text", "x"]])("has no entries from %s", (_, raw) => {
+  expect(validate(raw)).toBeUndefined();
+});
+
+it("drops ids and entries that are none", () => {
+  expect(validate({ 0: DISPLAY, "-1": DISPLAY, "3x": DISPLAY, 4: "tags", 5: null, 6: {}, 7: [DISPLAY] })).toEqual({});
+});
+
+it("leaves out the parts it does not know, so that they stay as they are", () => {
+  expect(validate({ 3: { groupBy: "owner", nestStoragePaths: "yes", hiddenColumns: ["added", "nope", "title"] } })).toEqual({
+    3: { hiddenColumns: ["added"] },
+  });
+});
+
+it("gives an old order the columns that came later", () => {
+  const entry = validate({ 3: { columnOrder: ["created", "title"], hiddenColumns: [] } })![3];
+  expect([...entry.columnOrder!].sort()).toEqual([...COLUMN_IDS].sort());
+  expect(entry.hiddenColumns).toEqual(DEFAULT_PREFS.hiddenColumns);
+});
+
+it("forgets views that are gone", () => {
+  const displays = { byView: { 3: DISPLAY, 4: DISPLAY } };
+  expect(keepExisting(displays, [4, 9])).toEqual({ byView: { 4: DISPLAY } });
+  expect(keepExisting(displays, [3, 4])).toBe(displays);
+});

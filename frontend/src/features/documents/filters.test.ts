@@ -4,10 +4,14 @@ import {
   clearSection,
   countFilters,
   filterParams,
+  fromViewFilters,
   matchesFilters,
   NO_FILTERS,
   parseFilters,
+  parseViewId,
+  sameFilters,
   switchTagMode,
+  toViewFilters,
   type DocumentFilters,
 } from "./filters";
 import { makeRow } from "./testRows";
@@ -117,5 +121,42 @@ describe("matchesFilters", () => {
 
   it("knows the inbox by its tags", () => {
     expect(matchesFilters(row, { ...NO_FILTERS, inbox: true }, [2])).toBe(true);
+  });
+});
+
+describe("saved views", () => {
+  it("brings every filter back", () => {
+    expect(fromViewFilters(toViewFilters(EVERYTHING))).toEqual(EVERYTHING);
+    expect(Object.keys(toViewFilters(EVERYTHING)).sort()).toEqual(Object.keys(NO_FILTERS).sort());
+  });
+
+  it("holds only what is set", () => {
+    expect(toViewFilters(NO_FILTERS)).toEqual({});
+    expect(toViewFilters({ ...NO_FILTERS, query: " tax ", tags_any: [2], inbox: true })).toEqual({
+      query: "tax",
+      tags_any: [2],
+      inbox: true,
+    });
+    expect(fromViewFilters({})).toEqual(NO_FILTERS);
+    expect(fromViewFilters({ storage_paths: [1, 2] })).toEqual({ ...NO_FILTERS, storage_paths: [1, 2] });
+  });
+
+  it("compares filters whatever the order of their ids", () => {
+    const filters = { ...NO_FILTERS, tags_any: [3, 20, 1] };
+    expect(sameFilters(filters, { ...NO_FILTERS, tags_any: [20, 1, 3] })).toBe(true);
+    expect(sameFilters(filters, { ...NO_FILTERS, tags_any: [20, 1] })).toBe(false);
+    expect(sameFilters(filters, { ...NO_FILTERS, tags_all: [1, 3, 20] })).toBe(false);
+    expect(filters.tags_any).toEqual([3, 20, 1]);
+  });
+
+  it.each([
+    ["view=3", 3],
+    ["tags_any=2&view=12", 12],
+    ["view=3,4", null],
+    ["view=abc", null],
+    ["view=-1", null],
+    ["", null],
+  ])("reads the view from the address: %s", (search, expected) => {
+    expect(parseViewId(new URLSearchParams(search))).toBe(expected);
   });
 });

@@ -324,8 +324,9 @@ SavedView { "id": 2, "name": "Invoices this year",
   `added_from`, `added_to`, `inbox`. Not `storage_paths_none`. An answer contains only what is set. In a
   request, `false`, an empty list and an empty text mean "not set"; `null` is refused.
 - In a `PATCH`, `filters` replaces all filters at once: what is missing in it is removed.
-- `ordering` takes the values of `GET /documents`. `null` means the default order of the server, or one that
-  is not offered here (relevance, a custom field, …). In a `PATCH`, `null` leaves the order as it is.
+- `ordering` takes the values of `GET /documents`. In an answer, `null` means the default order of the server,
+  or one that is not offered here (relevance, a custom field, …). In a `POST`, `null` is stored as `-created`,
+  in a `PATCH` it leaves the order as it is.
 - `unsupported` is how many rules of the view have no filter here. With more than 0 the list shows more
   documents than the view does in Paperless-ngx. These rules survive every change made here.
 - `owner` is a user id. A view of somebody else is one they shared; `null` is a view for everybody. Servers
@@ -377,7 +378,28 @@ parameters: `query`, `tags_all`, `tags_any`, `tags_none`, `untagged`, `correspon
 `created_from`, `created_to`, `added_from`, `added_to`, `inbox`. A value that is not valid is ignored. The
 gateway's `storage_paths_none` has no control in the client, so the address does not take it. Grouping,
 sorting and columns are not in the address; they are preferences, stored in the browser under
-`simplepaperless.documents`.
+`simplepaperless.documents`, as is the tab of the sidebar.
+
+`view` holds the id of the open saved view, after the filters: `?tags_any=2&view=3`. It never goes to the gateway.
+The filters beside it are what the list shows; the view is what they are compared with. An id that is not in the list
+of views is taken out of the address, and the filters stay.
+
+### Saved views
+
+The document list has a sidebar with the tabs Filters, Columns and Views; on a phone, the filter sheet has Filters and
+Views. The parts are in `frontend/src/features/documents/views/`.
+
+| What | Where it is kept |
+| --- | --- |
+| Name, search, filters, order | Paperless-ngx, through `/saved-views` |
+| Grouping, folders, visible columns and their order | This browser, `simplepaperless.documentViews`, by the id of the view |
+| Which view is open | The address |
+| An order chosen while a view is open | Nowhere; it ends with the view, or is saved by Update |
+
+- Saving and updating a view writes its entry in the browser, opening it brings it back. A view without an entry
+  leaves grouping and columns as they are. Entries of views the server does not list any more are dropped.
+- Relevance and the orders by tags, storage path and file name cannot be saved, since the gateway has no `ordering` for them. A new view
+  gets `-created` then, and an update leaves the order of the view; the client says so.
 
 ### Storage paths as folders
 

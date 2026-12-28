@@ -23,6 +23,11 @@ function Harness({ nested }: { nested: boolean }) {
       onOpenChange={() => {}}
       openSections={["storagePath"]}
       onOpenSectionsChange={() => {}}
+      onClearAll={() => {}}
+      tab="filters"
+      onTabChange={() => {}}
+      columns={{ order: [], hidden: [], onHiddenChange: () => {}, onReset: null }}
+      views={null}
       nesting={{ label: "Show as folders", hint: "Made from the names.", checked, onChange: setChecked }}
     />
   );

@@ -17,10 +17,13 @@ export interface OptionRowProps {
   /** Some of what this stands for is ticked. */
   indeterminate?: boolean;
   onChange: (checked: boolean) => void;
+  disabled?: boolean;
   count?: number;
   color?: string;
   icon?: IconName;
   muted?: boolean;
+  /** Set ticked ones apart by their weight. Not where most of them are ticked. */
+  boldWhenChecked?: boolean;
   sx?: SxProps<Theme>;
 }
 
@@ -31,10 +34,12 @@ export default function OptionRow({
   checked,
   indeterminate = false,
   onChange,
+  disabled = false,
   count,
   color,
   icon,
   muted = false,
+  boldWhenChecked = true,
   sx,
 }: OptionRowProps) {
   const { t } = useTranslation();
@@ -51,8 +56,9 @@ export default function OptionRow({
           px: 1,
           minHeight: { xs: layout.touchTarget, sm: 32 },
           borderRadius: 1,
-          cursor: "pointer",
-          "&:hover": { bgcolor: "action.hover" },
+          ...(disabled
+            ? { color: "text.disabled" }
+            : { cursor: "pointer", "&:hover": { bgcolor: "action.hover" } }),
         },
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
@@ -60,6 +66,7 @@ export default function OptionRow({
       <Checkbox
         size="small"
         checked={checked}
+        disabled={disabled}
         indeterminate={indeterminate}
         onChange={(event) => onChange(event.target.checked)}
         slotProps={{
@@ -85,7 +92,7 @@ export default function OptionRow({
           flex: 1,
           minWidth: 0,
           fontSize: { xs: 15, sm: 13.5 },
-          fontWeight: checked ? 600 : 400,
+          fontWeight: checked && boldWhenChecked ? 600 : 400,
           ...(muted && { fontStyle: "italic", color: "text.secondary" }),
         }}
       >

@@ -61,7 +61,8 @@ Reference data and uploads are mounted inside, for signed-in users only.
 
 ## App events
 
-`frontend/src/lib/appEvents.ts` has two events, `documentsChanged` and `referenceDataChanged`.
+`frontend/src/lib/appEvents.ts` has three events, `documentsChanged`, `referenceDataChanged` and
+`savedViewsChanged`.
 
 - **Whoever changes data emits, whoever shows it subscribes** with `useAppEvent`. The two do not
   know each other. That is how an upload that finishes reaches the list, wherever it was started.
@@ -69,6 +70,8 @@ Reference data and uploads are mounted inside, for signed-in users only.
   reloads.
 - After a deletion pass `deleted: true` with the ids, so that nobody asks the server for documents
   that are gone. The type allows `deleted` only together with ids.
+- `savedViewsChanged` carries the view that was saved, or the id that was deleted. `useSavedViews` shows that at once and
+  loads the list again: a new view is open before the list has it.
 - Emit after the server has confirmed, not before.
 
 ## Changes to many documents

@@ -26,6 +26,9 @@ export const AXIS_KEYS = [
 ] as const;
 export type AxisKey = (typeof AXIS_KEYS)[number];
 
+export const SIDEBAR_TABS = ["filters", "columns", "views"] as const;
+export type SidebarTab = (typeof SIDEBAR_TABS)[number];
+
 export interface SortChoice {
   column: ColumnId;
   direction: "asc" | "desc";
@@ -41,6 +44,7 @@ export interface DocumentPrefs {
   sort: SortChoice | null;
   /** `null`: open where there is room for it. */
   sidebarOpen: boolean | null;
+  sidebarTab: SidebarTab;
   openSections: FilterSection[];
   /** Show storage paths as folders, when grouping by them and in their filter. */
   nestStoragePaths: boolean;
@@ -56,6 +60,7 @@ export const DEFAULT_PREFS: DocumentPrefs = {
   columnWidths: {},
   sort: null,
   sidebarOpen: null,
+  sidebarTab: "filters",
   openSections: ["inbox", "tags", "correspondent"],
   nestStoragePaths: false,
 };
@@ -64,8 +69,17 @@ const oneOf = <T extends string>(all: readonly T[], value: unknown): value is T 
   all.includes(value as T);
 const pick = <T extends string>(all: readonly T[], value: unknown): T[] | undefined =>
   Array.isArray(value) ? [...new Set(value.filter((v) => oneOf(all, v)))] : undefined;
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Whether anything about the columns is not as it comes. */
+export function columnsChanged(prefs: DocumentPrefs): boolean {
+  return (
+    prefs.columnOrder.join() !== DEFAULT_PREFS.columnOrder.join() ||
+    [...prefs.hiddenColumns].sort().join() !== [...DEFAULT_PREFS.hiddenColumns].sort().join() ||
+    Object.keys(prefs.columnWidths).length > 0
+  );
+}
 
 /** Give a stored order the columns it does not know yet, next to their default neighbour. */
 export function completeOrder(order: readonly ColumnId[]): ColumnId[] {
@@ -110,6 +124,7 @@ export function validatePrefs(raw: Record<string, unknown>): Partial<DocumentPre
         ? { column: sort.column, direction: sort.direction }
         : null,
     sidebarOpen: typeof raw.sidebarOpen === "boolean" ? raw.sidebarOpen : null,
+    sidebarTab: oneOf(SIDEBAR_TABS, raw.sidebarTab) ? raw.sidebarTab : undefined,
     openSections: pick(Object.keys(FILTER_SECTIONS) as FilterSection[], raw.openSections),
     nestStoragePaths: typeof raw.nestStoragePaths === "boolean" ? raw.nestStoragePaths : undefined,
   };

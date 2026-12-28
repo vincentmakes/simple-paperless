@@ -112,12 +112,21 @@ beforeEach(() => {
   post.mockReset().mockResolvedValue({ task_id: null });
 });
 
-const setup = (options: RenderOptions = {}) =>
+/** Saved views have a test of their own, `views/savedViews.test.tsx`; here nobody may see any. */
+const setup = ({ bootstrap, ...options }: RenderOptions = {}) =>
   renderWithProviders(
     <UploadProvider>
       <DocumentsPage />
     </UploadProvider>,
-    { route: "/documents", reference: REFERENCE, ...options },
+    {
+      route: "/documents",
+      reference: REFERENCE,
+      ...options,
+      bootstrap: {
+        ...bootstrap,
+        permissions: (bootstrap?.permissions ?? ALL_PERMISSIONS).filter((p) => !p.endsWith("_savedview")),
+      },
+    },
   );
 const rowTexts = () => screen.getAllByTestId("row").map((row) => row.textContent);
 
@@ -150,11 +159,25 @@ describe("the list", () => {
   it("hides and brings back a column", async () => {
     const { user } = setup();
     await screen.findByText("Water bill");
-    await user.click(screen.getByRole("button", { name: "Columns" }));
-    await user.click(await screen.findByRole("menuitemcheckbox", { name: "ASN" }));
+    await user.click(screen.getByRole("tab", { name: "Columns" }));
+    await user.click(await screen.findByRole("checkbox", { name: "ASN" }));
     await waitFor(() => expect(screen.getByTestId("headings")).not.toHaveTextContent("ASN"));
-    await user.click(screen.getByRole("menuitem", { name: "Reset columns" }));
+    expect(screen.getByRole("tab", { name: "Columns, changed" })).toBeInTheDocument();
+    // It is what a row is known by.
+    expect(screen.getByRole("checkbox", { name: "Title" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Reset columns" }));
     await waitFor(() => expect(screen.getByTestId("headings")).toHaveTextContent("ASN"));
+    expect(screen.getByRole("button", { name: "Reset columns" })).toBeDisabled();
+  });
+
+  it("remembers the tab of the sidebar", async () => {
+    const { user, unmount } = setup();
+    await user.click(await screen.findByRole("tab", { name: "Columns" }));
+    unmount();
+    setup();
+    expect(await screen.findByRole("tab", { name: "Columns" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("tab", { name: "Views" })).not.toBeInTheDocument();
+    await screen.findByText("Water bill");
   });
 });
 
@@ -646,8 +669,8 @@ describe("storage paths", () => {
     const { user } = setup();
     await screen.findByText("Statement");
     expect(screen.getByTestId("headings")).not.toHaveTextContent("Storage path");
-    await user.click(screen.getByRole("button", { name: "Columns" }));
-    await user.click(await screen.findByRole("menuitemcheckbox", { name: "Storage path" }));
+    await user.click(screen.getByRole("tab", { name: /^Columns/ }));
+    await user.click(await screen.findByRole("checkbox", { name: "Storage path" }));
     await waitFor(() => expect(screen.getByTestId("headings")).toHaveTextContent("Type|Storage path|Tags"));
     expect(rowTexts()[0]).toContain("Finance/Bank");
     expect(rowTexts()[4]).toContain("Not visible to you");
@@ -686,9 +709,8 @@ describe("storage paths", () => {
     await screen.findByText("Statement");
     expect(screen.queryAllByTestId("group")).toHaveLength(0);
     await user.click(screen.getByRole("button", { name: "tick 1" }));
-    await user.click(screen.getByRole("button", { name: "Columns" }));
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    await user.click(screen.getByRole("tab", { name: /^Columns/ }));
+    expect(await screen.findByRole("checkbox", { name: "Correspondent" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Group by" }));
     expect(await screen.findByRole("menuitemradio", { name: "Tags" })).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/storage path|Show as folders/i);
