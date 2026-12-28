@@ -251,7 +251,7 @@ test("creates and deletes a storage path", async ({ page }) => {
   await openList(page);
   await page.getByRole("link", { name: "Manage" }).click();
   await page.getByRole("tab", { name: "Storage paths" }).click();
-  await page.getByRole("button", { name: "New storage path" }).click();
+  await page.getByRole("button", { name: "New storage path", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "New storage path" });
   await dialog.getByLabel("Name").fill(name);
   await dialog.getByLabel("Path template").fill("{{ title");
@@ -267,6 +267,56 @@ test("creates and deletes a storage path", async ({ page }) => {
   await page.getByRole("button", { name: `Delete ${name}` }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText(`“${name}” deleted`)).toBeVisible();
+});
+
+test("shows storage paths as a tree in Manage, and renames a whole folder", async ({ page }) => {
+  const [before, after] = [unique("Before"), unique("After")];
+  await openList(page);
+  const headers = { "X-Requested-With": "SimplePaperless", Origin: new URL(page.url()).origin };
+  const ids: number[] = [];
+  try {
+    for (const name of [`${before}/One`, `${before}/Two`]) {
+      const response = await page.request.post("/api/v1/storage-paths", { headers, data: { name, path: "{{ title }}" } });
+      expect(response.status()).toBe(201);
+      ids.push((await response.json()).id);
+    }
+    await page.goto("/manage/storage-paths");
+    await page.getByRole("textbox", { name: "Search storage paths" }).fill(`${before}/`);
+    const cells = page.getByRole("table").getByRole("row").filter({ has: page.getByText("{{ title }}") }).locator("td:first-child");
+    await expect(cells).toHaveCount(2);
+    await expect(page.getByText("Folder only")).toBeVisible();
+
+    // What is to be seen of the upright line in each row: it goes on where the row above ends.
+    const lines = await cells.evaluateAll((nodes) =>
+      nodes.map((cell) => {
+        const row = cell.getBoundingClientRect();
+        const column = cell.querySelector("[data-line]")!;
+        const box = column.getBoundingClientRect();
+        const line = getComputedStyle(column, "::before");
+        const top = Math.max(row.top, box.top + parseFloat(line.top));
+        const bottom = Math.min(row.bottom, box.bottom - parseFloat(line.bottom));
+        return { kind: column.getAttribute("data-line"), clip: getComputedStyle(cell).clipPath, x: box.x, top, bottom, row: [row.top, row.bottom] };
+      }),
+    );
+    expect(lines.map(({ kind }) => kind)).toEqual(["branch", "last"]);
+    expect(lines.map(({ clip }) => clip)).toEqual(["inset(0px)", "inset(0px)"]);
+    expect(lines[0].x).toBe(lines[1].x);
+    expect([lines[0].top, lines[0].bottom]).toEqual(lines[0].row);
+    expect(lines[1].top).toBeCloseTo(lines[0].bottom, 1);
+    expect(lines[1].bottom).toBeLessThan(lines[1].row[1]);
+
+    await page.getByRole("button", { name: `Rename folder ${before}` }).click();
+    const dialog = page.getByRole("dialog", { name: "Rename folder" });
+    await expect(dialog.getByText("2 storage paths are renamed.")).toBeVisible();
+    await dialog.getByLabel("Name").fill(after);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("2 storage paths renamed")).toBeVisible();
+    const { results } = await (await page.request.get("/api/v1/storage-paths")).json();
+    const names = results.filter(({ id }: { id: number }) => ids.includes(id)).map(({ name }: { name: string }) => name);
+    expect(names.sort()).toEqual([`${after}/One`, `${after}/Two`]);
+  } finally {
+    for (const id of ids) await page.request.delete(`/api/v1/storage-paths/${id}`, { headers });
+  }
 });
 
 test("does not call a storage path that is hidden “none”", async ({ page }) => {

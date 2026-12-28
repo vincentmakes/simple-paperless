@@ -207,7 +207,7 @@ describe("storage paths", () => {
 
   it("shows each with its template and leads to its documents", () => {
     openPaths();
-    expect(names()).toEqual(["Finance/Bankfinance/{{ title }}", "Home{{ created_year }}/{{ title }}"]);
+    expect(names()).toEqual(["FinanceFolder only", "Bankin Financefinance/{{ title }}", "Home{{ created_year }}/{{ title }}"]);
     expect(screen.getByRole("link", { name: "Show 37 documents with Finance/Bank" })).toHaveAttribute(
       "href",
       "/documents?storage_paths=11",
@@ -292,14 +292,269 @@ describe("storage paths", () => {
 
   it("offers only what the permissions allow", () => {
     const { unmount } = openPaths({ bootstrap: { permissions: READ_ONLY } });
-    expect(screen.getByText("Finance/Bank")).toBeVisible();
-    expect(screen.queryByRole("button", { name: /^(New|Edit|Delete)/ })).not.toBeInTheDocument();
+    expect(screen.getByTitle("Finance/Bank")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^(New|Edit|Delete|Rename|Actions)/ })).not.toBeInTheDocument();
     unmount();
     const { router } = openPaths({
       bootstrap: { permissions: ALL_PERMISSIONS.filter((p) => p !== "view_storagepath") },
     });
     expect(screen.queryByRole("tab", { name: "Storage paths" })).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/manage/tags");
+  });
+});
+
+describe("storage paths as folders", () => {
+  const home = makeStoragePath(6, "Home", { document_count: 5 });
+  const utilities = makeStoragePath(4, "Home/Utilities", { document_count: 2 });
+  const power = makeStoragePath(5, "Home/Utilities/Power");
+  const bank = makeStoragePath(1, "Finance/Bank", { document_count: 7 });
+  const taxes = makeStoragePath(2, "Finance/Taxes", { document_count: 4 });
+  const all = [bank, taxes, home, utilities, power];
+  const openPaths = (storagePaths = all, options: RenderOptions = {}) =>
+    open("/manage/storage-paths", { reference: { storagePaths }, ...options });
+  const dialog = () => within(screen.getByRole("dialog"));
+  const folderField = () => dialog().getByRole("combobox", { name: "Folder" });
+  const nameField = () => dialog().getByRole("textbox", { name: "Name" });
+  const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
+  const press = (user: ReturnType<typeof openPaths>["user"], name: string) =>
+    user.click(screen.getByRole("button", { name }));
+  const closed = () => waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  const patches = () => vi.mocked(api.patch).mock.calls.map(([path, body]) => [path, body]);
+  const titles = () => screen.getAllByTitle(/^(Finance|Home)(\/|$)/).map((name) => name.textContent);
+
+  it("lists them inside each other, sorts among siblings, and finds the way to a match", async () => {
+    const { user } = openPaths();
+    expect(titles()).toEqual(["Finance", "Bank", "Taxes", "Home", "Utilities", "Power"]);
+    expect(names()[5]).toBe("Powerin Utilities{{ created_year }}/{{ title }}");
+    // A folder counts what is in it and leads to all of it.
+    expect(screen.getByRole("link", { name: "Show 11 documents with Finance" })).toHaveAttribute(
+      "href",
+      "/documents?storage_paths=1,2",
+    );
+    expect(screen.queryByRole("button", { name: "Delete Finance" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Name" }));
+    expect(titles()).toEqual(["Home", "Utilities", "Power", "Finance", "Taxes", "Bank"]);
+    await user.type(screen.getByLabelText("Search storage paths"), "power");
+    expect(titles()).toEqual(["Home", "Utilities", "Power"]);
+  });
+
+  it("lists them the same way on a phone, with a menu for a folder", async () => {
+    act(() => setViewportWidth(390));
+    const { user } = openPaths();
+    expect(titles()).toEqual(["Finance", "Bank", "Taxes", "Home", "Utilities", "Power"]);
+    await press(user, "Actions for Finance");
+    expect((await screen.findAllByRole("menuitem")).map((entry) => entry.textContent)).toEqual([
+      "New storage path here",
+      "Rename folder",
+    ]);
+    await user.click(screen.getByRole("menuitem", { name: "Rename folder" }));
+    expect(await screen.findByRole("dialog", { name: "Rename folder" })).toBeVisible();
+  });
+
+  it("creates one in the folder of a row", async () => {
+    vi.mocked(api.post).mockResolvedValue(makeStoragePath(20, "Home/Utilities/Gas"));
+    const { user } = openPaths();
+    await press(user, "New storage path in Home/Utilities");
+    expect(folderField()).toHaveValue("Home/Utilities");
+    expect(folderField()).toHaveAccessibleDescription("Leave it empty for a storage path at the top.");
+    await user.type(nameField(), "Gas");
+    expect(folderField()).toHaveAccessibleDescription("Saved in Paperless-ngx as “Home/Utilities/Gas”.");
+    type(dialog().getByRole("textbox", { name: "Path template" }), "gas");
+    await user.click(dialog().getByRole("button", { name: "Create" }));
+    expect(api.post).toHaveBeenCalledWith("/storage-paths", { name: "Home/Utilities/Gas", path: "gas" });
+    expect(await screen.findByText("“Home/Utilities/Gas” created")).toBeVisible();
+  });
+
+  it("offers every folder but itself and what is inside it", async () => {
+    const { user } = openPaths();
+    await press(user, "Edit Home/Utilities");
+    await user.clear(folderField());
+    await user.click(dialog().getByRole("button", { name: "Show options" }));
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
+      "Finance", "Finance/Bank", "Finance/Taxes", "Home",
+    ]);
+  });
+
+  it("sends the name as it was when only the template changes", async () => {
+    const odd = makeStoragePath(1, "Finance / Bank");
+    const inside = makeStoragePath(3, "Finance/Bank/Cards");
+    vi.mocked(api.patch).mockResolvedValue(odd);
+    const { user } = openPaths([odd, inside]);
+    await press(user, "Edit Finance / Bank");
+    expect(folderField()).toHaveValue("Finance");
+    expect(nameField()).toHaveValue("Bank");
+    expect(dialog().queryByText(/renamed too/)).not.toBeInTheDocument();
+    type(dialog().getByRole("textbox", { name: "Path template" }), "x");
+    await user.click(dialog().getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("“Finance / Bank” saved")).toBeVisible();
+    expect(patches()).toEqual([["/storage-paths/1", { name: "Finance / Bank", path: "x" }]]);
+  });
+
+  it("takes along what is inside a storage path that moves, itself first", async () => {
+    vi.mocked(api.patch).mockResolvedValue(home);
+    const { user } = openPaths();
+    await press(user, "Edit Home");
+    type(nameField(), "House");
+    expect(folderField()).toHaveAccessibleDescription(
+      "Saved in Paperless-ngx as “House”. 2 storage paths inside are renamed too.",
+    );
+    await user.click(dialog().getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("3 storage paths renamed")).toBeVisible();
+    expect(patches()).toEqual([
+      ["/storage-paths/6", { name: "House", path: home.path }],
+      ["/storage-paths/4", { name: "House/Utilities" }],
+      ["/storage-paths/5", { name: "House/Utilities/Power" }],
+    ]);
+    expect(onReference).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the dialog and what is inside when the storage path itself is refused", async () => {
+    vi.mocked(api.patch).mockRejectedValue(new ApiError(400, "validation_error", "x", { name: ["Taken."] }));
+    const { user } = openPaths();
+    await press(user, "Edit Home");
+    type(nameField(), "House");
+    await user.click(dialog().getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(nameField()).toHaveAccessibleDescription("Taken."));
+    expect(patches()).toHaveLength(1);
+    expect(onReference).not.toHaveBeenCalled();
+  });
+
+  it("leaves what is inside where another storage path is the same folder", async () => {
+    const twin = makeStoragePath(7, "home");
+    vi.mocked(api.patch).mockResolvedValue(twin);
+    const { user } = openPaths([...all, twin]);
+    await press(user, "Edit home");
+    type(nameField(), "Cottage");
+    expect(folderField()).toHaveAccessibleDescription("Saved in Paperless-ngx as “Cottage”.");
+    await user.click(dialog().getByRole("button", { name: "Save" }));
+    await closed();
+    expect(patches()).toHaveLength(1);
+  });
+
+  it("renames a folder, one storage path after the other, and reports it once", async () => {
+    const answers: (() => void)[] = [];
+    vi.mocked(api.patch).mockImplementation(() => new Promise((resolve) => answers.push(() => resolve(bank))));
+    const { user } = openPaths();
+    await press(user, "Rename folder Finance");
+    expect(folderField()).toHaveAccessibleDescription(/2 storage paths are renamed\./);
+    type(nameField(), "Money");
+    type(folderField(), "Home");
+    await user.click(dialog().getByRole("button", { name: "Save" }));
+    expect(patches()).toEqual([["/storage-paths/1", { name: "Home/Money/Bank" }]]);
+    await act(async () => answers[0]());
+    await waitFor(() => expect(patches()).toHaveLength(2));
+    expect(patches()[1]).toEqual(["/storage-paths/2", { name: "Home/Money/Taxes" }]);
+    expect(onReference).not.toHaveBeenCalled();
+    await act(async () => answers[1]());
+    expect(await screen.findByText("2 storage paths renamed")).toBeVisible();
+    expect(onReference.mock.calls).toEqual([[{ kind: "storagePaths" }]]);
+    await closed();
+  });
+
+  it("stops at the first refusal and says how far it came", async () => {
+    const third = makeStoragePath(3, "Finance/Zoo");
+    vi.mocked(api.patch)
+      .mockResolvedValueOnce(bank)
+      .mockRejectedValueOnce(new ApiError(403, "permission_denied", "x"));
+    const { user } = openPaths([...all, third]);
+    await press(user, "Rename folder Finance");
+    type(nameField(), "Money");
+    await user.click(dialog().getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText(/^1 of 3 storage paths were renamed\. It stopped at “Finance\/Taxes”: \S+/),
+    ).toBeVisible();
+    await closed();
+    expect(patches()).toHaveLength(2);
+    expect(onReference).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/storage paths renamed/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["a name that exists", "Home", "Utilities", "There is already a storage path “Home/Utilities/Power”."],
+    ["a name that is too long", "", "x".repeat(125), `“${"x".repeat(125)}/Power” is too long. With its folders, a name has at most 128 characters.`],
+    ["no name", "Home", " ", "Enter a name."],
+  ])("refuses %s before any request", async (_, folder, name, problem) => {
+    const { user } = openPaths([...all, makeStoragePath(9, "Work/Power")]);
+    await press(user, "Rename folder Work");
+    type(folderField(), folder);
+    type(nameField(), name);
+    await user.click(dialog().getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(nameField()).toHaveAccessibleDescription(problem));
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
+  it("refuses to create a second one of the same name, or a folder inside itself", async () => {
+    const { user } = openPaths();
+    await press(user, "New storage path in Finance");
+    type(nameField(), "Bank");
+    type(dialog().getByRole("textbox", { name: "Path template" }), "x");
+    await user.click(dialog().getByRole("button", { name: "Create" }));
+    await waitFor(() =>
+      expect(nameField()).toHaveAccessibleDescription("There is already a storage path “Finance/Bank”."),
+    );
+    await user.click(dialog().getByRole("button", { name: "Cancel" }));
+    await closed();
+    await press(user, "Rename folder Finance");
+    type(folderField(), "Finance");
+    await user.click(dialog().getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(folderField()).toHaveAccessibleDescription("A folder cannot go into itself."));
+    await user.click(dialog().getByRole("button", { name: "Cancel" }));
+    await closed();
+    // At the field that was changed, whichever dialog it is.
+    for (const [button, name] of [["Rename folder Finance", "Finance/Sub"], ["Edit Home", "Home/Sub"]]) {
+      await press(user, button);
+      type(nameField(), name);
+      await user.click(dialog().getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(nameField()).toHaveAccessibleDescription("A folder cannot go into itself."));
+      expect(folderField()).toBeValid();
+      await user.click(dialog().getByRole("button", { name: "Cancel" }));
+      await closed();
+    }
+    expect(api.post).not.toHaveBeenCalled();
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
+  it("names what stays because the user may not change it", async () => {
+    vi.mocked(api.patch).mockResolvedValue(bank);
+    const theirs = makeStoragePath(2, "Finance/Taxes", { user_can_change: false });
+    const { user } = openPaths([bank, theirs]);
+    await press(user, "Rename folder Finance");
+    expect(dialog().getByText("You may not change Finance/Taxes. It stays where it is.")).toBeVisible();
+    type(nameField(), "Money");
+    await user.click(dialog().getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("1 storage path renamed")).toBeVisible();
+    expect(patches()).toEqual([["/storage-paths/1", { name: "Money/Bank" }]]);
+  });
+
+  it("sends nothing for a folder that keeps its name", async () => {
+    const { user } = openPaths();
+    await press(user, "Rename folder Finance");
+    await user.click(dialog().getByRole("button", { name: "Save" }));
+    await closed();
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
+  it("offers to rename a folder only where something in it may be changed", () => {
+    const theirs = [bank, taxes].map((item) => ({ ...item, user_can_change: false }));
+    const { unmount } = openPaths(theirs);
+    expect(screen.queryByRole("button", { name: /^Rename folder/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New storage path in Finance" })).toBeVisible();
+    unmount();
+    openPaths(all, {
+      bootstrap: {
+        permissions: ALL_PERMISSIONS.filter((p) => p !== "add_storagepath" && p !== "change_storagepath"),
+      },
+    });
+    expect(screen.queryByRole("button", { name: /^(New storage path|Rename folder|Edit)/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete Home" })).toBeVisible();
+  });
+
+  it("says that what is inside a deleted one is kept", async () => {
+    const { user } = openPaths();
+    await press(user, "Delete Home");
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+      "The 2 storage paths inside it are kept: Home/Utilities, Home/Utilities/Power.",
+    );
   });
 });
 
@@ -322,6 +577,11 @@ describe("nested tags", () => {
     const { user } = open("/manage/tags", nested);
     const flat = ["Home", "InboxInbox tag", "Money", "Bankin Money", "Taxesin Money", "Tax 2025in Taxes"];
     expect(names()).toEqual(flat);
+    const lines = (row: HTMLElement) =>
+      [...row.querySelectorAll("[data-line]")].map((column) => column.getAttribute("data-line"));
+    expect(screen.getAllByRole("row").slice(1).map(lines)).toEqual([
+      [], [], [], ["branch"], ["last"], ["none", "last"],
+    ]);
     await user.click(screen.getByRole("button", { name: "Documents" }));
     expect(names()).toEqual(["Money", "Taxesin Money", "Tax 2025in Taxes", "Bankin Money", "InboxInbox tag", "Home"]);
     await user.type(screen.getByLabelText("Search tags"), "2025");

@@ -4,7 +4,7 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [0.6.0] - 2026-12-28
+## [0.7.0] - 2026-12-28
 
 ### Added
 
@@ -16,6 +16,22 @@ All notable changes to Simple Paperless are listed here. The format follows
   without a value stand where Paperless-ngx puts them.
 - Grouped, a list of more than 10,000 documents still covers the first 10,000, and the notice now says so.
 - `MAX_DOCUMENTS` is now the size up to which a list is loaded whole; nothing needs to be changed.
+
+## [0.6.0] - 2026-12-28
+
+### Added
+
+- *Manage → Storage paths* shows storage paths as folders inside each other, like the document list and the filter.
+- The dialog for a storage path has a field for its folder and shows the full name it is saved under. *New
+  storage path here* on a row fills the folder in.
+- Rename or move a whole folder of storage paths: every storage path in it is renamed, and if that stops halfway, the
+  app says how many were.
+- Before you delete a storage path that has others inside, the app names those that are kept.
+
+### Changed
+
+- Lines in *Manage* join each nested tag and storage path to the one it is inside.
+- Renaming a storage path that has others inside renames those too, and says so before you save.
 
 ## [0.5.1] - 2026-12-28
 

@@ -6,12 +6,10 @@
 import type { StoragePath } from "@/types";
 import { fold, pruneTree, type TreeNode } from "./tree";
 
-type Item = Pick<StoragePath, "id" | "name" | "document_count">;
-
 /** Its key is the folded name with a leading "/", its full name reads "Finance/Taxes". */
 export interface StoragePathNode extends TreeNode<StoragePathNode> {
   /** The storage paths with exactly this name. Usually one; none for a mere folder. */
-  own: Item[];
+  own: StoragePath[];
   /** Every storage path in here, its own first. */
   ids: number[];
   /** Documents in here. A document has one storage path, so nothing counts twice. */
@@ -24,6 +22,16 @@ export function splitName(name: string): string[] {
   return parts.length > 0 ? parts : [name.trim()];
 }
 
+/** The folder a storage path is in, "" at the top, and the last part of its name. */
+export function splitFolder(name: string): { folder: string; label: string } {
+  const parts = splitName(name);
+  return { folder: parts.slice(0, -1).join("/"), label: parts[parts.length - 1] };
+}
+
+/** The name of a storage path in this folder. Empty parts and the spaces around a part go. */
+export const joinName = (folder: string, label: string): string =>
+  `${folder}/${label}`.split("/").map((part) => part.trim()).filter(Boolean).join("/");
+
 /** What a folder stands for: its own storage paths and those of its children. */
 const contentsOf = ({ own, children }: Pick<StoragePathNode, "own" | "children">) => ({
   ids: [...own.map(({ id }) => id), ...children.flatMap((child) => child.ids)],
@@ -33,7 +41,7 @@ const contentsOf = ({ own, children }: Pick<StoragePathNode, "own" | "children">
 });
 
 /** The tree of these storage paths, every level sorted by name. */
-export function buildStoragePathTree(items: readonly Item[], language?: string): StoragePathNode[] {
+export function buildStoragePathTree(items: readonly StoragePath[], language?: string): StoragePathNode[] {
   const roots: StoragePathNode[] = [];
   const byKey = new Map<string, StoragePathNode>();
   for (const item of items) {
@@ -64,6 +72,35 @@ export function buildStoragePathTree(items: readonly Item[], language?: string):
   };
   finish(roots);
   return roots;
+}
+
+/** Whether a storage path of this name would be inside the folder, at any depth. */
+export const isInside = (node: StoragePathNode, name: string): boolean =>
+  splitName(name).map((part) => `/${fold(part)}`).join("").startsWith(`${node.key}/`);
+
+/**
+ * The storage paths inside a folder, at any depth, without its own; the ones further out first.
+ * Renamed in this order, none is given a name that another one of them still has: "A/A/x" has left
+ * its name before "A/A/A/x" gets it.
+ */
+export function storagePathsInside(node: StoragePathNode): StoragePath[] {
+  const inside: StoragePath[] = [];
+  for (let level = node.children; level.length > 0; level = level.flatMap((n) => n.children)) {
+    inside.push(...level.flatMap((n) => n.own));
+  }
+  return inside;
+}
+
+/** What the storage paths inside a folder are called once the folder is called `newFullName`. */
+export function renamedInside(
+  node: StoragePathNode,
+  newFullName: string,
+): { item: StoragePath; name: string }[] {
+  const depth = splitName(node.fullName).length;
+  return storagePathsInside(node).map((item) => ({
+    item,
+    name: [newFullName, ...splitName(item.name).slice(depth)].join("/"),
+  }));
 }
 
 /**
