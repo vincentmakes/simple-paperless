@@ -35,7 +35,7 @@ dev-backend: $(VENV) ## Gateway on :8000 with auto-reload
 dev-frontend: ## Vite on :5173, proxies /api to :8000
 	cd frontend && npm run dev -- --host 127.0.0.1
 
-demo: $(VENV) ## The built client with the fake, as in production, on :8989 (run "npm run build" first)
+demo: $(VENV) ## The built client with the fake, as in production, on :8989 (run "npm run build:demo" in frontend/ first)
 	@bash scripts/demo.sh run
 
 lint: $(VENV) ## Everything CI checks without running tests

@@ -266,7 +266,8 @@ button "Try the demo" in `README.md`). It is not in the image.
   create and delete side by side: with a reused id, one test's clean-up deletes another's tag
   (`test_an_id_is_never_given_twice`).
 - Seed data (`backend/fake_paperless/seed.py`) is generated from a fixed seed and a fixed "today",
-  2026-12-15. Everything in it is invented.
+  2026-12-15. Everything in it is invented. Append new tags and storage paths at the end of their
+  lists: the ids follow the order, and saved views and tests refer to them.
 - To see how the app behaves when things go wrong, start the fake with `FAKE_TROUBLE` or switch it
   while it runs:
 

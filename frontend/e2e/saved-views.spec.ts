@@ -90,7 +90,7 @@ test("lets a reader open a shared view, and nothing more", async ({ page }) => {
   await openTab(page, "Views");
   await expect(list(page).getByRole("listitem")).toHaveText(["FinanceShared"]);
   await row(page, "Finance").click();
-  await count(page, "73 documents");
+  await count(page, "101 documents");
   await page.getByRole("columnheader", { name: "Title" }).click();
   await expect(page.getByRole("button", { name: "Reset", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Update", exact: true })).toHaveCount(0);
@@ -128,7 +128,7 @@ test.describe("on a phone", () => {
     await row(page, "Finance").tap();
     await expect(sheet).toHaveCount(0);
     await expect(page).toHaveURL(/view=3$/);
-    await count(page, "73 documents");
+    await count(page, "101 documents");
     await expect(page.getByRole("button", { name: "Leave view Finance" })).toBeVisible();
   });
 });

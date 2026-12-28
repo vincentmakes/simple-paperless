@@ -37,8 +37,27 @@ TAGS = [
     ("Taxes", "#8c510a"),
     ("Utilities", "#5ab4ac"),
     ("Devices", "#c7a76c"),
+    ("Statements", "#3a8fa3"),
+    ("Cards", "#6bb3c1"),
+    ("Household", "#8c62b8"),
+    ("Motor", "#aa8bcb"),
+    ("Deductions", "#ee5a5f"),
+    ("Prepayments", "#f28b82"),
+    ("Power", "#80cbb4"),
+    ("Water", "#3fa7c4"),
+    ("Internet", "#3f8f87"),
+    ("Kitchen", "#dbbd86"),
+    ("Laundry", "#a5854c"),
+    ("Clients", "#a882bd"),
+    ("Brightside Studio", "#b5478f"),
+    ("Website relaunch", "#d784bb"),
+    ("Orchard & Finch", "#7b5ea7"),
+    ("Meridian Publishing", "#8f77c9"),
+    ("Service", "#f59a45"),
+    ("Parking", "#c4650f"),
 ]
-# Two branches: "Money" with three levels, and "Home", which has documents of its own as well.
+# Four branches. "Money" and "Work" have four levels, one less than Paperless-ngx allows, so that
+# there is room to try nesting by hand. "Money" has no documents of its own, the others do.
 TAG_PARENTS = {
     "Bank": "Money",
     "Taxes": "Money",
@@ -46,6 +65,25 @@ TAG_PARENTS = {
     "Tax 2025": "Taxes",
     "Utilities": "Home",
     "Devices": "Home",
+    "Insurance": "Money",
+    "Statements": "Bank",
+    "Cards": "Bank",
+    "Household": "Insurance",
+    "Motor": "Insurance",
+    "Deductions": "Tax 2025",
+    "Prepayments": "Tax 2025",
+    "Power": "Utilities",
+    "Water": "Utilities",
+    "Internet": "Utilities",
+    "Kitchen": "Devices",
+    "Laundry": "Devices",
+    "Clients": "Work",
+    "Brightside Studio": "Clients",
+    "Orchard & Finch": "Clients",
+    "Meridian Publishing": "Clients",
+    "Website relaunch": "Brightside Studio",
+    "Service": "Car",
+    "Parking": "Car",
 }
 CORRESPONDENTS = [
     "City Power", "Aqua Water Works", "Northwind Telecom", "Fibernet", "Harbour Bank",
@@ -58,7 +96,8 @@ DOCUMENT_TYPES = [
     "Invoice", "Receipt", "Statement", "Contract", "Policy",
     "Letter", "Certificate", "Manual", "Tax form",
 ]  # fmt: skip
-# The names form folders when they are split at "/". "Home" is a folder and a storage path.
+# The names form folders when they are split at "/", up to four levels. Several are a folder and a
+# storage path at once, such as "Home" and "Finance/Taxes/2025".
 STORAGE_PATHS = [
     ("Finance/Bank", "finance/bank/{{ created_year }}/{{ title }}"),
     ("Finance/Taxes", "finance/taxes/{{ created_year }}/{{ title }}"),
@@ -70,6 +109,29 @@ STORAGE_PATHS = [
     ("Health", "health/{{ created_year }}/{{ correspondent }}/{{ title }}"),
     ("Work/Invoices", "work/invoices/{{ created_year }}/{{ title }}"),
     ("Work/Travel/Receipts", "work/travel/receipts/{{ created }} {{ title }}"),
+    ("Finance/Bank/Cards", "finance/bank/cards/{{ created_year }}/{{ title }}"),
+    ("Finance/Taxes/2024", "finance/taxes/2024/{{ document_type }}/{{ title }}"),
+    ("Finance/Taxes/2025", "finance/taxes/2025/{{ document_type }}/{{ title }}"),
+    ("Finance/Taxes/2025/Receipts", "finance/taxes/2025/receipts/{{ created }} {{ title }}"),
+    ("Home/Utilities/Power", "home/utilities/power/{{ created }} {{ title }}"),
+    ("Home/Utilities/Water", "home/utilities/water/{{ created }} {{ title }}"),
+    ("Home/Devices", "home/devices/{{ title }}/{{ created }} {{ document_type }}"),
+    ("Home/Devices/Manuals", "home/devices/manuals/{{ title }}"),
+    ("Work/Clients/Brightside Studio", "work/clients/brightside/{{ created }} {{ title }}"),
+    (
+        "Work/Clients/Brightside Studio/Invoices",
+        "work/clients/brightside/invoices/{{ created_year }}/{{ title }}",
+    ),
+    (
+        "Work/Clients/Orchard & Finch/Invoices",
+        "work/clients/orchard-finch/invoices/{{ created_year }}/{{ title }}",
+    ),
+    (
+        "Work/Clients/Meridian Publishing/Invoices",
+        "work/clients/meridian/invoices/{{ created_year }}/{{ title }}",
+    ),
+    ("Car/Service", "car/service/{{ created_year }}/{{ title }}"),
+    ("Car/Parking", "car/parking/{{ created }} {{ title }}"),
 ]
 # Belongs to `demo` alone. The documents in it do not, so `reader` sees documents that carry the
 # id of a storage path missing from their list, as happens on a real server.
@@ -167,6 +229,17 @@ def _recurring() -> list[_Draft]:
                     "Letter",
                     ("Work",),
                 )
+            if year >= 2023:
+                add(
+                    year,
+                    last,
+                    8,
+                    f"Credit card statement Q{quarter} {year}",
+                    "Harbour Bank",
+                    "Statement",
+                    ("Cards",),
+                    3,
+                )
         for half, month in ((1, 6), (2, 12)):
             add(
                 year,
@@ -210,6 +283,18 @@ def _recurring() -> list[_Draft]:
                     ("Invoice",),
                     2,
                 )
+        if year >= 2022:
+            add(
+                year,
+                1,
+                8,
+                f"Electricity meter reading {year}",
+                "City Power",
+                "Letter",
+                ("Home",),
+            )
+        if year >= 2023:
+            add(year, 4, 28, f"Road tax notice {year}", "City Council", "Letter", ("Car",))
         add(
             year,
             1,
@@ -300,9 +385,11 @@ def _recurring() -> list[_Draft]:
     return drafts
 
 
+_CLIENTS = ("Brightside Studio", "Orchard & Finch", "Meridian Publishing")
+
+
 def _freelance(rng: random.Random) -> list[_Draft]:
     """Invoices written to clients, numbered per year."""
-    clients = ("Brightside Studio", "Orchard & Finch", "Meridian Publishing")
     subjects = ("Website relaunch", "Brochure design", "Icon set", "Book cover", "Workshop",
                 "Annual report layout", "Newsletter templates", "Trade fair stand")  # fmt: skip
     drafts = []
@@ -311,7 +398,7 @@ def _freelance(rng: random.Random) -> list[_Draft]:
         for number, day in enumerate(days, start=1):
             title = f"Invoice {year}-{number:03d} {rng.choice(subjects)}"
             created = dt.date(year, 1, 1) + dt.timedelta(days=day)
-            drafts.append(_Draft(created, title, rng.choice(clients), "Invoice",
+            drafts.append(_Draft(created, title, rng.choice(_CLIENTS), "Invoice",
                                  ("Work", "Invoice"), rng.choice((1, 1, 2))))  # fmt: skip
     return drafts
 
@@ -320,6 +407,7 @@ def _one_offs() -> list[_Draft]:
     d = dt.date
     electronics, furniture = "Volt & Wire Electronics", "Nordhaus Furniture"
     landlord, council = "Linden Property Management", "City Council"
+    brightside, garage = "Brightside Studio", "Riverside Garage"
     warranty = ("Receipt", "Warranty", "Home")
     return [
         _Draft(d(2021, 2, 26), "Rental contract Linden Street 14", landlord, "Contract",
@@ -375,6 +463,58 @@ def _one_offs() -> list[_Draft]:
                ("Home", "To do")),
         _Draft(d(2026, 11, 25), "Request for missing tax documents", "Tax Office", "Letter",
                ("To do", "Tax 2025")),
+        # Devices, with their manuals and repairs.
+        _Draft(d(2021, 11, 26), "Espresso machine operating manual", electronics, "Manual",
+               ("Home",), 24),
+        _Draft(d(2022, 8, 18), "Vacuum cleaner", electronics, "Receipt", warranty),
+        _Draft(d(2022, 8, 18), "Vacuum cleaner operating manual", electronics, "Manual",
+               ("Home",), 20),
+        _Draft(d(2024, 7, 9), "Refrigerator", electronics, "Receipt", warranty),
+        _Draft(d(2024, 7, 9), "Refrigerator operating manual", electronics, "Manual",
+               ("Home",), 32),
+        _Draft(d(2024, 10, 22), "Dishwasher pump repair", electronics, "Invoice",
+               ("Invoice", "Home")),
+        _Draft(d(2025, 3, 6), "Tumble dryer", electronics, "Receipt", warranty),
+        _Draft(d(2025, 3, 6), "Tumble dryer operating manual", electronics, "Manual",
+               ("Home",), 28),
+        _Draft(d(2026, 7, 15), "Washing machine door seal repair", electronics, "Invoice",
+               ("Invoice", "Home")),
+        # The relaunch of a client's website.
+        _Draft(d(2024, 1, 11), "Relaunch briefing", brightside, "Letter", ("Work",), 4),
+        _Draft(d(2024, 1, 25), "Relaunch quote", brightside, "Letter", ("Work",), 2),
+        _Draft(d(2024, 2, 29), "Relaunch site map", brightside, None, ("Work",), 3),
+        _Draft(d(2024, 4, 5), "Relaunch meeting notes design review", brightside, None,
+               ("Work",), 2),
+        _Draft(d(2024, 6, 14), "Relaunch meeting notes user test", brightside, None,
+               ("Work",), 2),
+        _Draft(d(2024, 9, 27), "Relaunch acceptance protocol", brightside, "Certificate",
+               ("Work",), 3),
+        _Draft(d(2025, 10, 8), "Maintenance agreement Brightside Studio", brightside, "Contract",
+               ("Contract", "Work"), 5),
+        _Draft(d(2026, 9, 23), "Brand guide", brightside, "Manual", ("Work",), 18),
+        # What the garage did besides the yearly service, and an insurance claim.
+        _Draft(d(2023, 5, 30), "Vehicle inspection report 2023", garage, "Certificate", ("Car",)),
+        _Draft(d(2024, 9, 18), "Bumper repair", garage, "Invoice", ("Invoice", "Car"), 2),
+        _Draft(d(2024, 10, 2), "Claim settlement rear bumper", "Evergreen Insurance", "Letter",
+               ("Car", "Insurance")),
+        _Draft(d(2025, 5, 28), "Vehicle inspection report 2025", garage, "Certificate", ("Car",)),
+        _Draft(d(2025, 8, 21), "Brake pads and discs", garage, "Invoice", ("Invoice", "Car"), 2),
+        _Draft(d(2023, 3, 16), "Water damage report kitchen", "Evergreen Insurance", "Letter",
+               ("Home", "Insurance"), 3),
+        _Draft(d(2023, 4, 12), "Claim settlement water damage", "Evergreen Insurance", "Letter",
+               ("Home", "Insurance")),
+        # Receipts for the tax return of 2025.
+        _Draft(d(2025, 2, 6), "Desk lamp", furniture, "Receipt", ("Receipt", "Work")),
+        _Draft(d(2025, 3, 27), "Train ticket design conference", None, "Receipt",
+               ("Receipt", "Work")),
+        _Draft(d(2025, 3, 28), "Hotel design conference", None, "Receipt", ("Receipt", "Work")),
+        _Draft(d(2025, 5, 13), "Font licence", None, "Receipt", ("Receipt", "Work")),
+        _Draft(d(2025, 7, 2), "Printer paper and toner", electronics, "Receipt",
+               ("Receipt", "Work")),
+        _Draft(d(2025, 9, 25), "Train ticket client workshop", None, "Receipt",
+               ("Receipt", "Work")),
+        _Draft(d(2025, 11, 6), "External hard drive", electronics, "Receipt",
+               ("Receipt", "Warranty", "Work")),
         # Photos taken with a phone.
         _Draft(d(2022, 11, 13), "Grandma's apple cake recipe", image=True),
         _Draft(d(2023, 8, 27), "Parking receipt harbour", None, "Receipt", ("Receipt", "Car"),
@@ -396,9 +536,38 @@ def _one_offs() -> list[_Draft]:
     ]  # fmt: skip
 
 
+# Their invoices are costs of the business; the others with "Work" were written to clients.
+_EXPENSES = ("Cloudhost", "Fibernet")
+_TAG_BY_TITLE = (
+    ("Account statement", "Statements"),
+    ("Home contents insurance", "Household"),
+    ("Water damage", "Household"),
+    ("Claim settlement water damage", "Household"),
+    ("Car insurance", "Motor"),
+    ("Accident report", "Motor"),
+    ("Claim settlement rear bumper", "Motor"),
+    ("Electricity ", "Power"),
+    ("Water statement", "Water"),
+    ("Internet ", "Internet"),
+    ("Dishwasher", "Kitchen"),
+    ("Espresso machine", "Kitchen"),
+    ("Refrigerator", "Kitchen"),
+    ("Washing machine", "Laundry"),
+    ("Tumble dryer", "Laundry"),
+    ("Vacuum cleaner", "Devices"),
+    ("Car service", "Service"),
+    ("Winter tyre change", "Service"),
+    ("Bumper repair", "Service"),
+    ("Vehicle inspection", "Service"),
+    ("Brake pads", "Service"),
+    ("Resident parking permit", "Parking"),
+    ("Parking receipt", "Parking"),
+)
+
+
 def _with_situational_tags(draft: _Draft) -> _Draft:
-    """Tax tags on what a freelancer files with the return, the tags below "Home", and the inbox
-    on the newest."""
+    """Tax tags on what a freelancer files with the return, the deeper tags of each branch, and
+    the inbox on the newest."""
     tags = list(draft.tags)
     for year in (2024, 2025):
         deductible = "Work" in tags and draft.type in ("Invoice", "Receipt")
@@ -406,12 +575,17 @@ def _with_situational_tags(draft: _Draft) -> _Draft:
             tags.append(f"Tax {year}")
         if draft.title == f"Income tax assessment {year}":
             tags.append(f"Tax {year}")
-    if draft.correspondent in ("City Power", "Aqua Water Works") or draft.title.startswith(
-        "Internet "
-    ):
-        tags.append("Utilities")
-    if draft.title.startswith(("Dishwasher", "Espresso machine", "Washing machine")):
-        tags.append("Devices")
+        if draft.title.startswith("Advance tax payment") and draft.created.year == year:
+            tags.append(f"Tax {year}")
+    if "Tax 2025" in tags:
+        if draft.title.startswith("Advance tax payment"):
+            tags.append("Prepayments")
+        elif draft.type in ("Receipt", "Certificate") or draft.correspondent in _EXPENSES:
+            tags.append("Deductions")
+    tags += [tag for start, tag in _TAG_BY_TITLE if draft.title.startswith(start)]
+    if draft.correspondent in _CLIENTS:
+        relaunch = draft.correspondent == "Brightside Studio" and "relaunch" in draft.title.lower()
+        tags.append("Website relaunch" if relaunch else draft.correspondent)
     if draft.created > TODAY - dt.timedelta(days=14):
         tags.insert(0, "Inbox")
     return replace(draft, tags=_with_parent_tags(tags))
@@ -433,20 +607,24 @@ _BY_CORRESPONDENT = {
     "Evergreen Insurance": "Finance/Insurance",
     "Medica Health Insurance": "Health",
     "Dr. Lindqvist Dental Practice": "Health",
-    "City Power": "Home/Utilities",
-    "Aqua Water Works": "Home/Utilities",
+    "City Power": "Home/Utilities/Power",
+    "Aqua Water Works": "Home/Utilities/Water",
     "Fibernet": "Home/Utilities",
     "Linden Property Management": "Home",
     "Nordhaus Furniture": "Home",
     "Volt & Wire Electronics": "Home",
-    "Riverside Garage": "Car",
+    "Riverside Garage": "Car/Service",
     "Cloudhost": "Work/Invoices",
 }
 _BY_TITLE = {
     "Rental contract Linden Street 14": "Home/Contracts",
     "Internet contract extension": "Home/Contracts",
     "Mobile phone contract": "Home/Contracts",
+    "Used car purchase agreement": "Car",
     "Vehicle registration": "Car",
+    "Whiteboard relaunch workshop": "Work/Clients/Brightside Studio",
+    "Maintenance agreement Brightside Studio": "Work/Clients/Brightside Studio",
+    "Brand guide": "Work/Clients/Brightside Studio",
     "Eye test and glasses prescription": "Health",
     "Vaccination record": "Health",
     "Hardware store receipt": "Home",
@@ -457,12 +635,32 @@ _BY_TITLE = {
 
 def _storage_path(draft: _Draft) -> str | None:
     """Where the document is filed. Mobile phone invoices and loose scans never were."""
-    if name := _BY_TITLE.get(draft.title):
+    title = draft.title
+    if name := _BY_TITLE.get(title):
         return name
-    if draft.title.startswith("Resident parking permit"):
+    if title.startswith("Resident parking permit"):
+        return "Car/Parking"
+    if title.startswith("Road tax notice"):
         return "Car"
-    if draft.type == "Invoice" and draft.title.startswith("Invoice "):
-        return "Work/Invoices"
+    if title.startswith("Credit card statement"):
+        return "Finance/Bank/Cards"
+    if "Deductions" in draft.tags and draft.type != "Invoice":
+        return "Finance/Taxes/2025/Receipts"
+    if draft.correspondent == "Tax Office":
+        for year in (2024, 2025):
+            if f"Tax {year}" in draft.tags and "Request" not in title:
+                return f"Finance/Taxes/{year}"
+    if title.startswith("Relaunch "):
+        return "Work/Clients/Brightside Studio"
+    if draft.type == "Invoice" and title.startswith("Invoice "):
+        # Each client has had a folder since 2024.
+        if draft.created.year < 2024:
+            return "Work/Invoices"
+        return f"Work/Clients/{draft.correspondent}/Invoices"
+    if title.endswith("operating manual"):
+        return "Home/Devices/Manuals"
+    if "Devices" in draft.tags:
+        return "Home/Devices"
     return _BY_CORRESPONDENT.get(draft.correspondent or "")
 
 

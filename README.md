@@ -16,7 +16,7 @@
     <img src="docs/demo-button.svg" height="44" alt="Try the demo">
   </picture></a>
   <br>
-  <sub>Opens in GitHub Codespaces, with about 300 invented documents. Nothing to install.</sub>
+  <sub>In GitHub Codespaces. Sign in as <code>demo</code> / <code>demo</code>.</sub>
 </p>
 
 <p align="center">
@@ -33,19 +33,19 @@ desktop.
 It runs beside Paperless-ngx, uses its accounts and permissions, and stores no documents of its own. This is
 an independent project, not affiliated with or endorsed by the Paperless-ngx project.
 
-**Status**: 0.5.0, an early version. It has been tested against the simulated Paperless-ngx server in
+**Status**: 0.5.1, an early version. It has been tested against the simulated Paperless-ngx server in
 this repository, not yet against a real one.
 
-![Documents grouped by storage path, shown as folders inside each other: Finance is open, and the documents in its folder Taxes are indented below it; the filter sidebar has the same folders](docs/screenshots/storage-paths.png)
+![Documents grouped by storage path, shown as folders inside each other: Taxes in Finance is open, with 2024 and 2025 inside it and Receipts inside 2025, each with its documents indented below it; the filter sidebar has the same folders](docs/screenshots/storage-paths.png)
 
 <table>
   <tr>
-    <td width="50%" align="center" valign="top"><img src="docs/screenshots/documents-nested-tags.png" alt="Documents grouped by nested tags: Money is open, with Bank and Taxes inside it, and Tax 2024 and Tax 2025 inside Taxes; the filter beside it shows the same tree"><br>Nested tags as a tree</td>
+    <td width="50%" align="center" valign="top"><img src="docs/screenshots/documents-nested-tags.png" alt="Documents grouped by nested tags, four levels deep: Tax 2025, which is in Taxes in Money, is open, with its own documents and those of Deductions inside it; the filter beside it shows the same tree"><br>Nested tags as a tree</td>
     <td width="50%" align="center" valign="top"><img src="docs/screenshots/quick-preview.png" alt="Preview of an invoice in a panel on the right, with its title, tags and details to edit above the file, beside the document list"><br>Preview and edit beside the list</td>
   </tr>
   <tr>
-    <td width="50%" align="center" valign="top"><img src="docs/screenshots/phone-documents.png" width="160" alt="Document list on a phone, grouped by storage path: the folder Finance is open, and inside it Taxes with its documents"><br>Phone: documents</td>
-    <td width="50%" align="center" valign="top"><img src="docs/screenshots/phone-filters.png" width="160" alt="Filter sheet on a phone, with the storage paths as a folder tree and a button that shows 319 documents"><br>Phone: filters</td>
+    <td width="50%" align="center" valign="top"><img src="docs/screenshots/phone-documents.png" width="160" alt="Document list on a phone, grouped by storage path: the folders Work, Clients, Meridian Publishing and Invoices are open inside each other, down to the documents"><br>Phone: documents</td>
+    <td width="50%" align="center" valign="top"><img src="docs/screenshots/phone-filters.png" width="160" alt="Filter sheet on a phone, with the storage paths as a folder tree and a button that shows 375 documents"><br>Phone: filters</td>
   </tr>
 </table>
 
@@ -89,14 +89,14 @@ this repository, not yet against a real one.
 </p>
 
 The button opens the app in GitHub Codespaces, with a simulated Paperless-ngx server and an archive of about
-300 invented documents; you need a GitHub account, and the time counts towards its Codespaces quota.
+375 invented documents; you need a GitHub account, and the time counts towards its Codespaces quota.
 
 1. Create the codespace. The first start takes a few minutes, because it installs the dependencies and
    builds the app.
 2. The app opens in a new browser tab. If it does not, open the **Ports** tab in the lower panel of the
    editor and click the globe beside *Simple Paperless demo* (port 8989). The preview inside the editor
    stays empty, since the app does not allow other pages to embed it.
-3. Sign in:
+3. Sign in. `demo` / `demo` is filled in already; the page also names the other two accounts:
 
 | User | Password | May |
 | --- | --- | --- |
@@ -331,7 +331,7 @@ Open <http://localhost:5173> and sign in as `demo` / `demo`.
 | `make test` | Runs the backend and frontend tests |
 | `make test-e2e` | Builds the client and tests it in a browser; needs `npx playwright install chromium` in `frontend/` once |
 | `make format` | Formats the backend |
-| `make demo` | Serves the built client with the simulated server on <http://localhost:8989>, configured as in production; run `npm run build` in `frontend/` first |
+| `make demo` | Serves the built client with the simulated server on <http://localhost:8989>, configured as in production; run `npm run build:demo` in `frontend/` first, which also fills in the sign-in |
 
 Safari does not keep the session cookie of `make demo`, because the address is not `https://`. Use
 `SESSION_COOKIE_SECURE=false make demo` there.
@@ -354,7 +354,7 @@ make dev-frontend    # terminal 2, then open port 5173 from the Ports tab
 ```
 
 Changes show up on port 5173 at once. The demo on port 8989 keeps the client it was built with:
-`npm run build` in `frontend/` renews it, and `bash scripts/demo.sh stop` followed by
+`npm run build:demo` in `frontend/` renews it, and `bash scripts/demo.sh stop` followed by
 `bash scripts/demo.sh start` restarts its servers. `make test-e2e` needs a browser first: run
 `npx playwright install --with-deps chromium` in `frontend/`.
 

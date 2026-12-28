@@ -139,3 +139,49 @@ it.each([
     expect(pathname + search).toBe(target);
   });
 });
+
+describe("the demo's build", () => {
+  beforeEach(() => void vi.stubEnv("VITE_DEMO_ACCOUNTS", "true"));
+  afterEach(() => void vi.unstubAllEnvs());
+
+  it("has an account filled in that signs in at once, and names the others", async () => {
+    const { user, login } = setup();
+    expect(screen.getByLabelText("Username")).toHaveValue("demo");
+    expect(screen.getByLabelText("Password")).toHaveValue("demo");
+    const note = screen.getByRole("note");
+    expect(note).toHaveTextContent("demo with invented documents");
+    expect(note).toHaveTextContent("reader / reader");
+    expect(note).toHaveTextContent("mfa / mfa");
+    expect(note).toHaveTextContent("123456");
+    await user.click(submit());
+    expect(login).toHaveBeenCalledWith({ username: "demo", password: "demo" });
+  });
+
+  it("lets another account be typed instead", async () => {
+    const { user, login } = setup();
+    for (const label of ["Username", "Password"]) {
+      await user.clear(screen.getByLabelText(label));
+      await user.type(screen.getByLabelText(label), "reader");
+    }
+    await user.click(submit());
+    expect(login).toHaveBeenCalledWith({ username: "reader", password: "reader" });
+  });
+
+  it("does not fill in a token", async () => {
+    const { user, login } = setup();
+    await user.click(screen.getByRole("button", { name: "Use an API token instead" }));
+    expect(screen.getByLabelText("API token")).toHaveValue("");
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    await user.click(submit());
+    expect(login).not.toHaveBeenCalled();
+  });
+});
+
+it.each([undefined, "", "false"])("fills in nothing in an ordinary build (flag: %s)", (flag) => {
+  vi.stubEnv("VITE_DEMO_ACCOUNTS", flag);
+  setup();
+  expect(screen.getByLabelText("Username")).toHaveValue("");
+  expect(screen.getByLabelText("Password")).toHaveValue("");
+  expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  vi.unstubAllEnvs();
+});

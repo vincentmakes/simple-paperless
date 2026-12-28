@@ -17,6 +17,7 @@ import { usePageTitle } from "@/hooks/usePageTitle";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { safeReturnPath } from "@/lib/returnPath";
 import type { LoginRequest } from "@/types";
+import DemoNotice from "./DemoNotice";
 import SecretField from "./SecretField";
 
 export default function LoginPage() {
@@ -71,9 +72,11 @@ export default function LoginPage() {
 function LoginForm({ expired }: { expired: boolean }) {
   const { t } = useTranslation("auth");
   const { login } = useAuth();
+  // Set while building, so that an ordinary build does not contain what depends on it.
+  const demo = import.meta.env.VITE_DEMO_ACCOUNTS === "true";
   const [method, setMethod] = useState<"password" | "token">("password");
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const [username, setUsername] = useState(demo ? "demo" : "");
+  const [password, setPassword] = useState(demo ? "demo" : "");
   const [code, setCode] = useState("");
   const [codeNeeded, setCodeNeeded] = useState(false);
   const [token, setToken] = useState("");
@@ -150,6 +153,7 @@ function LoginForm({ expired }: { expired: boolean }) {
         ) : (
           expired && <Alert severity="info">{t("sessionEnded")}</Alert>
         )}
+        {demo && !byToken && <DemoNotice />}
         {byToken ? (
           <SecretField
             key="token"

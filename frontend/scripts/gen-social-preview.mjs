@@ -46,7 +46,7 @@ const desktop = await photograph({
     await page.getByRole("menuitemradio", { name: "Storage path" }).click();
     // Folders inside each other, down to the documents.
     await page.getByRole("button", { name: "Collapse all" }).click();
-    for (const folder of ["Finance", "Finance/Taxes"]) {
+    for (const folder of ["Work", "Work/Clients", "Work/Clients/Meridian Publishing", "Work/Clients/Meridian Publishing/Invoices"]) {
       await page.getByRole("button", { name: `Expand ${folder}`, exact: true }).click();
     }
     await page.locator(".ag-body-viewport").evaluate((list) => list.scrollTo(0, 0));
