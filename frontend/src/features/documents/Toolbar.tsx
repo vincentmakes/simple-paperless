@@ -62,7 +62,7 @@ export default function Toolbar(props: ToolbarProps) {
           axes={axes}
           value={groupBy}
           onChange={props.onGroupByChange}
-          nesting={props.nesting}
+          nestings={props.nestings}
           compact={compact}
         />
         {iconButton("refresh", t("toolbar.refresh"), props.onRefresh)}

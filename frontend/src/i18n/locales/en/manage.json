@@ -49,6 +49,7 @@
     "createTitle": "New tag",
     "editTitle": "Edit tag",
     "emptyTitle": "No tags yet",
+    "inside": "in {{name}}",
     "emptyHint": "Tags sort documents by topic. A document can carry as many as you like."
   },
   "correspondents": {
@@ -81,6 +82,9 @@
     "pathHint": "Where Paperless-ngx keeps the files. When it changes, files are moved.",
     "pathNameHint": "A “/” makes folders in this app: “Finance/Taxes” is Taxes in Finance.",
     "placeholders": "Paperless-ngx fills in placeholders such as",
+    "parentHint": "A document with this tag gets its parent too.",
+    "parentAdded_one": "{{count}} document has this tag and will also get: {{names}}",
+    "parentAdded_other": "{{count}} documents have this tag and will also get: {{names}}",
     "color": "Colour",
     "swatch": "Colour {{color}}",
     "customColor": "Custom colour",
@@ -99,6 +103,10 @@
   "delete": {
     "title": "Delete “{{name}}”?",
     "unused": "No document uses it.",
+    "below_one": "The tag below it is deleted too: {{names}}.",
+    "below_other": "The {{count}} tags below it are deleted too: {{names}}.",
+    "belowAndMore_one": "The {{total}} tags below it are deleted too: {{names}} and {{count}} more.",
+    "belowAndMore_other": "The {{total}} tags below it are deleted too: {{names}} and {{count}} more.",
     "tags_one": "{{count}} document loses this tag. The document itself is kept.",
     "tags_other": "{{count}} documents lose this tag. The documents themselves are kept.",
     "correspondents_one": "{{count}} document will have no correspondent. The document itself is kept.",

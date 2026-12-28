@@ -23,7 +23,7 @@ export function makeBootstrap(overrides: Partial<Bootstrap> = {}): Bootstrap {
     paperless: {
       url: "https://paperless.example.com",
       host: "paperless.example.com",
-      version: "2.20.0",
+      version: "3.6.3",
     },
     limits: { max_upload_mb: 100, max_documents: 10000 },
     ...overrides,
@@ -36,10 +36,21 @@ export const makeTag = (id: number, name: string, overrides: Partial<Tag> = {}):
   color: "#a6cee3",
   text_color: "#000000",
   is_inbox_tag: false,
+  parent: null,
   document_count: 4,
   user_can_change: true,
   ...overrides,
 });
+
+/** Money ─ Bank, Taxes ─ Tax 2025; and Home and an inbox tag. Sorted by name, as the gateway lists them. */
+export const NESTED_TAGS: Tag[] = [
+  makeTag(2, "Bank", { parent: 20 }),
+  makeTag(3, "Home"),
+  makeTag(1, "Inbox", { is_inbox_tag: true, document_count: 6 }),
+  makeTag(20, "Money", { document_count: 9 }),
+  makeTag(22, "Tax 2025", { parent: 21, document_count: 2 }),
+  makeTag(21, "Taxes", { parent: 20, document_count: 5 }),
+];
 
 export const makeCorrespondent = (id: number, name: string): Correspondent => ({
   id,

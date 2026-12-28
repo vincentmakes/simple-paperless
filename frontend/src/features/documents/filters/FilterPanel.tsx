@@ -8,6 +8,7 @@ import type { AxisNesting } from "@/components/grid/GroupByMenu";
 import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
 import { useAuth } from "@/hooks/useAuth";
 import { useReferenceData } from "@/hooks/useReferenceData";
+import { inboxFirst } from "@/lib/tagTree";
 import { iconSize } from "@/theme";
 import type { Tag } from "@/types";
 import {
@@ -19,20 +20,20 @@ import {
   type FilterSection as SectionName,
   type TagMode,
 } from "../filters";
-import { inboxFirst } from "../useGroupAxes";
 import DateRangeFields from "./DateRangeFields";
 import FilterSection from "./FilterSection";
 import OptionList from "./OptionList";
 import StoragePathTree from "./StoragePathTree";
 import SwitchRow from "./SwitchRow";
+import TagTree from "./TagTree";
 
 export interface FilterPanelProps {
   filters: DocumentFilters;
   onChange: (filters: DocumentFilters) => void;
   openSections: readonly SectionName[];
   onOpenSectionsChange: (sections: SectionName[]) => void;
-  /** Whether storage paths are shown as folders. */
-  nesting?: Pick<AxisNesting, "label" | "hint" | "checked" | "onChange">;
+  /** Whether tags are shown inside their parents, and storage paths as folders. */
+  nestings?: readonly AxisNesting[];
 }
 
 const tagOption = (tag: Tag) => ({
@@ -53,7 +54,7 @@ export default function FilterPanel({
   onChange,
   openSections,
   onOpenSectionsChange,
-  nesting,
+  nestings = [],
 }: FilterPanelProps) {
   const { t } = useTranslation("documents");
   const { can } = useAuth();
@@ -90,6 +91,7 @@ export default function FilterPanel({
   );
 
   const storagePathList = {
+    searchLabel: t("filters.searchStoragePaths"),
     selected: filters.storage_paths,
     onChange: (ids: number[]) => patch({ storage_paths: ids, no_storage_path: false }),
     notSet: {
@@ -98,7 +100,9 @@ export default function FilterPanel({
       onChange: (on: boolean) => patch({ no_storage_path: on, storage_paths: [] }),
     },
   };
-  const nestingToggle = nesting && (
+  const tagNesting = nestings.find(({ axis }) => axis === "tags");
+  const pathNesting = nestings.find(({ axis }) => axis === "storage_path");
+  const nestingToggle = (nesting?: AxisNesting) => nesting && (
     <Tooltip title={`${nesting.label}. ${nesting.hint}`}>
       <IconButton
         size="small"
@@ -112,6 +116,12 @@ export default function FilterPanel({
     </Tooltip>
   );
 
+  const tagList = {
+    selected: filters[mode],
+    searchLabel: t("filters.searchTags"),
+    // A tagged document is not untagged: asking for both finds nothing.
+    onChange: (ids: number[]) => patch({ [mode]: ids, untagged: false }),
+  };
   const inboxTags = tags.filter((tag) => tag.is_inbox_tag);
   return (
     <>
@@ -151,13 +161,11 @@ export default function FilterPanel({
               <ToggleButton value="tags_all">{t("filters.all")}</ToggleButton>
               <ToggleButton value="tags_none">{t("filters.none")}</ToggleButton>
             </ToggleButtonGroup>
-            <OptionList
-              options={inboxFirst(tags).map(tagOption)}
-              selected={filters[mode]}
-              searchLabel={t("filters.searchTags")}
-              // A tagged document is not untagged: asking for both finds nothing.
-              onChange={(ids) => patch({ [mode]: ids, untagged: false })}
-            />
+            {tagNesting?.checked ? (
+              <TagTree {...tagList} />
+            ) : (
+              <OptionList options={inboxFirst(tags).map(tagOption)} {...tagList} />
+            )}
             <SwitchRow
               label={t("filters.untagged")}
               checked={filters.untagged}
@@ -170,6 +178,7 @@ export default function FilterPanel({
               }
             />
           </>,
+          nestingToggle(tagNesting),
         )}
       {can("view_correspondent") &&
         section(
@@ -210,16 +219,12 @@ export default function FilterPanel({
           "storagePath",
           "folder",
           t("filters.storagePath"),
-          nesting?.checked ? (
+          pathNesting?.checked ? (
             <StoragePathTree paths={storagePaths} {...storagePathList} />
           ) : (
-            <OptionList
-              options={storagePaths.map(entityOption)}
-              searchLabel={t("filters.searchStoragePaths")}
-              {...storagePathList}
-            />
+            <OptionList options={storagePaths.map(entityOption)} {...storagePathList} />
           ),
-          nestingToggle,
+          nestingToggle(pathNesting),
         )}
       {section(
         "created",

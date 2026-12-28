@@ -9,9 +9,12 @@ import { useTranslation } from "react-i18next";
 import { api, ApiError } from "@/api/client";
 import ResponsiveDialog from "@/components/ResponsiveDialog";
 import TagChip from "@/components/TagChip";
+import TagParentPicker from "@/components/TagParentPicker";
 import { useNotify } from "@/hooks/useNotify";
-import { REFERENCE_PATHS } from "@/hooks/useReferenceData";
+import { REFERENCE_PATHS, useReferenceName } from "@/hooks/useReferenceData";
+import { useTagTree } from "@/hooks/useTagTree";
 import { appEvents } from "@/lib/appEvents";
+import { listNames } from "@/lib/listNames";
 import { brand, categoricalColor, radius } from "@/theme";
 import type { ReferenceKind, StoragePathInput, TagInput } from "@/types";
 import ColorField from "./ColorField";
@@ -33,11 +36,11 @@ interface Props {
 const MAX_NAME_LENGTH = 128;
 const MAX_PATH_LENGTH = 4000;
 
-type Field = "name" | "color" | "path";
+type Field = "name" | "color" | "path" | "parent";
 
 /** Create or edit one entry. Mount it anew for each use. */
 export default function ReferenceDialog({ open, kind, item, count, onClose }: Props) {
-  const { t } = useTranslation("manage");
+  const { t, i18n } = useTranslation("manage");
   const notify = useNotify();
   const inboxId = useId();
   const tag = item && "color" in item ? item : null;
@@ -47,9 +50,19 @@ export default function ReferenceDialog({ open, kind, item, count, onClose }: Pr
   const [name, setName] = useState(item?.name ?? "");
   const [color, setColor] = useState(() => tag?.color ?? categoricalColor(count));
   const [inbox, setInbox] = useState(tag?.is_inbox_tag ?? false);
+  const [parent, setParent] = useState(tag?.parent ?? null);
   const [path, setPath] = useState(item && "path" in item ? item.path : "");
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [busy, setBusy] = useState(false);
+
+  const tree = useTagTree();
+  const nameOf = useReferenceName();
+  const newParent = parent !== (tag?.parent ?? null);
+  // Paperless-ngx puts the tags above on every document at once. That is more than a tag being moved.
+  const given =
+    tag && newParent && parent !== null && tag.document_count > 0
+      ? tree.withAbove([parent]).filter((id) => !tree.above(tag.id).includes(id))
+      : [];
 
   const save = async () => {
     const body: TagInput & Partial<StoragePathInput> = { name: name.trim() };
@@ -60,7 +73,7 @@ export default function ReferenceDialog({ open, kind, item, count, onClose }: Pr
     }
     if (isTag) {
       const valid = normalizeColor(color);
-      if (valid) Object.assign(body, { color: valid, is_inbox_tag: inbox });
+      if (valid) Object.assign(body, { color: valid, is_inbox_tag: inbox, ...(newParent && { parent }) });
       else problems.color = t("form.colorInvalid", { example: brand.primary });
     }
     if (isPath) {
@@ -81,6 +94,7 @@ export default function ReferenceDialog({ open, kind, item, count, onClose }: Pr
         : await api.post<ReferenceItem>(address, body);
       // The reference data listens to this and loads the list again.
       appEvents.emit("referenceDataChanged", { kind });
+      if (given.length > 0) appEvents.emit("documentsChanged");
       notify.success(
         item ? t("saved", { name: saved.name }) : t("created", { name: saved.name }),
       );
@@ -92,6 +106,7 @@ export default function ReferenceDialog({ open, kind, item, count, onClose }: Pr
         name: fields?.name?.join(" "),
         color: fields?.color?.join(" "),
         path: fields?.path?.join(" "),
+        parent: fields?.parent?.join(" "),
       };
       setErrors(refused);
       if (!Object.values(refused).some(Boolean)) notify.apiError(err);
@@ -152,6 +167,28 @@ export default function ReferenceDialog({ open, kind, item, count, onClose }: Pr
           )}
           {isTag && (
             <>
+              <TagParentPicker
+                tagId={tag?.id ?? null}
+                value={parent}
+                onChange={(id) => {
+                  setParent(id);
+                  setErrors((current) => ({ ...current, parent: undefined }));
+                }}
+                disabled={busy}
+                error={Boolean(errors.parent)}
+                helperText={
+                  errors.parent ??
+                  (given.length > 0
+                    ? t("form.parentAdded", {
+                        count: tag?.document_count,
+                        names: listNames(
+                          given.map((id) => nameOf("tags", id) ?? ""),
+                          i18n.resolvedLanguage,
+                        ),
+                      })
+                    : t("form.parentHint"))
+                }
+              />
               <ColorField
                 value={color}
                 onChange={(value) => {

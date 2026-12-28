@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from tests.conftest import PAPERLESS_URL, sign_in
+import pytest
+
+from tests.conftest import PAPERLESS_URL, assert_error, sign_in
 
 
 async def test_shape(client):
@@ -10,7 +12,7 @@ async def test_shape(client):
         "id": 1, "username": "demo", "display_name": "Dana Winter", "is_superuser": False,
     }  # fmt: skip
     assert body["paperless"] == {
-        "url": PAPERLESS_URL, "host": "paperless.internal:8000", "version": "2.20.3",
+        "url": PAPERLESS_URL, "host": "paperless.internal:8000", "version": "3.6.3",
     }  # fmt: skip
     assert body["limits"] == {"max_upload_mb": 100, "max_documents": 10_000}
 
@@ -49,9 +51,43 @@ async def test_public_url_and_limits_come_from_the_configuration(gateway):
 
 async def test_version_falls_back_to_the_header_then_to_null(client, upstream):
     body = {"user": {"id": 1, "username": "x"}, "settings": {}, "permissions": []}
-    upstream.respond(200, json=body, headers={"X-Version": "2.9.0"})
+    upstream.respond(200, json=body, headers={"X-Version": "3.5.1"})
     response = await client.get("/api/v1/bootstrap")
-    assert response.json()["paperless"]["version"] == "2.9.0"
+    assert response.json()["paperless"]["version"] == "3.5.1"
     upstream.respond(200, json=body)
     response = await client.get("/api/v1/bootstrap")
     assert response.json()["paperless"]["version"] is None
+
+
+@pytest.mark.parametrize(
+    ("version", "shown"),
+    [("3.4.9", "3.4.9"), ("2.20.15", "2.20.15"), ("v3.4.0", "3.4.0"), ("3.4.0-dev", "3.4.0")],
+)
+async def test_a_server_that_is_too_old_is_refused(client, store, version, shown):
+    store.version = version
+    # At sign-in, where no session is made, and for a session from before.
+    refused = await client.post("/api/v1/auth/login", json={"username": "demo", "password": "demo"})
+    assert "set-cookie" not in refused.headers
+    for response in (refused, await client.get("/api/v1/bootstrap")):
+        detail = assert_error(response, 502, "paperless_too_old")
+        assert detail["params"] == {"required": "3.5", "version": shown}
+        assert detail["message"] == (
+            f"This app needs Paperless-ngx 3.5 or later. This server has version {shown}."
+        )
+    # The way out stays open.
+    assert (await client.post("/api/v1/auth/logout")).status_code == 204
+
+
+async def test_the_header_is_as_good_as_the_settings(client, upstream):
+    body = {"user": {"id": 1, "username": "x"}, "settings": {}, "permissions": []}
+    upstream.respond(200, json=body, headers={"X-Version": "3.4.2"})
+    assert_error(await client.get("/api/v1/bootstrap"), 502, "paperless_too_old")
+
+
+@pytest.mark.parametrize(
+    "version",
+    ["3.5.0", "3.5", "v3.5.0", "3.5.0-dev", "3.6.3", "3.10.0", "10.1.0", "dev", "3", "unknown"],
+)
+async def test_other_servers_are_accepted_also_unreadable_ones(anonymous, store, version):
+    store.version = version
+    assert (await sign_in(anonymous)).json()["paperless"]["version"] == version

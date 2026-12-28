@@ -15,6 +15,7 @@ from app.services.upstream_errors import error_from
         ({"document": ["Unsupported type."]}, {"file": ["Unsupported type."]}),
         ({"filter_rules": [{}, {"value": ["Too long."]}]}, {"filters": ["Too long."]}),
         ({"sort_field": ["Too long."]}, {"ordering": ["Too long."]}),
+        ({"parent": ["Too deep."]}, {"parent": ["Too deep."]}),
         ({"non_field_errors": ["Nope."]}, None),
         (["Nope."], None),
         ("Nope.", None),

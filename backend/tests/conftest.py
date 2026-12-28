@@ -146,5 +146,6 @@ def assert_error(response: httpx.Response, status: int, code: str) -> dict[str, 
     detail = body["detail"]
     assert detail["code"] == code
     assert isinstance(detail["message"], str) and detail["message"]
-    assert set(detail) <= {"code", "message", "fields"}
+    assert set(detail) - {"params"} <= {"code", "message", "fields"}
+    assert ("params" in detail) == (code == "paperless_too_old")
     return detail

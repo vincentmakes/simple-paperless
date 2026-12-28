@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from fake_paperless.app import create_app
-from fake_paperless.seed import seed_documents
+from fake_paperless.seed import TAG_PARENTS, seed_documents
 from fake_paperless.store import USERS, Store
 
 
@@ -132,3 +132,40 @@ async def test_new_rules_replace_all_and_a_rename_none(fake):
     assert len(await patch({"name": "Contracts"})) == 2
     rule = {"rule_type": 3, "value": None}
     assert await patch({"filter_rules": [rule]}) == [rule]
+
+
+def test_the_tags_form_two_branches_and_documents_have_the_parents():
+    store = Store()
+    tags = store.items["tags"]
+    names = {tag.id: tag.name for tag in tags.values()}
+    parents = {tag.name: names[tag.parent] for tag in tags.values() if tag.parent}
+    assert parents == TAG_PARENTS
+    tree = store.tag_tree()
+    assert [names[tag] for tag in tree.above(4)] == ["Taxes", "Money"]
+    for document in store.documents.values():
+        assert tree.with_above(document.tags) == set(document.tags)
+    counts = {names[tag]: len(store.documents_with("tags", tag)) for tag in names}
+    # "Home" has documents that are in none of the tags below it; "Money" has none.
+    assert counts["Home"] > counts["Utilities"] + counts["Devices"]
+    assert counts["Money"] == counts["Bank"] + counts["Taxes"] == 76
+
+
+async def test_the_list_has_every_tag_at_the_top_and_children_once_more(fake):
+    body = (await fake().get("/api/tags/?page_size=5", headers=_headers("demo"))).json()
+    assert len(body["results"]) == 5
+    assert body["count"] == body["display_count"] == len(body["all"]) == 18
+    money = (await fake().get("/api/tags/?page_size=99", headers=_headers("demo"))).json()
+    money = next(tag for tag in money["results"] if tag["name"] == "Money")
+    assert [tag["name"] for tag in money["children"]] == ["Bank", "Taxes"]
+    assert [tag["name"] for tag in money["children"][1]["children"]] == ["Tax 2024", "Tax 2025"]
+
+
+@pytest.mark.parametrize("version", [None, "3.4.2"])
+async def test_the_version_it_reports(fake, monkeypatch, version):
+    monkeypatch.delenv("FAKE_VERSION", raising=False)
+    if version:
+        monkeypatch.setenv("FAKE_VERSION", version)
+    response = await fake(create_app()).get("/api/ui_settings/", headers=_headers("demo"))
+    expected = version or "3.6.3"
+    assert response.headers["X-Version"] == expected
+    assert response.json()["settings"]["version"] == expected

@@ -6,8 +6,8 @@
 </h1>
 
 <p align="center">
-  A clean, mobile-friendly web client for your existing
-  <a href="https://docs.paperless-ngx.com/">Paperless-ngx</a> server
+  Your <a href="https://docs.paperless-ngx.com/">Paperless-ngx</a> archive as folders:
+  a clean, mobile-friendly web client for your existing server
 </p>
 
 <p align="center">
@@ -16,21 +16,24 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-0f766e" height="20" alt="Licence: MIT"></a>
 </p>
 
-It shows the archive as one fast list that you can search, filter and group by tag, correspondent, type,
-storage path or date, on a phone as well as on a desktop. It runs beside Paperless-ngx, uses its accounts
-and permissions, and stores no documents of its own.
+Simple Paperless shows your archive the way a file manager would. Storage paths become folders inside each
+other, nested tags become a tree, and every document sits indented under the folder or tag it belongs to.
+Group the list by tag, correspondent, type, storage path or date, open and close whole branches, filter with
+the same tree in the sidebar, and preview or edit a document beside the list, on a phone as well as on a
+desktop.
 
-This is an independent project, not affiliated with or endorsed by the Paperless-ngx project.
+It runs beside Paperless-ngx, uses its accounts and permissions, and stores no documents of its own. This is
+an independent project, not affiliated with or endorsed by the Paperless-ngx project.
 
-**Status**: 0.4.3, an early version. It has been tested against the simulated Paperless-ngx server in
+**Status**: 0.5.0, an early version. It has been tested against the simulated Paperless-ngx server in
 this repository, not yet against a real one.
 
-![Document list grouped by tag, with the filter sidebar on the left](docs/screenshots/documents-by-tag.png)
+![Documents grouped by storage path, shown as folders inside each other, with the same folders in the filter sidebar](docs/screenshots/storage-paths.png)
 
 <table>
   <tr>
+    <td width="50%" align="center" valign="top"><img src="docs/screenshots/documents-nested-tags.png" alt="Documents grouped by nested tags: Money is open, with Bank and Taxes inside it, and the filter beside it shows the same tree"><br>Nested tags as a tree</td>
     <td width="50%" align="center" valign="top"><img src="docs/screenshots/quick-preview.png" alt="Preview of an invoice in a panel on the right, with its title, tags and details to edit above the file, beside the document list"><br>Preview and edit beside the list</td>
-    <td width="50%" align="center" valign="top"><img src="docs/screenshots/storage-paths.png" alt="Documents grouped by storage path, shown as folders inside each other, with the same folders in the filter sidebar"><br>Storage paths as folders</td>
   </tr>
   <tr>
     <td width="50%" align="center" valign="top"><img src="docs/screenshots/phone-documents.png" width="160" alt="Document list on a phone, with thumbnails and tags"><br>Phone: documents</td>
@@ -39,17 +42,21 @@ this repository, not yet against a real one.
 </table>
 
 <details>
-<summary>More pictures: saved views, a document, upload, dark theme</summary>
+<summary>More pictures: grouped by tag, saved views, a document, upload, dark theme</summary>
 <br>
 
 <table>
   <tr>
+    <td width="50%" align="center" valign="top"><img src="docs/screenshots/documents-by-tag.png" alt="Document list grouped by tag, with the filter sidebar on the left"><br>Grouped by tag, without nesting</td>
     <td width="50%" align="center" valign="top"><img src="docs/screenshots/saved-views.png" alt="The tab with the saved views in the sidebar; the list differs from the open view, which offers Update and Reset"><br>Saved views</td>
-    <td width="50%" align="center" valign="top"><img src="docs/screenshots/document-detail.png" alt="A document with its preview on the left and its editable details on the right"><br>A document with its details</td>
   </tr>
   <tr>
+    <td width="50%" align="center" valign="top"><img src="docs/screenshots/document-detail.png" alt="A document with its preview on the left and its editable details on the right"><br>A document with its details</td>
     <td width="50%" align="center" valign="top"><img src="docs/screenshots/upload.png" alt="Upload dialog with two files and optional details"><br>Upload</td>
+  </tr>
+  <tr>
     <td width="50%" align="center" valign="top"><img src="docs/screenshots/documents-dark.png" alt="Document list in the dark theme"><br>Dark theme</td>
+    <td width="50%"></td>
   </tr>
 </table>
 
@@ -93,7 +100,8 @@ open it. "Open in Paperless-ngx" leads nowhere here, because there is no real se
 - **Document list** with columns you can sort, move, resize and hide
 - **Grouping** by tag, correspondent, document type, storage path, year or month; a document with several tags is in
   each of their groups
-- **Storage paths as folders** inside each other, in the filter and in the list, see [below](#storage-paths-as-folders)
+- **Storage paths as folders** inside each other, in the list and in the filter, see [below](#storage-paths-as-folders)
+- **Nested tags** inside their parents, in the list, the filter and wherever you pick one, see [below](#nested-tags)
 - **Search and filters** that are part of the address, so you can bookmark them
 - **Saved views** for a search, filters and an order, shared with Paperless-ngx, see [below](#saved-views)
 - **Thumbnail** of a document when you point at its title or at the eye beside it
@@ -128,6 +136,20 @@ The folders are a view of this app. They say nothing about the folders on the di
 follow the template, and turning them on or off moves no file. Paperless-ngx does move files when you give a
 document another storage path, or change the template.
 
+### Nested tags
+
+In Paperless-ngx a tag can have a parent, up to five levels deep: *Bank* and *Taxes* in *Money*. This app shows them that
+way in the list when you choose *Group by → Tags*, in the tag filter, wherever you pick a tag, and in *Manage*, where you
+also choose the parent of a tag.
+
+- **A document is listed under the deepest tags it has.** One with *Money* and *Bank* is in *Bank*, inside *Money*, and is
+  counted once in *Money*. One with only *Money* is directly in *Money*. If you prefer every tag side by side, turn off
+  *Show nested* under *Group by*, or with the button in the header of the filter.
+- **Parents come along.** Paperless-ngx gives a document the parents of each of its tags, and takes the tags below away
+  when you remove a parent. The app shows this at once and says so; in the quick preview, *Undo* takes all of it back.
+- **Giving a tag a parent changes its documents**: all of them get the parent too. **Deleting a tag deletes the tags
+  below it.** *Manage* says how many documents and which tags before you confirm.
+
 ### Saved views
 
 *Views* in the sidebar, or in the filter sheet on a phone, lists the saved views of your Paperless-ngx account. *Save
@@ -141,9 +163,7 @@ current view* adds one. It is a real saved view of Paperless-ngx, private to you
 
 ## Requirements
 
-- **Paperless-ngx 2.16 or later** (REST API version 9). 2.16.2 or later is better, since the first
-  releases of 2.16 had errors in filtering by date created. The app says so if the server does not
-  support this API version.
+- **Paperless-ngx 3.5 or later.** The app says so at sign-in if the server is older.
 - Docker with Compose.
 - HTTPS, see [Reverse proxy](#reverse-proxy). On a home network you trust it also works
   [without](#running-without-https).

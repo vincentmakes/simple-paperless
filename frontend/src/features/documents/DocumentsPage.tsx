@@ -8,6 +8,7 @@ import useMediaQuery from "@mui/material/useMediaQuery";
 import { visuallyHidden } from "@mui/utils";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { AxisNesting } from "@/components/grid/GroupByMenu";
 import type { GroupedRow } from "@/components/grid/rowGrouping";
 import { displayedNode, instanceOf, positionOf } from "@/components/grid/rowNeighbours";
 import { createSelectionStore, useSelectedIds } from "@/components/grid/selection";
@@ -22,6 +23,7 @@ import { useAuth, useBootstrap } from "@/hooks/useAuth";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { usePrefs } from "@/hooks/usePrefs";
 import { useLookUpDocuments, useReferenceData } from "@/hooks/useReferenceData";
+import { useTagTree } from "@/hooks/useTagTree";
 import { useIsCompact, useIsPhone } from "@/hooks/useViewport";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { iconSize, layout, radius } from "@/theme";
@@ -86,6 +88,7 @@ export default function DocumentsPage() {
   const { openUpload } = useUpload();
   const { openId, openDocument } = useDocumentNavigation();
   const { tags, refresh: refreshReferenceData } = useReferenceData();
+  const { nested } = useTagTree();
   const isPhone = useIsPhone();
   const isCompact = useIsCompact();
   const [prefs, setPrefs] = usePrefs("documents", DEFAULT_PREFS, validatePrefs);
@@ -168,7 +171,7 @@ export default function DocumentsPage() {
   }, [rows, phase, stale, store]);
 
   // ── Grouping ───────────────────────────────────────────────────────────
-  const axes = useGroupAxes(rows, prefs.storagePathFolders);
+  const axes = useGroupAxes(rows, prefs);
   const axis = axes.find((a) => a.key === prefs.groupBy) ?? null;
   const collapsedKeys = axis && prefs.collapsed[axis.key];
   const collapsed = useMemo(() => new Set(collapsedKeys ?? []), [collapsedKeys]);
@@ -294,22 +297,33 @@ export default function DocumentsPage() {
         ? t("list.loaded", { loaded: rows.length.toLocaleString(), total: total.toLocaleString() })
         : t("list.count", { count: total });
   }
-  const nesting = can("view_storagepath")
-    ? {
-        axis: "storage_path",
-        label: t("nesting.label"),
-        hint: t("nesting.hint"),
-        checked: prefs.storagePathFolders,
-        onChange: (storagePathFolders: boolean) => setPrefs({ storagePathFolders }),
-      }
-    : undefined;
+  const nestings: AxisNesting[] = [
+    ...(can("view_tag") && nested
+      ? [{
+          axis: "tags",
+          label: t("nesting.tags"),
+          hint: t("nesting.tagsHint"),
+          checked: prefs.nestedTags,
+          onChange: (nestedTags: boolean) => setPrefs({ nestedTags }),
+        }]
+      : []),
+    ...(can("view_storagepath")
+      ? [{
+          axis: "storage_path",
+          label: t("nesting.storagePaths"),
+          hint: t("nesting.storagePathsHint"),
+          checked: prefs.storagePathFolders,
+          onChange: (storagePathFolders: boolean) => setPrefs({ storagePathFolders }),
+        }]
+      : []),
+  ];
   const controls: ListControls = {
     search: filters.query,
     onSearchChange: (query) => setFilters({ ...filters, query }),
     axes,
     groupBy: axis?.key ?? null,
     onGroupByChange: (key) => setPrefs({ groupBy: AXIS_KEYS.find((k): k is AxisKey => k === key) ?? null }),
-    nesting,
+    nestings,
     onExpandAll: grouping.expandAll,
     onCollapseAll: grouping.collapseAll,
     sort,
@@ -327,7 +341,7 @@ export default function DocumentsPage() {
     onChange: setFilters,
     openSections: prefs.openSections,
     onOpenSectionsChange: (openSections: typeof prefs.openSections) => setPrefs({ openSections }),
-    nesting,
+    nestings,
   };
   const tabs = {
     tab: prefs.sidebarTab,

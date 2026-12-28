@@ -5,6 +5,7 @@ import { useContext, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import MaterialSymbol from "@/components/MaterialSymbol";
 import { inkOn } from "@/lib/color";
+import { PATH_SEPARATOR } from "@/lib/tree";
 import { iconSize, radius } from "@/theme";
 import { GroupHeaderContext } from "./groupHeaderContext";
 import type { GroupedRow, GroupInfo } from "./rowGrouping";
@@ -22,12 +23,15 @@ interface GroupHeaderProps {
   breadcrumb?: boolean;
 }
 
-/** What a group is called where the tree around it is not seen: "Finance/Bank". */
-const fullName = ({ ancestors = [], label }: GroupInfo) =>
-  [...ancestors.map((ancestor) => ancestor.label), label].join("/");
+/**
+ * What a group is called where the tree around it is not seen: "Finance/Bank" for folders, which
+ * is their name, and "Finance › Bank" for others.
+ */
+const fullName = ({ ancestors = [], label, folder }: GroupInfo) =>
+  [...ancestors.map((ancestor) => ancestor.label), label].join(folder ? "/" : PATH_SEPARATOR);
 
 /**
- * The folders above the current one. They give way first when there is no room,
+ * The groups above the current one. They give way first when there is no room,
  * and a phone shows only the last of them.
  */
 function Ancestors({ info: { ancestors = [] } }: { info: GroupInfo }) {

@@ -26,13 +26,13 @@ export interface GroupByMenuProps {
   axes: readonly { key: string; label: string }[];
   value: string | null;
   onChange: (axis: string | null) => void;
-  /** A switch under the axis it is for. */
-  nesting?: AxisNesting;
+  /** Each is a switch under the axis it is for. */
+  nestings?: readonly AxisNesting[];
   /** Icon only. */
   compact?: boolean;
 }
 
-export default function GroupByMenu({ axes, value, onChange, nesting, compact = false }: GroupByMenuProps) {
+export default function GroupByMenu({ axes, value, onChange, nestings = [], compact = false }: GroupByMenuProps) {
   const { t } = useTranslation("documents");
   const hintId = useId();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -70,10 +70,10 @@ export default function GroupByMenu({ axes, value, onChange, nesting, compact = 
   // The menu stays open: the effect shows in the list behind it.
   const nestingItem = (nesting: AxisNesting) => (
     <MenuItem
-      key="nesting"
+      key={`${nesting.axis} nesting`}
       role="menuitemcheckbox"
       aria-label={nesting.label}
-      aria-describedby={hintId}
+      aria-describedby={`${hintId}-${nesting.axis}`}
       aria-checked={nesting.checked}
       onClick={() => nesting.onChange(!nesting.checked)}
       sx={{ alignItems: "flex-start", gap: 2, whiteSpace: "normal", maxWidth: 340 }}
@@ -81,7 +81,7 @@ export default function GroupByMenu({ axes, value, onChange, nesting, compact = 
       <ListItemIcon />
       <Box sx={{ flex: 1, minWidth: 0, ml: -2 }}>
         {nesting.label}
-        <Typography id={hintId} variant="caption" component="p" color="text.secondary">
+        <Typography id={`${hintId}-${nesting.axis}`} variant="caption" component="p" color="text.secondary">
           {nesting.hint}
         </Typography>
       </Box>
@@ -123,7 +123,7 @@ export default function GroupByMenu({ axes, value, onChange, nesting, compact = 
         {/* An array: the menu's own keyboard handling does not look inside a fragment. */}
         {axes.flatMap((axis) => [
           option(axis.key, axis.label),
-          ...(nesting?.axis === axis.key ? [nestingItem(nesting)] : []),
+          ...nestings.filter((nesting) => nesting.axis === axis.key).map(nestingItem),
         ])}
       </Menu>
     </>

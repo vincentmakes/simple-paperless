@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, type ComponentType, type MouseEvent, type R
 import { api, ApiError } from "@/api/client";
 import { UploadProvider } from "@/features/upload/UploadProvider";
 import { appEvents } from "@/lib/appEvents";
-import { ALL_PERMISSIONS, READ_ONLY } from "@/test/fixtures";
+import { ALL_PERMISSIONS, NESTED_TAGS, READ_ONLY } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
 import { renderWithProviders, type RenderOptions } from "@/test/render";
 import type { DocumentRow } from "@/types";
@@ -954,5 +954,113 @@ describe("storage paths", () => {
     await user.click(screen.getByRole("button", { name: "Group by" }));
     expect(await screen.findByRole("menuitemradio", { name: "Tags" })).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/storage path|Show as folders/i);
+  });
+});
+
+describe("nested tags", () => {
+  const TAGGED = [
+    makeRow(1, { title: "Statement", tags: [2, 20] }),
+    makeRow(2, { title: "Assessment", tags: [20, 21, 22] }),
+    makeRow(3, { title: "Mortgage", tags: [3, 2, 20] }),
+    makeRow(4, { title: "Receipt", tags: [20] }),
+    makeRow(5, { title: "Loose" }),
+    makeRow(6, { title: "Secret", tags: [77] }),
+  ];
+  const nested: RenderOptions = { reference: { ...REFERENCE, tags: NESTED_TAGS } };
+  const store = (prefs: object) => localStorage.setItem("simplepaperless.documents", JSON.stringify(prefs));
+  /** Headers and titles in the order of the list. */
+  const list = () =>
+    [...document.querySelectorAll('[data-testid="group"], [data-testid="row"]')].map(
+      (node) =>
+        (node.getAttribute("data-testid") === "group" ? "# " : "") +
+        (TAGGED.find(({ title }) => node.textContent!.includes(title))?.title ?? node.textContent),
+    );
+  beforeEach(() => {
+    get.mockImplementation(
+      async (path) => TAGGED.find(({ id }) => path === `/documents/${id}`) ?? makePage(TAGGED),
+    );
+  });
+
+  it("lists a document only under its deepest tags, once in each branch", async () => {
+    store({ groupBy: "tags" });
+    setup(nested);
+    await screen.findByText("Loose");
+    expect(list()).toEqual([
+      "# Home1", "Mortgage",
+      // Each document of the branch once.
+      "# Money4", "Receipt",
+      "# Bank2", "Statement", "Mortgage",
+      "# Taxes1", "# Tax 20251", "Assessment",
+      "# Unknown (#77)1", "Secret",
+      "# No tags1", "Loose",
+    ]);
+  });
+
+  it("turns nesting off and on for the groups and the filter, and remembers it", async () => {
+    store({ groupBy: "tags", openSections: ["tags"] });
+    const { user, unmount } = setup(nested);
+    await screen.findByText("Loose");
+    expect(screen.queryByRole("checkbox", { name: /Bank, / })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Group by: Tags" }));
+    const item = await screen.findByRole("menuitemcheckbox", { name: "Show nested" });
+    expect(item).toBeChecked();
+    expect(item).toHaveAccessibleDescription(/only under the deepest tags/);
+    await user.click(item);
+    await user.keyboard("{Escape}");
+    const flat = [
+      "# No tags1", "Loose", "# Bank2", "Statement", "Mortgage", "# Home1", "Mortgage",
+      "# Money4", "Statement", "Assessment", "Mortgage", "Receipt",
+      "# Tax 20251", "Assessment", "# Taxes1", "Assessment", "# Unknown (#77)1", "Secret",
+    ];
+    await waitFor(() => expect(list()).toEqual(flat));
+    expect(await screen.findByRole("checkbox", { name: /^Bank, / })).toBeInTheDocument();
+    unmount();
+    setup(nested);
+    await screen.findByText("Loose");
+    expect(list()).toEqual(flat);
+    await user.click(screen.getByRole("button", { name: "Show nested" }));
+    await waitFor(() => expect(list()[0]).toBe("# Home1"));
+  });
+
+  it("is not to be seen while no tag has a parent, or none that this user may see", async () => {
+    store({ groupBy: "tags", openSections: ["tags"] });
+    const orphans = REFERENCE.tags.map((tag) => (tag.id === 2 ? { ...tag, parent: 99 } : tag));
+    const { user } = setup({ reference: { ...REFERENCE, tags: orphans } });
+    await screen.findByText("Loose");
+    expect(list().filter((line) => line.startsWith("#"))[0]).toBe("# No tags1");
+    expect(screen.queryByRole("button", { name: "Show nested" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Group by: Tags" }));
+    expect(await screen.findByRole("menuitemcheckbox", { name: "Show as folders" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitemcheckbox", { name: "Show nested" })).not.toBeInTheDocument();
+  });
+
+  it("moves the documents in on a phone, as with folders", async () => {
+    setViewportWidth(390);
+    store({ groupBy: "tags" });
+    setup(nested);
+    const start = async (title: string) =>
+      getComputedStyle((await screen.findByText(title)).parentElement!.parentElement!).paddingLeft;
+    expect([await start("Receipt"), await start("Statement"), await start("Assessment"), await start("Loose")]).toEqual([
+      "28px", "40px", "52px", "28px",
+    ]);
+  });
+
+  it("sends whole branches from the bulk dialog", async () => {
+    const { user } = setup(nested);
+    await user.click(await screen.findByRole("button", { name: "tick 1" }));
+    const bar = await screen.findByRole("toolbar", { name: "1 selected" });
+    await user.click(within(bar).getByRole("button", { name: "Tags" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const pick = async (field: string, name: RegExp) => {
+      await user.click(dialog.getByRole("combobox", { name: field }));
+      await user.click(await screen.findByRole("option", { name }));
+      await user.keyboard("{Escape}");
+    };
+    await pick("Tags to remove", /Money(?! ›)/);
+    // Bank needs Money: the last choice counts, and what is below Taxes still goes.
+    await pick("Tags to add", /Bank/);
+    await user.click(dialog.getByRole("button", { name: "Apply" }));
+    await waitFor(() => expect(post).toHaveBeenCalled());
+    expect(post.mock.calls.at(-1)?.[1]).toMatchObject({ add_tags: [20, 2], remove_tags: [22, 21] });
   });
 });

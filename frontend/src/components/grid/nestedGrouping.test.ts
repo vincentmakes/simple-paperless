@@ -164,3 +164,10 @@ it("has other rows than a flat axis in the groups that both have, or the grid wo
   expect(flat).toHaveLength(2);
   expect(members(build()).filter((id) => flat.includes(id))).toEqual([]);
 });
+
+it("gives a header its colour in place of a folder only where the groups are pills", () => {
+  const colored = { ...axis, vocab: axis.vocab.map((entry) => ({ ...entry, color: "#123456" })) };
+  const homeOf = (pills: boolean) => header(buildGroupedRows(rows, { ...colored, pills }, new Set()), "home");
+  expect(homeOf(true)).toMatchObject({ color: "#123456", folder: false });
+  expect(homeOf(false)).toMatchObject({ color: undefined, folder: true });
+});

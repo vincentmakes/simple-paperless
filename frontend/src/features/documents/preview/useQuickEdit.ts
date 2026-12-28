@@ -13,6 +13,7 @@ import { useAppEvent } from "@/hooks/useAppEvent";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useNotify } from "@/hooks/useNotify";
 import { useReferenceName } from "@/hooks/useReferenceData";
+import { useTagTree } from "@/hooks/useTagTree";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { appEvents, type AppEvents } from "@/lib/appEvents";
 import type { DocumentDetail, DocumentRow } from "@/types";
@@ -103,6 +104,7 @@ export function useQuickEdit(
   const { t } = useTranslation("documents");
   const notify = useNotify();
   const nameOf = useReferenceName();
+  const tree = useTagTree();
   // Those of rows shown before stay: their requests may still be running.
   const [entries] = useState(() => new Map<number, Entry>());
   const [, render] = useReducer((n: number) => n + 1, 0);
@@ -331,12 +333,20 @@ export function useQuickEdit(
     const known = () => entryOf(row);
     const change = (next: Change) => enqueue(known(), next);
     const say = (field: QuickField, message?: string) => setError(row.id, field, message);
-    const plus = (tag: number) => (document: DocumentRow) =>
-      document.tags.includes(tag) ? document : { ...document, tags: [...document.tags, tag] };
+    const plus = (tags: readonly number[]) => (document: DocumentRow) => ({
+      ...document,
+      tags: tree.change(document.tags, { add: tags }),
+    });
     const minus = (tag: number) => (document: DocumentRow) => ({
       ...document,
-      tags: document.tags.filter((other) => other !== tag),
+      tags: tree.change(document.tags, { remove: [tag] }),
     });
+    /** Takes tags back that were added. One stays if another tag has come below it since. */
+    const without = (tags: readonly number[]) => (document: DocumentRow) => ({
+      ...document,
+      tags: tree.withAbove(document.tags.filter((other) => !tags.includes(other))),
+    });
+    const lacking = (a: DocumentRow, b: DocumentRow) => b.tags.filter((id) => !a.tags.includes(id));
     const tagName = (tag: number) => latest.current.nameOf("tags", tag) ?? "";
     const said: Record<SingleField, () => string> = {
       title: () => t("preview.titleChanged"),
@@ -365,18 +375,40 @@ export function useQuickEdit(
     };
     const addTag = (tag: number) => {
       say("tags");
-      if (shownOf(known()).tags.includes(tag)) return;
-      const message = () => t("preview.tagAdded", { name: tagName(tag) });
-      change({ field: "tags", apply: plus(tag), said: message, revert: () => minus(tag) });
+      const document = shownOf(known());
+      if (document.tags.includes(tag)) return;
+      const apply = plus([tag]);
+      const count = lacking(document, apply(document)).length - 1;
+      const name = () => tagName(tag);
+      change({
+        field: "tags",
+        apply,
+        said: () =>
+          count > 0
+            ? t("preview.tagAddedWithAbove", { name: name(), count })
+            : t("preview.tagAdded", { name: name() }),
+        revert: (before) => without(lacking(before, apply(before))),
+      });
     };
     const removeTag = (tag: number) => {
       say("tags");
-      if (!shownOf(known()).tags.includes(tag)) return;
-      const message = () => t("preview.tagRemoved", { name: tagName(tag) });
-      change({ field: "tags", apply: minus(tag), said: message, revert: () => plus(tag) });
+      const document = shownOf(known());
+      if (!document.tags.includes(tag)) return;
+      const apply = minus(tag);
+      const count = lacking(apply(document), document).length - 1;
+      const name = () => tagName(tag);
+      change({
+        field: "tags",
+        apply,
+        said: () =>
+          count > 0
+            ? t("preview.tagRemovedWithBelow", { name: name(), count })
+            : t("preview.tagRemoved", { name: name() }),
+        revert: (before) => plus(lacking(apply(before), before)),
+      });
     };
     return { set, addTag, removeTag, clearError: (field: QuickField) => say(field) };
-  }, [row, entryOf, enqueue, setError, t]);
+  }, [row, tree, entryOf, enqueue, setError, t]);
 
   if (!row || !actions) return null;
   const entry = entries.get(row.id);

@@ -11,7 +11,7 @@ from tests.conftest import assert_error
 
 COLLECTIONS = ["tags", "correspondents", "document-types"]
 KEYS = {
-    "tags": {"color", "text_color", "is_inbox_tag"},
+    "tags": {"color", "text_color", "is_inbox_tag", "parent"},
     "correspondents": {"last_correspondence"},
     "document-types": set(),
 }

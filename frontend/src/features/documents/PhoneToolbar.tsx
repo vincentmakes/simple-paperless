@@ -44,9 +44,10 @@ export default function PhoneToolbar(props: PhoneToolbarProps) {
   const { can } = useAuth();
   const labels = useColumnLabels();
   const [open, setOpen] = useState(false);
-  const { filterCount, sort, axes, groupBy, relevance, nesting } = props;
+  const { filterCount, sort, axes, groupBy, relevance } = props;
   const sortable = SORTABLE.filter((id) => id !== "storage_path" || can("view_storagepath"));
   const axis = axes.find((a) => a.key === groupBy);
+  const nesting = props.nestings.find((n) => n.axis === groupBy);
   const sortText = sort
     ? t(sort.direction === "asc" ? "sort.ascending" : "sort.descending", { column: labels[sort.column] })
     : t("sort.byRelevance");
@@ -109,7 +110,7 @@ export default function PhoneToolbar(props: PhoneToolbarProps) {
             value={groupBy}
             onChange={props.onGroupByChange}
           />
-          {nesting && nesting.axis === groupBy && (
+          {nesting && (
             <Box sx={{ mt: 1 }}>
               <SwitchRow
                 label={nesting.label}

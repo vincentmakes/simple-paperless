@@ -34,7 +34,7 @@ grid; `frontend/src/components/grid/useRowGrouping.tsx` connects it to AG Grid.
   everything.
 - **Groups keep their order whatever the sort**: rows without a value first, then the vocabulary in
   its order, then keys the vocabulary does not know. An axis with `notSetLast` puts the rows without a value
-  after all of these. Only storage paths as folders have it: these documents are like loose files, which a file
+  after all of these. Only nested axes have it: these documents are like loose files, which a file
   manager lists below the folders, and on top they filled the first screen of a phone, with no folder in sight.
   A column sort applies inside the groups. The grid sorts headers among the members; `glueGroups` runs in
   `postSortRows` and puts each back on top. It works in place, on the array it is given.
@@ -50,7 +50,17 @@ Enforced by `rowGrouping.test.ts` and `useRowGrouping.test.tsx` in `frontend/src
 ## Nested groups
 
 An axis with `nested: true` may give an entry of its vocabulary a `parent`. The grid parts know nothing about
-storage paths; `useGroupAxes.ts` makes the entries from `frontend/src/lib/storagePathTree.ts`.
+storage paths or tags; `useGroupAxes.ts` makes the entries from `frontend/src/lib/storagePathTree.ts` and
+`frontend/src/lib/tagTree.ts`. **Nested tags behave as folders do.** A rule for one is a rule for both, and belongs
+into the shared part. What is different is this:
+
+- **A document is only under the deepest tags it has** (`deepest`), once in each branch. Paperless-ngx gives it the
+  parents as well, where it would be listed a second time.
+- **Tags keep their pill** (`pills: true`). Without it a header has the folder icon and no colour.
+- **Nesting shows only while some tag has a parent that is in the list** (`tree.nested`). Until then the switch is not
+  there, and grouping, filter and pickers are as if there were no such thing.
+
+For both:
 
 - **It is still one flat list**, in the order of a walk through the tree: header, the group's own rows, then its
   sub-groups. Own rows first, because a row after a sub-group would read as belonging to it.
@@ -68,7 +78,8 @@ storage paths; `useGroupAxes.ts` makes the entries from `frontend/src/lib/storag
 - **A group that a flat axis may have too ("Not set", unknown keys) gives its members other row ids when nested**
   (`__not_set__/:7`). With the same id the grid takes them for the same rows when the folders are switched on or
   off, and draws neither the indent nor the new height.
-- A folder's key is its path with a leading slash (`/finance/bank`), so that it cannot be an id. Flat and
+- A folder's key is its path with a leading slash (`/finance/bank`), and that of a nested tag its id with one (`/7`),
+  so that neither can be an id. Flat and
   nested keys share the stored list of collapsed groups.
 - `GroupHeaderRow` writes `aria-level` and `aria-expanded` on the grid's row, and `StickyGroupBars` makes the
   grid a `treegrid` while it is nested, since levels mean nothing in a `grid`. AG Grid does neither for
@@ -79,7 +90,8 @@ storage paths; `useGroupAxes.ts` makes the entries from `frontend/src/lib/storag
   "No storage path", which comes after them, as the very last group.
 
 Enforced by `nestedGrouping.test.ts` and `nestedGrid.test.tsx` in `frontend/src/components/grid/`,
-`storagePathTree.test.ts` and `frontend/e2e/storage-paths.spec.ts`.
+`storagePathTree.test.ts`, `tagTree.test.ts`, `DocumentsPage.test.tsx`, `frontend/e2e/storage-paths.spec.ts` and
+`frontend/e2e/nested-tags.spec.ts`.
 
 ## Activating a row
 
@@ -233,6 +245,10 @@ A folder of storage paths is never a filter of its own: `storage_paths` holds th
 **What is ticked is what is seen**: in a search result a folder stands for the storage paths shown in it, for its
 ids, count and tick alike (`searchTree` in `frontend/src/lib/storagePathTree.ts`, `StoragePathFilter.test.tsx`).
 
+**A tag in a tree is a filter of its own**, with a tick that says nothing about the tags above or below it: a document
+has the parents of its tags too, so a parent finds what is below it anyway (`TagFilter.test.tsx`). Both trees are drawn
+by `OptionTree.tsx`; `StoragePathTree.tsx` and `TagTree.tsx` only say what a row and a tick mean.
+
 ## Saved views
 
 `frontend/src/features/documents/views/`. `useViewActions.ts` has everything that can be done with one.
@@ -259,7 +275,7 @@ Enforced by `savedViews.test.tsx`, `viewOrder.test.ts` and `viewDisplay.test.ts`
 | State | Place | Why |
 | --- | --- | --- |
 | Search and filters | URL | Can be shared, bookmarked, and undone with Back |
-| Group, folders, sort, columns, widths, collapsed groups, open sections, sidebar tab, folded preview details | `usePrefs("documents")` | A habit of this person on this device |
+| Group, folders, nested tags, sort, columns, widths, collapsed groups, open sections, sidebar tab, folded preview details | `usePrefs("documents")` | A habit of this person on this device |
 | Sort chosen during a search | Component state | A search starts by relevance; it must not overwrite the usual sort |
 | Open saved view | URL (`view`) | A reload and Back keep it |
 | Grouping and columns of a saved view | `usePrefs("documentViews")` | Paperless-ngx has no place for them |

@@ -4,6 +4,23 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-28
+
+### Changed
+
+- Needs Paperless-ngx 3.5 or later; an older server is refused at sign-in with a message.
+- Tags with a parent stand right after it wherever a document's tags are shown.
+
+### Added
+
+- Nested tags: grouped by tags, the list shows each tag inside its parent, as it does with folders of storage paths. A
+  document is under the deepest tags it has. *Show nested* turns this off.
+- The tag filter and the pickers show tags inside their parents. While you search, a picker shows the way to each tag.
+- Adding a tag shows its parents at once, and removing one takes the tags below it along. The app says so, and *Undo* in
+  the quick preview takes all of it back.
+- Manage shows tags inside their parents, lets you choose the parent of a tag, and says before you save or delete which
+  documents and tags are affected.
+
 ## [0.4.3] - 2026-12-28
 
 ### Added

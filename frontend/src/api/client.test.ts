@@ -71,6 +71,12 @@ describe("errors", () => {
     });
   });
 
+  it("carries the values for the sentence", async () => {
+    const params = { required: "3.5", version: "3.4.2" };
+    fetchMock.mockResolvedValue(refusal(502, "paperless_too_old", { params }));
+    expect(await caught(api.get("/bootstrap"))).toMatchObject({ params });
+  });
+
   it.each([
     [502, "<html>Bad gateway</html>", "http_error"],
     [500, '{"detail":"plain"}', "http_error"],

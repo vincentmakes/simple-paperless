@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { api, ApiError } from "@/api/client";
 import ReferenceDataProvider from "@/hooks/ReferenceDataProvider";
 import { appEvents } from "@/lib/appEvents";
-import { ALL_PERMISSIONS, makeCorrespondent, makeStoragePath, makeTag, READ_ONLY } from "@/test/fixtures";
+import { ALL_PERMISSIONS, makeCorrespondent, makeStoragePath, makeTag, NESTED_TAGS, READ_ONLY } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
 import { renderRoutes, type RenderOptions } from "@/test/render";
 import ManagePage from "./ManagePage";
@@ -81,7 +81,7 @@ it("sorts by the column headers", async () => {
 
 it("puts entries without a date last, whichever way round", () => {
   const sorted = (direction: "asc" | "desc") =>
-    visibleRows(correspondents, "", { key: "lastCorrespondence", direction }).map((c) => c.id);
+    visibleRows(correspondents, "", { key: "lastCorrespondence", direction }).map(({ item }) => item.id);
   expect(sorted("asc")).toEqual([7, 9, 8]);
   expect(sorted("desc")).toEqual([9, 7, 8]);
   expect(nextSort({ key: "name", direction: "asc" }, "documents")).toEqual({ key: "documents", direction: "desc" });
@@ -300,5 +300,110 @@ describe("storage paths", () => {
     });
     expect(screen.queryByRole("tab", { name: "Storage paths" })).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/manage/tags");
+  });
+});
+
+describe("nested tags", () => {
+  const nested = { reference: { tags: NESTED_TAGS } };
+  const onDocuments = vi.fn();
+  beforeEach(() => appEvents.on("documentsChanged", onDocuments));
+  const dialog = () => within(screen.getByRole("dialog"));
+  const edit = async (name: string) => {
+    const { user } = open("/manage/tags", nested);
+    await user.click(screen.getByRole("button", { name: `Edit ${name}` }));
+    return user;
+  };
+  const pickParent = async (user: Awaited<ReturnType<typeof edit>>, name: RegExp) => {
+    await user.click(dialog().getByRole("combobox", { name: "Parent tag" }));
+    await user.click(await screen.findByRole("option", { name }));
+  };
+
+  it("lists each tag below its parent, sorts among siblings, and finds the way to a match", async () => {
+    const { user } = open("/manage/tags", nested);
+    const flat = ["Home", "InboxInbox tag", "Money", "Bankin Money", "Taxesin Money", "Tax 2025in Taxes"];
+    expect(names()).toEqual(flat);
+    await user.click(screen.getByRole("button", { name: "Documents" }));
+    expect(names()).toEqual(["Money", "Taxesin Money", "Tax 2025in Taxes", "Bankin Money", "InboxInbox tag", "Home"]);
+    await user.type(screen.getByLabelText("Search tags"), "2025");
+    expect(names()).toEqual(["Money", "Taxesin Money", "Tax 2025in Taxes"]);
+  });
+
+  it("lists them the same way on a phone", () => {
+    act(() => setViewportWidth(390));
+    open("/manage/tags", nested);
+    expect(screen.getAllByRole("listitem").map((row) => row.textContent!.replace(/\d+ documents$/, ""))).toEqual([
+      "Home", "InboxInbox tag", "Money", "Bankin Money", "Taxesin Money", "Tax 2025in Taxes",
+    ]);
+  });
+
+  it("creates a tag inside another", async () => {
+    vi.mocked(api.post).mockResolvedValue(makeTag(30, "Card", { parent: 2 }));
+    const { user } = open("/manage/tags", nested);
+    await user.click(screen.getByRole("button", { name: "New tag" }));
+    await user.type(dialog().getByLabelText("Name"), "Card");
+    await pickParent(user, /Bank/);
+    await user.click(dialog().getByRole("button", { name: "Create" }));
+    expect(api.post).toHaveBeenCalledWith("/tags", expect.objectContaining({ name: "Card", parent: 2 }));
+    expect(await screen.findByText("“Card” created")).toBeVisible();
+    expect(onDocuments).not.toHaveBeenCalled();
+  });
+
+  it("says what a parent does to the documents before it is saved, and has them loaded again", async () => {
+    vi.mocked(api.patch).mockResolvedValue(makeTag(3, "Home", { parent: 21 }));
+    const user = await edit("Home");
+    expect(dialog().getByText("A document with this tag gets its parent too.")).toBeVisible();
+    await pickParent(user, /Taxes(?! ›)/);
+    expect(dialog().getByText("4 documents have this tag and will also get: Money, Taxes")).toBeVisible();
+    await user.click(dialog().getByRole("button", { name: "Save" }));
+    expect(api.patch).toHaveBeenCalledWith("/tags/3", expect.objectContaining({ parent: 21 }));
+    await waitFor(() => expect(onDocuments).toHaveBeenCalledTimes(1));
+  });
+
+  it("detaches a tag, and does not mention the parent when it stays", async () => {
+    vi.mocked(api.patch).mockResolvedValue(makeTag(2, "Bank"));
+    const user = await edit("Bank");
+    await pickParent(user, /None/);
+    await user.click(dialog().getByRole("button", { name: "Save" }));
+    expect(vi.mocked(api.patch).mock.calls[0][1]).toMatchObject({ parent: null });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Edit Bank" }));
+    await user.click(dialog().getByRole("button", { name: "Save" }));
+    expect(vi.mocked(api.patch).mock.calls[1][1]).not.toHaveProperty("parent");
+    expect(onDocuments).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's refusal of a parent at the field", async () => {
+    const message = "Maximum nesting depth exceeded.";
+    vi.mocked(api.patch).mockRejectedValue(new ApiError(400, "validation_error", "x", { parent: [message] }));
+    const user = await edit("Home");
+    await pickParent(user, /Bank/);
+    await user.click(dialog().getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(dialog().getByRole("combobox", { name: "Parent tag" })).toBeInvalid());
+    expect(dialog().getByText(message)).toBeVisible();
+    expect(dialog().getByRole("combobox", { name: "Parent tag" })).toHaveAccessibleDescription(message);
+  });
+
+  it("warns that the tags below are deleted too", async () => {
+    vi.mocked(api.delete).mockResolvedValue(undefined);
+    const { user } = open("/manage/tags", nested);
+    await user.click(screen.getByRole("button", { name: "Delete Money" }));
+    const warning = await screen.findByRole("alertdialog");
+    expect(warning).toHaveTextContent("9 documents lose this tag.");
+    expect(warning).toHaveTextContent("The 3 tags below it are deleted too: Bank, Taxes, Tax 2025.");
+    await user.click(within(warning).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(onDocuments).toHaveBeenCalledTimes(1));
+  });
+
+  it("names a few of many, and nothing where there is nothing below", async () => {
+    const many = Array.from({ length: 7 }, (_, i) => makeTag(100 + i, `T${i}`, { parent: 3 }));
+    const { user } = open("/manage/tags", { reference: { tags: [...NESTED_TAGS, ...many] } });
+    await user.click(screen.getByRole("button", { name: "Delete Home" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+      "The 7 tags below it are deleted too: T0, T1, T2, T3, T4 and 2 more.",
+    );
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Delete Bank" }));
+    expect(await screen.findByRole("alertdialog")).not.toHaveTextContent("below");
   });
 });

@@ -111,8 +111,8 @@ Every error body is
 { "detail": { "code": "machine_readable_code", "message": "English sentence", "fields": { "name": ["…"] } } }
 ```
 
-`fields` appears only on `validation_error`. The frontend translates by `code` and falls back to
-`message`.
+`fields` appears only on `validation_error`, and `params` only on `paperless_too_old`: the values that the
+translated sentence has room for. The frontend translates by `code` and falls back to `message`.
 
 | Status | `code` | When |
 | --- | --- | --- |
@@ -130,6 +130,7 @@ Every error body is
 | 500 | `internal_error` | An error in the gateway itself. |
 | 502 | `paperless_unreachable` | The Paperless-ngx server did not answer. |
 | 502 | `paperless_error` | The Paperless-ngx server answered with an unexpected error, a redirect, or does not support the API version. |
+| 502 | `paperless_too_old` | The Paperless-ngx server says that it is older than 3.5. `params` has `required` and `version`. |
 
 ## Gateway API — `/api/v1`
 
@@ -156,13 +157,18 @@ unknown field in a request body is refused with 422.
                   "view_documenttype", "add_documenttype", "change_documenttype", "delete_documenttype",
                   "view_storagepath", "add_storagepath", "change_storagepath", "delete_storagepath",
                   "view_savedview", "add_savedview", "change_savedview", "delete_savedview"],
-  "paperless": { "url": "https://paperless.example.com", "host": "paperless.example.com", "version": "2.20.0" },
+  "paperless": { "url": "https://paperless.example.com", "host": "paperless.example.com", "version": "3.6.3" },
   "limits": { "max_upload_mb": 100, "max_documents": 10000 }
 }
 ```
 
 `permissions` is filtered to the four actions on `document`, `tag`, `correspondent`, `documenttype`,
 `storagepath` and `savedview`; a superuser gets all twenty-four. `paperless.version` is `null` when unknown.
+
+**The server has to be Paperless-ngx 3.5 or later** (`MIN_SERVER_VERSION` in `paperless_client.py`). Sign-in and
+`/bootstrap` read the version it reports, in its UI settings or else in the header `X-Version`, and answer an
+older one with `paperless_too_old`. No session is made then; one from before stays, and the client offers to sign
+out. A version that is missing or cannot be read is let through, because a proxy may hide it.
 
 `GET /health` → `{ "status": "ok", "version": "0.1.0" }` (no session, does not call Paperless-ngx).
 
@@ -278,7 +284,7 @@ list (the gateway follows the upstream pagination), sorted by name.
 
 ```json
 Tag           { "id": 1, "name": "Invoice", "color": "#a6cee3", "text_color": "#000000",
-                "is_inbox_tag": false, "document_count": 42, "user_can_change": true }
+                "is_inbox_tag": false, "parent": 15 | null, "document_count": 42, "user_can_change": true }
 Correspondent { "id": 7, "name": "City Power", "document_count": 18,
                 "last_correspondence": "2026-03-04" | null, "user_can_change": true }
 DocumentType  { "id": 2, "name": "Bill", "document_count": 77, "user_can_change": true }
@@ -289,9 +295,32 @@ StoragePath   { "id": 4, "name": "Home/Utilities", "path": "home/{{ created_year
 `color` and `text_color` are always hex colours; anything else from Paperless-ngx becomes the default.
 
 `POST` (201) and `PATCH /{id}` (200) take `{ "name" }` — plus `"color"` (`#rrggbb`) and
-`"is_inbox_tag"` for a tag — and return the object. `DELETE /{id}` → 204.
+`"is_inbox_tag"` and `"parent"` (an id or `null`) for a tag — and return the object. `DELETE /{id}` → 204.
 
 `last_correspondence` is the date of the newest document of that correspondent.
+
+**Nested tags.** A tag can have a `parent`, up to five levels deep. The list stays
+flat: every tag is in it once, whatever its level.
+
+- In a `PATCH`, `"parent": null` takes the tag out of its parent; without the field, the parent stays.
+- **`parent` can be the id of a tag that `GET /tags` does not list**, when the user may not see that one.
+- A refused parent is a 400 `validation_error` with `fields.parent`: the tag itself, a tag below it, more than
+  five levels (what is below the tag counts), or one that does not exist. The text comes from the server.
+- **Paperless-ngx keeps the documents in step**, so the answer to a change can hold other tags than were sent:
+
+  | Change | What the server does |
+  | --- | --- |
+  | A tag is added to a document, one by one, in bulk or by upload | Adds all tags above it |
+  | A tag is taken from a document | Takes all tags below it as well |
+  | `PATCH /documents/{id}` replaces a parent with a tag below it | The document gets both |
+  | One bulk edit removes and adds | Removes first, then adds |
+  | A tag gets a parent | All its documents get the tags above it |
+  | A tag loses its parent, or changes it | The documents keep the tags of the old one |
+
+  The client shows the first two at once, before the answer is there (`change` in `frontend/src/lib/tagTree.ts`).
+- `document_count` counts the documents that carry the tag, and so covers those of the tags below it.
+- **`DELETE` also deletes every tag below.** That needs the permission for each of them, otherwise it is
+  a 403 `permission_denied` and nothing is deleted.
 
 **Storage paths.** Creating one takes `{ "name", "path" }`, both required; changing one takes either or
 both. `path` is a template of Paperless-ngx, 1–4000 characters here, and only Paperless-ngx knows whether it
@@ -392,7 +421,7 @@ Views. The parts are in `frontend/src/features/documents/views/`.
 | What | Where it is kept |
 | --- | --- |
 | Name, search, filters, order | Paperless-ngx, through `/saved-views` |
-| Grouping, folders, visible columns and their order | This browser, `simplepaperless.documentViews.<user id>`, by the id of the view |
+| Grouping, folders, nested tags, visible columns and their order | This browser, `simplepaperless.documentViews.<user id>`, by the id of the view |
 | Which view is open | The address |
 | An order chosen while a view is open | Nowhere; it ends with the view, or is saved by Update |
 
@@ -407,6 +436,19 @@ The preference `storagePathFolders` (on by default) shows storage paths as a tre
 filter. The tree is made in the client from the names, split at `/` (`frontend/src/lib/storagePathTree.ts`).
 It does not exist in the API: a folder ticked in the filter is the ids of all storage paths below it (during
 a search, of those the search shows), in the same `storage_paths=` list, and an address with such a list means the same with the preference on or off.
+
+### Nested tags in the client
+
+`frontend/src/lib/tagTree.ts` makes a tree of the flat list. A tag whose `parent` is not in the list is at the top. While
+no tag has a parent, nothing of this is to be seen.
+
+- The preference `nestedTags` (on by default) shows tags inside their parents, in the grouping and in the filter. A saved
+  view remembers it as it does `storagePathFolders`.
+- Grouped, a document is only under the deepest tags it has. Off, it is under each of its tags.
+- A ticked tag is one id in the address, whatever is below it, and means the same with the preference on or off.
+- Every list of tags that is sent has the tags above each of them, and for a bulk removal those below. The server would add
+  them by itself; the client does it so that the user sees the result before it is saved.
+- After a tag got a parent, or was deleted, the document list is loaded again: the server has changed the documents.
 
 ### Assets of pdf.js
 
@@ -438,6 +480,16 @@ Its ten storage paths have names that nest at `/`, up to three levels (`Work/Tra
 both a folder and a storage path. 49 documents have none. The 27 documents in `Health` are visible to
 `reader`, so that user sees documents with a storage path missing from the list. Two of the five photos have
 an archived PDF.
+
+Its eighteen tags have two branches, and as on a real server each document has the parents of its tags:
+
+```text
+Money ─┬─ Bank                      Home ─┬─ Utilities
+       └─ Taxes ─┬─ Tax 2024              └─ Devices
+                 └─ Tax 2025
+```
+
+`Home` also has documents that are in neither tag below it.
 
 `demo` has five saved views: "Inbox", "Invoices this year", "Finance", "Bank statements, oldest first", and
 "Contracts with a notice period (made in Paperless-ngx)", which has a rule on a custom field that this app
@@ -484,6 +536,8 @@ Start the fake with `FAKE_TROUBLE=<mode>`, or switch it while it runs with
 `curl -X POST http://localhost:8010/__fake__/bulk/async` (`sync` to go back, which is the default). The
 change is made only when the task is read as finished, 1.5 seconds later or after that. A client that does
 not wait for the task keeps getting the old values.
+
+**A server that is too old**: start the fake with `FAKE_VERSION=3.4.2`. It says so and is otherwise the same.
 
 **File names with a meaning** when uploading: one that ends in `.exe` or `.zip` is refused at once, one
 that contains `fail` fails during processing. Any other becomes a document after 1.5 seconds and gets

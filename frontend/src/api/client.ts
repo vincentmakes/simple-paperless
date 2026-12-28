@@ -12,13 +12,22 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: ApiErrorCode | (string & {});
   readonly fields?: FieldErrors;
+  /** Values for the sentence that goes with the code. */
+  readonly params?: Record<string, string>;
 
-  constructor(status: number, code: string, message: string, fields?: FieldErrors) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    fields?: FieldErrors,
+    params?: Record<string, string>,
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.fields = fields;
+    this.params = params;
   }
 }
 
@@ -66,6 +75,7 @@ function toApiError(status: number, body: string): ApiError {
       detail.code,
       message,
       isRecord(detail.fields) ? (detail.fields as FieldErrors) : undefined,
+      isRecord(detail.params) ? (detail.params as Record<string, string>) : undefined,
     );
   }
   // Not the gateway's own body, e.g. a reverse proxy's error page. Its size

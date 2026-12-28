@@ -57,6 +57,8 @@ export interface DocumentPrefs {
    * about what the user wants, and is not read any more: do not go back to that name.
    */
   storagePathFolders: boolean;
+  /** Show tags inside their parents, when grouping by them and in their filter. */
+  nestedTags: boolean;
 }
 
 /** What is stored for a column is within these; the grid keeps to the upper one while dragging. */
@@ -77,6 +79,7 @@ export const DEFAULT_PREFS: DocumentPrefs = {
   previewDetails: null,
   openSections: ["inbox", "tags", "correspondent"],
   storagePathFolders: true,
+  nestedTags: true,
 };
 
 const oneOf = <T extends string>(all: readonly T[], value: unknown): value is T =>
@@ -149,5 +152,6 @@ export function validatePrefs(raw: Record<string, unknown>): Partial<DocumentPre
     openSections: pick(Object.keys(FILTER_SECTIONS) as FilterSection[], raw.openSections),
     storagePathFolders:
       typeof raw.storagePathFolders === "boolean" ? raw.storagePathFolders : undefined,
+    nestedTags: typeof raw.nestedTags === "boolean" ? raw.nestedTags : undefined,
   };
 }

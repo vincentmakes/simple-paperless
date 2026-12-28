@@ -50,3 +50,17 @@ it("offers to try again when the session could not be checked", async () => {
     "/login?next=%2Fdocuments%2F4%3Fq%3Dx",
   );
 });
+
+it("says what a server that is too old would need, and lets go of the session", async () => {
+  const params = { required: "3.5", version: "3.4.2" };
+  const { user, auth } = setup({
+    status: "error",
+    bootstrap: null,
+    error: new ApiError(502, "paperless_too_old", "x", undefined, params),
+  });
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "This app needs Paperless-ngx 3.5 or later. This server has version 3.4.2.",
+  );
+  await user.click(screen.getByRole("button", { name: "Sign out" }));
+  expect(auth.logout).toHaveBeenCalledTimes(1);
+});

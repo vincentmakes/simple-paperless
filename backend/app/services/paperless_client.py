@@ -7,6 +7,7 @@ ids and allow-listed parameters, never a path or a URL.
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -37,6 +38,8 @@ T = TypeVar("T")
 logger = logging.getLogger(__name__)
 
 API_VERSION = 9
+# The oldest Paperless-ngx this app works with; anything older is refused at sign-in.
+MIN_SERVER_VERSION = (3, 5)
 _ACCEPT_JSON = f"application/json; version={API_VERSION}"
 
 # What a grid row needs. `content` (the full text) is by far the largest field and stays out.
@@ -159,6 +162,7 @@ class PaperlessClient:
         if not isinstance(body, dict) or not isinstance(body.get("user"), dict):
             raise paperless_error("Paperless-ngx did not say who is signed in.")
         version = (body.get("settings") or {}).get("version") or response.headers.get("x-version")
+        _check_version(version)
         return UiSettings(body["user"], body.get("permissions") or [], version)
 
     # ── Documents ────────────────────────────────────────────────────────────
@@ -362,6 +366,24 @@ async def _send(
         return await http.send(request, stream=stream)
     except httpx.RequestError as exc:
         raise _unreachable(exc) from exc
+
+
+def _check_version(version: Any) -> None:
+    """Refuse a server that says it is too old.
+
+    One that does not say, or not in a way that can be read, is let through: a proxy may hide
+    it, and nobody is to be locked out for that.
+    """
+    found = re.match(r"v?(\d+)\.(\d+)[\d.]*", version) if isinstance(version, str) else None
+    if found is None or (int(found[1]), int(found[2])) >= MIN_SERVER_VERSION:
+        return
+    required, actual = ".".join(map(str, MIN_SERVER_VERSION)), found[0].lstrip("v").rstrip(".")
+    raise ApiError(
+        502,
+        "paperless_too_old",
+        f"This app needs Paperless-ngx {required} or later. This server has version {actual}.",
+        params={"required": required, "version": actual},
+    )
 
 
 def _unreachable(exc: httpx.RequestError) -> ApiError:

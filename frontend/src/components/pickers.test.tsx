@@ -1,9 +1,11 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { api, ApiError } from "@/api/client";
-import { makeCorrespondent, makeStoragePath, makeTag, READ_ONLY } from "@/test/fixtures";
+import { makeCorrespondent, makeStoragePath, makeTag, NESTED_TAGS, READ_ONLY } from "@/test/fixtures";
 import { makeReferenceData, renderWithProviders, type RenderOptions } from "@/test/render";
 import EntityPicker from "./EntityPicker";
+import TagAdder from "./TagAdder";
+import TagParentPicker from "./TagParentPicker";
 import TagPicker from "./TagPicker";
 
 vi.mock("@/api/client", async (original) =>
@@ -22,13 +24,14 @@ const reference = {
 const readOnly: RenderOptions = { reference, bootstrap: { permissions: READ_ONLY } };
 
 describe("TagPicker", () => {
-  function setup(initial: number[], options: RenderOptions = { reference }) {
+  function setup(initial: number[], options: RenderOptions = { reference }, purpose?: "remove") {
     const onChange = vi.fn();
     function Host() {
       const [value, setValue] = useState(initial);
       return (
         <TagPicker
           value={value}
+          purpose={purpose}
           onChange={(ids) => {
             onChange(ids);
             setValue(ids);
@@ -192,5 +195,102 @@ describe("EntityPicker for storage paths", () => {
   it("does not call it hidden while the list is still loading", () => {
     setup(99, { referenceData: makeReferenceData({}, { loading: true }) });
     expect(field()).toHaveValue("Loading…");
+  });
+});
+
+describe("pickers of nested tags", () => {
+  const nested = { reference: { tags: NESTED_TAGS } };
+  const [INBOX, BANK, HOME, MONEY, TAXES, TAX_2025] = [1, 2, 3, 20, 21, 22];
+  const optionNames = async () => (await screen.findAllByRole("option")).map((o) => o.textContent!.replace(/\d$/, ""));
+  function setup(initial: number[], purpose?: "remove") {
+    const onChange = vi.fn();
+    function Host() {
+      const [value, setValue] = useState(initial);
+      const change = (ids: number[]) => {
+        onChange(ids);
+        setValue(ids);
+      };
+      return <TagPicker value={value} purpose={purpose} onChange={change} />;
+    }
+    return { onChange, ...renderWithProviders(<Host />, nested) };
+  }
+  const field = () => screen.getByRole("combobox", { name: "Tags" });
+  const pick = async (user: ReturnType<typeof setup>["user"], name: RegExp) => {
+    await user.click(field());
+    await user.click(await screen.findByRole("option", { name }));
+  };
+  const takeOff = (user: ReturnType<typeof setup>["user"], name: string) =>
+    user.click(screen.getByText(name).closest(".MuiChip-root")!.querySelector('[data-icon="close"]')!);
+
+  it("lists each tag below its parent, and the way to it while searching", async () => {
+    const { user } = setup([]);
+    await user.click(field());
+    expect(await optionNames()).toEqual([
+      "Inbox", "Home", "Money", "Money › Bank", "Money › Taxes", "Money › Taxes › Tax 2025",
+    ]);
+    // Seen it is only moved in; the way is there for a screen reader.
+    const way = () => within(screen.getByRole("option", { name: /Bank/ })).getByText("Money ›");
+    expect(way()).toHaveStyle({ position: "absolute", width: "1px" });
+    await user.type(field(), "bank");
+    expect(way()).not.toHaveStyle({ position: "absolute" });
+  });
+
+  it("brings the tags above along, and says so", async () => {
+    const { user, onChange } = setup([HOME]);
+    await pick(user, /Tax 2025/);
+    expect(onChange).toHaveBeenLastCalledWith([HOME, MONEY, TAXES, TAX_2025]);
+    expect(screen.getByText("Also added, as the tags above it: Money, Taxes")).toBeVisible();
+  });
+
+  it("takes the tags below along, and says so", async () => {
+    const { user, onChange } = setup([MONEY, BANK, HOME]);
+    await takeOff(user, "Money");
+    expect(onChange).toHaveBeenLastCalledWith([HOME]);
+    expect(screen.getByText("Also removed, as the tag below it: Bank")).toBeVisible();
+  });
+
+  it("works the other way round for tags to take away", async () => {
+    const { user, onChange } = setup([], "remove");
+    await pick(user, /Taxes(?! ›)/);
+    expect(onChange).toHaveBeenLastCalledWith([TAXES, TAX_2025]);
+    expect(screen.getByText("Also removed, as the tag below it: Tax 2025")).toBeVisible();
+    await user.keyboard("{Escape}");
+    // Without it the one above cannot go either: that would take this one along.
+    await takeOff(user, "Tax 2025");
+    expect(onChange).toHaveBeenLastCalledWith([]);
+    expect(screen.getByText("Also kept, as the tag above it: Taxes")).toBeVisible();
+  });
+
+  it("offers one more tag, below what is chosen by its whole name", async () => {
+    const onAdd = vi.fn();
+    const { user } = renderWithProviders(<TagAdder chosen={[INBOX, MONEY]} onAdd={onAdd} onClose={() => {}} label="Add tag" />, nested);
+    await user.click(screen.getByRole("combobox"));
+    expect(await optionNames()).toEqual(["Home", "Money › Bank", "Money › Taxes", "Money › Taxes › Tax 2025"]);
+    expect(within(screen.getByRole("option", { name: /Bank/ })).getByText("Money ›")).toBeVisible();
+  });
+
+  describe("for the parent", () => {
+    const parents = (tagId: number | null, value: number | null = null) => {
+      const onChange = vi.fn();
+      const view = renderWithProviders(<TagParentPicker tagId={tagId} value={value} onChange={onChange} />, nested);
+      return { ...view, onChange, input: screen.getByRole("combobox", { name: "Parent tag" }) };
+    };
+
+    it("offers neither the tag itself nor what is below it", async () => {
+      const { user, input, onChange } = parents(TAXES, MONEY);
+      expect(input).toHaveValue("Money");
+      await user.click(input);
+      expect(await optionNames()).toEqual(["None", "Inbox", "Home", "Money", "Money › Bank"]);
+      await user.click(screen.getByRole("option", { name: "None" }));
+      expect(onChange).toHaveBeenCalledWith(null);
+    });
+
+    it("keeps one that the user may not see until another is picked", async () => {
+      const { user, input, onChange } = parents(HOME, 77);
+      expect(input).toHaveValue("Unknown (#77)");
+      await user.click(input);
+      await user.click(await screen.findByRole("option", { name: /Money(?! ›)/ }));
+      expect(onChange).toHaveBeenCalledWith(MONEY);
+    });
   });
 });

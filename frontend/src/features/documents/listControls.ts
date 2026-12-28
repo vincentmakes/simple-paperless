@@ -9,7 +9,8 @@ export interface ListControls {
   axes: readonly DocumentAxis[];
   groupBy: AxisKey | null;
   onGroupByChange: (axis: string | null) => void;
-  nesting?: AxisNesting;
+  /** The switches of the axes whose groups can be nested. */
+  nestings: readonly AxisNesting[];
   onExpandAll: () => void;
   onCollapseAll: () => void;
   /** The order on screen; `null` is the server's, by relevance. */

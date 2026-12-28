@@ -8,16 +8,17 @@ import MenuItem from "@mui/material/MenuItem";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { treeIndent } from "@/components/grid/treeIndent";
 import MaterialSymbol from "@/components/MaterialSymbol";
 import { formatDate } from "@/lib/dates";
 import { iconSize } from "@/theme";
 import type { ReferenceKind } from "@/types";
-import { lastCorrespondence, type ReferenceItem } from "./referenceRows";
+import { lastCorrespondence, type ReferenceItem, type ReferenceRow } from "./referenceRows";
 import { DocumentCount, ItemName, type RowActions } from "./ReferenceTable";
 
 interface Props extends RowActions {
   kind: ReferenceKind;
-  rows: ReferenceItem[];
+  rows: ReferenceRow[];
   linkDocuments: boolean;
 }
 
@@ -35,7 +36,8 @@ export default function ReferenceRows({ kind, rows, linkDocuments, onEdit, onDel
 
   return (
     <Card component="ul" sx={{ m: 0, p: 0, listStyle: "none" }}>
-      {rows.map((item) => {
+      {rows.map((row) => {
+        const { item, level } = row;
         const date = lastCorrespondence(item);
         return (
           <Box
@@ -54,9 +56,9 @@ export default function ReferenceRows({ kind, rows, linkDocuments, onEdit, onDel
           >
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Box sx={{ display: "flex", minWidth: 0 }}>
-                <ItemName item={item} />
+                <ItemName row={row} />
               </Box>
-              <Box sx={{ display: "flex", flexWrap: "wrap", columnGap: 1, mt: 0.5, color: "text.secondary" }}>
+              <Box sx={{ display: "flex", flexWrap: "wrap", columnGap: 1, mt: 0.5, pl: treeIndent(level), color: "text.secondary" }}>
                 <DocumentCount kind={kind} item={item} link={linkDocuments} long />
                 {date && (
                   <Typography variant="body2" component="span">

@@ -46,6 +46,13 @@
     "label": "Tags",
     "placeholder": "Add a tag",
     "noOptions": "No matching tags",
+    "parent": "Parent tag",
+    "alsoAdded_one": "Also added, as the tag above it: {{names}}",
+    "alsoAdded_other": "Also added, as the tags above it: {{names}}",
+    "alsoRemoved_one": "Also removed, as the tag below it: {{names}}",
+    "alsoRemoved_other": "Also removed, as the tags below it: {{names}}",
+    "alsoKept_one": "Also kept, as the tag above it: {{names}}",
+    "alsoKept_other": "Also kept, as the tags above it: {{names}}",
     "more": "+{{count}}",
     "moreLabel_one": "{{count}} more tag: {{names}}",
     "moreLabel_other": "{{count}} more tags: {{names}}"
@@ -90,6 +97,7 @@
     "rate_limited": "Too many attempts. Wait a minute and try again.",
     "paperless_unreachable": "The Paperless-ngx server is not answering.",
     "paperless_error": "The Paperless-ngx server reported an error.",
+    "paperless_too_old": "This app needs Paperless-ngx {{required}} or later. This server has version {{version}}.",
     "network_error": "The server cannot be reached. Check your connection.",
     "http_error": "The server answered with an error (HTTP {{status}}).",
     "unexpected": "Something unexpected happened. Please try again."

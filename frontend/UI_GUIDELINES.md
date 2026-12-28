@@ -299,6 +299,9 @@ action: "Upload 2 files", not "OK".
   typing.
 - Dates use the browser's own date field.
 - Tags and entities are picked with `TagPicker` and `EntityPicker`.
+- **Nested tags** are listed below their parent and moved in by `layout.treeIndent`. While you type, and below a tag that
+  is chosen and so not in the list, a tag has the way to it in front, in the secondary colour: "Finance › Bank".
+  Tags that come or go with the one you picked are named below the field.
 
 ---
 
@@ -366,6 +369,9 @@ and has a button to clear it while it is active.
     pointer.
   - A search opens the way to each match. A folder then stands for what the search shows of it: count, tick and
     state are of the matches only. A folder that matches itself is there with everything in it.
+- **Tags are a tree too** while one has a parent (`TagTree.tsx`), with the same arrows, indents, button and search. Each has
+  a dot in its colour and a tick of its own with two states: ticking a parent finds what is below it anyway. The way to
+  a ticked tag opens by itself.
 - Tags have three modes: any of, all of, none of. Changing the mode keeps the ticked tags.
 - Dates have a From and To field and quick ranges: this month, last 3 months, this year, last year.
 - A filter applies at once. There is no Apply button.
@@ -417,26 +423,28 @@ A header row has a checkbox, a chevron, the label and the count, in this order. 
 on phones) on the page background, so that it stands back from the rows.
 
 - The label is a pill in the tag's own colour, or a categorical colour for other groups.
-- The group without a value comes first, in italics and without a colour: "No tags". Only among storage paths shown
-  as folders it comes last, like loose files below the folders in a file manager.
+- The group without a value comes first, in italics and without a colour: "No tags". Only among nested groups
+  it comes last, like loose files below the folders in a file manager.
 - The header of the group you are in stays at the top while scrolling, and the next one pushes it
   out.
 - A click anywhere on the header, except on the checkbox, expands or collapses it. With the keyboard, Left
   collapses and Right expands.
 
-**Nested groups** ("Show as folders" for storage paths, on by default) have a folder icon, open or closed, and a neutral bold
-label in place of the pill: place and icon say what it is, and one colour per level would mean nothing.
+**Nested groups** are the storage paths ("Show as folders") and the tags ("Show nested"), both on by default. Folders have
+an icon, open or closed, and a neutral bold label in place of the pill: place and icon say what it is, and one colour per
+level would mean nothing. Tags keep the pill in their own colour. All else is the same for both.
 
 - The header moves in by `layout.treeIndent` per level, for at most `max` levels. **Its documents stand one step further
   in than the header**, at the last of these levels too: eye and title, on a phone thumbnail and text. The
-  checkboxes and all other columns stay in their place. "No storage path" follows the same rule.
+  checkboxes and all other columns stay in their place. "No storage path" and "No tags" follow the same rule.
 - Where the user has made the title too narrow for the step, the step gives way, not the eye.
 - Flat groups have no levels, and their documents are not moved in.
 - In a folder its own documents come first, then the folders in it. The count is of all documents below.
 - Once the pinned header has left its place, it says where you are: "Finance › Bank". On phones it names the
   last two levels, with "…" for those above.
 - The switch is in the Group by menu under its axis, with one line on what it does. On phones it is in the
-  view options, while grouped by storage path.
+  view options, while grouped by storage path or tags. "Show nested" is only there while a tag has a parent.
+- A document is under the deepest tags it has, once in each branch, and not under their parents as well.
 
 ### 5.6 Bulk actions
 
@@ -535,11 +543,14 @@ icons only. On phones it is docked at the bottom, with actions at least 48 px hi
 - The number of documents links to the list, filtered by that entry.
 - The dialog for a tag has the 24 swatches, 12 in a row or 6 on phones, a free colour, a preview of
   the chip, and the inbox switch.
+- **Nested tags** stand below their parent, moved in by `layout.treeIndent`; a sort is among siblings, and a search keeps
+  the way to each match. The dialog has a field for the parent, which offers only what Paperless-ngx accepts. When a tag
+  with documents gets a parent, the text below the field says how many documents get which tags.
 - A storage path shows its template under the name, in `fontFamilyMono` and on one line. Its dialog has a field
   of several lines for the template, with the usual placeholders listed below. What the server says against a
   template stands at the field.
 - Deleting says how many documents carry the entry, and that the documents themselves stay. For a storage path
-  it adds that their files move to the default location.
+  it adds that their files move to the default location; for a tag it names the tags below, which are deleted too.
 
 ### 6.4 Settings
 

@@ -28,7 +28,7 @@ function Harness({ nested }: { nested: boolean }) {
       onTabChange={() => {}}
       columns={{ order: [], hidden: [], onHiddenChange: () => {}, onReset: null }}
       views={null}
-      nesting={{ label: "Show as folders", hint: "Made from the names.", checked, onChange: setChecked }}
+      nestings={[{ axis: "storage_path", label: "Show as folders", hint: "Made from the names.", checked, onChange: setChecked }]}
     />
   );
 }

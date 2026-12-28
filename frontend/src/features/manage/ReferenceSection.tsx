@@ -19,8 +19,10 @@ import {
   REFERENCE_PERMISSION_OBJECT,
   useReferenceData,
 } from "@/hooks/useReferenceData";
+import { useTagTree } from "@/hooks/useTagTree";
 import { useIsPhone } from "@/hooks/useViewport";
 import { appEvents } from "@/lib/appEvents";
+import { listNames } from "@/lib/listNames";
 import { iconSize } from "@/theme";
 import type { ReferenceKind } from "@/types";
 import ReferenceDialog from "./ReferenceDialog";
@@ -29,6 +31,7 @@ import {
   DEFAULT_SORT,
   nextSort,
   visibleRows,
+  visibleTagRows,
   type ReferenceItem,
   type SortKey,
 } from "./referenceRows";
@@ -45,9 +48,12 @@ const ICONS: Record<ReferenceKind, IconName> = {
 /** More entries than this are drawn on request: a list is read, not scrolled for ever. */
 const STEP = 200;
 
+/** So many tags are named in the warning that they are deleted too. */
+const MAX_NAMES = 5;
+
 /** One tab: the list of a kind with everything that can be done to it. */
 export default function ReferenceSection({ kind }: { kind: ReferenceKind }) {
-  const { t } = useTranslation("manage");
+  const { t, i18n } = useTranslation("manage");
   const isPhone = useIsPhone();
   const { can } = useAuth();
   const notify = useNotify();
@@ -66,7 +72,12 @@ export default function ReferenceSection({ kind }: { kind: ReferenceKind }) {
   // Counts change with every upload and edit.
   useEffect(() => void refresh(kind), [refresh, kind]);
 
-  const rows = useMemo(() => visibleRows(items, search, sort), [items, search, sort]);
+  const tree = useTagTree();
+  const rows = useMemo(
+    () => (kind === "tags" ? visibleTagRows(tree.roots, search, sort) : visibleRows(items, search, sort)),
+    [kind, tree, items, search, sort],
+  );
+  const below = kind === "tags" && deleting.item ? tree.sort(tree.below(deleting.item.id)) : [];
   const object = REFERENCE_PERMISSION_OBJECT[kind];
   const canAdd = can(`add_${object}`);
   const openEditor = (item: ReferenceItem | null) =>
@@ -80,7 +91,8 @@ export default function ReferenceSection({ kind }: { kind: ReferenceKind }) {
       await api.delete(`${REFERENCE_PATHS[kind]}/${item.id}`);
       appEvents.emit("referenceDataChanged", { kind });
       // The documents that had it changed too.
-      if (item.document_count > 0) appEvents.emit("documentsChanged");
+      if (item.document_count > 0 || below.some((id) => tree.node(id)!.tag.document_count > 0))
+        appEvents.emit("documentsChanged");
       notify.success(t("deleted", { name: item.name }));
       setDeleting({ open: false, item });
     } catch (err) {
@@ -120,6 +132,16 @@ export default function ReferenceSection({ kind }: { kind: ReferenceKind }) {
       affected: (count: number) => t("delete.storagePaths", { count }),
     },
   }[kind];
+
+  const more = below.length - MAX_NAMES;
+  const names = listNames(
+    below.slice(0, MAX_NAMES).map((id) => tree.node(id)!.label),
+    i18n.resolvedLanguage,
+  );
+  const belowText =
+    more > 0
+      ? t("delete.belowAndMore", { total: below.length, names, count: more })
+      : t("delete.below", { names, count: below.length });
 
   const addButton = canAdd && (
     <Button
@@ -236,9 +258,12 @@ export default function ReferenceSection({ kind }: { kind: ReferenceKind }) {
         busy={busy}
         title={t("delete.title", { name: deleting.item?.name })}
         body={
-          deleting.item?.document_count
-            ? text.affected(deleting.item.document_count)
-            : t("delete.unused")
+          <>
+            {deleting.item?.document_count
+              ? text.affected(deleting.item.document_count)
+              : t("delete.unused")}
+            {below.length > 0 && <Box sx={{ mt: 1.5, color: "text.primary" }}>{belowText}</Box>}
+          </>
         }
         onConfirm={() => void remove()}
         onClose={() => setDeleting((current) => ({ ...current, open: false }))}
