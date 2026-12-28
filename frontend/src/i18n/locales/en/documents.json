@@ -119,7 +119,9 @@
     "count_other": "{{count, number}} documents",
     "loaded": "Loaded {{loaded}} of {{total}}",
     "incomplete": "The list is not complete.",
-    "capped": "Only the first {{max}} documents are shown. Narrow the filters to see the others."
+    "capped": "Only the first {{max}} documents are grouped. Narrow the filters to group the others, or turn grouping off to scroll through them all.",
+    "sortUnavailable": "A list this long cannot be sorted by {{column}}, so it shows the newest documents first. Sort by another column, or narrow the filters.",
+    "sortUnavailableSearch": "A list this long cannot be sorted by {{column}}, so it is sorted by relevance. Sort by another column, or narrow the filters."
   },
   "filters": {
     "title": "Filters",

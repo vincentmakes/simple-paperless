@@ -17,6 +17,7 @@ import { DEFAULT_SORT, type ColumnId, type SortChoice } from "./prefs";
 import SwitchRow from "./filters/SwitchRow";
 import SearchField from "./SearchField";
 import { useColumnLabels } from "./useColumnText";
+import { canServerSort } from "./views/viewOrder";
 
 const SORTABLE: readonly ColumnId[] = [
   "created",
@@ -44,8 +45,10 @@ export default function PhoneToolbar(props: PhoneToolbarProps) {
   const { can } = useAuth();
   const labels = useColumnLabels();
   const [open, setOpen] = useState(false);
-  const { filterCount, sort, axes, groupBy, relevance } = props;
-  const sortable = SORTABLE.filter((id) => id !== "storage_path" || can("view_storagepath"));
+  const { filterCount, sort, sortIsFallback, serverSorted, axes, groupBy, relevance } = props;
+  const sortable = SORTABLE.filter(
+    (id) => (id !== "storage_path" || can("view_storagepath")) && (!serverSorted || canServerSort(id)),
+  );
   const axis = axes.find((a) => a.key === groupBy);
   const nesting = props.nestings.find((n) => n.axis === groupBy);
   const sortText = sort
@@ -146,7 +149,7 @@ export default function PhoneToolbar(props: PhoneToolbarProps) {
             value={sort?.column ?? null}
             onChange={(column) => {
               if (column === null) props.onSortByRelevance();
-              else if (column !== sort?.column) {
+              else if (column !== sort?.column || sortIsFallback) {
                 const newest = NEWEST_FIRST.includes(column as ColumnId);
                 props.onSortChange({ column: column as ColumnId, direction: newest ? "desc" : "asc" });
               }
@@ -159,7 +162,10 @@ export default function PhoneToolbar(props: PhoneToolbarProps) {
             disabled={!sort}
             aria-label={t("sort.direction")}
             onChange={(_, next: SortChoice["direction"] | null) => {
-              if (next && sort) props.onSortChange({ ...sort, direction: next });
+              // `null`: the one that is shown already.
+              if (sort && (next || sortIsFallback)) {
+                props.onSortChange({ ...sort, direction: next ?? sort.direction });
+              }
             }}
             sx={{ mt: 1.5, "& .MuiToggleButton-root": { textTransform: "none", gap: 0.75 } }}
           >

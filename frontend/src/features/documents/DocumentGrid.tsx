@@ -3,6 +3,7 @@ import type {
   CellMouseOverEvent,
   ColumnResizedEvent,
   DragStoppedEvent,
+  GridApi,
   GridSizeChangedEvent,
   SortChangedEvent,
 } from "ag-grid-community";
@@ -15,6 +16,7 @@ import { useThemeMode } from "@/hooks/useThemeMode";
 import { gridThemes } from "@/lib/agGridSetup";
 import { washOn } from "@/lib/color";
 import type { DocumentRow } from "@/types";
+import { isNearEnd } from "./nearEnd";
 import PhoneRow from "./PhoneRow";
 import { COLUMN_IDS, MAX_COLUMN_WIDTH, type ColumnId, type DocumentPrefs, type SortChoice } from "./prefs";
 import { PreviewContext } from "./previewContext";
@@ -28,6 +30,10 @@ export interface DocumentGridProps {
   /** `null`: keep the order the rows came in. */
   sort: SortChoice | null;
   onSortChange: (sort: SortChoice) => void;
+  /** The rows are in the server's order, which the grid must not change. */
+  serverSorted: boolean;
+  /** The last rows are on screen or not far below. Reported more than once. */
+  onNearEnd?: () => void;
   prefs: DocumentPrefs;
   onPrefsChange: (patch: Partial<DocumentPrefs>) => void;
   /** Another value starts at the top; the same rows refreshed do not. */
@@ -46,13 +52,13 @@ const defaultColDef = { filter: false, resizable: true, sortable: true } as cons
 
 /** The documents in AG Grid: columns on wide screens, one composite row on phones. */
 export default function DocumentGrid(props: DocumentGridProps) {
-  const { grouping, phone, sort, prefs, scrollKey, paddingBottom } = props;
+  const { grouping, phone, sort, serverSorted, prefs, scrollKey, paddingBottom } = props;
   const { mode } = useThemeMode();
   const { api } = grouping;
   const box = useRef<HTMLDivElement>(null);
   const { hold, onPointerDown, ...titleSpace } = useTitleSpace(box, api, prefs, grouping.gridProps.rowSelection?.checkboxes ?? false);
-  const desktopColumns = useDesktopColumns(prefs, sort, titleSpace);
-  const phoneColumns = usePhoneColumns(sort, PhoneRow);
+  const desktopColumns = useDesktopColumns(prefs, sort, serverSorted, titleSpace);
+  const phoneColumns = usePhoneColumns(sort, serverSorted, PhoneRow);
   const columnDefs = phone ? phoneColumns : desktopColumns;
   const localeText = useGridLocaleText();
   const { show, move, hide, preview } = useThumbnailPreview();
@@ -79,6 +85,19 @@ export default function DocumentGrid(props: DocumentGridProps) {
     shownKey.current = scrollKey;
     if (api.getDisplayedRowCount() > 0) api.ensureIndexVisible(0, "top");
   }, [api, scrollKey]);
+
+  const { reportEnd, ...endHandlers } = useMemo(() => {
+    const reportEnd = (api: GridApi) => {
+      const { onNearEnd } = latest.current;
+      if (onNearEnd && isNearEnd(api.getLastDisplayedRowIndex(), api.getDisplayedRowCount())) onNearEnd();
+    };
+    const report = ({ api }: { api: GridApi }) => reportEnd(api);
+    return { reportEnd, onViewportChanged: report, onBodyScrollEnd: report };
+  }, []);
+  // A page may not fill a tall screen, and then nobody can scroll.
+  useEffect(() => {
+    if (api && !api.isDestroyed()) reportEnd(api);
+  }, [api, rowData, reportEnd]);
 
   const handlers = useMemo(
     () => ({
@@ -167,6 +186,7 @@ export default function DocumentGrid(props: DocumentGridProps) {
           localeText={localeText}
           {...grouping.gridProps}
           {...(phone ? {} : handlers)}
+          {...endHandlers}
           onGridSizeChanged={handlers.onGridSizeChanged}
           columnDefs={columnDefs}
           defaultColDef={defaultColDef}

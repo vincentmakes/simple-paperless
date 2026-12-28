@@ -11,6 +11,8 @@ const GATEWAY = 8103;
 const FAKE = 8113;
 /** A second gateway as it comes out of the box; see e2e/plain-http.spec.ts. */
 const STRICT_GATEWAY = 8104;
+/** One that calls the archive a long list, which loads while scrolling; see e2e/long-list.spec.ts. */
+const LONG_LIST_GATEWAY = 8105;
 
 const root = path.resolve(import.meta.dirname, "..");
 const venv = path.join(root, "backend/.venv/bin/python");
@@ -58,5 +60,7 @@ export default defineConfig({
     },
     gateway(GATEWAY, { SESSION_COOKIE_SECURE: "false" }),
     gateway(STRICT_GATEWAY, {}),
+    // Also the size of a page. With 100, the first one is so short that the second follows at once.
+    gateway(LONG_LIST_GATEWAY, { SESSION_COOKIE_SECURE: "false", MAX_DOCUMENTS: "150" }),
   ],
 });
