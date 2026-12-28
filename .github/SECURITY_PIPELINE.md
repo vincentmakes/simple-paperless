@@ -35,7 +35,15 @@ gh api "repos/vincentmakes/simple-paperless/dependabot/alerts?state=open&per_pag
 ```
 
 Without `state=open` it also lists dismissed and fixed alerts. The endpoint refuses the `page`
-parameter; it pages by cursor.
+parameter; it pages by cursor. The dismissed alerts alone, with the reason and the date:
+
+```bash
+gh api "repos/vincentmakes/simple-paperless/dependabot/alerts?state=dismissed&per_page=100" --jq '.[] | "\(.number)\t\(.dependency.package.name)\t\(.dismissed_reason)\t\(.dismissed_at)"'
+```
+
+A check of vulnerabilities also goes through
+[*Dismissed alerts to come back to*](#dismissed-alerts-to-come-back-to), because the open list no longer
+shows what is in that table.
 
 To check what GitHub knows about the Python packages, count them in the dependency graph:
 
@@ -122,6 +130,10 @@ decision. So fix or dismiss a finding rather than letting it sit.
 - **Dependabot**: when the lockfiles on `main` no longer hold a vulnerable version:
   `frontend/package-lock.json` for npm, `backend/requirements.txt` and `backend/requirements-dev.txt` for
   Python.
+- **Dependabot, without a fixed release**: if the vulnerable code is reached, act: pin an older safe
+  version, or replace or remove the package. If it is not, the maintainer dismisses the alert in the
+  Security tab with the reason "Vulnerable code is not actually used", and it gets a row in
+  [*Dismissed alerts to come back to*](#dismissed-alerts-to-come-back-to).
 - **CodeQL**: when the next analysis of `main` in the same category (one per language, such as
   `/language:python`) no longer reports it. The report shows a fix only after the merge and that
   analysis. After a merge, wait until the *CodeQL* run of the push to `main` has completed (a minute
@@ -154,8 +166,9 @@ Not yet observed:
   `backend/tests/test_lockfile.py` a difference between the two files. Run `make lock` for that package
   instead; the lasting remedy would be a `requirements.in`;
 - that `open-pull-requests-limit: 0` in [`dependabot.yml`](dependabot.yml) leaves security updates
-  switched on for pip and npm. The file was written on that assumption, and no alert has been open
-  since that could have shown it.
+  switched on for pip and npm. The file was written on that assumption. One alert has been
+  open since (#4, Pillow, on 2026-12-28), but it has no fixed release, so no security update could follow
+  from it.
 
 ## Overrides in force
 
@@ -165,3 +178,13 @@ A vulnerable transitive npm package whose parents have no fixed release gets an 
 | Package | Override | Why | Remove when |
 | --- | --- | --- | --- |
 | `glob` under `workbox-build` | `^15.0.17` | glob 11 and its minimatch 10 carry GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4; `workbox-build` 7.4.1, the latest, still asks for `glob ^11.0.1` | `workbox-build` depends on glob 14.0.2 or later |
+
+## Dismissed alerts to come back to
+
+A Dependabot alert whose package has no fixed release, and whose vulnerable code is not reached here, is
+dismissed by the maintainer and gets a row here. Whether a dismissed alert returns when a fixed release
+appears is not known; the safe assumption is that it does not, so this table is the reminder.
+
+| Alert | Why dismissed | Come back when |
+| --- | --- | --- |
+| #4, Pillow, GHSA-rr9w-vmjp-9cg9 (moderate): a crafted TIFF can crash the process through the integer divide and modulo of `ImageMath`; affects 13.0.0, the latest, and everything before it | Dismissed on 2026-12-28. Pillow is only in `backend/requirements-dev.txt`, not in the image; only the simulated Paperless-ngx server uses it (`backend/fake_paperless/files.py`), and neither this repository nor fpdf2, which also depends on it, calls `ImageMath` | A Pillow release above 13.0.0 fixes it: run `make lock LOCK_ARGS="--upgrade-package pillow"` and remove this row. If the fix only comes with 14, first raise the limit `<14` in `backend/pyproject.toml` |
