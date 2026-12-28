@@ -136,6 +136,25 @@ it("ends the session when the gateway stops accepting it", async () => {
   expect(result.current).toMatchObject({ status: "signedOut", signedOutReason: "expired" });
 });
 
+it("has a signal for each session, aborted at once when that ends", async () => {
+  get.mockResolvedValue(makeBootstrap());
+  const { result } = mount();
+  expect(result.current.sessionSignal.aborted).toBe(true);
+  await waitFor(() => expect(result.current.status).toBe("signedIn"));
+  const first = result.current.sessionSignal;
+  expect(first.aborted).toBe(false);
+  act(() => {
+    session.end();
+    // Before React has drawn anything.
+    expect(first.aborted).toBe(true);
+  });
+  expect(result.current.sessionSignal.aborted).toBe(true);
+  post.mockResolvedValueOnce(makeBootstrap());
+  await act(() => result.current.login({ token: "t" }));
+  expect(result.current.sessionSignal.aborted).toBe(false);
+  expect(first.aborted).toBe(true);
+});
+
 it("stays signed in when the sign-out did not reach the gateway", async () => {
   get.mockResolvedValue(makeBootstrap());
   const { result } = mount();

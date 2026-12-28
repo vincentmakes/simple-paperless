@@ -68,6 +68,10 @@ Reference data and uploads are mounted inside, for signed-in users only.
   below `RequireAuth`, and the address with its search. State that knows a user's data belongs below it, not into a module
   (`AuthProvider.test.tsx`, `RequireAuth.test.tsx`, `sessionChannel.test.ts`, "signs out the other tabs too" in
   `frontend/e2e/session.spec.ts`).
+- **Work of several requests that goes on when its page is left stops with the session it was started in**, or the rest is
+  sent as the next user. `sessionSignal` of `useAuth()` is aborted at that moment, before the page goes. Take it when the work
+  starts and ask `aborted` before each request, each message and each app event; do not hand it to a change, which may
+  have been carried out (`AuthProvider.test.tsx`, `storagePathRename.test.tsx`).
 - **`useReferenceData()`** holds all tags, correspondents, document types and storage paths, loaded
   at sign-in and again by events and by the list's Refresh. Documents carry ids only: resolve them with
   `useReferenceName()`, which also has a text for an id it does not know. Never fetch these lists
@@ -123,7 +127,8 @@ Paperless-ngx has no folders: they are read from the "/" in the names of storage
   Everything that can be known is refused before the first request: a name that is empty, too long or taken. At the
   first failure it stops, loads the list again and says how many were renamed, where it stopped and why. Never go on
   after a failure, never report more than was confirmed, and do not say that the one it stopped at was not renamed: if
-  only the answer was lost, it was (`ManagePage.test.tsx`).
+  only the answer was lost, it was (`ManagePage.test.tsx`). It goes on when the page is left, and stops without a word
+  when the session ends (`storagePathRename.test.tsx`).
 - `renamedInside` begins with the storage paths further out. In another order, one can be given a name that the next one
   still has (`storagePathTree.test.ts`).
 - **The rows of a tree in Manage come from `referenceRows.ts`**, with the lines beside them: which line goes on depends
@@ -184,8 +189,8 @@ of a waiting one is dropped, and they stay for 4 seconds, or 8 for errors and me
 action. A `persistent` one stays until it is answered, and lets others pass.
 
 - A `key` lets a message replace the one before it, and `dismiss(key)` takes it away when its action is out of date.
-- Messages are shown above the session. `AppLayout` calls `clear()` when it goes, so that none about a document outlives a
-  sign-out (`AuthProvider.test.tsx`).
+- Messages are shown above the session. `AppLayout` calls `clear()` when it goes, so that none that is on screen outlives a
+  sign-out (`AuthProvider.test.tsx`). What finishes later must not add one: ask `sessionSignal` first.
 - Escape closes the message too. A field that uses Escape for itself prevents the default (`PreviewTitle.tsx`).
 - `notify.apiError(err)` for a failed *action*. A failed *load* is shown in place, with
   `ErrorState` and a retry button.

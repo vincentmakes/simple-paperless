@@ -4,19 +4,27 @@ import { openSessionChannel, type SessionChannel } from "@/lib/sessionChannel";
 import type { Bootstrap, LoginRequest, Permission } from "@/types";
 import { AuthContext, SessionNotKeptError, type AuthValue } from "./useAuth";
 
-type AuthState = Pick<AuthValue, "status" | "bootstrap" | "error" | "signedOutReason">;
+type AuthState = Pick<
+  AuthValue,
+  "status" | "bootstrap" | "error" | "signedOutReason" | "sessionSignal"
+>;
+
+const noSession = new AbortController();
+noSession.abort();
 
 const LOADING: AuthState = {
   status: "loading",
   bootstrap: null,
   error: null,
   signedOutReason: null,
+  sessionSignal: noSession.signal,
 };
 const signedOut = (signedOutReason: AuthState["signedOutReason"]): AuthState => ({
   ...LOADING,
   status: "signedOut",
   signedOutReason,
 });
+/** `show` gives it the signal of its own session. */
 const signedIn = (bootstrap: Bootstrap): AuthState => ({
   ...LOADING,
   status: "signedIn",
@@ -46,9 +54,13 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   const generation = useRef(0);
   // What the state is by now, for what comes from outside of React.
   const latest = useRef<AuthState>(LOADING);
+  const session = useRef(noSession);
   const show = useCallback((next: AuthState) => {
-    latest.current = next;
-    setState(next);
+    // Here and not when the page goes: an answer can arrive in between, and the next request go out.
+    session.current.abort();
+    session.current = next.status === "signedIn" ? new AbortController() : noSession;
+    latest.current = { ...next, sessionSignal: session.current.signal };
+    setState(latest.current);
   }, []);
   /** To the other tabs. Only for what happened in this one, never for what it was told. */
   const channel = useRef<SessionChannel | null>(null);

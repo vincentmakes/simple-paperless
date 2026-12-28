@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { api } from "@/api/client";
+import { api, ApiError } from "@/api/client";
+import { useAuth } from "@/hooks/useAuth";
 import { useNotify } from "@/hooks/useNotify";
 import { REFERENCE_PATHS } from "@/hooks/useReferenceData";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
@@ -64,30 +65,38 @@ export function useNameProblem() {
  * it is still in the old folder then, and the same rename can be made again. The one it stopped at
  * may have been renamed all the same, if only the answer was lost: the message does not deny it.
  * `done` counts those that have been renamed already.
+ *
+ * It goes on when the page is left, but not after the session it was started in: the rest would be
+ * renamed as the next user, and the message would show them a name. The sign-in page has said by
+ * then what happened.
  */
 export function useRenameStoragePaths() {
   const { t } = useTranslation("manage");
   const notify = useNotify();
+  const { sessionSignal } = useAuth();
   return useCallback(
     async (renames: readonly Rename[], done = 0) => {
       const count = done + renames.length;
       try {
         for (const { item, name } of renames) {
+          if (sessionSignal.aborted) return;
           try {
             await api.patch<StoragePath>(`${REFERENCE_PATHS.storagePaths}/${item.id}`, { name });
           } catch (err) {
+            if (sessionSignal.aborted) return;
+            if (err instanceof ApiError && err.code === "not_authenticated") return;
             const reason = apiErrorMessage(err, t);
             notify.error(t("renameStopped", { done, count, name: item.name, reason }));
             return;
           }
           done += 1;
         }
-        notify.success(t("renamed", { count }));
+        if (!sessionSignal.aborted) notify.success(t("renamed", { count }));
       } finally {
         // The reference data listens to this and loads the list again, whatever has come of it.
-        appEvents.emit("referenceDataChanged", { kind: "storagePaths" });
+        if (!sessionSignal.aborted) appEvents.emit("referenceDataChanged", { kind: "storagePaths" });
       }
     },
-    [t, notify],
+    [t, notify, sessionSignal],
   );
 }

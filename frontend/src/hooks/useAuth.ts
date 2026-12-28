@@ -23,6 +23,12 @@ export interface AuthValue {
   /** Why there is no session; null when there was none to begin with. */
   signedOutReason: SignOutReason | null;
   /**
+   * Aborted at the moment this session ends or another user takes over, and from the start while
+   * nobody is signed in. For work of several requests that goes on when its page is left: the next
+   * request would be sent as whoever is signed in by then.
+   */
+  sessionSignal: AbortSignal;
+  /**
    * Rejects with an `ApiError` when the credentials are refused, and with a
    * `SessionNotKeptError` when they were accepted in vain.
    */

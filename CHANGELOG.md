@@ -21,6 +21,7 @@ All notable changes to Simple Paperless are listed here. The format follows
 - Downloads and previews that a browser had stopped reading could block the app for everybody. The number of files
   open at once is now limited per user, and one that makes no progress for a minute is dropped.
 - Signing out, or signing in as someone else, reaches the other open tabs of the browser.
+- Renaming a folder of storage paths stops when you sign out, and no longer goes on as the user who signs in next.
 - The names of collapsed storage path folders no longer stay in the browser after signing out. Folders you had
   collapsed are open once after this update.
 - Sign-in attempts from one IPv6 network (/64) count together, so a new address no longer gets around the limit.
