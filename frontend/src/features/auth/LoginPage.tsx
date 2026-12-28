@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next";
 import { Navigate, useSearchParams } from "react-router";
 import { ApiError } from "@/api/client";
 import LoadingState from "@/components/LoadingState";
-import LogoMark from "@/components/LogoMark";
+import LogoWithName from "@/components/LogoWithName";
 import { SessionNotKeptError, useAuth } from "@/hooks/useAuth";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
@@ -54,11 +54,10 @@ export default function LoginPage() {
       ) : (
         <Card sx={{ width: "100%", maxWidth: 420, p: { xs: 3, sm: 4 }, boxShadow: 3 }}>
           <Stack alignItems="center" sx={{ mb: 3, textAlign: "center" }}>
-            <LogoMark size={52} />
-            <Typography variant="h5" component="h1" sx={{ mt: 1.5 }}>
-              {t("common:appName")}
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            <Box component="h1" sx={{ m: 0 }}>
+              <LogoWithName height={72} />
+            </Box>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
               {t("subtitle")}
             </Typography>
           </Stack>

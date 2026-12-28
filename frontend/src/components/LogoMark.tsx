@@ -1,11 +1,10 @@
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
-import { LOGO } from "./logo";
+import { logo } from "@/theme";
+import { LOGO, logoForm } from "./logo";
 
-/** The app's mark: a sheet with a folded corner carrying a leaf. */
+/** The app's mark: an outlined document with a leaf over its lower corner. */
 export default function LogoMark({ size = 28 }: { size?: number }) {
-  const { palette } = useTheme();
-  const sheet = palette.primary.main;
   return (
     <Box
       component="svg"
@@ -16,16 +15,35 @@ export default function LogoMark({ size = 28 }: { size?: number }) {
       focusable="false"
       sx={{ flexShrink: 0, display: "block" }}
     >
-      <path fill={sheet} d={LOGO.sheet} />
-      <path fill={palette.background.paper} fillOpacity={0.55} d={LOGO.fold} />
-      <path fill={palette.primary.contrastText} d={LOGO.leaf} />
-      <path
-        fill="none"
-        stroke={sheet}
-        strokeWidth={LOGO.stemWidth}
-        strokeLinecap="round"
-        d={LOGO.stem}
-      />
+      <LogoShapes size={size} />
     </Box>
+  );
+}
+
+/** The mark inside an `svg` of the caller. `size` in px chooses its form. */
+export function LogoShapes({ size }: { size: number }) {
+  const sheet = logo.sheet[useTheme().palette.mode];
+  const { hasLines, outlineStroke } = logoForm(size);
+  return (
+    <>
+      <path
+        fill={sheet}
+        stroke={sheet}
+        strokeWidth={outlineStroke}
+        strokeLinejoin="round"
+        d={LOGO.outline}
+      />
+      {hasLines && (
+        <path
+          fill="none"
+          stroke={sheet}
+          strokeOpacity={LOGO.lineOpacity}
+          strokeWidth={LOGO.lineWidth}
+          strokeLinecap="round"
+          d={LOGO.lines}
+        />
+      )}
+      <path fill={logo.leaf} d={LOGO.leaf} />
+    </>
   );
 }

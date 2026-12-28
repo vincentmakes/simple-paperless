@@ -182,6 +182,28 @@ See section 8.
 | `layout.gridGroupHeaderHeight` | 40 | Group header on larger screens |
 | `layout.treeIndent` | 20, phone 12 | One level of a tree. `max`: from the fifth level on, nothing moves in any further |
 
+### 2.12 Logo
+
+A document drawn as a thick outline with a folded corner, three lines of text on it, and a leaf over
+its lower right corner. The outline stops short of the leaf, and the vein is a cut in the leaf. The shapes are in
+`frontend/src/components/logo.ts` and nowhere else, on a grid of 48 units; `LogoMark` draws them in the app and
+`frontend/scripts/logo-svg.mjs` outside it.
+
+| Ground | Document and "Simple" (`logo.sheet`) | Leaf and "Paperless" (`logo.leaf`) |
+| --- | --- | --- |
+| Light paper | `brand.primary` | `brand.primaryLight` |
+| Dark paper | `text.dark.primary` | `brand.primaryLight` |
+| The brand's colour (cut icons, social picture) | `ink.light` | `brand.primaryLight` |
+| Unknown (browser tab, `icon-*.png`) | `brand.primary` around a white page | `brand.primaryLight` |
+
+- **Small form**: below 24 px (`LOGO_SMALL_BELOW`) the three lines run together, so `logoForm()` leaves them out and
+  thickens the outline. The browser tab always gets this form. It is not a second drawing: do not make one.
+- **With the name** beside it, "Simple" over "Paperless" in the two colours of the mark, it heads the sign-in page
+  (`LogoWithName`), the README and the social picture. The name is drawn from the outlines in
+  `frontend/src/components/wordmark.ts`. The app's bar has room for one line only and writes it as ordinary text.
+- The light teal on white paper has a contrast of 1.8:1. That is for the logo alone, never for text.
+- After a change to the shapes or colours run `npm run gen:app-icons` and `npm run gen:social-preview` (`README.md`).
+
 ---
 
 ## 3. Colour in both themes

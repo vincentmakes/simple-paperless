@@ -1,6 +1,6 @@
 /**
- * Draws the browser tab icon, the icons of the installed app and the logo of the
- * README from the logo (src/components/logo.ts) in the brand colours
+ * Draws the browser tab icon, the icons of the installed app and the header of
+ * the README from the logo (src/components/logo.ts) in the brand colours
  * (src/theme/tokens.ts).
  *
  * Run `npm run gen:app-icons` after changing either, and commit the result.
@@ -10,8 +10,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
-import { brand, ink } from "../src/theme/tokens.ts";
-import { mark, plainLogo, svg } from "./logo-svg.mjs";
+import { brand, logo } from "../src/theme/tokens.ts";
+import { favicon, lockupOnDark, lockupOnLight, mark, plainLogo, svg } from "./logo-svg.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const out = path.join(root, "frontend/public");
@@ -21,18 +21,19 @@ const out = path.join(root, "frontend/public");
  * own. They may cut away all but a circle of 80 % of the width.
  */
 const tile = (scale) => {
-  const shift = 16 * (1 - scale);
+  const shift = 24 * (1 - scale);
   return svg(
-    `  <path fill="${brand.primary}" d="M0 0h32v32H0Z"/>
-  <g transform="translate(${shift + 0.5 * scale} ${shift}) scale(${scale})">
-${mark(ink.light, brand.primary)}  </g>
+    `  <path fill="${brand.primary}" d="M0 0h48v48H0Z"/>
+  <g transform="translate(${shift} ${shift}) scale(${scale})">
+${mark({ sheet: logo.sheet.onBrand })}  </g>
 `,
   );
 };
 
 fs.mkdirSync(path.join(out, "icons"), { recursive: true });
-fs.writeFileSync(path.join(out, "favicon.svg"), plainLogo);
-fs.writeFileSync(path.join(root, "docs/logo.svg"), plainLogo);
+fs.writeFileSync(path.join(out, "favicon.svg"), favicon);
+fs.writeFileSync(path.join(root, "docs/logo.svg"), lockupOnLight);
+fs.writeFileSync(path.join(root, "docs/logo-dark.svg"), lockupOnDark);
 
 const browser = await chromium.launch();
 const page = await browser.newPage();

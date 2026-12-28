@@ -32,6 +32,16 @@ export const divider = { light: "#dfe7e4", dark: "#2b3634" } as const;
 /** The two inks for text on a fill the app paints itself. See `inkOn`. */
 export const ink = { dark: "#000000", light: "#ffffff" } as const;
 
+/**
+ * The logo. Its leaf is the light teal everywhere. That is the primary colour on
+ * dark paper, so the document takes the ink there: the two have to stay apart.
+ */
+export const logo = {
+  leaf: brand.primaryLight,
+  /** By ground: light paper, dark paper, a fill in the brand's own colour. */
+  sheet: { light: brand.primary, dark: text.dark.primary, onBrand: ink.light },
+} as const;
+
 export const STATUS_COLORS = {
   light: {
     success: "#15803d",
