@@ -8,6 +8,7 @@ import { renderWithProviders } from "@/test/render";
 import type { DocumentRow } from "@/types";
 import { TitleCell } from "./cells";
 import DocumentGrid from "./DocumentGrid";
+import { INBOX_COLUMN } from "./inbox";
 import { DEFAULT_PREFS, validatePrefs, type ColumnId, type DocumentPrefs } from "./prefs";
 import { PreviewContext } from "./previewContext";
 import { makeRow, REFERENCE } from "./testRows";
@@ -19,6 +20,7 @@ vi.mock("ag-grid-react", () => ({ AgGridReact: GridStub }));
 interface StubProps {
   rowData: DocumentRow[];
   columnDefs: (ColDef & { colId: ColumnId })[];
+  defaultColDef: ColDef;
   onGridReady: (event: unknown) => void;
   onCellMouseOver: (event: unknown) => void;
   onCellMouseOut: (event: unknown) => void;
@@ -70,12 +72,13 @@ let setPrefs: (patch: Partial<DocumentPrefs>) => void;
 
 interface PageProps {
   phone?: boolean;
+  inboxColumn?: boolean;
   onNearEnd?: () => void;
 }
 
 let setRows: (rows: DocumentRow[]) => void;
 
-function Page({ phone = false, onNearEnd }: PageProps) {
+function Page({ phone = false, inboxColumn = false, onNearEnd }: PageProps) {
   const [prefs, update] = usePrefs("documents", DEFAULT_PREFS, validatePrefs);
   const [shownId, setShownId] = useState<number | null>(null);
   const [rows, updateRows] = useState(ROWS);
@@ -99,6 +102,7 @@ function Page({ phone = false, onNearEnd }: PageProps) {
         sort={null}
         onSortChange={() => {}}
         serverSorted={onNearEnd !== undefined}
+        inboxColumn={inboxColumn}
         onNearEnd={onNearEnd}
         prefs={prefs}
         onPrefsChange={update}
@@ -253,6 +257,17 @@ describe("widths", () => {
     unmount();
     setup();
     expect(column("title")).toMatchObject({ width: 2000, flex: null });
+  });
+
+  it("are the user's for the columns of documents only, not for the one with the check", () => {
+    renderWithProviders(<Page inboxColumn />, { reference: REFERENCE });
+    act(() => grid.onGridReady({ api }));
+    expect(grid.columnDefs.at(-1)!.colId).toBe(INBOX_COLUMN);
+    resize("tags", 150);
+    resize(INBOX_COLUMN as ColumnId, 150);
+    expect(JSON.parse(localStorage.getItem("simplepaperless.documents")!).columnWidths).toEqual({ tags: 150 });
+    // A header dragged onto that column would be pinned beside it, for as long as the page is open.
+    expect(grid.defaultColDef.lockPinned).toBe(true);
   });
 
   it("leave the title as it is when another column is let go, until something else changes", () => {

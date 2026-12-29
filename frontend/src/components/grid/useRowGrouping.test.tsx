@@ -48,6 +48,12 @@ const COLUMNS: ColDef<Row>[] = displayColumns<Row>([
   },
 ]);
 
+/** A column beside the others, as the inbox list has one. */
+const WITH_PINNED: ColDef<Row>[] = [
+  ...COLUMNS,
+  { colId: "act", headerName: "Act", pinned: "right", cellRenderer: () => <button>act</button> },
+];
+
 const onActivate = vi.fn();
 const onKeyboardFocus = vi.fn();
 let store: SelectionStore;
@@ -57,7 +63,7 @@ let store: SelectionStore;
  */
 const untranslated = new Set<string>();
 
-function Harness({ axis = AXIS }: { axis?: GroupAxis<Row> | null }) {
+function Harness({ axis = AXIS, pinned = false }: { axis?: GroupAxis<Row> | null; pinned?: boolean }) {
   const [keys, setKeys] = useState<string[]>([]);
   const localeText = useGridLocaleText();
   const collapsed = useMemo(() => new Set(keys), [keys]);
@@ -84,7 +90,7 @@ function Harness({ axis = AXIS }: { axis?: GroupAxis<Row> | null }) {
       </button>
       <AgGridReact<Row>
         {...grouping.gridProps}
-        columnDefs={COLUMNS}
+        columnDefs={pinned ? WITH_PINNED : COLUMNS}
         getLocaleText={({ key, defaultValue }) => {
           if (/^aria(?!PageSize)/.test(key) && !(key in localeText)) untranslated.add(key);
           return localeText[key] ?? defaultValue;
@@ -105,11 +111,11 @@ const rowById = (id: string) => document.querySelector<HTMLElement>(`.ag-row[row
 const box = (id: string) => within(rowById(id)).getByRole("checkbox");
 const HEADER = { none: `header:tags:${NOT_SET_KEY}`, work: "header:tags:work", home: "header:tags:home" };
 
-async function setup(axis?: GroupAxis<Row> | null) {
+async function setup(axis?: GroupAxis<Row> | null, pinned?: boolean) {
   store = createSelectionStore();
   onActivate.mockClear();
   onKeyboardFocus.mockClear();
-  render(<Harness axis={axis} />);
+  render(<Harness axis={axis} pinned={pinned} />);
   await screen.findAllByText("Cheese");
   return userEvent.setup();
 }
@@ -240,5 +246,14 @@ it("says everything in the app's own words", async () => {
   expect(await screen.findByText(/Press Enter to sort/)).toBeInTheDocument();
   await user.keyboard("{Enter}{ArrowDown}{ArrowDown} ");
   await waitFor(() => expect(store.get().size).toBe(2));
+  expect([...untranslated]).toEqual([]);
+});
+
+it("has our own texts and leaves the buttons alone in a pinned column too", async () => {
+  const user = await setup(undefined, true);
+  await user.click(screen.getAllByRole("button", { name: "act" })[0]);
+  expect(onActivate).not.toHaveBeenCalled();
+  act(() => screen.getByRole("columnheader", { name: "Act" }).focus());
+  await user.keyboard("{ArrowDown}{ArrowDown}{ArrowUp}");
   expect([...untranslated]).toEqual([]);
 });

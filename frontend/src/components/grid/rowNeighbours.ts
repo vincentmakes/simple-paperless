@@ -81,6 +81,17 @@ export function neighbour<T extends { id: number }>(
   return displayedFrom<T>(api, from + step, step, (row) => row.id !== position.id && wanted(row));
 }
 
+/**
+ * Scrolls to a row, with a neighbour on either side: neither the pinned group header nor the bar for
+ * a selection covers it then.
+ */
+export function bringIntoView(api: Pick<GridApi, "ensureIndexVisible" | "getDisplayedRowCount">, index: number) {
+  const last = api.getDisplayedRowCount() - 1;
+  for (const i of [index + 2, index - 1, index]) {
+    api.ensureIndexVisible(Math.min(Math.max(i, 0), last));
+  }
+}
+
 /** The first wanted row on screen, from the top. */
 export const firstDisplayed = <T extends { id: number }>(api: Api, wanted: Wanted<T>): Node<T> | null =>
   displayedFrom(api, 0, 1, wanted);

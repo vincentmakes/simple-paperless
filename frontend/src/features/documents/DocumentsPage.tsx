@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AxisNesting } from "@/components/grid/GroupByMenu";
 import type { GroupedRow } from "@/components/grid/rowGrouping";
-import { displayedNode, instanceOf, positionOf } from "@/components/grid/rowNeighbours";
+import { bringIntoView, displayedNode, instanceOf, positionOf } from "@/components/grid/rowNeighbours";
 import { createSelectionStore, useSelectedIds } from "@/components/grid/selection";
 import { useRowGrouping } from "@/components/grid/useRowGrouping";
 import { useRowNeighbours } from "@/components/grid/useRowNeighbours";
@@ -35,10 +35,11 @@ import { barWidths } from "./bulk/barWidths";
 import BulkBar from "./bulk/BulkBar";
 import { useBulkEdit } from "./bulk/useBulkEdit";
 import DocumentGrid from "./DocumentGrid";
-import { clearFilters, countFilters, matchesFilters, NO_FILTERS } from "./filters";
+import { clearFilters, countFilters, filtersOnInbox, matchesFilters, NO_FILTERS } from "./filters";
 import FilterSheet from "./filters/FilterSheet";
 import FilterSidebar from "./filters/FilterSidebar";
 import GridSkeleton from "./GridSkeleton";
+import { canLeaveInbox } from "./inbox";
 import type { ListControls } from "./listControls";
 import { PhoneListContext } from "./phoneListContext";
 import { phoneRowHeight } from "./phoneRowHeight";
@@ -56,14 +57,17 @@ import {
   type AxisKey,
   type SidebarTab,
 } from "./prefs";
+import { RowActionsContext, type RowActions } from "./rowActionsContext";
 import Toolbar from "./Toolbar";
 import { useColumnLabels } from "./useColumnText";
 import { useDocumentFilters } from "./useDocumentFilters";
 import { useDocumentNavigation } from "./useDocumentNavigation";
 import { useDocuments } from "./useDocuments";
 import { canGroupBy, useGroupAxes } from "./useGroupAxes";
+import { useInboxColumnFocus } from "./useInboxColumnFocus";
 import { useListOrder } from "./useListOrder";
 import { useNextDocument } from "./useNextDocument";
+import { useRemoveFromInbox } from "./useRemoveFromInbox";
 import { useSavedViews } from "./views/useSavedViews";
 import { useViewActions } from "./views/useViewActions";
 import { toOrdering } from "./views/viewOrder";
@@ -257,6 +261,30 @@ export default function DocumentsPage() {
   });
   const { api } = grouping;
   const noteOpened = useNextDocument(api, openId !== null);
+
+  // ── Remove from inbox, in the rows ─────────────────────────────────────
+  const inboxColumn = canChange && filtersOnInbox(filters, inboxTagIds);
+  const { removeFromInbox, pending } = useRemoveFromInbox();
+  const list = useRef<HTMLDivElement>(null);
+  const hasButton = useCallback(
+    (row: DocumentRow) => canLeaveInbox(row, inboxTagIds) && !pending.has(row.id),
+    [inboxTagIds, pending],
+  );
+  const { notePress, forgetPress, onButtonGone } = useInboxColumnFocus(api, list, hasButton);
+  const rowActions = useMemo<RowActions>(
+    () => ({
+      removeFromInbox: (row, byKeyboard) => {
+        notePress(row, byKeyboard);
+        void removeFromInbox(row).then((done) => {
+          if (!done) forgetPress(row.id);
+        });
+      },
+      pending,
+      onButtonGone,
+    }),
+    [notePress, forgetPress, removeFromInbox, pending, onButtonGone],
+  );
+
   // Grouped differently, a document has other rows. Go on from one of these, while it is where the
   // new order puts it: an edit may move it next. In a closed group it has none, until that is opened.
   const { rowData } = grouping.gridProps;
@@ -277,13 +305,7 @@ export default function DocumentsPage() {
   const stepTo = (row: GroupedRow<DocumentRow>) => {
     showPreview(row);
     const index = api && displayedNode(api, positionOf(row))?.rowIndex;
-    if (!api || index == null) return;
-    // With a neighbour on either side, neither the pinned group header nor the
-    // bulk bar covers it.
-    const last = api.getDisplayedRowCount() - 1;
-    for (const i of [index + 2, index - 1, index]) {
-      api.ensureIndexVisible(Math.min(Math.max(i, 0), last));
-    }
+    if (api && index != null) bringIntoView(api, index);
   };
   const openPreviewed = () => {
     if (!previewed || !position) return;
@@ -446,6 +468,7 @@ export default function DocumentsPage() {
             sort={unavailableSort ? null : sort}
             onSortChange={setSort}
             serverSorted={long}
+            inboxColumn={inboxColumn}
             onNearEnd={long ? documents.loadMore : undefined}
             prefs={prefs}
             onPrefsChange={setPrefs}
@@ -533,7 +556,11 @@ export default function DocumentsPage() {
 
   const surface = (
     <Box
+      ref={list}
+      // For the focus when the last document has left an inbox list.
+      tabIndex={-1}
       sx={{
+        "&:focus-visible": { outline: "none" },
         position: "relative",
         flex: 1,
         minHeight: 0,
@@ -559,7 +586,9 @@ export default function DocumentsPage() {
           sx={{ position: "absolute", top: 0, left: 0, right: 0, height: 2, zIndex: 5 }}
         />
       )}
-      <PreviewContext.Provider value={previewActions}>{content()}</PreviewContext.Provider>
+      <PreviewContext.Provider value={previewActions}>
+        <RowActionsContext.Provider value={rowActions}>{content()}</RowActionsContext.Provider>
+      </PreviewContext.Provider>
       {!isPhone && bulkBar && (
         <BulkBar
           {...bulkProps}

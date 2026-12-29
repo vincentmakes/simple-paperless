@@ -2,16 +2,17 @@ import { createGrid, type ColDef } from "ag-grid-community";
 import "@/lib/agGridSetup";
 import { renderWithProviders } from "@/test/render";
 import type { DocumentRow } from "@/types";
-import { DEFAULT_PREFS, MAX_COLUMN_WIDTH, type DocumentPrefs } from "./prefs";
+import { INBOX_COLUMN } from "./inbox";
+import { COLUMN_IDS, DEFAULT_PREFS, MAX_COLUMN_WIDTH, type DocumentPrefs } from "./prefs";
 import { makeRow, REFERENCE } from "./testRows";
-import { useDesktopColumns, usePhoneColumns, type TitleSpace } from "./useColumns";
+import { keyBelongsToButton, useDesktopColumns, usePhoneColumns, type TitleSpace } from "./useColumns";
 
 const NOT_MEASURED: TitleSpace = { room: null, held: null, grabbed: false };
 
-function columnsWith(prefs: Partial<DocumentPrefs> = {}, space = NOT_MEASURED, serverSorted = false) {
+function columnsWith(prefs: Partial<DocumentPrefs> = {}, space = NOT_MEASURED, serverSorted = false, withInbox = false) {
   let columns: ReturnType<typeof useDesktopColumns> = [];
   function Probe() {
-    columns = useDesktopColumns({ ...DEFAULT_PREFS, ...prefs }, null, serverSorted, space);
+    columns = useDesktopColumns({ ...DEFAULT_PREFS, ...prefs }, null, serverSorted, space, withInbox);
     return null;
   }
   renderWithProviders(<Probe />, { reference: REFERENCE });
@@ -130,4 +131,50 @@ describe("a list that the server has sorted", () => {
     expect(columns.find(({ sort }) => sort)).toMatchObject({ colId: "title", sort: "desc" });
     expect(compare(columns, "title")).toBe(0);
   });
+});
+
+describe("the inbox column", () => {
+  const withInbox = (space = NOT_MEASURED) => columnsWith({}, space, false, true);
+
+  it("is there only when it is asked for, as the last one", () => {
+    expect(columnsWith().map(({ colId }) => colId)).not.toContain(INBOX_COLUMN);
+    expect(withInbox().map(({ colId }) => colId)).toEqual([...COLUMN_IDS, INBOX_COLUMN]);
+  });
+
+  it("stands at the right edge, and is not the user's to arrange", () => {
+    expect(withInbox().at(-1)).toMatchObject({
+      headerName: "Remove from inbox",
+      pinned: "right",
+      lockPinned: true,
+      lockPosition: "right",
+      suppressMovable: true,
+      resizable: false,
+      sortable: false,
+      width: 44,
+    });
+    expect(COLUMN_IDS).not.toContain(INBOX_COLUMN);
+  });
+
+  it("takes nothing off the room of the title, which is measured beside it", () => {
+    const title = (room: number) => withInbox({ ...NOT_MEASURED, room }).find(({ colId }) => colId === "title")!;
+    expect(title(854 + 260).flex).toBe(1);
+    expect(title(854 + 259).flex).toBeNull();
+  });
+});
+
+it("leaves the keys of a button in a cell to the button, and Tab to the way there", () => {
+  const cell = document.createElement("div");
+  const button = cell.appendChild(document.createElement("button"));
+  const empty = document.createElement("div");
+  const kept = (target: Element, key: string, shiftKey = false) => {
+    let event!: KeyboardEvent;
+    target.addEventListener("keydown", (e) => (event = e as KeyboardEvent), { once: true });
+    target.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey }));
+    return keyBelongsToButton({ event } as Parameters<typeof keyBelongsToButton>[0]);
+  };
+  expect(["Enter", " ", "Tab", "ArrowDown"].map((key) => kept(button, key))).toEqual([true, true, false, false]);
+  expect(["Enter", " ", "Tab", "ArrowDown"].map((key) => kept(cell, key))).toEqual([false, false, true, false]);
+  expect(kept(cell, "Tab", true)).toBe(false);
+  // Without a button the browser would go to that of some other row.
+  expect(kept(empty, "Tab")).toBe(false);
 });
