@@ -13,7 +13,7 @@ interface Props {
 }
 
 /**
- * Save and Discard while something is changed; otherwise Done, if the document is in the inbox. Never
+ * Save and Discard while something is changed; otherwise "Remove from inbox", if the document is in it. Never
  * both: two filled buttons that finish an edit, side by side, were hard to tell apart.
  */
 export default function SaveBar({ form, onDone }: Props) {
@@ -60,7 +60,7 @@ export default function SaveBar({ form, onDone }: Props) {
           <Button
             variant="contained"
             color="success"
-            sx={{ borderRadius: `${radius.pill}px` }}
+            sx={{ borderRadius: `${radius.pill}px`, whiteSpace: "nowrap" }}
             onClick={onDone}
             loading={saving}
             startIcon={<MaterialSymbol icon="check" size={iconSize.sm} />}

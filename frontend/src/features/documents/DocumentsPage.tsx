@@ -256,7 +256,7 @@ export default function DocumentsPage() {
     },
   });
   const { api } = grouping;
-  const noteOpened = useNextDocument(api);
+  const noteOpened = useNextDocument(api, openId !== null);
   // Grouped differently, a document has other rows. Go on from one of these, while it is where the
   // new order puts it: an edit may move it next. In a closed group it has none, until that is opened.
   const { rowData } = grouping.gridProps;

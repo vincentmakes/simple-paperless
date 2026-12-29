@@ -697,7 +697,7 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   });
 
-  test("works through the inbox with Done", async ({ page }) => {
+  test("works through the inbox with its button", async ({ page }) => {
     const name = unique("To file");
     const documents = [1, 2].map((n) => ({ title: `${name} ${n}`, created: `2020-05-0${n}` }));
     // The server puts a new document in the inbox by itself.
@@ -713,12 +713,12 @@ test.describe("on a phone", () => {
       await top.getByText(documents[first].title).tap();
       const heading = page.getByRole("heading", { level: 1 });
       await expect(heading).toHaveText(documents[first].title);
-      const done = page.getByRole("button", { name: "Done", exact: true });
+      const done = page.getByRole("button", { name: "Remove from inbox", exact: true });
       const save = page.getByRole("button", { name: "Save", exact: true });
       const discard = page.getByRole("button", { name: "Discard", exact: true });
       // The hidden list has a filter of the same name.
       const opened = page.getByTestId("document-overlay");
-      /** The bar on the smaller phones: its text on one line, beside buttons a finger can hit. */
+      /** The bar on the smaller phones: its text on one line, beside buttons a finger can hit, with theirs on one. */
       const expectBar = async (text: string, buttons: Locator[]) => {
         for (const width of [360, 390]) {
           await page.setViewportSize({ width, height: 844 });
@@ -729,12 +729,14 @@ test.describe("on a phone", () => {
             expect(box.x).toBeGreaterThanOrEqual(label.x + label.width);
             expect(box.x + box.width).toBeLessThanOrEqual(width);
             expect(await touchSize(button)).toBeGreaterThanOrEqual(44);
+            // A second line of the label would make it higher.
+            expect(Math.round(box.height)).toBe(44);
           }
         }
       };
       await expectBar("In the inbox", [done]);
 
-      // While something is changed there is only Save; then Done is back.
+      // While something is changed there is only Save; then the button is back.
       await page.getByRole("tab", { name: "Details" }).tap();
       await page.getByLabel("Title", { exact: true }).fill(`${documents[first].title} filed`);
       await expect(save).toBeVisible();
@@ -745,7 +747,7 @@ test.describe("on a phone", () => {
       await expect(save).toHaveCount(0);
       await done.tap();
 
-      await expect(page.getByText("Done. Removed from the inbox")).toBeVisible();
+      await expect(page.getByText("Removed from the inbox", { exact: true })).toBeVisible();
       await expect(heading).toHaveText(documents[second].title);
       expect(new URL(page.url()).pathname).toBe(`/documents/${ids[second]}`);
       const { results: tags } = await (await page.request.get("/api/v1/tags")).json();
@@ -758,6 +760,48 @@ test.describe("on a phone", () => {
       await done.tap();
       await expect(page.getByText("No documents match")).toBeVisible();
       expect(new URL(page.url()).pathname).toBe("/documents");
+    });
+  });
+
+  test("goes from one document in the inbox to the next, past those that are not", async ({ page }) => {
+    const name = unique("To sort");
+    const documents = [1, 2, 3].map((n) => ({ title: `${name} ${n}`, created: `2020-06-0${n}` }));
+    await withOwnDocuments(page, documents, async (ids) => {
+      const headers = { ...HEADERS, Origin: new URL(page.url()).origin };
+      const second = `/api/v1/documents/${ids[1]}`;
+      const answer = await page.request.patch(second, { headers, data: { remove_inbox_tags: true } });
+      expect(answer.ok()).toBe(true);
+
+      // Not filtered by the inbox. A search sorts by relevance, which says nothing about these three.
+      await page.goto(`/documents?query=${encodeURIComponent(name)}`);
+      await page.getByRole("button", { name: "View options" }).tap();
+      const sheet = page.getByRole("dialog");
+      await sheet.getByRole("button", { name: "Title", exact: true }).tap();
+      await page.keyboard.press("Escape");
+      await expect(sheet).toHaveCount(0);
+      const rowIds = () =>
+        page
+          .locator(".ag-center-cols-container [role=row]")
+          .evaluateAll((rows) =>
+            rows
+              .sort((a, b) => Number(a.getAttribute("row-index")) - Number(b.getAttribute("row-index")))
+              .map((row) => Number(row.getAttribute("row-id"))),
+          );
+      await expect.poll(rowIds).toEqual(ids);
+
+      await page.getByText(documents[0].title).tap();
+      const heading = page.getByRole("heading", { level: 1 });
+      await expect(heading).toHaveText(documents[0].title);
+      const remove = page.getByRole("button", { name: "Remove from inbox", exact: true });
+      await remove.tap();
+      await expect(heading).toHaveText(documents[2].title);
+      expect(new URL(page.url()).pathname).toBe(`/documents/${ids[2]}`);
+
+      // The other two are not in the inbox any more: the list, which still has all three.
+      await remove.tap();
+      await expect(page.getByTestId("document-overlay")).toHaveCount(0);
+      expect(new URL(page.url()).pathname).toBe("/documents");
+      await expect.poll(rowIds).toEqual(ids);
     });
   });
 });

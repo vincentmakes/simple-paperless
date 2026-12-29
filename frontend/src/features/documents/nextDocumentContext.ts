@@ -1,12 +1,12 @@
 import { createContext } from "react";
 
-/** The id of the document after this one, or `null`: go back to the list then. */
+/** The id of the next document in the inbox after this one, or `null`: go back to the list then. */
 export type NextAfter = (id: number) => number | null;
 
 export interface NextDocument {
   /**
-   * What comes after an open document in the list it was opened from. `null` after the last one,
-   * and for a document that was not opened from the list.
+   * The next document in the inbox: below the open one in the list it was opened from, or else the
+   * first of the list. `null` when the list shows no other.
    */
   nextAfter: NextAfter;
   /** The list says how to find it. Returns the undo. */

@@ -72,7 +72,7 @@ export default function DocumentView({ document, onSaved }: Props) {
     const saved = await form.finish();
     // Whoever has gone somewhere else meanwhile stays there.
     if (!saved || !mounted.current) return;
-    // Not done after all, as the message says: what keeps it in the inbox is on this page.
+    // It is still in the inbox, as the message says: what keeps it in the inbox is on this page.
     if (isInInbox(saved.tags, inboxTagIds)) return;
     if (next === null) closeDocument();
     else openDocument(next);

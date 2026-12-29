@@ -8,12 +8,12 @@ import { eye, get, panel, resetGateway, store } from "@/test/documentsPage";
 import { grid } from "@/test/documentsPageStubs";
 import { ALL_PERMISSIONS } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
-import { renderRoutes } from "@/test/render";
+import { makeAuth, makeReferenceData, Providers, renderRoutes } from "@/test/render";
 import type { DocumentRow } from "@/types";
 import DocumentsLayout from "./DocumentsLayout";
 import { NextDocumentContext, type NextAfter } from "./nextDocumentContext";
 import { makePage, makeRow, REFERENCE } from "./testRows";
-import { useNextDocument } from "./useNextDocument";
+import { useNextDocument, type NoteOpened } from "./useNextDocument";
 
 // The list, the document over it and what is between them. The document page alone is in
 // DocumentDetailPage.test.tsx.
@@ -81,7 +81,7 @@ const overlay = () => within(screen.getByTestId("document-overlay"));
 const opened = async (title: string) => {
   await waitFor(() => expect(overlay().getByRole("heading", { level: 1 })).toHaveTextContent(title));
 };
-const done = async ({ user }: View) => user.click(await overlay().findByRole("button", { name: "Done" }));
+const done = async ({ user }: View) => user.click(await overlay().findByRole("button", { name: "Remove from inbox" }));
 const listed = async ({ router }: View) => {
   await waitFor(() => expect(screen.queryByTestId("document-overlay")).not.toBeInTheDocument());
   expect(router.state.location.pathname + router.state.location.search).toMatch(/^\/documents(\?|$)/);
@@ -102,12 +102,77 @@ it.each([1280, 390])("goes through the inbox to its end, at a width of %i", asyn
   expect(await screen.findByText("No documents match")).toBeInTheDocument();
 });
 
-it("returns to the list from a document that was opened by its address", async () => {
-  const view = start("/documents/1?inbox=true");
+it("goes to the first of the list from a document that was opened by its address", async () => {
+  const view = start("/documents/2?inbox=true");
+  await opened("Second");
+  await screen.findByText("First");
+  await done(view);
   await opened("First");
-  await screen.findByText("Second");
+});
+
+it("passes over what is not in the inbox, goes on at the top, and ends when nothing is left", async () => {
+  rows.set(4, makeRow(4, { title: "Fourth", tags: [INBOX] }));
+  rows.set(2, makeRow(2, { title: "Second", tags: [BANK] }));
+  rows.set(3, makeRow(3, { title: "Third", tags: [HOME] }));
+  rows.set(5, makeRow(5, { title: "Fifth", tags: [] }));
+  const view = start("/documents");
+  await view.user.click(await screen.findByText("Fourth"));
+  await opened("Fourth");
+  await done(view);
+  await opened("First");
   await done(view);
   await listed(view);
+  // All of them are still listed.
+  expect(await screen.findByText("Fourth")).toBeInTheDocument();
+});
+
+it("passes over what the user may not change, below and at the top, and ends when nothing else is left", async () => {
+  rows.set(1, makeRow(1, { title: "First", tags: [INBOX], user_can_change: false }));
+  rows.set(4, makeRow(4, { title: "Fourth", tags: [INBOX], user_can_change: false }));
+  rows.set(5, makeRow(5, { title: "Fifth", tags: [INBOX] }));
+  const view = start();
+  await view.user.click(await screen.findByText("Third"));
+  await opened("Third");
+  await done(view);
+  await opened("Fifth");
+  await done(view);
+  await opened("Second");
+  await done(view);
+  await listed(view);
+  // Both are still in the inbox, and listed.
+  expect(await screen.findByText("First")).toBeInTheDocument();
+  expect(screen.getByText("Fourth")).toBeInTheDocument();
+});
+
+it("forgets where a run has been once it is back at the list, also for the browser's Forward", async () => {
+  const view = start();
+  const list = within(screen.getByTestId("document-list"));
+  await view.user.click(await screen.findByText("First"));
+  await opened("First");
+  await done(view);
+  await opened("Second");
+  await act(() => view.router.navigate(-1));
+  await listed(view);
+  await waitFor(() => expect(list.queryByText("First")).toBeNull());
+  // The first is put back into the inbox, and the third is taken out elsewhere.
+  rows.set(1, makeRow(1, { title: "First", tags: [INBOX, HOME] }));
+  rows.set(3, makeRow(3, { title: "Third", tags: [HOME] }));
+  act(() => appEvents.emit("documentsChanged", { ids: [1, 3] }));
+  expect(await list.findByText("First")).toBeInTheDocument();
+  await waitFor(() => expect(list.queryByText("Third")).toBeNull());
+  await act(() => view.router.navigate(1));
+  await opened("Second");
+  await done(view);
+  await opened("First");
+});
+
+it("goes down the list to the next one in the inbox", async () => {
+  rows.set(2, makeRow(2, { title: "Second", tags: [BANK] }));
+  const view = start("/documents");
+  await view.user.click(await screen.findByText("First"));
+  await opened("First");
+  await done(view);
+  await opened("Third");
 });
 
 it("goes on in the group the document was opened from", async () => {
@@ -119,6 +184,20 @@ it("goes on in the group the document was opened from", async () => {
   await opened("First");
   await done(view);
   await opened("Third");
+});
+
+it("does not take another row of the same document for the next one", async () => {
+  store({ groupBy: "tags" });
+  rows.set(1, makeRow(1, { title: "First", tags: [INBOX, BANK, HOME] }));
+  rows.set(2, makeRow(2, { title: "Second", tags: [BANK] }));
+  rows.set(3, makeRow(3, { title: "Third", tags: [HOME] }));
+  const view = start("/documents");
+  await screen.findAllByText("First");
+  // Inbox 1, Bank 1 2, Home 1 3: other rows of it are above and below the one that is opened.
+  await view.user.click(screen.getAllByText("First")[1]);
+  await opened("First");
+  await done(view);
+  await listed(view);
 });
 
 it("goes on from where the document was after a save has taken its row away", async () => {
@@ -169,38 +248,63 @@ it("goes on like the preview it was opened from", async () => {
 describe("the order that counts", () => {
   /** The ids on screen, in the order of the grid. */
   let order: number[];
+  /** Those of them that are not in the inbox, by their rows. */
+  let outside: number[];
+  /** Those the user may not change. */
+  let readOnly: number[];
   let nextAfter: NextAfter;
-  const node = (rowIndex: number) =>
-    order[rowIndex] === undefined ? undefined : { rowIndex, data: makeRow(order[rowIndex]) };
+  const node = (rowIndex: number) => {
+    const id = order[rowIndex];
+    if (id === undefined) return undefined;
+    const tags = outside.includes(id) ? [HOME] : [HOME, INBOX];
+    return { rowIndex, data: makeRow(id, { tags, user_can_change: !readOnly.includes(id) }) };
+  };
   const gridApi = {
     isDestroyed: () => false,
     getRowNode: (id: string) => node(order.indexOf(Number(id))),
     getDisplayedRowAtIndex: node,
     getDisplayedRowCount: () => order.length,
   } as unknown as GridApi;
-  const openFrom = (id: number) => {
+  const openFrom = (id: number, known?: Parameters<NoteOpened>[1]) => {
+    const auth = makeAuth();
+    const referenceData = makeReferenceData(REFERENCE);
     const provide = (source: NextAfter) => {
       nextAfter = source;
       return () => {};
     };
-    const { result } = renderHook(() => useNextDocument(gridApi), {
+    const { result, rerender } = renderHook(({ open }) => useNextDocument(gridApi, open), {
+      initialProps: { open: false },
       wrapper: ({ children }) => (
-        <NextDocumentContext.Provider value={{ nextAfter: () => null, provide }}>
-          {children}
-        </NextDocumentContext.Provider>
+        <Providers auth={auth} referenceData={referenceData}>
+          <NextDocumentContext.Provider value={{ nextAfter: () => null, provide }}>
+            {children}
+          </NextDocumentContext.Provider>
+        </Providers>
       ),
     });
-    result.current({ id, rowId: String(id) });
+    // As the page does it: the row is noted, and then the document opens.
+    result.current(at(id), known);
+    rerender({ open: true });
+    return { close: () => rerender({ open: false }), reopen: () => rerender({ open: true }) };
   };
+  const at = (id: number) => ({ id, rowId: String(id) });
   const change = (id: number) => appEvents.emit("documentsChanged", { ids: [id] });
   beforeEach(() => {
     order = [1, 2, 3, 4];
+    outside = [];
+    readOnly = [];
   });
 
   it("is that of the grid now, for as long as the document is not touched", () => {
     openFrom(1);
     order = [1, 9, 2, 3];
-    expect([nextAfter(1), nextAfter(7)]).toEqual([9, null]);
+    expect(nextAfter(1)).toBe(9);
+  });
+
+  it("begins at the top for a document that has no row, and goes on from there", () => {
+    outside = [1];
+    openFrom(4);
+    expect([nextAfter(7), nextAfter(7), nextAfter(2)]).toEqual([2, 2, 3]);
   });
 
   it("is the one from before when a change has moved the document", () => {
@@ -210,11 +314,33 @@ describe("the order that counts", () => {
     expect(nextAfter(1)).toBe(2);
   });
 
-  it("ends where it ended, also when the last document has moved to the top", () => {
+  it("goes from the last one to the first above, also when a change has moved it there", () => {
+    outside = [1];
     openFrom(4);
+    expect(nextAfter(4)).toBe(2);
     order = [4, 1, 2, 3];
     change(4);
+    expect(nextAfter(4)).toBe(2);
+    outside = [1, 2, 3];
     expect(nextAfter(4)).toBeNull();
+  });
+
+  it("goes on from the one that was next when that has left the inbox meanwhile", () => {
+    openFrom(2);
+    outside = [3];
+    order = [2, 1, 3, 5, 4];
+    change(2);
+    expect(nextAfter(2)).toBe(5);
+    // Nothing below it: the top, where the open one itself is.
+    outside = [3, 4, 5];
+    expect(nextAfter(2)).toBe(1);
+  });
+
+  it("goes on from the next row of the preview, also when that is not in the inbox", () => {
+    outside = [3];
+    order = [2, 1, 3, 4];
+    openFrom(2, { next: at(3), changed: true });
+    expect(nextAfter(2)).toBe(4);
   });
 
   it("goes by the grid when the one that was next is gone as well", () => {
@@ -224,7 +350,39 @@ describe("the order that counts", () => {
     expect(nextAfter(1)).toBe(3);
   });
 
-  it("can be asked again after a save that failed, and goes on from the answer", () => {
+  it("starts at the top when neither its row nor the next one is there any more", () => {
+    openFrom(3);
+    order = [1, 2];
+    expect(nextAfter(3)).toBe(1);
+  });
+
+  // Their rows still say so: the list has not heard of the change yet.
+  it("does not come back to those it has just been through", () => {
+    openFrom(3);
+    expect([nextAfter(3), nextAfter(4), nextAfter(1), nextAfter(2), nextAfter(2)]).toEqual([4, 1, 2, null, null]);
+  });
+
+  it("does come back to them after the document was closed", () => {
+    const { close, reopen } = openFrom(3);
+    expect([nextAfter(3), nextAfter(4)]).toEqual([4, 1]);
+    close();
+    reopen();
+    // No place is left: from the top, with the third one in it again.
+    expect([nextAfter(1), nextAfter(2)]).toEqual([2, 3]);
+  });
+
+  it("leaves out those the user may not change, below, at the top and when there is no other", () => {
+    readOnly = [1, 3];
+    openFrom(2);
+    expect(nextAfter(2)).toBe(4);
+    openFrom(4);
+    expect(nextAfter(4)).toBe(2);
+    readOnly = [1, 2, 3];
+    openFrom(4);
+    expect(nextAfter(4)).toBeNull();
+  });
+
+  it("can be asked again after a request that failed, and goes on from the answer", () => {
     openFrom(1);
     expect([nextAfter(1), nextAfter(1), nextAfter(2), nextAfter(3), nextAfter(4)]).toEqual([2, 2, 3, 4, null]);
   });

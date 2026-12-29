@@ -107,6 +107,9 @@ Enforced by `nestedGrouping.test.ts` and `nestedGrid.test.tsx` in `frontend/src/
   grid moves on or selects the row.
 - `rowNeighbours.ts` finds the previous and next row. It relies on nothing but displayed rows without
   `__group`, and starts from the exact instance (`RowPosition`), not from the first row with that id.
+  `neighbour` and `firstDisplayed` take a predicate on the row for a caller that skips more, as `useNextDocument.ts` does
+  with what is not in the inbox. The grid parts themselves know nothing about tags. Previous and Next of the preview pass none:
+  they go through the whole list.
 
 Enforced by `useRowGrouping.test.tsx` and `rowNeighbours.test.ts`.
 
