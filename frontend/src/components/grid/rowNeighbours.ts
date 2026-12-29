@@ -48,22 +48,39 @@ export function displayedNode<T extends { id: number }>(
   return null;
 }
 
+/** Which rows count for a caller. Left out: all of them. Group headers never do. */
+type Wanted<T> = (row: GroupedRow<T>) => boolean;
+
+/** The first wanted row on screen from an index on, that one included. */
+function displayedFrom<T extends { id: number }>(
+  api: Api,
+  index: number,
+  step: 1 | -1,
+  wanted: Wanted<T>,
+): Node<T> | null {
+  const count = api.getDisplayedRowCount();
+  for (let i = index; i >= 0 && i < count; i += step) {
+    const node = api.getDisplayedRowAtIndex(i) as Node<T> | undefined;
+    if (node?.data && !node.data.__group && wanted(node.data)) return node;
+  }
+  return null;
+}
+
 /**
- * The next row on screen in one direction that is not a group header, `null`
- * at the end. It skips the same id under the next header: going there would
- * look as if nothing had happened.
+ * The next wanted row on screen in one direction, `null` at the end. It skips the
+ * same id under the next header: going there would look as if nothing had happened.
  */
 export function neighbour<T extends { id: number }>(
   api: Api,
   position: RowPosition,
   step: 1 | -1,
+  wanted: Wanted<T> = () => true,
 ): Node<T> | null {
   const from = displayedNode<T>(api, position)?.rowIndex;
   if (from == null) return null;
-  const count = api.getDisplayedRowCount();
-  for (let i = from + step; i >= 0 && i < count; i += step) {
-    const node = api.getDisplayedRowAtIndex(i) as Node<T> | undefined;
-    if (node?.data && !node.data.__group && node.data.id !== position.id) return node;
-  }
-  return null;
+  return displayedFrom<T>(api, from + step, step, (row) => row.id !== position.id && wanted(row));
 }
+
+/** The first wanted row on screen, from the top. */
+export const firstDisplayed = <T extends { id: number }>(api: Api, wanted: Wanted<T>): Node<T> | null =>
+  displayedFrom(api, 0, 1, wanted);

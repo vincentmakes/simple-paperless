@@ -396,8 +396,8 @@ it.each([
   expect(names).toEqual(["Previous document", "Next document", "Open", "Close preview"]);
 });
 
-describe("Done", () => {
-  const NAME = "Done: remove from the inbox";
+describe("Remove from inbox", () => {
+  const NAME = "Remove from inbox";
   const done = () => within(panel()).queryByRole("button", { name: NAME });
 
   it("takes the document out of the inbox and leaves it in the panel, with Next at hand", async () => {

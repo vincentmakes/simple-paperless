@@ -17,7 +17,7 @@ describe.each<ThemeMode>(["light", "dark"])("%s theme", (mode) => {
     },
   );
 
-  it("gives Done an ink that reads on its green, also under the mouse", () => {
+  it('gives "Remove from inbox" an ink that reads on its green, also under the mouse', () => {
     const { main, dark, contrastText } = palette.success;
     expect(contrastText).toBe(inkOn(main));
     expect(contrastRatio(contrastText, main)).toBeGreaterThanOrEqual(TEXT_CONTRAST_MIN);

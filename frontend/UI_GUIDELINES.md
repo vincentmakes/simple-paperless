@@ -53,7 +53,7 @@ which follow the theme. Import the raw token only where MUI cannot reach.
 
 | Status | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `success` | `#15803d` | `#63c98c` | Upload finished; *Done* and *Out of inbox* (4.4) |
+| `success` | `#15803d` | `#63c98c` | Upload finished; *Remove from inbox* and *Out of inbox* (4.4) |
 | `warning` | `#b45309` | `#f0b454` | Works, but needs attention: list capped or incomplete |
 | `error` | `#c0362c` | `#f28b80` | Failed, invalid, destructive action |
 | `info` | `#1c6ea4` | `#7dbdea` | Neutral information |
@@ -111,7 +111,7 @@ The MUI unit is 8 px. `spacing` has aliases for `sx` spacing props.
 | `radius.chip` | 6 | Chips, tags, group labels |
 | `radius.control` | 8 | Buttons, icon buttons, fields, menus |
 | `radius.surface` | 12 | Cards, dialogs, the grid's frame, floating panels |
-| `radius.pill` | 999 | Preview controls, active item in the bottom navigation, *Done* |
+| `radius.pill` | 999 | Preview controls, active item in the bottom navigation, *Remove from inbox* |
 
 These are pixels, while a number in `sx` is multiplied by the theme's radius. Write
 ``borderRadius: `${radius.surface}px` ``.
@@ -227,7 +227,7 @@ its lower right corner. The outline stops short of the leaf, and the vein is a c
   two values, it is a token with two values.
 
 `frontend/src/theme/theme.test.ts` checks primary, status and text colours for AA contrast on
-paper, on the page and on washes, in both themes, and the ink of *Done* on its green, also while the mouse is on it. A new pair of colours joins that test.
+paper, on the page and on washes, in both themes, and the ink of *Remove from inbox* on its green, also while the mouse is on it. A new pair of colours joins that test.
 
 ---
 
@@ -274,14 +274,15 @@ Settings is limited to 760 px, Manage to 960 px. The document list uses the full
 | `text` | Cancel, and actions in a row of several |
 | `IconButton` | Frequent, well-known actions; always with an `aria-label` and a tooltip |
 | `contained`, `color="error"` | The confirming button of a destructive dialog, never the button that opens it |
-| `contained`, `color="success"`, `radius.pill` | *Done* on a document in the inbox, and nothing else |
+| `contained`, `color="success"`, `radius.pill` | *Remove from inbox* on a document in the inbox, and nothing else |
 
 One `contained` button per surface. Buttons have no shadow. Their text is a verb or names the
 action: "Upload 2 files", not "OK".
 
-**Done is the exception in shape and colour**: a green pill with a `check` on the document page, a round green button in the
-preview panel. It is the one action that approves: the document is dealt with, and the next one comes. Save is the teal main
-action of an edit and keeps the document where it is. The two never stand side by side (6.1). The word or the `check` says the same as the
+**Remove from inbox is the exception in shape and colour**: a green pill with a `check` on the document page, a round green
+button in the preview panel. It is the one action that approves: the document is dealt with, and the next one in the inbox comes.
+It is not called "Done", which read as "finished looking at this document", and that is what Back is for. Save is the teal main
+action of an edit and keeps the document where it is. The two never stand side by side (6.1). The words or the `check` say the same as the
 colour. A second green button would take that meaning away. Tests: "has a bar for each state" in `DocumentDetailPage.test.tsx`, "is the
 round green one" in `PreviewPanel.test.tsx`.
 
@@ -465,7 +466,8 @@ icons only, up to 830 px while *Out of inbox* is among them (`bulk/barWidths.ts`
   actions (`messagesAbove`; `e2e/documents.spec.ts`).
 - Actions the user may not perform are missing.
 - **Out of inbox** (`check`) takes the inbox tags off those of the selected documents that have one. It is there while one of
-  them is in the inbox. It is not called *Done*: beside a selection, that reads as "finish selecting". The message counts only
+  them is in the inbox. It is shorter than *Remove from inbox* because six actions share the bar on a phone, and not
+  called "Done", which reads as "finish selecting" beside a selection. The message counts only
   the documents that were in the inbox, and names the tags below an inbox tag that went along. These documents leave the
   selection, the others stay in it.
 - *Out of inbox* is in `success.main` and *Delete* in `error.main`, icon and label; the others have the text's colour.
@@ -497,10 +499,11 @@ icons only, up to 830 px while *Out of inbox* is among them (`bulk/barWidths.ts`
 - It lies over the end of the app bar, so Upload, the theme switch and the user menu are out of reach of the mouse
   until it closes. Dialogs, menus, tooltips and messages are above it, and so is the panel with the uploads.
 - A left border and the shadow of a modal drawer lift it. The border does the work in the dark theme.
-- Header: title on up to two lines; Done, Previous, Next, Open, Close; below them the details. The row gives all of it
+- Header: title on up to two lines; Remove from inbox, Previous, Next, Open, Close; below them the details. The row gives all of it
   at once; what the server says a moment later takes its place, since the list may be hours old.
   Previous and Next follow the order on screen and are disabled at its ends.
-- **Done** is a round green `check` button (4.4), as large as the others, "Done: remove from the inbox", for a document that is in the inbox and may be changed.
+- **Remove from inbox** is a round green `check` button (4.4), as large as the others, for a document that is in the inbox and
+  may be changed. Its tooltip and accessible name are the words of the button on the document page.
   The panel stays on the document, with *Undo* in the message, and the focus goes to Next. The button is the first of the
   row, so that the others do not move when it goes.
 - **Details, to be edited in place**: tags as chips, each with its own × and a dashed "Add tag" after the last, then
@@ -545,14 +548,14 @@ icons only, up to 830 px while *Out of inbox* is among them (`bulk/barWidths.ts`
   | State | Text | Buttons |
   | --- | --- | --- |
   | Something changed, in the inbox or not | "Unsaved changes" | Discard, **Save** |
-  | In the inbox, nothing changed | "In the inbox" | **Done** |
+  | In the inbox, nothing changed | "In the inbox" | **Remove from inbox** |
   | Not in the inbox, nothing changed | — | No bar |
 
-  The button in bold is the `contained` one. There is one at a time: an edit is saved first, and then *Done* is back.
-  *Done* (`check`, a green pill, see 4.4) takes the document out of the inbox and opens the next one of the list, or the list
-  after the last. A document that is still in the inbox afterwards, because of a tag it has, stays open with a message. *Save*
-  leaves the document in the inbox and open. The text stands beside the buttons on one line, also at 360 px
-  (`e2e/documents.spec.ts`); where there is no room for the whole text, it goes above them. The bar has the padding of the form
+  The button in bold is the `contained` one. There is one at a time: an edit is saved first, and then
+  *Remove from inbox* is back. That one (`check`, a green pill, see 4.4) takes the document out of the inbox and opens the next
+  one that is in the inbox: the next below it in the list, else the first from the top, else the list. A document that is still in the inbox afterwards, because of a tag it has, stays open with a message. *Save*
+  leaves the document in the inbox and open. The text stands beside the buttons on one line, also at 360 px, and
+  the label of a button does not wrap (`e2e/documents.spec.ts`); where there is no room for the whole text, it goes above them. The bar has the padding of the form
   above it, so that their edges are in line.
 - Without the permission to change, the same details are shown as text, not as disabled fields.
 - Preview: the page fits the width at first, up to 1100 px. The zoom goes from 25 % to 500 %, by

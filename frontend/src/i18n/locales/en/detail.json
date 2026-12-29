@@ -24,7 +24,7 @@
     "discard": "Discard",
     "unsaved": "Unsaved changes",
     "inInbox": "In the inbox",
-    "done": "Done"
+    "done": "Remove from inbox"
   },
   "form": {
     "title": "Title",
@@ -43,8 +43,8 @@
     "saved": "Changes saved"
   },
   "done": {
-    "removed": "Done. Removed from the inbox",
-    "removedWithBelow": "Done. Removed from the inbox, and with it: {{names}}",
+    "removed": "Removed from the inbox",
+    "removedWithBelow": "Removed from the inbox, and with it: {{names}}",
     "stillThere": "“{{title}}” is still in the inbox, because of a tag it has."
   },
   "facts": {

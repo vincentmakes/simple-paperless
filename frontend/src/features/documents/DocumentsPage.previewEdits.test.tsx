@@ -57,14 +57,14 @@ describe("the preview", () => {
     await waitFor(() => expect(panel()).not.toBeInTheDocument());
   });
 
-  it("stays on a document that Done takes out of the list", async () => {
+  it("stays on a document that its button takes out of the inbox, and so out of the list", async () => {
     const server = serve(ROWS[0], () => [server.document, ROWS[1]].filter(({ tags }) => tags.includes(1)));
     const { user } = await openPreview({ route: "/documents?inbox=true" });
     vi.mocked(api.patch).mockImplementation(async () => {
       server.document = { ...server.document, tags: [3] };
       return server.document as never;
     });
-    await user.click(screen.getByRole("button", { name: "Done: remove from the inbox" }));
+    await user.click(screen.getByRole("button", { name: "Remove from inbox" }));
     expect(await screen.findByText("No documents match")).toBeInTheDocument();
     expect(within(panel()!).getByRole("heading", { name: "Water bill" })).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Undo" })).toBeInTheDocument();

@@ -293,7 +293,7 @@ describe("the storage path", () => {
   });
 });
 
-describe("Done", () => {
+describe("Remove from inbox", () => {
   const [INVOICE, PAID, INBOX, SCANNED, URGENT] = [1, 2, 5, 6, 7];
   const reference = {
     tags: [
@@ -311,7 +311,7 @@ describe("Done", () => {
   };
   const answer = (change: Partial<DocumentDetail>) =>
     vi.mocked(api.patch).mockResolvedValue({ ...inboxBill, ...change, modified: "2026-04-01T00:00:00Z" });
-  const done = () => screen.findByRole("button", { name: "Done" });
+  const done = () => screen.findByRole("button", { name: "Remove from inbox" });
 
   it("needs no change: it sends the flag alone and goes back to the list", async () => {
     answer({ tags: [INVOICE] });
@@ -320,7 +320,7 @@ describe("Done", () => {
     expect(await screen.findByText("the list")).toBeVisible();
     expect(vi.mocked(api.patch).mock.calls).toEqual([["/documents/41", { remove_inbox_tags: true }]]);
     expect(onChanged).toHaveBeenCalledWith({ ids: [41] });
-    expect(await screen.findByText("Done. Removed from the inbox")).toBeVisible();
+    expect(await screen.findByText("Removed from the inbox")).toBeVisible();
     expect(router.state.location.search).toBe("?query=bill");
   });
 
@@ -329,7 +329,7 @@ describe("Done", () => {
     const { user, router } = start();
     await user.clear(await titleField());
     await user.type(await titleField(), "Power");
-    expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove from inbox" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Changes saved")).toBeVisible();
     expect(router.state.location.pathname).toBe("/documents/41");
@@ -360,7 +360,7 @@ describe("Done", () => {
     answer({ tags: [INVOICE] });
     const { user } = start({ tags: [INVOICE, INBOX, SCANNED] });
     await user.click(await done());
-    expect(await screen.findByText("Done. Removed from the inbox, and with it: Scanned")).toBeVisible();
+    expect(await screen.findByText("Removed from the inbox, and with it: Scanned")).toBeVisible();
   });
 
   it("stays on a document that is still in the inbox, and does not claim that it left", async () => {
@@ -382,7 +382,7 @@ describe("Done", () => {
     await user.click(await screen.findByRole("option", { name: /^Inbox(?!.*Scanned)/ }));
     await user.keyboard("{Escape}");
     expect(screen.getByText("Unsaved changes")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove from inbox" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Discard" })).toBeVisible();
     const save = screen.getByRole("button", { name: "Save" });
     expect(save).toHaveClass("MuiButton-contained");
@@ -404,7 +404,7 @@ describe("Done", () => {
     expect(screen.getByText("Unsaved changes")).toBeVisible();
     expect(screen.queryByText("In the inbox")).not.toBeInTheDocument();
     // One main action at a time.
-    expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove from inbox" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Discard" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Save" })).toHaveClass("MuiButton-contained");
 
@@ -422,7 +422,7 @@ describe("Done", () => {
     await user.click(screen.getByRole("combobox", { name: "Tags" }));
     await user.keyboard("{Backspace}{Escape}");
     await user.keyboard("{Backspace}{Escape}");
-    expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove from inbox" })).not.toBeInTheDocument();
     const save = screen.getByRole("button", { name: "Save" });
     expect(save).toHaveClass("MuiButton-contained");
     await user.click(save);
@@ -441,7 +441,7 @@ describe("Done", () => {
   ])("is not offered for %s", async (_, document, options) => {
     start(document, options);
     await screen.findByRole("heading", { name: "Electricity bill" });
-    expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove from inbox" })).not.toBeInTheDocument();
     expect(screen.queryByText("In the inbox")).not.toBeInTheDocument();
   });
 
@@ -476,7 +476,7 @@ describe("Done", () => {
       await act(() => router.navigate("/documents/42"));
       await arrive();
       expect(router.state.location.pathname).toBe("/documents/42");
-      expect(await screen.findByText("Done. Removed from the inbox")).toBeVisible();
+      expect(await screen.findByText("Removed from the inbox")).toBeVisible();
     });
 
     it("says nothing after the session has ended", async () => {

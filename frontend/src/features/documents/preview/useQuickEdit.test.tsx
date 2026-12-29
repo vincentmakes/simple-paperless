@@ -544,7 +544,7 @@ describe("nested tags", () => {
   });
 });
 
-describe("Done", () => {
+describe("Remove from inbox", () => {
   const [INBOX, HOME, PAID, SCANNED, URGENT] = [1, 3, 2, 30, 31];
   const tags = [
     ...REFERENCE.tags,
@@ -566,7 +566,7 @@ describe("Done", () => {
     await requests[0].ok();
     expect(view.edit().document).toMatchObject({ id: 1, tags: [HOME] });
     expect(changed).toHaveBeenCalledWith({ ids: [1] });
-    expect(await screen.findByText("Done. Removed from the inbox")).toBeInTheDocument();
+    expect(await screen.findByText("Removed from the inbox")).toBeInTheDocument();
   });
 
   it("puts back with Undo what the request took away, and nothing else", async () => {
@@ -576,7 +576,7 @@ describe("Done", () => {
     elsewhere(1, { tags: [HOME] });
     await requests[0].ok();
     expect(
-      await screen.findByText("Done. Removed from the inbox, and with it: Scanned"),
+      await screen.findByText("Removed from the inbox, and with it: Scanned"),
     ).toBeInTheDocument();
     await view.user.click(screen.getByRole("button", { name: "Undo" }));
     expect(requests[1].patch).toEqual({ tags: [HOME, INBOX, SCANNED] });

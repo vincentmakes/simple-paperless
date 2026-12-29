@@ -174,7 +174,7 @@ browser. What refers to objects that not every user sees has the user's id in it
 - **What the inbox tags are is asked with `useInboxTagIds()`** (`frontend/src/hooks/useTagTree.ts`), and whether a document
   is in the inbox with `isInInbox()`. The hook gives none to a user who may not see tags, so nothing about the inbox is
   offered then.
-- **"Done" and "Out of inbox" never send a list of tags without the inbox tag.** One document gets `remove_inbox_tags: true`, many get
+- **"Remove from inbox" and "Out of inbox" never send a list of tags without the inbox tag.** One document gets `remove_inbox_tags: true`, many get
   `modify_tags` with the inbox tags alone. The server takes those below them off as well, from what the document has at
   that moment. It keeps an inbox tag that the same request adds, so read in the answer what has gone
   (`goneWithInbox`, `useDoneText`), and never say that a document left the inbox which is still there.
@@ -227,13 +227,13 @@ action. A `persistent` one stays until it is answered, and lets others pass.
 - After a failure, the form keeps what was typed.
 - On the full page, document details are saved with an explicit Save, which appears once something has changed, and
   only the changed fields are sent. Leaving with unsaved changes asks first (`useUnsavedGuard`).
-- **Done is offered only without unsaved changes**, while the stored document is in the inbox. It sends `remove_inbox_tags`
-  alone (`finish` of `useDocumentForm`). With changes there is Save, and Done comes back after it: two filled buttons that both
-  finish an edit, side by side, were confused, while Save and then Done are two clear steps (`DocumentDetailPage.test.tsx`).
-- **Done goes on only from a document that has left the inbox.** If the answer says that it is still there, for example because
+- **"Remove from inbox" is offered only without unsaved changes**, while the stored document is in the inbox. It sends `remove_inbox_tags`
+  alone (`finish` of `useDocumentForm`). With changes there is Save, and the button comes back after it: two filled buttons
+  that both finish an edit, side by side, were confused, while Save and then "Remove from inbox" are two clear steps (`DocumentDetailPage.test.tsx`).
+- **It goes on only from a document that has left the inbox.** If the answer says that it is still there, for example because
   a workflow has put a tag back, it stays open with the message, since the cause is on that page
   (`DocumentDetailPage.test.tsx`).
-- Whoever has left the document while Done was on its way is not taken to the next one.
+- Whoever has left the document while the request was on its way is not taken to the next one.
 
 ## Quick edits in the preview
 
@@ -272,7 +272,7 @@ action. A `persistent` one stays until it is answered, and lets others pass.
 - A field that was opened and left as it was saves nothing: its text may be older than what the server has by now
   (`PreviewTitle.tsx`).
 - Only the latest change offers Undo. The message has a `key`, so that the next one replaces it.
-- **Done (`finish`) goes through the same queue, with `patch` in place of the changed fields**: the flag alone. What it says
+- **"Remove from inbox" (`finish`) goes through the same queue, with `patch` in place of the changed fields**: the flag alone. What it says
   and what Undo puts back come from the answer, not from what was expected: inbox tags and those below them that are gone.
   A tag that someone else has removed meanwhile is not put back. The panel stays on the document, since Undo
   belongs to it.
@@ -292,17 +292,25 @@ open. The document is an overlay, a child route of the list.
 - The list is hidden with `visibility: hidden` and `inert`, not with `display: none` or by
   unmounting. It keeps its layout, scroll position, loaded rows and selection.
 - Navigate with `useDocumentNavigation`, which keeps the query string, and with it the filters.
-- Closing returns the focus to the row, or to the list itself if the row is gone. **After Done the row goes a moment after the
-  document**, once the list has asked the server, and the browser would drop the focus on the page with it. So
+- Closing returns the focus to the row, or to the list itself if the row is gone. **After "Remove from inbox" the row goes a moment after
+  the document**, once the list has asked the server, and the browser would drop the focus on the page with it. So
   `DocumentsLayout` watches until the focus has moved on (`DocumentsLayout.test.tsx`). Escape closes, except from a field or an open dialog.
-- **`NextDocumentContext` tells the open document what comes after it.** `DocumentsLayout` provides it, `DocumentsPage` fills
-  it with `useNextDocument`, and `DocumentView` asks `nextAfter(id)` for Done. The context has a file of its own
+- **`NextDocumentContext` tells the open document which one of the inbox comes after it.** `DocumentsLayout` provides it,
+  `DocumentsPage` fills it with `useNextDocument`, and `DocumentView` asks `nextAfter(id)` for "Remove from inbox". The context has a file of its own
   without imports from the grid, which must not come along with a document's page.
-  - **Ask before the request.** Afterwards the row may have left the list.
+  - **The next one is always in the inbox**, by the tags of its row: the next below in the list, else the first from the top
+    of the list, else `null`, which means the list. Whoever works through the inbox from a list that is not filtered would
+    otherwise get documents that need nothing, and whoever started in the middle would miss those above.
+  - **Ask before the request.** Afterwards the row may have left the list. At that moment the open document still has its
+    inbox tag, and so may those it was reached through, until the list has heard of them: none of these is the answer
+    (`through` in `useNextDocument.ts`).
   - It starts from the very row the document was opened from (`noteOpened`), since a document can be in several groups. After
-    a change to the document it goes on from where that row was, like the preview. Without a row, as for a document opened by its
-    address or after an upload, the answer is `null`, which means the list.
-  - The rows are those the grid has. At the end of what is loaded of a long list, Done returns to the list.
+    a change to the document it goes on from where that row was, like the preview: with the row that was next, or from there if that
+    one has left the inbox. A document that was not opened from a row, but by its address or after an upload, is followed by
+    the first of the list that is in the inbox.
+  - The rows are those the grid has loaded and shows; those of a closed group are passed over. The server is not asked for
+    more: it would name a document that the list does not hold, in an order nobody chose. Their tags may be
+    older than the server's, and a document that has left the inbox elsewhere may open.
 - When one document replaces another, the focus goes to the overlay if its button is gone.
 - **Escape goes through `useEscapeKey`** (`frontend/src/hooks/`) for every surface that is not a dialog. It has the
   exceptions and prevents the default, so that one key press closes one thing (`useEscapeKey.test.tsx`).

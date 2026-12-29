@@ -1,6 +1,6 @@
 import type { GridApi } from "ag-grid-community";
 import { buildGroupedRows, type GroupAxis } from "./rowGrouping";
-import { displayedNode, instanceOf, neighbour, positionOf, type RowPosition } from "./rowNeighbours";
+import { displayedNode, firstDisplayed, instanceOf, neighbour, positionOf, type RowPosition } from "./rowNeighbours";
 
 interface Row {
   id: number;
@@ -59,6 +59,34 @@ it("does not stay on a document that comes again in the next group", () => {
 it("skips collapsed groups", () => {
   expect(go(grid(AXIS, ["car"]), at(1, "bank"), 1)).toBe("bank:2");
   expect(go(grid(AXIS, ["car"]), at(2, "bank"), 1)).toBe("home:3");
+});
+
+it("goes past rows that are not wanted, headers and other rows of the document", () => {
+  const but = (...ids: number[]) => (row: Row) => !ids.includes(row.id);
+  const next = (api: GridApi, from: RowPosition, step: 1 | -1, wanted: (row: Row) => boolean) => {
+    const data = neighbour<Row>(api, from, step, wanted)?.data;
+    return data ? positionOf(data).rowId : null;
+  };
+  expect(next(grid(null), at(1), 1, but(2))).toBe("3");
+  expect(next(grid(null), at(3), -1, but(2))).toBe("1");
+  expect(next(grid(null), at(1), 1, but(2, 3))).toBeNull();
+  // The header of car is a copy of 2, the next row of which is 2 again.
+  expect(next(grid(AXIS), at(1, "bank"), 1, but(2))).toBe("car:3");
+  expect(next(grid(AXIS), at(2, "bank"), 1, () => true)).toBe("car:3");
+  // A document that is not wanted itself is still a place to start from.
+  expect(next(grid(AXIS), at(2, "bank"), 1, but(2))).toBe("car:3");
+});
+
+it("finds the first wanted row from the top, among those on screen", () => {
+  const first = (api: GridApi, wanted: (row: Row) => boolean) => {
+    const data = firstDisplayed<Row>(api, wanted)?.data;
+    return data ? positionOf(data).rowId : null;
+  };
+  expect(first(grid(null), () => true)).toBe("1");
+  expect(first(grid(AXIS), () => true)).toBe("bank:1");
+  expect(first(grid(AXIS), ({ id }) => id === 3)).toBe("car:3");
+  expect(first(grid(AXIS, ["bank"]), () => true)).toBe("car:2");
+  expect(first(grid(AXIS, ["bank"]), ({ id }) => id === 1)).toBeNull();
 });
 
 it("goes on from another row of the document when its own is gone", () => {

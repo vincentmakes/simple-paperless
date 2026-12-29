@@ -33,7 +33,7 @@ export function buildTheme(mode: ThemeMode): Theme {
       // Derive a contrastText that reaches AA, not MUI's default of 3:1.
       contrastThreshold: 4.5,
       primary: { main: mode === "dark" ? brand.primaryLight : brand.primary },
-      // The one status colour that is the fill of a button in a view: Done.
+      // The one status colour that is the fill of a button in a view: "Remove from inbox".
       success: { main: status.success, contrastText: inkOn(status.success) },
       warning: { main: status.warning },
       error: { main: status.error },

@@ -4,6 +4,13 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.11.1] - 2026-12-29
+
+### Changed
+
+- *Done* is now called *Remove from inbox*. After it, the next document that is still in the inbox opens, also from a list
+  that is not filtered.
+
 ## [0.11.0] - 2026-12-29
 
 ### Added

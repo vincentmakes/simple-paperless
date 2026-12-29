@@ -45,8 +45,9 @@ export default function DocumentsLayout() {
       overlay.current?.focus({ preventScroll: true });
     }
   }, [openId]);
-  // It returns to the row it came from, or to the list if that row is gone. After Done it often goes
-  // a moment later, when the list has heard of the change, and would take the focus along.
+  // It returns to the row it came from, or to the list if that row is gone. The row of a document
+  // that was taken out of the inbox often goes a moment later, when the list has heard of the
+  // change, and would take the focus along.
   const list = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(false);
   useEffect(() => {

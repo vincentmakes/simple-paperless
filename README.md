@@ -126,7 +126,7 @@ open it. "Open in Paperless-ngx" leads nowhere here, because there is no real se
 - **Quick preview** beside the list, which follows as you click or move through the rows with the arrow keys
 - **Editing in the quick preview**: title, tags and the other details are saved as you change them, with *Undo*
 - **Editing of many documents** at once
-- **Done** for a document in the inbox: takes it out of the inbox and opens the next one, see
+- **Remove from inbox** with one button, which then opens the next document in the inbox, see
   [below](#working-through-the-inbox)
 - **Full page** for a document, with a preview of PDFs and images and the extracted text
 - **Upload** by button, drag and drop, or phone camera
@@ -179,8 +179,10 @@ also choose the parent of a tag.
 ### Working through the inbox
 
 Paperless-ngx puts its inbox tags on new documents. Filter the list by *Inbox*, open the first document, correct what is
-wrong and *Save*, then press **Done**: that takes the document out of the inbox and opens the next one of the list. While there
-are unsaved changes, only *Save* is offered; it keeps the document in the inbox. *Done* is also in the quick preview, where the document stays open and *Undo* puts it back.
+wrong and *Save*, then press **Remove from inbox**: that opens the next document of the list that is in the inbox. After the last one it goes on with
+the first from the top, and when the list shows no other, it returns to the list. So it works without the filter too. While there
+are unsaved changes, only *Save* is offered; it keeps the document in the inbox. The quick preview has the same as a round green check;
+the document stays open there and *Undo* puts it back.
 For selected documents, *Out of inbox* in the bar does the same without opening any. Tags inside an inbox tag are removed with it, and the app names them.
 
 ### Saved views

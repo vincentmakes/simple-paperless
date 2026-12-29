@@ -13,7 +13,7 @@ export interface DoneText {
 }
 
 /**
- * What to say after "Done", wherever it was pressed. `before` are the tags the request started from,
+ * What to say after "Remove from inbox", wherever it was pressed. `before` are the tags the request started from,
  * and what became of them is read from the server's answer.
  */
 export function useDoneText(): (before: readonly number[], saved: DocumentRow) => DoneText {
