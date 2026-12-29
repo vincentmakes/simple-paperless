@@ -16,11 +16,11 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useNotify } from "@/hooks/useNotify";
 import { useReferenceName } from "@/hooks/useReferenceData";
 import { useInboxTagIds, useTagTree } from "@/hooks/useTagTree";
-import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { appEvents, type AppEvents } from "@/lib/appEvents";
 import { isInInbox } from "@/lib/tagTree";
 import type { DocumentDetail, DocumentPatch, DocumentRow } from "@/types";
 import { toRow } from "../useDocuments";
+import { useNotSaved } from "../useNotSaved";
 
 export type QuickField = Exclude<DocumentField, "archive_serial_number">;
 type SingleField = Exclude<QuickField, "tags">;
@@ -163,13 +163,10 @@ export function useQuickEdit(
   }, []);
 
   /** Not a word would leave the user believing that it was saved. */
+  const sayNotSaved = useNotSaved();
   const notSaved = useCallback(
-    (entry: Entry, err: unknown) => {
-      if (err instanceof ApiError && err.code === "not_authenticated") return;
-      const { title } = storedOf(entry);
-      notify.error(t("preview.notSaved", { title, reason: apiErrorMessage(err, t) }));
-    },
-    [notify, t],
+    (entry: Entry, err: unknown) => sayNotSaved(storedOf(entry).title, err),
+    [sayNotSaved],
   );
 
   const fail = useCallback(

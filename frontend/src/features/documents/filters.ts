@@ -160,6 +160,14 @@ export const clearFilters = (filters: DocumentFilters): DocumentFilters => ({
   query: filters.query,
 });
 
+/**
+ * Whether the list is of documents in the inbox: by the switch, or by an inbox tag to have, which
+ * is what a saved view on the inbox comes back as. Without inbox tags to go by it is not.
+ */
+export const filtersOnInbox = (filters: DocumentFilters, inboxTagIds: readonly number[]): boolean =>
+  inboxTagIds.length > 0 &&
+  (filters.inbox || isInInbox([...filters.tags_all, ...filters.tags_any], inboxTagIds));
+
 // ── Tag match mode ───────────────────────────────────────────────────────
 
 export const TAG_MODES = ["tags_any", "tags_all", "tags_none"] as const;

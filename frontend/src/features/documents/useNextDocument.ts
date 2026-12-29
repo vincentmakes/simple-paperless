@@ -10,8 +10,8 @@ import {
 } from "@/components/grid/rowNeighbours";
 import { useAppEvent } from "@/hooks/useAppEvent";
 import { useInboxTagIds } from "@/hooks/useTagTree";
-import { isInInbox } from "@/lib/tagTree";
 import type { DocumentRow } from "@/types";
+import { canLeaveInbox } from "./inbox";
 import { NextDocumentContext, type NextAfter } from "./nextDocumentContext";
 
 interface Place {
@@ -68,7 +68,7 @@ export function useNextDocument(api: GridApi | null, open: boolean): NoteOpened 
    */
   const eligibleWithout = useCallback(
     (ids: readonly number[]): Wanted =>
-      (row) => row.user_can_change && !ids.includes(row.id) && isInInbox(row.tags, inboxTagIds),
+      (row) => !ids.includes(row.id) && canLeaveInbox(row, inboxTagIds),
     [inboxTagIds],
   );
 
