@@ -394,8 +394,16 @@ def _add_document_routes(app: FastAPI) -> None:
             raise UpstreamError(400, {"archive_serial_number": [message]})
         if "created" in changes:
             changes["created"] = dt.date.fromisoformat(changes["created"])
+        tree = store.tag_tree()
         if "tags" in changes:
-            changes["tags"] = sorted(store.tag_tree().replace(document.tags, changes["tags"]))
+            changes["tags"] = sorted(tree.replace(document.tags, changes["tags"]))
+        # Write-only, so it must not end up on the document. It works on the outcome of `tags`.
+        if changes.pop("remove_inbox_tags", False):
+            tags = set(changes.get("tags", document.tags))
+            # What this very request adds stays, and so does an inbox tag above it.
+            added = tree.with_above(tags - set(document.tags))
+            inbox = {tag.id for tag in store.items["tags"].values() if tag.is_inbox_tag} - added
+            changes["tags"] = sorted(tags - tree.with_below(inbox))
         for name, value in changes.items():
             setattr(document, name, value)
         document.modified = store.now()

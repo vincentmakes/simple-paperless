@@ -3,6 +3,7 @@
  * the gateway uses, so a filtered list can be linked and "back" undoes a step.
  */
 import { parseDate, toIsoDate } from "@/lib/dates";
+import { isInInbox } from "@/lib/tagTree";
 import type { DocumentQuery, DocumentRow, ViewFilters } from "@/types";
 
 export type DocumentFilters = Required<
@@ -197,7 +198,7 @@ export function matchesFilters(
     (f.tags_any.length === 0 || sharesTag(f.tags_any, row)) &&
     !sharesTag(f.tags_none, row) &&
     (!f.untagged || row.tags.length === 0) &&
-    (!f.inbox || sharesTag(inboxTagIds, row)) &&
+    (!f.inbox || isInInbox(row.tags, inboxTagIds)) &&
     (f.correspondents.length === 0 || f.correspondents.includes(row.correspondent ?? 0)) &&
     (!f.no_correspondent || row.correspondent === null) &&
     (f.document_types.length === 0 || f.document_types.includes(row.document_type ?? 0)) &&

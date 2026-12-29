@@ -3,18 +3,21 @@ import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, fileUrl } from "@/api/client";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import FilePreview from "@/components/filePreview/FilePreview";
 import { previewKind } from "@/components/filePreview/previewKind";
+import { NextDocumentContext } from "@/features/documents/nextDocumentContext";
 import { useDocumentNavigation } from "@/features/documents/useDocumentNavigation";
 import { useAuth } from "@/hooks/useAuth";
 import { useNotify } from "@/hooks/useNotify";
 import { useLookUpDocuments } from "@/hooks/useReferenceData";
+import { useInboxTagIds } from "@/hooks/useTagTree";
 import { useIsPhone } from "@/hooks/useViewport";
 import { appEvents } from "@/lib/appEvents";
+import { isInInbox } from "@/lib/tagTree";
 import type { DocumentDetail } from "@/types";
 import DetailsPanel from "./DetailsPanel";
 import DocumentHeader from "./DocumentHeader";
@@ -41,7 +44,8 @@ export default function DocumentView({ document, onSaved }: Props) {
   const isPhone = useIsPhone();
   const split = useMediaQuery(useTheme().breakpoints.up(SPLIT_MIN_WIDTH), { noSsr: true });
   useLookUpDocuments(useMemo(() => [document], [document]));
-  const { closeDocument } = useDocumentNavigation();
+  const { openDocument, closeDocument } = useDocumentNavigation();
+  const { nextAfter } = useContext(NextDocumentContext);
   const id = useId();
 
   const [chosen, setChosen] = useState<TabName>("preview");
@@ -52,6 +56,28 @@ export default function DocumentView({ document, onSaved }: Props) {
   const canDelete = can("delete_document") && document.user_can_change;
   const form = useDocumentForm(document, onSaved);
   const guard = useUnsavedGuard(form.dirty);
+
+  const inboxTagIds = useInboxTagIds();
+  const canFinish = canChange && isInInbox(document.tags, inboxTagIds);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const finish = async () => {
+    // Before the request: afterwards the row may have left the list.
+    const next = nextAfter(document.id);
+    const saved = await form.finish();
+    // Whoever has gone somewhere else meanwhile stays there.
+    if (!saved || !mounted.current) return;
+    // Not done after all, as the message says: what keeps it in the inbox is on this page.
+    if (isInInbox(saved.tags, inboxTagIds)) return;
+    if (next === null) closeDocument();
+    else openDocument(next);
+  };
+  const saveBar = <SaveBar form={form} onDone={canFinish ? () => void finish() : undefined} />;
 
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -180,7 +206,7 @@ export default function DocumentView({ document, onSaved }: Props) {
           >
             {tabs}
             {sidePanel}
-            <SaveBar form={form} />
+            {saveBar}
           </Box>
         </Box>
       ) : (
@@ -204,7 +230,7 @@ export default function DocumentView({ document, onSaved }: Props) {
               {sidePanel}
             </Box>
           </Box>
-          <SaveBar form={form} />
+          {saveBar}
         </>
       )}
 

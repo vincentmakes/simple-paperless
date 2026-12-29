@@ -6,7 +6,7 @@ import datetime as dt
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 
 from app.schemas.common import Id, Name, RequestModel
 
@@ -87,6 +87,8 @@ class DocumentPatch(RequestModel):
     tags: Annotated[list[Id], Field(max_length=500)] = None  # type: ignore[assignment]
     created: dt.date = None  # type: ignore[assignment]
     archive_serial_number: Annotated[int, Field(ge=0, le=0xFFFFFFFF)] | None = None
+    # Strict, because it takes tags away: a "yes" or a 1 is a client's mistake, not a wish.
+    remove_inbox_tags: StrictBool = False
 
 
 class _BulkEdit(RequestModel):

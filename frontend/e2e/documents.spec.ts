@@ -1,5 +1,44 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, expectRenderedPdf, listReady, makePdf, openList, test, unique } from "./fixtures";
+import { expect, expectRenderedPdf, listReady, makePdf, openList, test, touchSize, unique } from "./fixtures";
+
+const HEADERS = { "X-Requested-With": "SimplePaperless" };
+
+/** Documents of its own for each test: the others look at those of the archive. */
+async function withOwnDocuments(
+  page: Page,
+  titles: { title: string; created: string }[],
+  run: (ids: number[]) => Promise<void>,
+) {
+  await openList(page);
+  const headers = { ...HEADERS, Origin: new URL(page.url()).origin };
+  const ids: number[] = [];
+  const find = async (title: string) => {
+    const found = await page.request.get("/api/v1/documents", { params: { query: title } });
+    const { results } = (await found.json()) as { results: { id: number; title: string }[] };
+    return results.find((document) => document.title === title)?.id;
+  };
+  try {
+    for (const { title, created } of titles) {
+      const file = { name: "quick.pdf", mimeType: "application/pdf", buffer: makePdf(title) };
+      const answer = await page.request.post("/api/v1/documents/upload", {
+        headers,
+        multipart: { file, title, created },
+      });
+      expect(answer.ok()).toBe(true);
+    }
+    for (const { title } of titles) {
+      // The server takes a moment to read it.
+      await expect(async () => {
+        const id = await find(title);
+        expect(id).toBeDefined();
+        ids.push(id!);
+      }).toPass();
+    }
+    await run(ids);
+  } finally {
+    for (const id of ids) await page.request.delete(`/api/v1/documents/${id}`, { headers });
+  }
+}
 
 test("lists the archive", async ({ page }) => {
   await openList(page);
@@ -113,6 +152,39 @@ test("shows a picture", async ({ page }) => {
   await expect
     .poll(() => picture.evaluate((img) => (img as HTMLImageElement).naturalWidth))
     .toBeGreaterThan(0);
+});
+
+test("says what left the inbox above the bar, which stays for the others", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const name = unique("Mixed");
+  const documents = [1, 2].map((n) => ({ title: `${name} ${n}`, created: `2020-05-0${n}` }));
+  await withOwnDocuments(page, documents, async (ids) => {
+    // The server puts a new document in the inbox by itself.
+    const taken = await page.request.patch(`/api/v1/documents/${ids[1]}`, {
+      headers: { ...HEADERS, Origin: new URL(page.url()).origin },
+      data: { remove_inbox_tags: true },
+    });
+    expect(taken.ok()).toBe(true);
+    await page.goto(`/documents?query=${encodeURIComponent(name)}`);
+    for (const id of ids) {
+      await page.locator(`.ag-center-cols-container [row-id="${id}"]`).getByRole("checkbox").click();
+    }
+    const outOfInbox = /^Out of inbox/;
+    await page.getByRole("toolbar", { name: "2 selected" }).getByRole("button", { name: outOfInbox }).click();
+
+    const message = page.getByRole("alert");
+    await expect(message).toHaveText("1 document is now out of the inbox");
+    const bar = page.getByRole("toolbar", { name: "1 selected" });
+    await expect(bar.getByRole("button", { name: outOfInbox })).toHaveCount(0);
+    await expect(page.locator(`.ag-center-cols-container [row-id="${ids[1]}"]`).getByRole("checkbox")).toBeChecked();
+    // It grows into place.
+    await expect
+      .poll(async () => {
+        const [above, below] = [(await message.boundingBox())!, (await bar.boundingBox())!];
+        return above.y + above.height <= below.y;
+      })
+      .toBe(true);
+  });
 });
 
 test.describe("the preview beside the list", () => {
@@ -297,45 +369,6 @@ test.describe("the preview beside the list", () => {
 
 test.describe("editing in the preview", () => {
   const panelOf = (page: Page) => page.getByRole("complementary", { name: "Document preview" });
-  const HEADERS = { "X-Requested-With": "SimplePaperless" };
-
-  /** Documents of its own for each test: the others look at those of the archive. */
-  async function withOwnDocuments(
-    page: Page,
-    titles: { title: string; created: string }[],
-    run: (ids: number[]) => Promise<void>,
-  ) {
-    await openList(page);
-    const headers = { ...HEADERS, Origin: new URL(page.url()).origin };
-    const ids: number[] = [];
-    const find = async (title: string) => {
-      const found = await page.request.get("/api/v1/documents", { params: { query: title } });
-      const { results } = (await found.json()) as { results: { id: number; title: string }[] };
-      return results.find((document) => document.title === title)?.id;
-    };
-    try {
-      for (const { title, created } of titles) {
-        const file = { name: "quick.pdf", mimeType: "application/pdf", buffer: makePdf(title) };
-        const answer = await page.request.post("/api/v1/documents/upload", {
-          headers,
-          multipart: { file, title, created },
-        });
-        expect(answer.ok()).toBe(true);
-      }
-      for (const { title } of titles) {
-        // The server takes a moment to read it.
-        await expect(async () => {
-          const id = await find(title);
-          expect(id).toBeDefined();
-          ids.push(id!);
-        }).toPass();
-      }
-      await run(ids);
-    } finally {
-      for (const id of ids) await page.request.delete(`/api/v1/documents/${id}`, { headers });
-    }
-  }
-
   const rowOf = (page: Page, id: number) => page.locator(`.ag-center-cols-container [row-id="${id}"]`);
 
   async function withOwnDocument(
@@ -662,5 +695,69 @@ test.describe("on a phone", () => {
 
     await nav.getByRole("link", { name: "Settings" }).tap();
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  });
+
+  test("works through the inbox with Done", async ({ page }) => {
+    const name = unique("To file");
+    const documents = [1, 2].map((n) => ({ title: `${name} ${n}`, created: `2020-05-0${n}` }));
+    // The server puts a new document in the inbox by itself.
+    await withOwnDocuments(page, documents, async (ids) => {
+      await page.goto(`/documents?inbox=true&query=${encodeURIComponent(name)}`);
+      const rows = page.locator(".ag-center-cols-container [role=row]");
+      await expect(rows).toHaveCount(2);
+      // A search sorts by relevance, which says nothing about these two.
+      const top = page.locator('.ag-center-cols-container [row-index="0"]');
+      const first = ids.indexOf(Number(await top.getAttribute("row-id")));
+      const second = 1 - first;
+
+      await top.getByText(documents[first].title).tap();
+      const heading = page.getByRole("heading", { level: 1 });
+      await expect(heading).toHaveText(documents[first].title);
+      const done = page.getByRole("button", { name: "Done", exact: true });
+      const save = page.getByRole("button", { name: "Save", exact: true });
+      const discard = page.getByRole("button", { name: "Discard", exact: true });
+      // The hidden list has a filter of the same name.
+      const opened = page.getByTestId("document-overlay");
+      /** The bar on the smaller phones: its text on one line, beside buttons a finger can hit. */
+      const expectBar = async (text: string, buttons: Locator[]) => {
+        for (const width of [360, 390]) {
+          await page.setViewportSize({ width, height: 844 });
+          const label = (await opened.getByText(text, { exact: true }).boundingBox())!;
+          expect(label.height).toBeLessThan(30);
+          for (const button of buttons) {
+            const box = (await button.boundingBox())!;
+            expect(box.x).toBeGreaterThanOrEqual(label.x + label.width);
+            expect(box.x + box.width).toBeLessThanOrEqual(width);
+            expect(await touchSize(button)).toBeGreaterThanOrEqual(44);
+          }
+        }
+      };
+      await expectBar("In the inbox", [done]);
+
+      // While something is changed there is only Save; then Done is back.
+      await page.getByRole("tab", { name: "Details" }).tap();
+      await page.getByLabel("Title", { exact: true }).fill(`${documents[first].title} filed`);
+      await expect(save).toBeVisible();
+      await expect(done).toHaveCount(0);
+      await expectBar("Unsaved changes", [discard, save]);
+      await save.tap();
+      await expect(page.getByText("Changes saved")).toBeVisible();
+      await expect(save).toHaveCount(0);
+      await done.tap();
+
+      await expect(page.getByText("Done. Removed from the inbox")).toBeVisible();
+      await expect(heading).toHaveText(documents[second].title);
+      expect(new URL(page.url()).pathname).toBe(`/documents/${ids[second]}`);
+      const { results: tags } = await (await page.request.get("/api/v1/tags")).json();
+      const inbox = tags.find((tag: { name: string }) => tag.name === "Inbox").id;
+      const stored = await (await page.request.get(`/api/v1/documents/${ids[first]}`)).json();
+      expect(stored.title).toBe(`${documents[first].title} filed`);
+      expect(stored.tags).not.toContain(inbox);
+
+      // After the last one, the list is there again, and empty.
+      await done.tap();
+      await expect(page.getByText("No documents match")).toBeVisible();
+      expect(new URL(page.url()).pathname).toBe("/documents");
+    });
   });
 });

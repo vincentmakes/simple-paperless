@@ -292,3 +292,211 @@ describe("the storage path", () => {
     expect(screen.queryByText("Storage path")).not.toBeInTheDocument();
   });
 });
+
+describe("Done", () => {
+  const [INVOICE, PAID, INBOX, SCANNED, URGENT] = [1, 2, 5, 6, 7];
+  const reference = {
+    tags: [
+      makeTag(INBOX, "Inbox", { is_inbox_tag: true }),
+      makeTag(INVOICE, "Invoice"),
+      makeTag(PAID, "Paid"),
+      makeTag(SCANNED, "Scanned", { parent: INBOX }),
+      makeTag(URGENT, "Urgent", { is_inbox_tag: true }),
+    ],
+  };
+  const inboxBill = { ...bill, tags: [INVOICE, INBOX] };
+  const start = (document: Partial<DocumentDetail> = {}, options: RenderOptions = {}) => {
+    vi.mocked(api.get).mockResolvedValue({ ...inboxBill, ...document });
+    return open({ reference, ...options });
+  };
+  const answer = (change: Partial<DocumentDetail>) =>
+    vi.mocked(api.patch).mockResolvedValue({ ...inboxBill, ...change, modified: "2026-04-01T00:00:00Z" });
+  const done = () => screen.findByRole("button", { name: "Done" });
+
+  it("needs no change: it sends the flag alone and goes back to the list", async () => {
+    answer({ tags: [INVOICE] });
+    const { user, router } = start();
+    await user.click(await done());
+    expect(await screen.findByText("the list")).toBeVisible();
+    expect(vi.mocked(api.patch).mock.calls).toEqual([["/documents/41", { remove_inbox_tags: true }]]);
+    expect(onChanged).toHaveBeenCalledWith({ ids: [41] });
+    expect(await screen.findByText("Done. Removed from the inbox")).toBeVisible();
+    expect(router.state.location.search).toBe("?query=bill");
+  });
+
+  it("comes back after Save: an edit is saved first, then the document is done", async () => {
+    answer({ title: "Power" });
+    const { user, router } = start();
+    await user.clear(await titleField());
+    await user.type(await titleField(), "Power");
+    expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Changes saved")).toBeVisible();
+    expect(router.state.location.pathname).toBe("/documents/41");
+
+    answer({ title: "Power", tags: [INVOICE] });
+    await user.click(await done());
+    expect(await screen.findByText("the list")).toBeVisible();
+    expect(vi.mocked(api.patch).mock.calls).toEqual([
+      ["/documents/41", { title: "Power" }],
+      ["/documents/41", { remove_inbox_tags: true }],
+    ]);
+  });
+
+  it("is there again when a value is typed back, and leaves without a question", async () => {
+    answer({ tags: [INVOICE] });
+    const { user } = start();
+    await user.click(await screen.findByRole("combobox", { name: "Tags" }));
+    await user.click(await screen.findByRole("option", { name: /Paid/ }));
+    expect(screen.getByText("Unsaved changes")).toBeVisible();
+    // Off again: the form has touched the tags, but they are the stored ones.
+    await user.keyboard("{Backspace}{Escape}");
+    await user.click(await done());
+    expect(await screen.findByText("the list")).toBeVisible();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("says which tags went along", async () => {
+    answer({ tags: [INVOICE] });
+    const { user } = start({ tags: [INVOICE, INBOX, SCANNED] });
+    await user.click(await done());
+    expect(await screen.findByText("Done. Removed from the inbox, and with it: Scanned")).toBeVisible();
+  });
+
+  it("stays on a document that is still in the inbox, and does not claim that it left", async () => {
+    // Something on the server has put another inbox tag on it.
+    answer({ tags: [INVOICE, URGENT] });
+    const { user, router } = start();
+    await user.click(await done());
+    expect(await screen.findByText(/^“Electricity bill” is still in the inbox/)).toBeVisible();
+    expect(screen.queryByText(/Removed from the inbox/)).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/documents/41");
+    expect(screen.getByText("In the inbox")).toBeVisible();
+    expect(await done()).toBeEnabled();
+  });
+
+  it("is not offered for an inbox tag that was only added by hand: Save puts it in the inbox", async () => {
+    answer({ tags: [INVOICE, INBOX] });
+    const { user } = start({ tags: [INVOICE] });
+    await user.click(await screen.findByRole("combobox", { name: "Tags" }));
+    await user.click(await screen.findByRole("option", { name: /^Inbox(?!.*Scanned)/ }));
+    await user.keyboard("{Escape}");
+    expect(screen.getByText("Unsaved changes")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Discard" })).toBeVisible();
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toHaveClass("MuiButton-contained");
+    await user.click(save);
+    expect(vi.mocked(api.patch).mock.calls).toEqual([["/documents/41", { tags: [INVOICE, INBOX] }]]);
+    // Now it is stored, and there is something to be done.
+    expect(await done()).toBeVisible();
+  });
+
+  it("has a bar for each state", async () => {
+    answer({ title: "Electricity billx" });
+    const { user } = start();
+    expect(await done()).toHaveClass("MuiButton-contained", "MuiButton-colorSuccess");
+    expect(screen.getByText("In the inbox")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
+
+    await user.type(await titleField(), "x");
+    expect(screen.getByText("Unsaved changes")).toBeVisible();
+    expect(screen.queryByText("In the inbox")).not.toBeInTheDocument();
+    // One main action at a time.
+    expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Discard" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Save" })).toHaveClass("MuiButton-contained");
+
+    // Save keeps it in the inbox, and the document open.
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Changes saved")).toBeVisible();
+    expect(api.patch).toHaveBeenCalledWith("/documents/41", { title: "Electricity billx" });
+    expect(await done()).toBeVisible();
+  });
+
+  it("is gone once the inbox tag is taken off by hand: Save does it then", async () => {
+    answer({ tags: [INVOICE] });
+    const { user } = start();
+    await done();
+    await user.click(screen.getByRole("combobox", { name: "Tags" }));
+    await user.keyboard("{Backspace}{Escape}");
+    await user.keyboard("{Backspace}{Escape}");
+    expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toHaveClass("MuiButton-contained");
+    await user.click(save);
+    expect(api.patch).toHaveBeenCalledWith("/documents/41", { tags: [] });
+  });
+
+  it.each<[string, Partial<DocumentDetail>, RenderOptions]>([
+    ["a document that is not in the inbox", { tags: [INVOICE] }, {}],
+    ["a document of someone else", { user_can_change: false }, {}],
+    ["someone who may only look", {}, { bootstrap: { permissions: READ_ONLY } }],
+    [
+      "someone who may not see tags",
+      {},
+      { bootstrap: { permissions: ALL_PERMISSIONS.filter((p) => p !== "view_tag") } },
+    ],
+  ])("is not offered for %s", async (_, document, options) => {
+    start(document, options);
+    await screen.findByRole("heading", { name: "Electricity bill" });
+    expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
+    expect(screen.queryByText("In the inbox")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["a refusal", new ApiError(403, "permission_denied", "x"), /not allowed|permission/i],
+    ["a lost connection", new ApiError(0, "network_error", "x"), /connection|reach/i],
+  ])("keeps the document open after %s", async (_, error, text) => {
+    vi.mocked(api.patch).mockRejectedValue(error);
+    const { user, router } = start();
+    await user.click(await done());
+    expect(await screen.findByText(text)).toBeVisible();
+    expect(router.state.location.pathname).toBe("/documents/41");
+    expect(await done()).toBeEnabled();
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  describe("with an answer that takes a while", () => {
+    let arrive: () => Promise<void>;
+    beforeEach(() => {
+      vi.mocked(api.patch).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            arrive = () => act(async () => resolve({ ...inboxBill, tags: [INVOICE] } as never));
+          }),
+      );
+    });
+
+    it("takes nobody away from where they went meanwhile", async () => {
+      const { user, router } = start();
+      await user.click(await done());
+      expect(await done()).toBeDisabled();
+      await act(() => router.navigate("/documents/42"));
+      await arrive();
+      expect(router.state.location.pathname).toBe("/documents/42");
+      expect(await screen.findByText("Done. Removed from the inbox")).toBeVisible();
+    });
+
+    it("says nothing after the session has ended", async () => {
+      const session = new AbortController();
+      const { user, router } = start({}, { auth: { sessionSignal: session.signal } });
+      await user.click(await done());
+      session.abort();
+      await arrive();
+      expect(router.state.location.pathname).toBe("/documents/41");
+      expect(onChanged).not.toHaveBeenCalled();
+      expect(screen.queryByText(/Removed from the inbox/)).not.toBeInTheDocument();
+    });
+  });
+
+  it("is below each tab on a phone", async () => {
+    act(() => setViewportWidth(390));
+    const { user } = start();
+    for (const name of ["Details", "Text", "Preview"]) {
+      await user.click(await screen.findByRole("tab", { name }));
+      expect(await done()).toBeVisible();
+    }
+  });
+});

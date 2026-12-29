@@ -153,6 +153,8 @@ export interface DocumentPatch {
   tags?: number[];
   created?: string;
   archive_serial_number?: number | null;
+  /** Paperless-ngx takes the inbox tags off by itself, except those that `tags` adds. */
+  remove_inbox_tags?: true;
 }
 
 export type BulkEditRequest = { documents: number[] } & (

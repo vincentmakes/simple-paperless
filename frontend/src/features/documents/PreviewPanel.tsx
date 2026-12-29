@@ -3,8 +3,9 @@ import Button from "@mui/material/Button";
 import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
 import Portal from "@mui/material/Portal";
+import type { SxProps, Theme } from "@mui/material/styles";
 import Tooltip from "@mui/material/Tooltip";
-import { useMemo, useState, type Ref } from "react";
+import { useMemo, useRef, useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { fileUrl } from "@/api/client";
 import FilePreview from "@/components/filePreview/FilePreview";
@@ -14,7 +15,9 @@ import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
 import { useAuth } from "@/hooks/useAuth";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useLookUpDocuments } from "@/hooks/useReferenceData";
-import { iconSize, layout } from "@/theme";
+import { useInboxTagIds } from "@/hooks/useTagTree";
+import { isInInbox } from "@/lib/tagTree";
+import { iconSize, layout, radius } from "@/theme";
 import type { DocumentRow } from "@/types";
 import PreviewDetails from "./preview/PreviewDetails";
 import PreviewTitle from "./preview/PreviewTitle";
@@ -95,6 +98,16 @@ export default function PreviewPanel({
   );
 }
 
+const QUIET: SxProps<Theme> = { color: "text.secondary" };
+/** The one that approves, unlike those that lead somewhere. As large as they are. */
+const DONE: SxProps<Theme> = {
+  mr: 0.5,
+  borderRadius: `${radius.pill}px`,
+  color: "success.contrastText",
+  bgcolor: "success.main",
+  "&:hover": { bgcolor: "success.dark" },
+};
+
 type ContentProps = Pick<
   PreviewPanelProps,
   "onPrevious" | "onNext" | "onOpen" | "onClose" | "detailsOpen" | "onDetailsOpenChange"
@@ -107,16 +120,30 @@ function Content({ edit, detailsOpen, onDetailsOpenChange, ...actions }: Content
   const [fileOf, pending] = useDebouncedValue(document.id, SETTLE_DELAY_MS);
   const { can } = useAuth();
   const editable = document.user_can_change && can("change_document");
+  const inInbox = isInInbox(document.tags, useInboxTagIds());
+  const nextButton = useRef<HTMLButtonElement>(null);
+  const openButton = useRef<HTMLButtonElement>(null);
+  const finish = () => {
+    // The button goes with the inbox tag. The focus moves to what is probably wanted next.
+    (onNext ? nextButton : openButton).current?.focus();
+    edit.finish();
+  };
   const path = `/documents/${fileOf}`;
-  const button = (icon: IconName, label: string, onClick: (() => void) | undefined) => (
+  const button = (
+    icon: IconName,
+    label: string,
+    onClick: (() => void) | undefined,
+    { ref, sx = QUIET }: { ref?: Ref<HTMLButtonElement>; sx?: SxProps<Theme> } = {},
+  ) => (
     <Tooltip title={label}>
       {/* A disabled button shows no tooltip of its own. */}
       <span>
         <IconButton
+          ref={ref}
           aria-label={label}
           disabled={!onClick}
           onClick={onClick}
-          sx={{ color: "text.secondary" }}
+          sx={sx}
         >
           <MaterialSymbol icon={icon} size={iconSize.md} />
         </IconButton>
@@ -135,9 +162,11 @@ function Content({ edit, detailsOpen, onDetailsOpenChange, ...actions }: Content
             <PreviewTitle key={document.id} edit={edit} editable={editable} />
           </Box>
           <Box sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
+            {/* First, so that the others stay where they are when it goes. */}
+            {editable && inInbox && button("check", t("preview.done"), finish, { sx: DONE })}
             {button("keyboard_arrow_up", t("preview.previous"), onPrevious)}
-            {button("keyboard_arrow_down", t("preview.next"), onNext)}
-            <Button variant="outlined" size="small" onClick={onOpen} sx={{ mx: 0.75 }}>
+            {button("keyboard_arrow_down", t("preview.next"), onNext, { ref: nextButton })}
+            <Button ref={openButton} variant="outlined" size="small" onClick={onOpen} sx={{ mx: 0.75 }}>
               {t("preview.open")}
             </Button>
             {button("close", t("preview.close"), onClose)}

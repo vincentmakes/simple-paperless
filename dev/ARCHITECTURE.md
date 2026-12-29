@@ -244,7 +244,10 @@ list**: Paperless-ngx names it on the document even if the user may not see the 
 
 `PATCH /documents/{id}` — any subset of
 `{ "title", "correspondent": int | null, "document_type": int | null, "storage_path": int | null,
-"tags": int[], "created": date, "archive_serial_number": int | null }` → the detail object.
+"tags": int[], "created": date, "archive_serial_number": int | null, "remove_inbox_tags": bool }` → the
+detail object. `"remove_inbox_tags": true` makes Paperless-ngx take off every inbox tag, with the tags below it,
+from `tags` if they are sent too and otherwise from those the document has. An inbox tag that the same request
+adds stays, and so does one above a tag that it adds. Only `true` and `false` are accepted; `false` changes nothing.
 
 `DELETE /documents/{id}` → 204 (Paperless-ngx moves it to its trash).
 

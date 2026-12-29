@@ -1,5 +1,5 @@
 import { alpha, createTheme, type Shadows, type Theme } from "@mui/material/styles";
-import { washOn } from "@/lib/color";
+import { inkOn, washOn } from "@/lib/color";
 import {
   brand,
   divider,
@@ -33,7 +33,8 @@ export function buildTheme(mode: ThemeMode): Theme {
       // Derive a contrastText that reaches AA, not MUI's default of 3:1.
       contrastThreshold: 4.5,
       primary: { main: mode === "dark" ? brand.primaryLight : brand.primary },
-      success: { main: status.success },
+      // The one status colour that is the fill of a button in a view: Done.
+      success: { main: status.success, contrastText: inkOn(status.success) },
       warning: { main: status.warning },
       error: { main: status.error },
       info: { main: status.info },

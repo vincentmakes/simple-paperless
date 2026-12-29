@@ -50,6 +50,24 @@ it("says that deleted documents are gone", async () => {
   stop();
 });
 
+it("stops with the session: neither the rest nor a word about it", async () => {
+  const session = new AbortController();
+  post.mockReset().mockImplementationOnce(async () => {
+    session.abort();
+    return { task_id: "t" };
+  });
+  const changed = vi.fn();
+  const stop = appEvents.on("documentsChanged", changed);
+  const { user } = renderWithProviders(<Harness />, { auth: { sessionSignal: session.signal } });
+  await user.click(screen.getByText("run"));
+  await waitFor(() => expect(screen.getByTestId("result")).toHaveTextContent("false"));
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(api.get).not.toHaveBeenCalled();
+  expect(changed).not.toHaveBeenCalled();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  stop();
+});
+
 describe("a change that Paperless-ngx queued", () => {
   const get = vi.mocked(api.get);
   const task = (status: string, message: string | null = null) => ({ task_id: "t", status, message });

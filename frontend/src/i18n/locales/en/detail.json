@@ -22,7 +22,9 @@
     "more": "More actions",
     "save": "Save",
     "discard": "Discard",
-    "unsaved": "Unsaved changes"
+    "unsaved": "Unsaved changes",
+    "inInbox": "In the inbox",
+    "done": "Done"
   },
   "form": {
     "title": "Title",
@@ -39,6 +41,11 @@
     "createdRequired": "Enter a valid date.",
     "asnInvalid": "Enter a whole number.",
     "saved": "Changes saved"
+  },
+  "done": {
+    "removed": "Done. Removed from the inbox",
+    "removedWithBelow": "Done. Removed from the inbox, and with it: {{names}}",
+    "stillThere": "“{{title}}” is still in the inbox, because of a tag it has."
   },
   "facts": {
     "heading": "File",

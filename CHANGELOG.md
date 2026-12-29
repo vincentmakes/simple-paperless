@@ -4,6 +4,17 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.11.0] - 2026-12-29
+
+### Added
+
+- *Done* takes a document out of the inbox in one step: on its page it also opens the next document, and it is in the quick
+  preview too. For selected documents the bar has *Out of inbox*.
+
+### Changed
+
+- On a phone, a selected document is marked with a round check on its thumbnail, which stays visible.
+
 ## [0.10.0] - 2026-12-29
 
 ### Added

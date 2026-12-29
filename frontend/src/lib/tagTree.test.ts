@@ -1,6 +1,6 @@
 import { makeTag, NESTED_TAGS } from "@/test/fixtures";
 import type { Tag } from "@/types";
-import { inboxFirst, searchTags, tagTree, type TagNode } from "./tagTree";
+import { inboxFirst, isInInbox, searchTags, tagTree, type TagNode } from "./tagTree";
 
 const [INBOX, BANK, HOME, MONEY, TAXES, TAX_2025] = [1, 2, 3, 20, 21, 22];
 const tree = tagTree(NESTED_TAGS);
@@ -79,4 +79,17 @@ it("allows as parent what keeps to five levels, counting what is below the tag",
 it("searches, and keeps the way to a match and all below it", () => {
   expect(outline(searchTags(tree.roots, "TAXES"))).toEqual(["Money", "  Taxes", "    Tax 2025"]);
   expect(searchTags(tree.roots, "x y")).toEqual([]);
+});
+
+it("knows what goes with the inbox tags, and takes no other tag for it", () => {
+  const nested = tagTree([
+    ...NESTED_TAGS,
+    makeTag(30, "Scanned", { parent: INBOX }),
+    makeTag(31, "To check", { is_inbox_tag: true, parent: MONEY }),
+  ]);
+  expect(nested.inbox).toEqual([INBOX, 31]);
+  expect([isInInbox([HOME, 31], nested.inbox), isInInbox([HOME, 30], nested.inbox)]).toEqual([true, false]);
+  // Home is gone as well, but somebody else has removed it.
+  expect(nested.goneWithInbox([HOME, INBOX, 30, MONEY, 31], [MONEY])).toEqual([INBOX, 30, 31]);
+  expect(nested.goneWithInbox([INBOX, 30], [INBOX, 30])).toEqual([]);
 });

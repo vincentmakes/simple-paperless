@@ -1,9 +1,10 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "@/api/client";
+import { useAuth } from "@/hooks/useAuth";
 import { useNotify } from "@/hooks/useNotify";
 import { appEvents } from "@/lib/appEvents";
-import type { DocumentDetail } from "@/types";
+import type { DocumentDetail, DocumentPatch } from "@/types";
 import {
   changedFields,
   serverErrors,
@@ -13,6 +14,7 @@ import {
   type DocumentValues,
 } from "./documentForm";
 import { problemText } from "./problemText";
+import { useDoneText } from "./useDoneText";
 
 type Errors = Partial<Record<DocumentField, string>>;
 
@@ -20,9 +22,16 @@ export interface DocumentForm {
   values: DocumentValues;
   errors: Errors;
   dirty: boolean;
+  /** A change is on its way: the edits, or the document's way out of the inbox. */
   saving: boolean;
   set: <K extends DocumentField>(field: K, value: DocumentValues[K]) => void;
+  /** Send the changes, if there are any. */
   save: () => Promise<void>;
+  /**
+   * Take the document out of the inbox. Only without unsaved changes, which it would not send. Resolves
+   * to the stored document; `null` when nothing was changed, which has been said by then.
+   */
+  finish: () => Promise<DocumentDetail | null>;
   discard: () => void;
 }
 
@@ -33,6 +42,8 @@ export function useDocumentForm(
 ): DocumentForm {
   const { t } = useTranslation("detail");
   const notify = useNotify();
+  const { sessionSignal } = useAuth();
+  const doneText = useDoneText();
   /** Only what the user touched; everything else follows the document. */
   const [edits, setEdits] = useState<Partial<DocumentValues>>({});
   const [errors, setErrors] = useState<Errors>({});
@@ -52,6 +63,30 @@ export function useDocumentForm(
     setErrors({});
   }, []);
 
+  /** `say` is called with the answer, once it is on screen. */
+  const send = async (body: DocumentPatch, say: (saved: DocumentDetail) => void) => {
+    setSaving(true);
+    try {
+      const saved = await api.patch<DocumentDetail>(`/documents/${document.id}`, body);
+      // It may have been carried out, but the next user is not to hear of it.
+      if (sessionSignal.aborted) return null;
+      discard();
+      onSaved(saved);
+      appEvents.emit("documentsChanged", { ids: [saved.id] });
+      say(saved);
+      return saved;
+    } catch (err) {
+      if (sessionSignal.aborted) return null;
+      const refused = err instanceof ApiError && err.code === "validation_error";
+      const { byField, rest } = serverErrors(refused ? err.fields : undefined);
+      setErrors(byField);
+      if (rest) notify.apiError(err);
+      return null;
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const save = async () => {
     if (saving || !dirty) return;
     const problems = Object.entries(validate(patch, values));
@@ -59,22 +94,17 @@ export function useDocumentForm(
       setErrors(Object.fromEntries(problems.map(([field, code]) => [field, problemText(code, t)])));
       return;
     }
-    setSaving(true);
-    try {
-      const saved = await api.patch<DocumentDetail>(`/documents/${document.id}`, patch);
-      discard();
-      onSaved(saved);
-      appEvents.emit("documentsChanged", { ids: [saved.id] });
-      notify.success(t("form.saved"));
-    } catch (err) {
-      const refused = err instanceof ApiError && err.code === "validation_error";
-      const { byField, rest } = serverErrors(refused ? err.fields : undefined);
-      setErrors(byField);
-      if (rest) notify.apiError(err);
-    } finally {
-      setSaving(false);
-    }
+    await send(patch, () => notify.success(t("form.saved")));
   };
 
-  return { values, errors, dirty, saving, set, save, discard };
+  const finish = async () => {
+    if (saving || dirty) return null;
+    return send({ remove_inbox_tags: true }, (saved) => {
+      const { text, left } = doneText(document.tags, saved);
+      if (left) notify.success(text);
+      else notify.info(text);
+    });
+  };
+
+  return { values, errors, dirty, saving, set, save, finish, discard };
 }

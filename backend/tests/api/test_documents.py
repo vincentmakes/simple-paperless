@@ -169,6 +169,58 @@ async def test_patch_forwards_exactly_what_was_sent(client, upstream, store):
     assert json.loads(upstream.last.content) == {"correspondent": None}
 
 
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"remove_inbox_tags": True},
+        {"remove_inbox_tags": False},
+        {"title": "Done", "tags": [1, 2], "remove_inbox_tags": True},
+    ],
+)
+async def test_the_inbox_flag_goes_upstream_as_sent(client, upstream, changes):
+    response = await client.patch(f"{DOCUMENTS}/10", json=changes)
+    assert response.status_code == 200
+    assert len(upstream.requests) == 1
+    assert json.loads(upstream.last.content) == changes
+    assert "remove_inbox_tags" not in response.json()
+
+
+async def test_the_inbox_flag_removes_the_inbox_tags(client, store):
+    store.items["tags"][14].is_inbox_tag = True
+    document = store.documents[10]
+
+    async def patch(before: list[int], **changes) -> list[int]:
+        document.tags = before
+        response = await client.patch(f"{DOCUMENTS}/10", json=changes)
+        assert response.json()["tags"] == document.tags
+        return document.tags
+
+    assert await patch([1, 2, 14], remove_inbox_tags=True) == [2]
+    assert await patch([1, 2, 14], remove_inbox_tags=False) == [1, 2, 14]
+    assert await patch([2], remove_inbox_tags=True) == [2]
+    # Together with tags: from those that were sent, except an inbox tag that is new among them.
+    assert await patch([1, 2], tags=[1, 2, 3], remove_inbox_tags=True) == [2, 3]
+    assert await patch([1, 2], tags=[1, 2, 14], remove_inbox_tags=True) == [2, 14]
+
+
+async def test_the_inbox_flag_follows_the_tree(client, store):
+    # Inbox (1) ─ 2 ─ 3, and 14 beside 2.
+    for tag, parent in ((2, 1), (3, 2), (14, 1)):
+        store.items["tags"][tag].parent = parent
+    document = store.documents[10]
+
+    async def patch(before: list[int], **changes) -> list[int]:
+        document.tags = before
+        response = await client.patch(
+            f"{DOCUMENTS}/10", json={"remove_inbox_tags": True, **changes}
+        )
+        return response.json()["tags"]
+
+    assert await patch([1, 2, 3, 7]) == [7]
+    # The new tag needs the inbox tag above it, which therefore stays with all that is below.
+    assert await patch([1, 2, 7], tags=[1, 2, 7, 14]) == [1, 2, 7, 14]
+
+
 async def test_patch_sets_and_clears_the_storage_path(client, upstream, store):
     for value in (4, None):
         response = await client.patch(f"{DOCUMENTS}/10", json={"storage_path": value})
@@ -202,7 +254,8 @@ async def test_the_row_says_whether_there_is_an_archived_pdf(client):
         {"owner": 2}, {"title": ""}, {"title": None}, {"title": "x" * 129}, {"tags": None},
         {"tags": ["x"]}, {"created": "06.05.2025"}, {"created": None}, {"correspondent": 0},
         {"storage_path": 0}, {"storage_path": "Finance/Bank"},
-        {"archive_serial_number": -1},
+        {"archive_serial_number": -1}, {"remove_inbox_tags": None},
+        {"remove_inbox_tags": "true"}, {"remove_inbox_tags": 1}, {"remove_inbox_tags": [1]},
     ],
 )  # fmt: skip
 async def test_rejected_patch(client, upstream, changes):
