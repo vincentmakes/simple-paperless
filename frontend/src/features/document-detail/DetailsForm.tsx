@@ -11,7 +11,8 @@ import type { DocumentForm } from "./useDocumentForm";
 export default function DetailsForm({ form }: { form: DocumentForm }) {
   const { t } = useTranslation("detail");
   const { can } = useAuth();
-  const { values, errors, saving, set } = form;
+  const { values, errors, set } = form;
+  const saving = form.saving !== null;
   // Fingers get the taller fields.
   const size = useIsPhone() ? "medium" : "small";
   return (

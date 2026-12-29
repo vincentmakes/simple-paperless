@@ -24,7 +24,7 @@ import { useAuth, useBootstrap } from "@/hooks/useAuth";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { usePrefs } from "@/hooks/usePrefs";
 import { useLookUpDocuments, useReferenceData } from "@/hooks/useReferenceData";
-import { useTagTree } from "@/hooks/useTagTree";
+import { useInboxTagIds, useTagTree } from "@/hooks/useTagTree";
 import { useIsCompact, useIsPhone } from "@/hooks/useViewport";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { iconSize, layout, radius } from "@/theme";
@@ -61,6 +61,7 @@ import { useDocumentNavigation } from "./useDocumentNavigation";
 import { useDocuments } from "./useDocuments";
 import { canGroupBy, useGroupAxes } from "./useGroupAxes";
 import { useListOrder } from "./useListOrder";
+import { useNextDocument } from "./useNextDocument";
 import { useSavedViews } from "./views/useSavedViews";
 import { useViewActions } from "./views/useViewActions";
 import { toOrdering } from "./views/viewOrder";
@@ -72,7 +73,7 @@ const ROOM_FOR_BULK_BAR = 80;
 /** Between the list and the edges of the window, which is where the preview starts. */
 const GUTTER = 16;
 /** The bulk bar with icons only, and a little air. With less it goes over the preview. */
-const BULK_BAR_MIN_WIDTH = 340;
+const BULK_BAR_MIN_WIDTH = 384;
 
 interface Previewed {
   row: DocumentRow;
@@ -93,7 +94,7 @@ export default function DocumentsPage() {
   const { limits } = useBootstrap();
   const { openUpload } = useUpload();
   const { openId, openDocument } = useDocumentNavigation();
-  const { tags, refresh: refreshReferenceData } = useReferenceData();
+  const { refresh: refreshReferenceData } = useReferenceData();
   const { nested } = useTagTree();
   const columnLabels = useColumnLabels();
   const isPhone = useIsPhone();
@@ -114,7 +115,7 @@ export default function DocumentsPage() {
   const { sort, setSort } = order;
 
   // ── Data ───────────────────────────────────────────────────────────────
-  const inboxTagIds = useMemo(() => tags.filter((x) => x.is_inbox_tag).map((x) => x.id), [tags]);
+  const inboxTagIds = useInboxTagIds();
   const belongs = (row: DocumentRow): boolean | null => {
     if (filters.inbox && inboxTagIds.length === 0) return null;
     if (!matchesFilters(row, filters, inboxTagIds)) return false;
@@ -182,10 +183,16 @@ export default function DocumentsPage() {
   const selectedIds = useSelectedIds(selection);
   const [selecting, setSelecting] = useState(false);
   const selectedList = useMemo(() => [...selectedIds], [selectedIds]);
+  const selectedRows = useMemo(() => rows.filter(({ id }) => selectedIds.has(id)), [rows, selectedIds]);
   const endSelection = useCallback(() => {
     store.clear();
     setSelecting(false);
   }, [store]);
+  /** Others may have been selected while the change was on its way. */
+  const endSelectionOf = (ids: readonly number[]) => {
+    store.toggle(ids, false);
+    if (store.get().size === 0) setSelecting(false);
+  };
   const bulk = useBulkEdit();
   // Nothing may be edited that is not in the list any more.
   useEffect(() => {
@@ -234,7 +241,10 @@ export default function DocumentsPage() {
       if (how === "doubleClick" && !previewed) return;
       if (longPressed.current) longPressed.current = false;
       else if (previewed && how === "click") showPreview(row);
-      else if (!isPhone || !selecting) openDocument(row.id);
+      else if (!isPhone || !selecting) {
+        noteOpened(positionOf(row));
+        openDocument(row.id);
+      }
       else if (canChangeRow(row)) store.toggle([row.id], !store.get().has(row.id));
     },
     onKeyboardFocus: (row) => {
@@ -242,6 +252,7 @@ export default function DocumentsPage() {
     },
   });
   const { api } = grouping;
+  const noteOpened = useNextDocument(api);
   // Grouped differently, a document has other rows. Go on from one of these, while it is where the
   // new order puts it: an edit may move it next. In a closed group it has none, until that is opened.
   const { rowData } = grouping.gridProps;
@@ -269,6 +280,12 @@ export default function DocumentsPage() {
     for (const i of [index + 2, index - 1, index]) {
       api.ensureIndexVisible(Math.min(Math.max(i, 0), last));
     }
+  };
+  const openPreviewed = () => {
+    if (!previewed || !position) return;
+    // From where the panel would go on, also when an edit in it has moved the row.
+    noteOpened(position, { next: next && positionOf(next), changed: preview?.movedIn === listOrder });
+    openDocument(previewed.id);
   };
   const panel = useRef<HTMLDivElement>(null);
   const closePreview = () => {
@@ -399,6 +416,13 @@ export default function DocumentsPage() {
 
   // ── Content ────────────────────────────────────────────────────────────
   const bulkBar = (isPhone && selecting) || selectedList.length > 0;
+  const bulkProps = {
+    ids: selectedList,
+    documents: selectedRows,
+    bulk,
+    onClear: endSelection,
+    onFinished: endSelectionOf,
+  };
 
   const content = () => {
     if (showsRows) {
@@ -533,9 +557,7 @@ export default function DocumentsPage() {
       <PreviewContext.Provider value={previewActions}>{content()}</PreviewContext.Provider>
       {!isPhone && bulkBar && (
         <BulkBar
-          ids={selectedList}
-          bulk={bulk}
-          onClear={endSelection}
+          {...bulkProps}
           insetEnd={barBeside ? coveredWidth : 0}
         />
       )}
@@ -565,7 +587,7 @@ export default function DocumentsPage() {
             {notices}
           </Box>
           {surface}
-          {bulkBar && <BulkBar ids={selectedList} bulk={bulk} onClear={endSelection} />}
+          {bulkBar && <BulkBar {...bulkProps} />}
           <FilterSheet
             {...filterPanel}
             open={filtersOpen}
@@ -621,7 +643,7 @@ export default function DocumentsPage() {
         covered={openId !== null}
         onPrevious={previous ? () => stepTo(previous) : undefined}
         onNext={next ? () => stepTo(next) : undefined}
-        onOpen={() => previewed && openDocument(previewed.id)}
+        onOpen={openPreviewed}
         onClose={closePreview}
         detailsOpen={prefs.previewDetails ?? !isCompact}
         onDetailsOpenChange={(previewDetails) => setPrefs({ previewDetails })}

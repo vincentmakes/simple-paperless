@@ -394,3 +394,34 @@ it.each([
   const names = within(panel()).getAllByRole("button").map((x) => x.getAttribute("aria-label") ?? x.textContent);
   expect(names).toEqual(["Previous document", "Next document", "Open", "Close preview"]);
 });
+
+describe("Done", () => {
+  const NAME = "Done: remove from the inbox";
+  const done = () => within(panel()).queryByRole("button", { name: NAME });
+
+  it("takes the document out of the inbox and leaves it in the panel, with Next at hand", async () => {
+    const { user } = await setup();
+    patch.mockResolvedValue({ ...BILL, tags: [3] } as never);
+    await user.click(done()!);
+    expect(sent()).toEqual([["/documents/1", { remove_inbox_tags: true }]]);
+    expect(await screen.findByRole("button", { name: "Undo" })).toBeInTheDocument();
+    expect(done()).not.toBeInTheDocument();
+    expect(within(panel()).getByRole("heading", { name: "Water bill" })).toBeInTheDocument();
+    expect(button("Next document")).toHaveFocus();
+    expect(actions.onNext).not.toHaveBeenCalled();
+  });
+
+  it("keeps the focus in the panel at the last document too", async () => {
+    const { user } = await setup({ onNext: undefined });
+    await user.click(done()!);
+    expect(button("Open")).toHaveFocus();
+  });
+
+  it("is only there for a document in the inbox", async () => {
+    const { setRow, wasRead } = await setup();
+    expect(done()).toBeInTheDocument();
+    act(() => setRow(makeRow(2, { tags: [3] })));
+    await wasRead(2);
+    expect(done()).not.toBeInTheDocument();
+  });
+});

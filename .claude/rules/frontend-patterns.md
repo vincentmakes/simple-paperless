@@ -111,6 +111,9 @@ Every bulk edit goes through `useBulkEdit`. It answers with a `task_id`.
   anyway then, and the message says that the change is not confirmed. Never report a success nobody saw.
 - Emit `deleted: true` only for deletions that are confirmed. A document that is still there would vanish from
   the list.
+- It goes on when the page is left, and stops with `sessionSignal`: neither the rest nor a message reaches the next user.
+- **"Done" in the bulk bar has no dialog**, so the list stays in use while the task runs. The bar disables its actions
+  meanwhile, and `onFinished` takes only the documents of that change out of the selection (`DocumentsPage.bulk.test.tsx`).
 
 Enforced by `frontend/src/features/documents/bulk/useBulkEdit.test.tsx` and `frontend/src/lib/followTask.test.ts`.
 
@@ -162,6 +165,13 @@ browser. What refers to objects that not every user sees has the user's id in it
   a tag that is added and removes those below one that is removed. The user is to see that before it is saved, so every
   list of tags that is sent goes through `change`, `withAbove` or `withBelow`: in `TagPicker` (document form, upload, bulk
   dialog) and `useQuickEdit`. In the bulk dialog, `purpose="remove"` turns the rule round.
+- **What the inbox tags are is asked with `useInboxTagIds()`** (`frontend/src/hooks/useTagTree.ts`), and whether a document
+  is in the inbox with `isInInbox()`. The hook gives none to a user who may not see tags, so nothing about the inbox is
+  offered then.
+- **"Done" never sends a list of tags without the inbox tag.** One document gets `remove_inbox_tags: true`, many get
+  `modify_tags` with the inbox tags alone. The server takes those below them off as well, from what the document has at
+  that moment. It keeps an inbox tag that the same request adds, so read in the answer what has gone
+  (`goneWithInbox`, `useDoneText`), and never say that a document left the inbox which is still there.
 - **Say what came along**: below the field in a picker, in the message after a quick edit. Undo puts back exactly what
   the change did, and leaves what was there before (`useQuickEdit.test.tsx`).
 - **Tags stand in the order of `sort` of that tree wherever chips are in a row**: a parent before those below it, inbox
@@ -207,6 +217,13 @@ action. A `persistent` one stays until it is answered, and lets others pass.
 - After a failure, the form keeps what was typed.
 - On the full page, document details are saved with an explicit Save, which appears once something has changed, and
   only the changed fields are sent. Leaving with unsaved changes asks first (`useUnsavedGuard`).
+- **Done is a save too**: `save({ done: true })` sends the changed fields and `remove_inbox_tags` in one PATCH, so that a
+  document cannot leave the inbox without the changes, and a failure leaves both undone. It then behaves like
+  any failed save: the document stays open with what was typed.
+- Whether Done is offered is read from the tags in the form, not from the stored ones. After the inbox tag was taken off by
+  hand, Save does it, and a Done beside it would promise something else. Enter in a field is Save, never Done: it must
+  not open another document (`DocumentDetailPage.test.tsx`).
+- Whoever has left the document while Done was on its way is not taken to the next one.
 
 ## Quick edits in the preview
 
@@ -245,6 +262,11 @@ action. A `persistent` one stays until it is answered, and lets others pass.
 - A field that was opened and left as it was saves nothing: its text may be older than what the server has by now
   (`PreviewTitle.tsx`).
 - Only the latest change offers Undo. The message has a `key`, so that the next one replaces it.
+- **Done (`finish`) goes through the same queue, with `patch` in place of the changed fields**: the flag alone. What it says
+  and what Undo puts back come from the answer, not from what was expected: inbox tags and those below them that are gone.
+  A tag that someone else has removed meanwhile is not put back. The panel stays on the document, since Undo
+  belongs to it.
+- The queue stops with `sessionSignal`: what is still waiting would be sent as the next user.
 - `EntityPicker` gets `emptyIsNone={false}` where a change is saved at once: emptying the text is the start of typing
   another name. The date is saved when it is picked, or when typing ends.
 - Rules and texts for the fields are those of the full page: `documentForm.ts` and `problemText.ts` in
@@ -261,10 +283,20 @@ open. The document is an overlay, a child route of the list.
   unmounting. It keeps its layout, scroll position, loaded rows and selection.
 - Navigate with `useDocumentNavigation`, which keeps the query string, and with it the filters.
 - Closing returns the focus to the row. Escape closes, except from a field or an open dialog.
+- **`NextDocumentContext` tells the open document what comes after it.** `DocumentsLayout` provides it, `DocumentsPage` fills
+  it with `useNextDocument`, and `DocumentView` asks `nextAfter(id)` for Done. The context has a file of its own
+  without imports from the grid, which must not come along with a document's page.
+  - **Ask before the save.** Afterwards the row may have left the list.
+  - It starts from the very row the document was opened from (`noteOpened`), since a document can be in several groups. After
+    a change to the document it goes on from where that row was, like the preview. Without a row, as for a document opened by its
+    address or after an upload, the answer is `null`, which means the list.
+  - The rows are those the grid has. At the end of what is loaded of a long list, Done returns to the list.
+- When one document replaces another, the focus goes to the overlay if its button is gone.
 - **Escape goes through `useEscapeKey`** (`frontend/src/hooks/`) for every surface that is not a dialog. It has the
   exceptions and prevents the default, so that one key press closes one thing (`useEscapeKey.test.tsx`).
 
-Enforced by `frontend/src/features/documents/DocumentsLayout.test.tsx`.
+Enforced by `DocumentsLayout.test.tsx` and `useNextDocument.test.tsx` in `frontend/src/features/documents/`, and by
+`frontend/e2e/documents.spec.ts`.
 
 ## Pull to refresh
 

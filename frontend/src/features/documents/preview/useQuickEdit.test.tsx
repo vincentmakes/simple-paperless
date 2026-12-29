@@ -2,8 +2,8 @@ import { act, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { api, ApiError } from "@/api/client";
 import { appEvents } from "@/lib/appEvents";
-import { NESTED_TAGS } from "@/test/fixtures";
-import { renderWithProviders } from "@/test/render";
+import { makeTag, NESTED_TAGS } from "@/test/fixtures";
+import { renderWithProviders, type RenderOptions } from "@/test/render";
 import type { DocumentPatch, DocumentRow, ReferenceLists } from "@/types";
 import { makeRow, REFERENCE } from "../testRows";
 import { useQuickEdit, type QuickEdit } from "./useQuickEdit";
@@ -67,7 +67,11 @@ type Shown = { open?: boolean; covered?: boolean };
 const elsewhere = (id: number, change: Partial<DocumentRow>) =>
   stored.set(id, { ...stored.get(id)!, ...change });
 
-function mount(first: DocumentRow = BILL, reference: Partial<ReferenceLists> = REFERENCE) {
+function mount(
+  first: DocumentRow = BILL,
+  reference: Partial<ReferenceLists> = REFERENCE,
+  options: RenderOptions = {},
+) {
   let edit!: QuickEdit;
   let show!: (row: DocumentRow) => void;
   let setShown!: (shown: Shown) => void;
@@ -81,7 +85,7 @@ function mount(first: DocumentRow = BILL, reference: Partial<ReferenceLists> = R
   }
   const off = appEvents.on("documentsChanged", changed);
   onTestFinished(off);
-  const view = renderWithProviders(<Host />, { reference });
+  const view = renderWithProviders(<Host />, { reference, ...options });
   /** The panel has settled on its document and asked for it. */
   const wasRead = async (times = 1) => {
     await waitFor(() => expect(reads).toHaveLength(times));
@@ -538,4 +542,90 @@ describe("nested tags", () => {
     await requests[1].ok();
     expect(await screen.findByText("Tag “Bank” removed")).toBeInTheDocument();
   });
+});
+
+describe("Done", () => {
+  const [INBOX, HOME, PAID, SCANNED, URGENT] = [1, 3, 2, 30, 31];
+  const tags = [
+    ...REFERENCE.tags,
+    makeTag(SCANNED, "Scanned", { parent: INBOX }),
+    makeTag(URGENT, "Urgent", { is_inbox_tag: true }),
+  ];
+  const open = async (...has: number[]) => {
+    stored.set(1, { ...BILL, tags: has });
+    return setup({ ...BILL, tags: has }, { ...REFERENCE, tags });
+  };
+  const FLAG = { remove_inbox_tags: true };
+
+  it("sends no tags, and stays on the document", async () => {
+    const view = await open(HOME, INBOX);
+    view.do((edit) => edit.finish());
+    expect(view.edit().document.tags).toEqual([HOME]);
+    expect(requests.map(({ id, patch }) => [id, patch])).toEqual([[1, FLAG]]);
+    elsewhere(1, { tags: [HOME] });
+    await requests[0].ok();
+    expect(view.edit().document).toMatchObject({ id: 1, tags: [HOME] });
+    expect(changed).toHaveBeenCalledWith({ ids: [1] });
+    expect(await screen.findByText("Done. Removed from the inbox")).toBeInTheDocument();
+  });
+
+  it("puts back with Undo what the request took away, and nothing else", async () => {
+    const view = await open(HOME, INBOX, SCANNED, PAID);
+    view.do((edit) => edit.finish());
+    // Somebody has removed Paid just before.
+    elsewhere(1, { tags: [HOME] });
+    await requests[0].ok();
+    expect(
+      await screen.findByText("Done. Removed from the inbox, and with it: Scanned"),
+    ).toBeInTheDocument();
+    await view.user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(requests[1].patch).toEqual({ tags: [HOME, INBOX, SCANNED] });
+  });
+
+  it("believes the answer, not what was expected of it", async () => {
+    const view = await open(HOME, INBOX, URGENT);
+    view.do((edit) => edit.finish());
+    expect(view.edit().document.tags).toEqual([HOME]);
+    elsewhere(1, { tags: [HOME, URGENT] });
+    await requests[0].ok();
+    expect(view.edit().document.tags).toEqual([HOME, URGENT]);
+    expect(await screen.findByText(/is still in the inbox/)).toBeInTheDocument();
+    await view.user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(requests[1].patch).toEqual({ tags: [HOME, URGENT, INBOX] });
+  });
+
+  it("waits for its turn, and does nothing for a document that is not in the inbox", async () => {
+    const view = await open(HOME, INBOX);
+    view.do((edit) => {
+      edit.addTag(PAID);
+      edit.finish();
+      edit.finish();
+    });
+    expect(requests.map(({ patch }) => patch)).toEqual([{ tags: [HOME, INBOX, PAID] }]);
+    await requests[0].ok();
+    expect(requests.slice(1).map(({ patch }) => patch)).toEqual([FLAG]);
+  });
+
+  it("shows the tag again when it fails", async () => {
+    const view = await open(HOME, INBOX);
+    view.do((edit) => edit.finish());
+    await requests[0].fail(new ApiError(403, "permission_denied", "No"));
+    expect(view.edit().document.tags).toEqual([HOME, INBOX]);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+});
+
+it("sends nothing more once the session has ended", async () => {
+  const session = new AbortController();
+  const view = mount(BILL, REFERENCE, { auth: { sessionSignal: session.signal } });
+  await view.wasRead();
+  view.do((edit) => {
+    edit.set("title", "Gas bill");
+    edit.addTag(1);
+  });
+  session.abort();
+  await requests[0].ok();
+  expect(requests).toHaveLength(1);
+  expect(changed).not.toHaveBeenCalled();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });

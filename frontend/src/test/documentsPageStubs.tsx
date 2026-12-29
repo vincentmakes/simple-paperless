@@ -66,6 +66,7 @@ function useStubApi({ rowData, onGridReady }: StubProps) {
       getVerticalPixelRange: () => ({ top: 0, bottom: 0 }),
       forEachNode: () => {},
       ensureIndexVisible: () => {},
+      resetRowHeights: () => {},
       refreshClientSideRowModel: () => {},
     };
   }, []);

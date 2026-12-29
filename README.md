@@ -126,6 +126,8 @@ open it. "Open in Paperless-ngx" leads nowhere here, because there is no real se
 - **Quick preview** beside the list, which follows as you click or move through the rows with the arrow keys
 - **Editing in the quick preview**: title, tags and the other details are saved as you change them, with *Undo*
 - **Editing of many documents** at once
+- **Done** for a document in the inbox: saves it, takes it out of the inbox and opens the next one, see
+  [below](#working-through-the-inbox)
 - **Full page** for a document, with a preview of PDFs and images and the extracted text
 - **Upload** by button, drag and drop, or phone camera
 - **Management** of tags, correspondents, document types and storage paths, with nested tags and folders as a tree
@@ -173,6 +175,13 @@ also choose the parent of a tag.
   when you remove a parent. The app shows this at once and says so; in the quick preview, *Undo* takes all of it back.
 - **Giving a tag a parent changes its documents**: all of them get the parent too. **Deleting a tag deletes the tags
   below it.** *Manage* says how many documents and which tags before you confirm.
+
+### Working through the inbox
+
+Paperless-ngx puts its inbox tags on new documents. Filter the list by *Inbox*, open the first document, correct what is
+wrong and press **Done**: that saves your changes, takes the document out of the inbox and opens the next one of the list.
+*Save* keeps it in the inbox. *Done* is also in the quick preview, where the document stays open and *Undo* puts it back, and
+in the bar for selected documents. Tags inside an inbox tag are removed with it, and the app names them.
 
 ### Saved views
 

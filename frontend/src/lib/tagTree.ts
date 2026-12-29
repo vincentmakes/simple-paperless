@@ -19,6 +19,10 @@ export const inboxFirst = (tags: readonly Tag[]): Tag[] => [
   ...tags.filter((tag) => !tag.is_inbox_tag),
 ];
 
+/** Whether a document with these tags is in the inbox. */
+export const isInInbox = (tags: readonly number[], inboxTagIds: readonly number[]): boolean =>
+  inboxTagIds.some((id) => tags.includes(id));
+
 export interface TagTree {
   /**
    * Siblings are in the order of `inboxFirst`, where one that has an inbox tag
@@ -55,6 +59,13 @@ export interface TagTree {
     current: readonly number[],
     change: { add?: Iterable<number>; remove?: Iterable<number> },
   ) => number[];
+  /** The inbox tags. Components ask `useInboxTagIds`, which minds the permission. */
+  inbox: readonly number[];
+  /**
+   * What a document lost because its inbox tags were taken off: those, and tags below them. Other
+   * tags may be missing from `after` too, if someone else has removed them meanwhile.
+   */
+  goneWithInbox: (before: readonly number[], after: readonly number[]) => number[];
   /** What can be the parent of this tag, or of a new one: not itself, not below it, not too deep. */
   parentsFor: (id: number | null) => readonly TagNode[];
 }
@@ -120,6 +131,9 @@ function makeTagTree(tags: readonly Tag[]): TagTree {
   const height = (id: number) =>
     Math.max(0, ...belowOf(id).map((other) => aboveOf(other).length - aboveOf(id).length));
 
+  const inbox = tags.filter((tag) => tag.is_inbox_tag).map(({ id }) => id);
+  const inboxAndBelow = new Set(withBelow(inbox));
+
   /** The parent of the outermost tag that can be seen, if there is one that cannot. */
   const hiddenAbove = (id: number) => {
     const parent = byId.get(aboveOf(id)[0] ?? id)?.parent ?? null;
@@ -148,6 +162,9 @@ function makeTagTree(tags: readonly Tag[]): TagTree {
       const removed = new Set(withBelow(remove));
       return withAbove([...current.filter((id) => !removed.has(id)), ...add]);
     },
+    inbox,
+    goneWithInbox: (before, after) =>
+      before.filter((id) => inboxAndBelow.has(id) && !after.includes(id)),
     parentsFor: (id) => {
       const levels = 1 + (id === null ? 0 : height(id));
       const not = new Set(id === null ? [] : withBelow([id]));

@@ -119,7 +119,12 @@ describe("the preview", () => {
   it("closes when a filter takes its document away, but only once the answer is there", async () => {
     const { user } = await openPreview();
     let answer!: (page: ReturnType<typeof makePage>) => void;
-    get.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    // The document itself is read as before.
+    get.mockImplementation((path) =>
+      path.startsWith("/documents?")
+        ? new Promise((resolve) => (answer = resolve as typeof answer))
+        : Promise.resolve(ROWS[0]),
+    );
     await user.click(screen.getByRole("checkbox", { name: /^Bank/ }));
     await waitFor(() => expect(lastListCall()).toContain("tags_any=2"));
     expect(panel()).toBeInTheDocument();
@@ -130,7 +135,8 @@ describe("the preview", () => {
 
   it("shows an archived picture as the PDF it is", async () => {
     const scan = { mime_type: "image/jpeg", original_file_name: "1.jpg" };
-    get.mockResolvedValue(makePage([{ ...ROWS[0], ...scan, archived_file_name: "1.pdf" }]));
+    const row = { ...ROWS[0], ...scan, archived_file_name: "1.pdf" };
+    get.mockImplementation(async (path) => (path.startsWith("/documents?") ? makePage([row]) : row));
     await openPreview();
     await file(1);
   });

@@ -9,14 +9,17 @@ import {
   type DocumentField,
 } from "@/features/document-detail/documentForm";
 import { problemText } from "@/features/document-detail/problemText";
+import { useDoneText } from "@/features/document-detail/useDoneText";
 import { useAppEvent } from "@/hooks/useAppEvent";
+import { useAuth } from "@/hooks/useAuth";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useNotify } from "@/hooks/useNotify";
 import { useReferenceName } from "@/hooks/useReferenceData";
-import { useTagTree } from "@/hooks/useTagTree";
+import { useInboxTagIds, useTagTree } from "@/hooks/useTagTree";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { appEvents, type AppEvents } from "@/lib/appEvents";
-import type { DocumentDetail, DocumentRow } from "@/types";
+import { isInInbox } from "@/lib/tagTree";
+import type { DocumentDetail, DocumentPatch, DocumentRow } from "@/types";
 import { toRow } from "../useDocuments";
 
 export type QuickField = Exclude<DocumentField, "archive_serial_number">;
@@ -39,9 +42,12 @@ interface Change {
    * change before it may have failed.
    */
   apply: (stored: DocumentRow) => DocumentRow;
-  said: () => string;
-  /** The way back from here, given what was stored before. Absent for an Undo. */
-  revert?: (before: DocumentRow) => Change["apply"];
+  /** What to send in place of the fields that `apply` changes, when the server works them out. */
+  patch?: DocumentPatch;
+  /** `info`: it was carried out, but has not come to what was asked for. */
+  said: (before: DocumentRow, saved: DocumentRow) => string | { info: string };
+  /** The way back from here, given what was stored before and since. Absent for an Undo. */
+  revert?: (before: DocumentRow, saved: DocumentRow) => Change["apply"] | undefined;
 }
 
 interface Entry {
@@ -82,6 +88,8 @@ export interface QuickEdit {
   set: <K extends SingleField>(field: K, value: DocumentRow[K]) => boolean;
   addTag: (id: number) => void;
   removeTag: (id: number) => void;
+  /** Take the document out of the inbox. */
+  finish: () => void;
   /** The field is back to what is stored. */
   clearError: (field: QuickField) => void;
 }
@@ -105,6 +113,9 @@ export function useQuickEdit(
   const notify = useNotify();
   const nameOf = useReferenceName();
   const tree = useTagTree();
+  const inboxTagIds = useInboxTagIds();
+  const doneText = useDoneText();
+  const { sessionSignal } = useAuth();
   // Those of rows shown before stay: their requests may still be running.
   const [entries] = useState(() => new Map<number, Entry>());
   const [, render] = useReducer((n: number) => n + 1, 0);
@@ -113,7 +124,7 @@ export function useQuickEdit(
   const id = row?.id;
 
   const visible = open && !covered;
-  const latest = useRef({ id, visible, onSaved, nameOf });
+  const latest = useRef({ id, visible, onSaved, nameOf, doneText });
   const entryOf = useCallback(
     (document: DocumentRow) => {
       let entry = entries.get(document.id);
@@ -126,7 +137,7 @@ export function useQuickEdit(
     [entries],
   );
   useLayoutEffect(() => {
-    latest.current = { id, visible, onSaved, nameOf };
+    latest.current = { id, visible, onSaved, nameOf, doneText };
     if (row) entryOf(row).row = row;
   });
   useLayoutEffect(
@@ -195,9 +206,12 @@ export function useQuickEdit(
       entry.unread = false;
       entry.tellList = false;
       try {
-        entry.stored = toRow(await api.get<DocumentDetail>(`/documents/${of}`));
+        const answer = await api.get<DocumentDetail>(`/documents/${of}`);
+        if (sessionSignal.aborted) return false;
+        entry.stored = toRow(answer);
         entry.storedAt = Date.now();
       } catch (err) {
+        if (sessionSignal.aborted) return false;
         entry.unread = true;
         const gone = err instanceof ApiError && err.status === 404;
         // A change that was made while this ran has not had its try yet.
@@ -217,34 +231,43 @@ export function useQuickEdit(
       }
       return true;
     },
-    [emit, notSaved],
+    [emit, notSaved, sessionSignal],
   );
 
-  /** Read one document if need be, and send what is waiting for it, one after the other. */
+  /**
+   * Read one document if need be, and send what is waiting for it, one after the other. It goes on
+   * when the panel closes, but not after the session: the rest would be sent as the next user.
+   */
   const work = useCallback(
     async (entry: Entry, enqueue: (entry: Entry, change: Change) => void) => {
       if (entry.busy) return;
       entry.busy = true;
-      while (entry.unread || entry.waiting.length > 0) {
+      while (!sessionSignal.aborted && (entry.unread || entry.waiting.length > 0)) {
         if (entry.unread || !entry.stored || Date.now() - entry.storedAt > KNOWN_FOR_MS) {
           if (await read(entry)) continue;
           break;
         }
         const [change] = entry.waiting;
         const before = entry.stored;
-        const patch = changedFields(before, toValues(change.apply(before)));
+        const changes = changedFields(before, toValues(change.apply(before)));
         const done = () => {
           entry.waiting = entry.waiting.slice(1);
           render();
         };
-        if (Object.keys(patch).length === 0) {
+        if (Object.keys(changes).length === 0) {
           done();
           continue;
         }
         let saved: DocumentRow;
         try {
-          saved = toRow(await api.patch<DocumentDetail>(`/documents/${before.id}`, patch));
+          const answer = await api.patch<DocumentDetail>(
+            `/documents/${before.id}`,
+            change.patch ?? changes,
+          );
+          if (sessionSignal.aborted) break;
+          saved = toRow(answer);
         } catch (err) {
+          if (sessionSignal.aborted) break;
           done();
           fail(entry, change.field, err);
           continue;
@@ -255,8 +278,11 @@ export function useQuickEdit(
         latest.current.onSaved(saved);
         emit({ ids: [saved.id] });
         if (latest.current.id !== saved.id || lastChange.current !== change) continue;
-        const { revert } = change;
-        notify.success(change.said(), {
+        const revert = change.revert?.(before, saved);
+        const said = change.said(before, saved);
+        const [say, text] =
+          typeof said === "string" ? [notify.success, said] : [notify.info, said.info];
+        say(text, {
           key: MESSAGE,
           action: revert && {
             label: t("preview.undo"),
@@ -265,7 +291,7 @@ export function useQuickEdit(
               if (lastChange.current !== change) return;
               enqueue(entry, {
                 field: change.field,
-                apply: revert(before),
+                apply: revert,
                 said: () => t("preview.undone"),
               });
             },
@@ -274,7 +300,7 @@ export function useQuickEdit(
       }
       entry.busy = false;
     },
-    [emit, fail, notify, read, t],
+    [emit, fail, notify, read, sessionSignal, t],
   );
 
   const enqueue = useCallback(
@@ -407,8 +433,27 @@ export function useQuickEdit(
         revert: (before) => plus(lacking(apply(before), before)),
       });
     };
-    return { set, addTag, removeTag, clearError: (field: QuickField) => say(field) };
-  }, [row, tree, entryOf, enqueue, setError, t]);
+    const finish = () => {
+      say("tags");
+      if (!isInInbox(shownOf(known()).tags, inboxTagIds)) return;
+      change({
+        field: "tags",
+        apply: (stored) => ({ ...stored, tags: tree.change(stored.tags, { remove: inboxTagIds }) }),
+        // No list of tags: Paperless-ngx takes them off what the document has at that moment.
+        patch: { remove_inbox_tags: true },
+        said: (before, saved) => {
+          const { text, left } = latest.current.doneText(before.tags, saved);
+          return left ? text : { info: text };
+        },
+        // What the answer lacks, not what was expected to go.
+        revert: (before, saved) => {
+          const gone = tree.goneWithInbox(before.tags, saved.tags);
+          return gone.length > 0 ? plus(gone) : undefined;
+        },
+      });
+    };
+    return { set, addTag, removeTag, finish, clearError: (field: QuickField) => say(field) };
+  }, [row, tree, inboxTagIds, entryOf, enqueue, setError, t]);
 
   if (!row || !actions) return null;
   const entry = entries.get(row.id);

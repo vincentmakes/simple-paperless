@@ -449,12 +449,16 @@ level would mean nothing. Tags keep the pill in their own colour. All else is th
 ### 5.6 Bulk actions
 
 From the first selected document a bar floats 16 px above the lower edge of the grid: number
-selected, Tags, Correspondent, Type, Storage path, Delete, clear selection. Below 700 px of room its buttons have
-icons only. On phones it is docked at the bottom, with actions at least 48 px high.
+selected, Done, Tags, Correspondent, Type, Storage path, Delete, clear selection. Below 790 px of room its buttons have
+icons only. On phones it is docked at the bottom, with actions at least 48 px high and as wide as their words need.
 
 - The list gets extra room at its end, so that the bar never covers the last row for good.
 - Actions the user may not perform are missing.
-- Only Delete asks for confirmation. The others open a dialog anyway, to choose a value.
+- **Done** (`check`) takes the inbox tags off the selected documents. It is there while one of them is in the inbox, and its
+  accessible name says what it does: "Done: remove from the inbox". The message names the tags below an inbox tag that
+  went along.
+- Only Delete asks for confirmation. Done starts at once: there is nothing to choose, and the tag can be given back. The
+  others open a dialog anyway, to choose a value. While a change is on its way, the actions are disabled.
 
 ### 5.7 States of the list
 
@@ -480,9 +484,12 @@ icons only. On phones it is docked at the bottom, with actions at least 48 px hi
 - It lies over the end of the app bar, so Upload, the theme switch and the user menu are out of reach of the mouse
   until it closes. Dialogs, menus, tooltips and messages are above it, and so is the panel with the uploads.
 - A left border and the shadow of a modal drawer lift it. The border does the work in the dark theme.
-- Header: title on up to two lines; Previous, Next, Open, Close; below them the details. The row gives all of it
+- Header: title on up to two lines; Done, Previous, Next, Open, Close; below them the details. The row gives all of it
   at once; what the server says a moment later takes its place, since the list may be hours old.
   Previous and Next follow the order on screen and are disabled at its ends.
+- **Done** is a `check` icon button, "Done: remove from the inbox", for a document that is in the inbox and may be changed.
+  The panel stays on the document, with *Undo* in the message, and the focus goes to Next. The button is the first of the
+  row, so that the others do not move when it goes.
 - **Details, to be edited in place**: tags as chips, each with its own × and a dashed "Add tag" after the last, then
   correspondent, type, storage path and date as small fields, two in a row. The title has a pencil; a click, Enter or
   F2 turns it into a field. Everything that can be changed looks like it, without pointing at it first.
@@ -497,7 +504,7 @@ icons only. On phones it is docked at the bottom, with actions at least 48 px hi
 - The title changes at once, the file 150 ms later, so that going through the rows does not download each one.
 - The row shown has a primary tint and a bar of 3 px at its left edge. The bar tells it from a selected
   row, whose tint is much the same. Under several tags it is marked in each group.
-- The bulk bar moves into the part of the grid that is free. With less than 340 px there, it floats over
+- The bulk bar moves into the part of the grid that is free. With less than 384 px there, it floats over
   the panel, which keeps room for it at its lower edge.
 - An open document takes its place. Going back shows it again as it was, page and zoom included.
 - Escape closes the panel; in a field or an open picker it only closes or restores that. When another filter takes the
@@ -519,7 +526,19 @@ icons only. On phones it is docked at the bottom, with actions at least 48 px hi
 - Header: Back, title with correspondent and date below, Download (outlined; a menu when there is an
   original beside the archived version), Open in Paperless-ngx, Delete. The title has one line, two
   on phones, where the actions move into a menu.
-- The save bar appears once something has changed, and says so. It has Save and Discard.
+- **The bar below the details** (on a phone, below every tab) is there while something is to be saved, or the document is in
+  the inbox. It says which in words:
+
+  | State | Text | Buttons |
+  | --- | --- | --- |
+  | In the inbox, nothing changed | "In the inbox" | **Done** |
+  | In the inbox, changed | "Unsaved changes" | Discard, Save (`outlined`), **Done** |
+  | Not in the inbox, changed | "Unsaved changes" | Discard, **Save** |
+  | Not in the inbox, nothing changed | — | No bar |
+
+  The button in bold is the `contained` one. *Done* (`check`) saves the changes, takes the document out of the inbox and
+  opens the next one of the list, or the list after the last. *Save* leaves the document in the inbox and open. Where the
+  buttons leave no room for the text, it stands above them.
 - Without the permission to change, the same details are shown as text, not as disabled fields.
 - Preview: the page fits the width at first, up to 1100 px. The zoom goes from 25 % to 500 %, by
   button, Ctrl + wheel or pinch. The controls float in a pill at the bottom.

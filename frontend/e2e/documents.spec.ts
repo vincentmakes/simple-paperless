@@ -1,5 +1,44 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, expectRenderedPdf, listReady, makePdf, openList, test, unique } from "./fixtures";
+import { expect, expectRenderedPdf, listReady, makePdf, openList, test, touchSize, unique } from "./fixtures";
+
+const HEADERS = { "X-Requested-With": "SimplePaperless" };
+
+/** Documents of its own for each test: the others look at those of the archive. */
+async function withOwnDocuments(
+  page: Page,
+  titles: { title: string; created: string }[],
+  run: (ids: number[]) => Promise<void>,
+) {
+  await openList(page);
+  const headers = { ...HEADERS, Origin: new URL(page.url()).origin };
+  const ids: number[] = [];
+  const find = async (title: string) => {
+    const found = await page.request.get("/api/v1/documents", { params: { query: title } });
+    const { results } = (await found.json()) as { results: { id: number; title: string }[] };
+    return results.find((document) => document.title === title)?.id;
+  };
+  try {
+    for (const { title, created } of titles) {
+      const file = { name: "quick.pdf", mimeType: "application/pdf", buffer: makePdf(title) };
+      const answer = await page.request.post("/api/v1/documents/upload", {
+        headers,
+        multipart: { file, title, created },
+      });
+      expect(answer.ok()).toBe(true);
+    }
+    for (const { title } of titles) {
+      // The server takes a moment to read it.
+      await expect(async () => {
+        const id = await find(title);
+        expect(id).toBeDefined();
+        ids.push(id!);
+      }).toPass();
+    }
+    await run(ids);
+  } finally {
+    for (const id of ids) await page.request.delete(`/api/v1/documents/${id}`, { headers });
+  }
+}
 
 test("lists the archive", async ({ page }) => {
   await openList(page);
@@ -297,45 +336,6 @@ test.describe("the preview beside the list", () => {
 
 test.describe("editing in the preview", () => {
   const panelOf = (page: Page) => page.getByRole("complementary", { name: "Document preview" });
-  const HEADERS = { "X-Requested-With": "SimplePaperless" };
-
-  /** Documents of its own for each test: the others look at those of the archive. */
-  async function withOwnDocuments(
-    page: Page,
-    titles: { title: string; created: string }[],
-    run: (ids: number[]) => Promise<void>,
-  ) {
-    await openList(page);
-    const headers = { ...HEADERS, Origin: new URL(page.url()).origin };
-    const ids: number[] = [];
-    const find = async (title: string) => {
-      const found = await page.request.get("/api/v1/documents", { params: { query: title } });
-      const { results } = (await found.json()) as { results: { id: number; title: string }[] };
-      return results.find((document) => document.title === title)?.id;
-    };
-    try {
-      for (const { title, created } of titles) {
-        const file = { name: "quick.pdf", mimeType: "application/pdf", buffer: makePdf(title) };
-        const answer = await page.request.post("/api/v1/documents/upload", {
-          headers,
-          multipart: { file, title, created },
-        });
-        expect(answer.ok()).toBe(true);
-      }
-      for (const { title } of titles) {
-        // The server takes a moment to read it.
-        await expect(async () => {
-          const id = await find(title);
-          expect(id).toBeDefined();
-          ids.push(id!);
-        }).toPass();
-      }
-      await run(ids);
-    } finally {
-      for (const id of ids) await page.request.delete(`/api/v1/documents/${id}`, { headers });
-    }
-  }
-
   const rowOf = (page: Page, id: number) => page.locator(`.ag-center-cols-container [row-id="${id}"]`);
 
   async function withOwnDocument(
@@ -662,5 +662,44 @@ test.describe("on a phone", () => {
 
     await nav.getByRole("link", { name: "Settings" }).tap();
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  });
+
+  test("works through the inbox with Done", async ({ page }) => {
+    const name = unique("To file");
+    const documents = [1, 2].map((n) => ({ title: `${name} ${n}`, created: `2020-05-0${n}` }));
+    // The server puts a new document in the inbox by itself.
+    await withOwnDocuments(page, documents, async (ids) => {
+      await page.goto(`/documents?inbox=true&query=${encodeURIComponent(name)}`);
+      const rows = page.locator(".ag-center-cols-container [role=row]");
+      await expect(rows).toHaveCount(2);
+      // A search sorts by relevance, which says nothing about these two.
+      const top = page.locator('.ag-center-cols-container [row-index="0"]');
+      const first = ids.indexOf(Number(await top.getAttribute("row-id")));
+      const second = 1 - first;
+
+      await top.getByText(documents[first].title).tap();
+      const heading = page.getByRole("heading", { level: 1 });
+      await expect(heading).toHaveText(documents[first].title);
+      const done = page.getByRole("button", { name: "Done", exact: true });
+      expect(await touchSize(done)).toBeGreaterThanOrEqual(44);
+      await page.getByRole("tab", { name: "Details" }).tap();
+      await page.getByLabel("Title", { exact: true }).fill(`${documents[first].title} filed`);
+      await expect(page.getByRole("button", { name: "Save", exact: true })).toBeVisible();
+      await done.tap();
+
+      await expect(page.getByText("Done. Removed from the inbox")).toBeVisible();
+      await expect(heading).toHaveText(documents[second].title);
+      expect(new URL(page.url()).pathname).toBe(`/documents/${ids[second]}`);
+      const { results: tags } = await (await page.request.get("/api/v1/tags")).json();
+      const inbox = tags.find((tag: { name: string }) => tag.name === "Inbox").id;
+      const stored = await (await page.request.get(`/api/v1/documents/${ids[first]}`)).json();
+      expect(stored.title).toBe(`${documents[first].title} filed`);
+      expect(stored.tags).not.toContain(inbox);
+
+      // After the last one, the list is there again, and empty.
+      await done.tap();
+      await expect(page.getByText("No documents match")).toBeVisible();
+      expect(new URL(page.url()).pathname).toBe("/documents");
+    });
   });
 });

@@ -11,9 +11,13 @@ import { useTranslation } from "react-i18next";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
 import { useAuth } from "@/hooks/useAuth";
+import { useReferenceName } from "@/hooks/useReferenceData";
+import { useInboxTagIds, useTagTree } from "@/hooks/useTagTree";
 import { useIsPhone } from "@/hooks/useViewport";
+import { listNames } from "@/lib/listNames";
+import { isInInbox } from "@/lib/tagTree";
 import { iconSize, layout, radius } from "@/theme";
-import type { Permission } from "@/types";
+import type { DocumentRow, Permission } from "@/types";
 import { BulkEntityDialog, BulkTagsDialog } from "./BulkDialogs";
 import type { BulkAction, BulkEdit } from "./useBulkEdit";
 
@@ -21,16 +25,27 @@ type DialogName = "tags" | "correspondent" | "documentType" | "storagePath" | "d
 
 export interface BulkBarProps {
   ids: readonly number[];
+  /** The same documents, as the list has them. */
+  documents: readonly DocumentRow[];
   bulk: BulkEdit;
   /** Clear the selection; on a phone also leave selection mode. */
   onClear: () => void;
+  /** These documents are changed: they need not be selected any more. */
+  onFinished: (ids: readonly number[]) => void;
   /** Pixels at the end of the list that something else covers. Not on phones. */
   insetEnd?: number;
 }
 
 /** What can be done with the selected documents, and the dialogs for it. */
-export default function BulkBar({ ids, bulk, onClear, insetEnd = 0 }: BulkBarProps) {
-  const { t } = useTranslation("documents");
+export default function BulkBar({
+  ids,
+  documents,
+  bulk,
+  onClear,
+  onFinished,
+  insetEnd = 0,
+}: BulkBarProps) {
+  const { t, i18n } = useTranslation("documents");
   const { can } = useAuth();
   const isPhone = useIsPhone();
   const [dialog, setDialog] = useState<DialogName | null>(null);
@@ -39,7 +54,30 @@ export default function BulkBar({ ids, bulk, onClear, insetEnd = 0 }: BulkBarPro
   const submit = async (action: BulkAction) => {
     if (!(await bulk.run(ids, action))) return;
     close();
-    onClear();
+    onFinished(ids);
+  };
+
+  const inboxTagIds = useInboxTagIds();
+  const tree = useTagTree();
+  const nameOf = useReferenceName();
+  const canFinish =
+    can("change_document") && documents.some(({ tags }) => isInInbox(tags, inboxTagIds));
+  /** Without a dialog: nothing is to be chosen, and the tag can be given back. */
+  const finish = async () => {
+    // Paperless-ngx takes the tags below an inbox tag off by itself, and the user is to hear of it.
+    const along = new Set(
+      documents.flatMap(({ tags }) => tree.goneWithInbox(tags, []).filter((id) => !inboxTagIds.includes(id))),
+    );
+    const names = listNames(
+      tree.sort([...along]).map((id) => nameOf("tags", id) ?? ""),
+      i18n.resolvedLanguage,
+    );
+    const action = { action: "modify_tags" as const, add_tags: [], remove_tags: [...inboxTagIds] };
+    const said = (n: number) =>
+      along.size > 0
+        ? t("bulk.outOfInboxWithBelow", { count: n, names })
+        : t("bulk.outOfInbox", { count: n });
+    if (await bulk.run(ids, action, said)) onFinished(ids);
   };
   const dialogProps = { count, busy: bulk.busy, onSubmit: (a: BulkAction) => void submit(a), onClose: close };
 
@@ -49,10 +87,27 @@ export default function BulkBar({ ids, bulk, onClear, insetEnd = 0 }: BulkBarPro
     { name: "documentType", icon: "description", label: t("bulk.documentType"), needs: "view_documenttype" },
     { name: "storagePath", icon: "folder", label: t("bulk.storagePath"), needs: "view_storagepath" },
   ];
-  const actions = [
-    ...(can("change_document") ? change.filter(({ needs }) => can(needs)) : []),
+  const opens = (name: DialogName) => () => setDialog(name);
+  const actions: BarAction[] = [
+    ...(canFinish
+      ? [{
+          name: "done" as const,
+          icon: "check" as const,
+          label: t("bulk.done"),
+          description: t("bulk.doneLabel"),
+          onClick: () => void finish(),
+        }]
+      : []),
+    ...(can("change_document") ? change.filter(({ needs }) => can(needs)) : []).map(
+      ({ name, icon, label }) => ({ name, icon, label, onClick: opens(name) }),
+    ),
     ...(can("delete_document")
-      ? [{ name: "delete" as const, icon: "delete" as const, label: t("bulk.delete") }]
+      ? [{
+          name: "delete" as const,
+          icon: "delete" as const,
+          label: t("bulk.delete"),
+          onClick: opens("delete"),
+        }]
       : []),
   ];
   const Bar = isPhone ? PhoneBar : DesktopBar;
@@ -63,8 +118,8 @@ export default function BulkBar({ ids, bulk, onClear, insetEnd = 0 }: BulkBarPro
         clearLabel={t("bulk.clear")}
         onClear={onClear}
         insetEnd={insetEnd}
-        disabled={count === 0}
-        actions={actions.map((action) => ({ ...action, onClick: () => setDialog(action.name) }))}
+        disabled={count === 0 || bulk.busy}
+        actions={actions}
       />
       {dialog === "tags" && <BulkTagsDialog {...dialogProps} />}
       {dialog === "correspondent" && <BulkEntityDialog kind="correspondents" {...dialogProps} />}
@@ -83,20 +138,29 @@ export default function BulkBar({ ids, bulk, onClear, insetEnd = 0 }: BulkBarPro
   );
 }
 
+interface BarAction {
+  name: DialogName | "done";
+  icon: IconName;
+  label: string;
+  /** What it does, where the label alone does not say it. */
+  description?: string;
+  onClick: () => void;
+}
+
 interface BarProps {
   title: string;
   clearLabel: string;
   onClear: () => void;
   insetEnd: number;
   disabled: boolean;
-  actions: { name: DialogName; icon: IconName; label: string; onClick: () => void }[];
+  actions: BarAction[];
 }
 
 /**
  * Floats over the lower edge of the list, so nothing moves when it appears, and
  * over the preview, a drawer, where the list has no room for it.
  */
-function DesktopBar({ title, clearLabel, onClear, insetEnd, actions }: BarProps) {
+function DesktopBar({ title, clearLabel, onClear, insetEnd, disabled, actions }: BarProps) {
   return (
     <Box
       sx={(theme) => ({
@@ -133,19 +197,20 @@ function DesktopBar({ title, clearLabel, onClear, insetEnd, actions }: BarProps)
           {title}
         </Typography>
         <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
-        {actions.map(({ name, icon, label, onClick }) => (
+        {actions.map(({ name, icon, label, description = label, onClick }) => (
           <Button
             key={name}
+            disabled={disabled}
             color={name === "delete" ? "error" : "inherit"}
             onClick={onClick}
             startIcon={<MaterialSymbol icon={icon} size={iconSize.sm} />}
-            aria-label={label}
-            title={label}
+            aria-label={description}
+            title={description}
             sx={{
               whiteSpace: "nowrap",
               px: 1.25,
               // Beside an open filter panel there is no room for the words.
-              "@container (max-width: 700px)": {
+              "@container (max-width: 790px)": {
                 minWidth: 40,
                 "& .MuiButton-startIcon": { mx: 0 },
                 "& [data-label]": { display: "none" },
@@ -190,14 +255,16 @@ function PhoneBar({ title, clearLabel, onClear, disabled, actions }: BarProps) {
         </IconButton>
       </Box>
       <Box sx={{ display: "flex", px: 0.5, pb: 0.75 }}>
-        {actions.map(({ name, icon, label, onClick }) => (
+        {actions.map(({ name, icon, label, description, onClick }) => (
           <ButtonBase
             key={name}
+            aria-label={description}
             disabled={disabled}
             onClick={onClick}
             sx={{
-              flex: "1 1 0",
-              minWidth: 0,
+              // By the length of the word: in six equal parts the longer ones would be cut off.
+              flex: "1 1 auto",
+              minWidth: layout.touchTarget,
               minHeight: layout.touchTarget + 4,
               flexDirection: "column",
               gap: 0.375,

@@ -1,7 +1,8 @@
 import { screen, waitFor } from "@testing-library/react";
-import { useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { renderRoutes } from "@/test/render";
 import DocumentsLayout from "./DocumentsLayout";
+import { NextDocumentContext } from "./nextDocumentContext";
 import { useDocumentNavigation } from "./useDocumentNavigation";
 
 const mounts = vi.hoisted(() => ({ count: 0 }));
@@ -9,6 +10,8 @@ vi.mock("./DocumentsPage", () => ({ default: () => <FakeList /> }));
 
 function FakeList() {
   const { openDocument } = useDocumentNavigation();
+  const { provide } = useContext(NextDocumentContext);
+  useEffect(() => provide((id) => (id < 43 ? id + 1 : null)), [provide]);
   const [clicks, setClicks] = useState(() => {
     mounts.count += 1;
     return 0;
@@ -22,10 +25,14 @@ function FakeList() {
 }
 function FakeDetail() {
   const { openId, openDocument, closeDocument } = useDocumentNavigation();
+  const { nextAfter } = useContext(NextDocumentContext);
   return (
     <>
       <p>document {openId}</p>
       <button onClick={() => openDocument(42)}>next</button>
+      <button key={openId} onClick={() => openDocument(nextAfter(Number(openId)) ?? 0)}>
+        after {openId}
+      </button>
       <button onClick={closeDocument}>close</button>
       <input aria-label="title" />
     </>
@@ -87,4 +94,15 @@ it("leaves an Escape typed into a field alone", async () => {
   const { user } = setup("/documents/41");
   await user.type(await screen.findByLabelText("title"), "a{Escape}");
   expect(screen.getByText("document 41")).toBeInTheDocument();
+});
+
+it("tells the open document what the list has after it, and keeps the focus in it", async () => {
+  const { user } = setup("/documents/41");
+  await user.click(await screen.findByText("after 41"));
+  expect(await screen.findByText("document 42")).toBeInTheDocument();
+  // The button that was pressed is gone with its document.
+  expect(screen.getByTestId("document-overlay")).toHaveFocus();
+  await user.click(screen.getByText("after 42"));
+  await user.click(await screen.findByText("after 43"));
+  expect(await screen.findByText("document 0")).toBeInTheDocument();
 });

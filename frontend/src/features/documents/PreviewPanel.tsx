@@ -4,7 +4,7 @@ import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
 import Portal from "@mui/material/Portal";
 import Tooltip from "@mui/material/Tooltip";
-import { useMemo, useState, type Ref } from "react";
+import { useMemo, useRef, useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { fileUrl } from "@/api/client";
 import FilePreview from "@/components/filePreview/FilePreview";
@@ -14,6 +14,8 @@ import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
 import { useAuth } from "@/hooks/useAuth";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useLookUpDocuments } from "@/hooks/useReferenceData";
+import { useInboxTagIds } from "@/hooks/useTagTree";
+import { isInInbox } from "@/lib/tagTree";
 import { iconSize, layout } from "@/theme";
 import type { DocumentRow } from "@/types";
 import PreviewDetails from "./preview/PreviewDetails";
@@ -107,12 +109,26 @@ function Content({ edit, detailsOpen, onDetailsOpenChange, ...actions }: Content
   const [fileOf, pending] = useDebouncedValue(document.id, SETTLE_DELAY_MS);
   const { can } = useAuth();
   const editable = document.user_can_change && can("change_document");
+  const inInbox = isInInbox(document.tags, useInboxTagIds());
+  const nextButton = useRef<HTMLButtonElement>(null);
+  const openButton = useRef<HTMLButtonElement>(null);
+  const finish = () => {
+    // The button goes with the inbox tag. The focus moves to what is probably wanted next.
+    (onNext ? nextButton : openButton).current?.focus();
+    edit.finish();
+  };
   const path = `/documents/${fileOf}`;
-  const button = (icon: IconName, label: string, onClick: (() => void) | undefined) => (
+  const button = (
+    icon: IconName,
+    label: string,
+    onClick: (() => void) | undefined,
+    ref?: Ref<HTMLButtonElement>,
+  ) => (
     <Tooltip title={label}>
       {/* A disabled button shows no tooltip of its own. */}
       <span>
         <IconButton
+          ref={ref}
           aria-label={label}
           disabled={!onClick}
           onClick={onClick}
@@ -135,9 +151,11 @@ function Content({ edit, detailsOpen, onDetailsOpenChange, ...actions }: Content
             <PreviewTitle key={document.id} edit={edit} editable={editable} />
           </Box>
           <Box sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
+            {/* First, so that the others stay where they are when it goes. */}
+            {editable && inInbox && button("check", t("preview.done"), finish)}
             {button("keyboard_arrow_up", t("preview.previous"), onPrevious)}
-            {button("keyboard_arrow_down", t("preview.next"), onNext)}
-            <Button variant="outlined" size="small" onClick={onOpen} sx={{ mx: 0.75 }}>
+            {button("keyboard_arrow_down", t("preview.next"), onNext, nextButton)}
+            <Button ref={openButton} variant="outlined" size="small" onClick={onOpen} sx={{ mx: 0.75 }}>
               {t("preview.open")}
             </Button>
             {button("close", t("preview.close"), onClose)}

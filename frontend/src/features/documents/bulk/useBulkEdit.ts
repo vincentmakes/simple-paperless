@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/api/client";
+import { useAuth } from "@/hooks/useAuth";
 import { useNotify } from "@/hooks/useNotify";
 import { appEvents } from "@/lib/appEvents";
 import { followTask, type TaskOutcome } from "@/lib/followTask";
@@ -14,8 +15,15 @@ export type BulkAction = WithoutDocuments<BulkEditRequest>;
 
 export interface BulkEdit {
   busy: boolean;
-  /** Resolves to whether it worked; a failure has been shown by then. */
-  run: (ids: readonly number[], action: BulkAction) => Promise<boolean>;
+  /**
+   * Resolves to whether it worked; a failure has been shown by then. `said` is the message for a
+   * change that is confirmed, in place of "3 documents updated".
+   */
+  run: (
+    ids: readonly number[],
+    action: BulkAction,
+    said?: (count: number) => string,
+  ) => Promise<boolean>;
 }
 
 /**
@@ -29,19 +37,24 @@ interface Sent {
   outcome: TaskOutcome["status"];
 }
 
-/** Change many documents at once and tell the app about it. */
+/**
+ * Change many documents at once and tell the app about it. It goes on when the page is left, but
+ * not after the session it was started in.
+ */
 export function useBulkEdit(): BulkEdit {
   const { t } = useTranslation("documents");
   const notify = useNotify();
+  const { sessionSignal } = useAuth();
   const [busy, setBusy] = useState(false);
 
-  const run = useCallback(
-    async (ids: readonly number[], action: BulkAction) => {
+  const run = useCallback<BulkEdit["run"]>(
+    async (ids, action, said) => {
       setBusy(true);
       const accepted: { documents: number[]; taskId: string | null }[] = [];
       let refusal: unknown = null;
       try {
         for (let i = 0; i < ids.length; i += MAX_PER_CALL) {
+          if (sessionSignal.aborted) break;
           const documents = ids.slice(i, i + MAX_PER_CALL);
           const { task_id: taskId } = await api.post<BulkEditAccepted>("/documents/bulk-edit", {
             documents,
@@ -57,12 +70,16 @@ export function useBulkEdit(): BulkEdit {
       const sent = await Promise.all(
         accepted.map(async ({ documents, taskId }): Promise<Sent> => {
           if (taskId === null) return { documents, outcome: "success" };
-          const outcome = await followTask(taskId, { timeoutMs: QUEUE_TIMEOUT_MS });
+          const outcome = await followTask(taskId, {
+            timeoutMs: QUEUE_TIMEOUT_MS,
+            signal: sessionSignal,
+          });
           if (outcome.status === "failure") message ??= outcome.message;
           return { documents, outcome: outcome.status };
         }),
       );
       setBusy(false);
+      if (sessionSignal.aborted) return false;
 
       const documentsOf = (parts: Sent[]) => parts.flatMap(({ documents }) => documents);
       const done = documentsOf(sent.filter(({ outcome }) => outcome === "success"));
@@ -87,10 +104,11 @@ export function useBulkEdit(): BulkEdit {
         return true;
       }
       const count = done.length;
-      notify.success(deleting ? t("bulk.deleted", { count }) : t("bulk.updated", { count }));
+      if (said) notify.success(said(count));
+      else notify.success(deleting ? t("bulk.deleted", { count }) : t("bulk.updated", { count }));
       return true;
     },
-    [notify, t],
+    [notify, sessionSignal, t],
   );
   return { busy, run };
 }
