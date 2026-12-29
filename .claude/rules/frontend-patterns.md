@@ -293,7 +293,10 @@ whose queue belongs to the one document in the preview. The cells reach it throu
   took away: from the document just read to the answer. If it has left the inbox elsewhere, nothing is sent and the list is told.
 - **Undo is built on the answer**: its tags and exactly those that went. It is offered for a few seconds, and is taken back when a
   `documentsChanged` for that document comes from anywhere else, such as an edit in the preview: it would undo that as well.
-- One change at a time per document (`pending`); several documents may be on their way at once.
+- **Message and Undo are for the document that was clicked last, not for the answer that comes last** (`clicks`). An earlier one still
+  tells the list, and says if it failed or is still in the inbox. A click that came to nothing does not count.
+- One change at a time per document (`pending`); several documents may be on their way at once. A second press on the same check is
+  ignored meanwhile, but **Undo never is: it waits for its turn**. Between the answer and the refresh of the list the check can be pressed again.
 - A failure names the document (`useNotSaved`, shared with the preview), and after a 404 it counts as deleted.
 - `sessionSignal` is asked before each request, message and event.
 

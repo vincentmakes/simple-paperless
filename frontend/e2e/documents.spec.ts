@@ -670,6 +670,8 @@ test.describe("the check in a list of the inbox", () => {
       await expect(check(page, first)).toBeVisible();
       await expect(check(page, third)).toBeVisible();
       expect(new URL(page.url()).pathname).toBe("/documents");
+      // At a cell, not at the next check: a stray Enter or Space must not take that one out too.
+      expect(await page.evaluate(() => document.activeElement?.classList.contains("ag-cell"))).toBe(true);
       await page.getByRole("button", { name: "Undo" }).click();
       await expect(page.getByText("Change undone")).toBeVisible();
       await expect(check(page, second)).toBeVisible();
@@ -772,6 +774,26 @@ test.describe("the check in a list of the inbox", () => {
         expect([Math.round(box.x), Math.round(box.width)]).toEqual([Math.round(frame.x), Math.round(frame.width)]);
       }
       await expect(page.getByRole("button", NAME)).toHaveCount(3);
+
+      // With room for all, the title takes what the pinned column leaves, and nothing scrolls sideways.
+      await page.setViewportSize({ width: 1280, height: 700 });
+      await page.getByRole("tab", { name: "Columns" }).click();
+      for (const column of ["Created", "Added", "ASN"]) await page.getByRole("checkbox", { name: column, exact: true }).click();
+      await expect
+        .poll(() =>
+          page.locator(".ag-center-cols-viewport").evaluate((viewport) => {
+            const { right } = viewport.getBoundingClientRect();
+            const cells = [...viewport.querySelectorAll(".ag-cell")];
+            const end = Math.max(...cells.map((cell) => cell.getBoundingClientRect().right));
+            return [viewport.scrollWidth - viewport.clientWidth, Math.round(right - end)];
+          }),
+        )
+        .toEqual([0, 0]);
+      const edges = await page.evaluate(() => {
+        const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+        return [box(".ag-center-cols-viewport").right, box(".ag-pinned-right-cols-container").left].map(Math.round);
+      });
+      expect(edges[0]).toBe(edges[1]);
     });
   });
 });

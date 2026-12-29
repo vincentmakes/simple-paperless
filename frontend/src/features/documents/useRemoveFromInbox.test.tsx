@@ -116,6 +116,115 @@ it("offers Undo for the latest change only", async () => {
   expect(patches()[2]).toEqual(["/documents/2", { tags: [INBOX] }]);
 });
 
+describe("with several on their way", () => {
+  /** Lets the change of a document through when it is called. */
+  function hold(id: number) {
+    const answer = vi.mocked(api.patch).getMockImplementation()!;
+    let open!: () => void;
+    const held = new Promise<void>((resolve) => (open = resolve));
+    vi.mocked(api.patch).mockImplementation(async (path, body, options) => {
+      if (path === `/documents/${id}` && patches().filter(([other]) => other === path).length === 1) await held;
+      return answer(path, body, options);
+    });
+    return open;
+  }
+
+  it("offers Undo for the last click, not for the last answer", async () => {
+    const open = hold(1);
+    const { hook, remove, user } = setup();
+    act(() => void hook().removeFromInbox(BILL));
+    await remove(LETTER);
+    await undo();
+    open();
+    await waitFor(() => expect(hook().pending.size).toBe(0));
+    // The list is told about both.
+    expect(changed.mock.calls).toEqual([[{ ids: [2] }], [{ ids: [1] }]]);
+    await user.click(await undo());
+    await waitFor(() => expect(patches()).toHaveLength(3));
+    expect(patches()[2]).toEqual(["/documents/2", { tags: [INBOX] }]);
+  });
+
+  it("still says that an earlier one is in the inbox", async () => {
+    const open = hold(1);
+    const { hook, remove, user } = setup();
+    act(() => void hook().removeFromInbox(BILL));
+    await waitFor(() => expect(patches()).toHaveLength(1));
+    // A workflow puts the tag back.
+    const answer = vi.mocked(api.patch).getMockImplementation()!;
+    vi.mocked(api.patch).mockImplementation(async (path, body) => answer(path, body));
+    await remove(LETTER);
+    stored.set(1, BILL);
+    vi.spyOn(stored, "set").mockImplementationOnce(() => stored);
+    open();
+    await waitFor(() => expect(hook().pending.size).toBe(0));
+    // One message at a time: it waits for the one with Undo.
+    await user.click(await undo());
+    expect(await screen.findByText(/“Water bill” is still in the inbox/)).toBeInTheDocument();
+  });
+
+  it("offers it for the earlier one when the later came to nothing", async () => {
+    const open = hold(1);
+    const { hook, remove, user } = setup();
+    act(() => void hook().removeFromInbox(BILL));
+    stored.set(2, { ...LETTER, tags: [] });
+    await remove(LETTER);
+    open();
+    await user.click(await undo());
+    await waitFor(() => expect(patches()).toHaveLength(2));
+    expect(patches()[1]).toEqual(["/documents/1", { tags: [HOME, INBOX] }]);
+  });
+
+  it("does not put 'Change undone' in the place of a newer Undo", async () => {
+    const { hook, remove, user } = setup();
+    await remove(BILL);
+    let open!: () => void;
+    gate = new Promise((resolve) => (open = resolve));
+    await user.click(await undo());
+    await waitFor(() => expect(patches()).toHaveLength(2));
+    gate = undefined;
+    await remove(LETTER);
+    open();
+    await waitFor(() => expect(hook().pending.size).toBe(0));
+    expect(await undo()).toBeInTheDocument();
+    expect(screen.queryByText("Change undone")).not.toBeInTheDocument();
+  });
+});
+
+it("lets Undo wait for a second press on the same check, whose row has not left yet", async () => {
+  const { hook, remove, user } = setup();
+  await remove(BILL);
+  let answer!: (row: DocumentRow) => void;
+  vi.mocked(api.get).mockReturnValueOnce(new Promise((resolve) => (answer = resolve as never)));
+  act(() => void hook().removeFromInbox(BILL));
+  await user.click(await undo());
+  expect(patches()).toHaveLength(1);
+  answer(stored.get(1)!);
+  expect(await screen.findByText("Change undone")).toBeInTheDocument();
+  expect(patches().slice(1)).toEqual([["/documents/1", { tags: [HOME, INBOX] }]]);
+});
+
+it("names the document when Undo fails, and leaves it as it is", async () => {
+  const { hook, remove, user } = setup();
+  await remove(BILL);
+  vi.mocked(api.patch).mockRejectedValueOnce(new ApiError(502, "upstream_error", "No"));
+  await user.click(await undo());
+  expect(await screen.findByText(/^“Water bill” was not changed\./)).toBeInTheDocument();
+  expect(screen.queryByText("Change undone")).not.toBeInTheDocument();
+  expect(changed).toHaveBeenCalledOnce();
+  expect(hook().pending.size).toBe(0);
+});
+
+it.each([
+  ["nobody knows what changed", {}],
+  ["the document was deleted", { ids: [1], deleted: true as const }],
+])("takes Undo back when %s", async (_, payload) => {
+  const { remove } = setup();
+  await remove(BILL);
+  await undo();
+  act(() => appEvents.emit("documentsChanged", payload));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument());
+});
+
 it("takes Undo back once the document was changed elsewhere, and not for another one", async () => {
   const { remove } = setup();
   await remove(BILL);

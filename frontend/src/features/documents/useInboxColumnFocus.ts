@@ -13,6 +13,9 @@ import {
 import type { DocumentRow } from "@/types";
 import { INBOX_COLUMN } from "./inbox";
 
+/** How long to wait for a row to be rendered: about half a second. */
+const MAX_FRAMES = 30;
+
 interface Press {
   row: RowPosition;
   /** Where to go on: the next button, then the one before. */
@@ -21,8 +24,10 @@ interface Press {
 }
 
 /**
- * Where the focus goes when the check that was pressed leaves with its row: to the one in the row
- * that takes its place, so that Enter works through the inbox. The browser would drop it on the page.
+ * Where the focus goes when the check that was pressed leaves with its row. The browser would drop it
+ * on the page. After a key it goes to the check in the row that takes its place, so that Enter works
+ * through the inbox. After a click it stays with the cells of the grid: on the next check it would have
+ * no ring, and a stray Enter or Space would take out a document that nobody has looked at.
  * `hasButton` says which rows have a check, `list` is what takes the focus when none is left.
  */
 export function useInboxColumnFocus(
@@ -31,6 +36,8 @@ export function useInboxColumnFocus(
   hasButton: (row: DocumentRow) => boolean,
 ) {
   const pressed = useRef<Press | null>(null);
+  const frame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
   const buttonIn = useCallback(
     ({ rowId }: RowPosition) =>
       list.current?.querySelector<HTMLElement>(`[row-id="${rowId}"] [col-id="${INBOX_COLUMN}"] button`) ?? null,
@@ -40,6 +47,7 @@ export function useInboxColumnFocus(
   const notePress = useCallback(
     (data: GroupedRow<DocumentRow>, byKeyboard: boolean) => {
       const row = positionOf(data);
+      cancelAnimationFrame(frame.current);
       pressed.current = null;
       const beside = (step: 1 | -1) => (api ? neighbour<DocumentRow>(api, row, step, hasButton)?.data : undefined);
       const around = [beside(1), beside(-1)].flatMap((other) => (other ? [positionOf(other)] : []));
@@ -73,6 +81,8 @@ export function useInboxColumnFocus(
     const still = grid && isDisplayed(grid, press.row) && grid.getRowNode(press.row.rowId)?.data;
     if (still && hasButton(still)) return;
     pressed.current = null;
+    // The grid has moved it to a cell, or the user elsewhere.
+    if (!press.byKeyboard && document.activeElement !== document.body) return;
 
     const beside =
       grid &&
@@ -84,12 +94,37 @@ export function useInboxColumnFocus(
       list.current?.focus({ preventScroll: true });
       return;
     }
-    // Whoever has used the mouse may be scrolling by now.
-    if (press.byKeyboard) {
-      bringIntoView(grid, node.rowIndex);
-      grid.setFocusedCell(node.rowIndex, INBOX_COLUMN);
+    if (!press.byKeyboard) {
+      // The row itself, if only its check has gone. Without scrolling: whoever has used the mouse may be
+      // doing that by now. A row that is out of sight has no cell to focus.
+      const own = isDisplayed(grid, press.row) ? grid.getRowNode(press.row.rowId)?.rowIndex : null;
+      grid.setFocusedCell(own ?? node.rowIndex, INBOX_COLUMN);
+      if (document.activeElement === document.body) list.current?.focus({ preventScroll: true });
+      return;
     }
-    buttonIn(positionOf(node.data))?.focus({ preventScroll: true });
+    bringIntoView(grid, node.rowIndex);
+    grid.setFocusedCell(node.rowIndex, INBOX_COLUMN);
+    const next = positionOf(node.data);
+    const button = buttonIn(next);
+    if (button) {
+      button.focus({ preventScroll: true });
+      return;
+    }
+    // A row that was out of sight has its check a few frames later. Until then an Enter must not open
+    // the document, so the list has the focus if no cell has it.
+    if (document.activeElement === document.body) list.current?.focus({ preventScroll: true });
+    const before = document.activeElement;
+    let frames = 0;
+    const look = () => {
+      const late = buttonIn(next);
+      const now = document.activeElement;
+      // The grid may have moved it to a cell of that row; anything else was the user.
+      const free = now === before || now === document.body || now?.closest("[row-id]")?.getAttribute("row-id") === next.rowId;
+      if (!free) return;
+      if (late) late.focus({ preventScroll: true });
+      else if ((frames += 1) < MAX_FRAMES) frame.current = requestAnimationFrame(look);
+    };
+    frame.current = requestAnimationFrame(look);
   }, [api, hasButton, list, buttonIn]);
 
   // The row is only on its way out: after this render the page is as it will be.

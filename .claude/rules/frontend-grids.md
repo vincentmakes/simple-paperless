@@ -248,9 +248,12 @@ Enforced by `selection.test.ts` and `useRowGrouping.test.tsx`.
 - Which rows have a check is asked with `canLeaveInbox()` (`inbox.ts`), as is which document comes next after an open one.
 - The check is not a toggle: no `aria-pressed`, see "Preview panel". While its document is on its way it stays the same element, so
   that it keeps the focus. A held Enter counts once, or it would empty the inbox.
-- **`useInboxColumnFocus.ts` moves the focus on when the check leaves**, with its row or because the row has no inbox tag any more: to the
-  next one, else the one before, else the first of the list, else the list's surface. If the user has moved it meanwhile, it stays there.
-  The grid moves it by itself as well, to what is in the old place now: the header of a group perhaps, or a cell of another column that
+- **After a key, `useInboxColumnFocus.ts` moves the focus on when the check leaves**, with its row or because the row has no inbox tag any
+  more: to the next one, else the one before, else the first of the list, else the list's surface. If that row was out of sight, its
+  check is there a few frames later, and the hook waits for it. If the user has moved the focus meanwhile, it stays there.
+- **After a click with the mouse it goes to a cell, never to the next check**: there it would have no ring, and a stray Enter or Space
+  would take out a document that nobody has looked at. It must not end on `<body>` either.
+- The grid moves it by itself as well, to what is in the old place now: the header of a group perhaps, or a cell of another column that
   it believes to have the focus. What tells the two apart is whether the row was still in the grid's model.
 
 What a click sends: "Remove from inbox in the list" in `frontend-patterns.md`.

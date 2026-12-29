@@ -1,6 +1,6 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ColDef, GridApi, IsFullWidthRowParams } from "ag-grid-community";
+import type { ColDef, GridApi, ICellRendererParams, IsFullWidthRowParams } from "ag-grid-community";
 import { AgGridReact } from "ag-grid-react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import "@/lib/agGridSetup";
@@ -17,9 +17,17 @@ import { useInboxColumnFocus } from "./useInboxColumnFocus";
 /** The real grid, laid out by hand: jsdom gives nothing a size. */
 
 const INBOX = 1;
+/** The rows whose content comes later than the row itself, as for one that was out of sight. */
+const late = new Set<number>();
+let renderLate: () => void;
+function Cell(params: ICellRendererParams<GroupedRow<DocumentRow>>) {
+  const [ready, setReady] = useState(() => !late.has(params.data!.id));
+  if (!ready) renderLate = () => setReady(true);
+  return ready && <InboxCell {...params} />;
+}
 const COLUMNS: ColDef<DocumentRow>[] = [
   { colId: "title", field: "title" },
-  { colId: INBOX_COLUMN, pinned: "right", cellRenderer: InboxCell, suppressKeyboardEvent: keyBelongsToButton },
+  { colId: INBOX_COLUMN, pinned: "right", cellRenderer: Cell, suppressKeyboardEvent: keyBelongsToButton },
 ];
 const isHeader = ({ rowNode }: IsFullWidthRowParams) => !!rowNode.data?.__group;
 const Header = () => "Header";
@@ -80,8 +88,10 @@ const check = (id: number) =>
   document.querySelector<HTMLElement>(`[row-id="${id}"] [col-id="${INBOX_COLUMN}"] button`)!;
 const leave = (...ids: number[]) => act(async () => setRows((rows) => rows.filter(({ id }) => !ids.includes(id))));
 
-async function setup() {
+async function setup({ later = [] as number[] } = {}) {
   pressed.mockClear();
+  late.clear();
+  later.forEach((id) => late.add(id));
   render(
     <Providers referenceData={referenceData}>
       <List />
@@ -144,11 +154,88 @@ it("takes the first of the list when the rows beside it went too", async () => {
   await waitFor(() => expect(check(1)).toHaveFocus());
 });
 
-it("goes on after a click with the mouse as well", async () => {
-  const user = await setup();
-  await user.click(check(2));
-  await leave(2);
-  await waitFor(() => expect(check(3)).toHaveFocus());
+describe("after a click with the mouse", () => {
+  it.each(["{Enter}", " "])("does not let a stray %j take out the next document", async (key) => {
+    const user = await setup();
+    await user.click(check(2));
+    await leave(2);
+    // At a cell, where these keys open or select what one can see.
+    expect(document.activeElement).toHaveClass("ag-cell");
+    await user.keyboard(key);
+    expect(pressed.mock.calls).toEqual([[2]]);
+  });
+
+  it("stays at the row when only its check goes", async () => {
+    const user = await setup();
+    await user.click(check(2));
+    await act(async () => setRows((rows) => rows.map((row) => (row.id === 2 ? { ...row, tags: [] } : row))));
+    expect(document.activeElement).toBe(document.querySelector(`[row-id="2"] [col-id="${INBOX_COLUMN}"]`));
+  });
+
+  it("goes to the list when nothing is left", async () => {
+    const user = await setup();
+    await user.click(check(2));
+    await leave(1, 2, 3, 4);
+    expect(screen.getByTestId("list")).toHaveFocus();
+  });
+});
+
+describe("when the next check is not rendered yet", () => {
+  let frames: Map<number, FrameRequestCallback>;
+  const nextFrame = () =>
+    act(async () => {
+      const callbacks = [...frames.values()];
+      frames.clear();
+      callbacks.forEach((callback) => callback(performance.now()));
+    });
+
+  /** Enter in row 2, which has left. The check of row 3 comes after that. */
+  async function pressAndLeave() {
+    const user = await setup({ later: [3] });
+    act(() => check(2).focus());
+    await user.keyboard("{Enter}");
+    frames = new Map();
+    let last = 0;
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+      frames.set((last += 1), callback);
+      return last;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => void frames.delete(id));
+    onTestFinished(() => void vi.restoreAllMocks());
+    await leave(2);
+    expect(check(3)).toBeNull();
+  }
+
+  it("takes it some frames later", async () => {
+    await pressAndLeave();
+    await nextFrame();
+    await nextFrame();
+    act(() => renderLate());
+    expect(check(3)).not.toHaveFocus();
+    await nextFrame();
+    expect(check(3)).toHaveFocus();
+  });
+
+  it("does not, if the user has moved the focus by then", async () => {
+    await pressAndLeave();
+    act(() => renderLate());
+    act(() => screen.getByLabelText("elsewhere").focus());
+    await nextFrame();
+    expect(screen.getByLabelText("elsewhere")).toHaveFocus();
+  });
+
+  it("does not wait for ever", async () => {
+    await pressAndLeave();
+    for (let i = 0; i < 40; i += 1) await nextFrame();
+    expect(frames.size).toBe(0);
+  });
+
+  it("forgets about it when the page goes", async () => {
+    await pressAndLeave();
+    const waiting = frames.size;
+    cleanup();
+    expect(frames.size).toBeLessThan(waiting);
+  });
 });
 
 it("leaves the focus where the user has put it meanwhile", async () => {

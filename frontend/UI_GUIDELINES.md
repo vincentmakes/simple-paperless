@@ -431,8 +431,9 @@ scrolls sideways, and the button's touch area reaches out of the chip to 44 × 4
   - It is pinned: the other columns scroll below it, with a divider between them.
   - The Columns panel does not list it, and it cannot be moved, resized or sorted by. The filter decides, and a column that is
     ticked but not there would need an explanation.
-  - The row leaves the list, and a message offers *Undo*. The focus goes to the check of the row that takes its place, so that Enter
-    works through the inbox.
+  - The row leaves the list, and a message offers *Undo*. After a key, the focus goes to the check of the row that takes its place,
+    so that Enter works through the inbox. After a click it goes to a cell: a check that has the focus without a ring would react to a
+    stray key.
   - Phone rows have none. There the button is on the document's page, and *Out of inbox* in the bar for a selection.
 - A click on a row opens the document; while the preview panel is open, it shows the document there
   instead. Enter always opens it. A click beside the checkbox selects, since it was most likely
