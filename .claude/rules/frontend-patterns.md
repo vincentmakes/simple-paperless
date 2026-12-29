@@ -284,6 +284,21 @@ action. A `persistent` one stays until it is answered, and lets others pass.
 
 Enforced by `useQuickEdit.test.tsx`, `PreviewPanel.test.tsx`, `DocumentsPage.previewEdits.test.tsx`, `useRowNeighbours.test.tsx` and `frontend/e2e/documents.spec.ts`.
 
+## Remove from inbox in the list
+
+`useRemoveFromInbox` (`frontend/src/features/documents/`) is behind the check in each row of an inbox list. It is not `useQuickEdit`,
+whose queue belongs to the one document in the preview. The cells reach it through `RowActionsContext`.
+
+- **It reads the document, then sends the flag alone.** The row may be hours old, and message and Undo are about what this request
+  took away: from the document just read to the answer. If it has left the inbox elsewhere, nothing is sent and the list is told.
+- **Undo is built on the answer**: its tags and exactly those that went. It is offered for a few seconds, and is taken back when a
+  `documentsChanged` for that document comes from anywhere else, such as an edit in the preview: it would undo that as well.
+- One change at a time per document (`pending`); several documents may be on their way at once.
+- A failure names the document (`useNotSaved`, shared with the preview), and after a 404 it counts as deleted.
+- `sessionSignal` is asked before each request, message and event.
+
+Enforced by `useRemoveFromInbox.test.tsx`.
+
 ## Documents and the list below
 
 `frontend/src/features/documents/DocumentsLayout.tsx` keeps the list mounted while a document is

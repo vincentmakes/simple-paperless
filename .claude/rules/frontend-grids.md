@@ -142,7 +142,8 @@ Enforced by `DocumentGrid.test.tsx`, `cells.test.tsx` and `frontend/e2e/document
 - Which document it shows is component state: neither in the URL nor in the preferences.
 - The eye reaches the page through `PreviewContext`. **The row is marked by CSS**, with
   `.ag-row:has(button[aria-pressed="true"])` in `DocumentGrid.tsx`. That marks every instance and needs no refresh
-  of the grid. A second toggle button in a row would break it.
+  of the grid. A second toggle button in a row would break it. The part of the row in the pinned column has no eye, so its cell
+  says `data-previewed`; the bar at the left edge is for the part with the eye only.
 - It closes when its document is not listed any more *and* the load is settled (`idle`, not `stale`), or at
   once when the document is deleted. **Not after an edit in the panel itself** (`editedIn`): that must not take the
   document from under the user's hands. `useRowNeighbours` remembers the neighbours of a row that is gone or that an
@@ -180,6 +181,8 @@ handler that could lag behind.
   7. The mark of the previewed row, also while it is selected and hovered: the grid paints both in
      `.ag-row::before`, and the bar is in `::after`.
   8. The grid still moves the focus before it reports the key (`onKeyboardFocus`).
+  9. The pinned inbox column: `.ag-center-cols-viewport` is still measured beside it, `.ag-full-width-container` still goes across
+     it, and hovering, selection and the mark of the previewed row are in both parts of a row.
 
 ## Selection
 
@@ -206,7 +209,7 @@ Enforced by `selection.test.ts` and `useRowGrouping.test.tsx`.
 - Formatters read `value` and nothing else; the comparator calls them without a row.
 - Text that can be cut off goes through `TruncatedText`, which adds a tooltip only when it is.
 - `Title` cannot be hidden: it is the way into the document.
-- A new column needs an entry in `COLUMN_IDS` in `frontend/src/features/documents/prefs.ts`, a
+- A new column of documents needs an entry in `COLUMN_IDS` in `frontend/src/features/documents/prefs.ts`, a
   definition in `frontend/src/features/documents/useColumns.tsx` and a text under `columns` in
   `documents.json`. A stored order that lacks it puts it beside its neighbour by itself, and a column that is
   hidden by default stays hidden then (`prefs.test.ts`).
@@ -227,6 +230,33 @@ Enforced by `selection.test.ts` and `useRowGrouping.test.tsx`.
   (`useFileTypeText`), so an icon is never all there is. `completeOrder` puts it in front of the title in an order stored
   before it existed, wherever the title is. What a file is, and its icon, is defined once, in
   `frontend/src/lib/fileType.ts`.
+
+## The inbox column
+
+"Remove from inbox" in each row: `useInboxColumn` in `useColumns.tsx`, `InboxCell` in `cells.tsx`, both in
+`frontend/src/features/documents/`.
+
+- **The filter alone decides whether it is there**: `filtersOnInbox()` in `filters.ts`, asked once in `DocumentsPage` together with
+  the permission. It is not in `COLUMN_IDS`, so it cannot be stored, hidden, moved, resized or sorted by. Whatever writes
+  preferences from a grid event has to pass the column's id through `isColumnId`.
+- **A pinned column is a container of its own**, so each row is two elements with the same `row-id`. The grid marks hovering and
+  selection on both. A selector for something in one part does not reach the other.
+- **`lockPinned` is on every column** (`defaultColDef`). Without it, a header that is dragged onto this column, or held at the edge
+  of the grid, is pinned too, and nothing in the app takes that back.
+- **Do not take its width off the room of the title.** `useTitleSpace` measures the viewport of the other columns, which the grid
+  has made narrower already.
+- Which rows have a check is asked with `canLeaveInbox()` (`inbox.ts`), as is which document comes next after an open one.
+- The check is not a toggle: no `aria-pressed`, see "Preview panel". While its document is on its way it stays the same element, so
+  that it keeps the focus. A held Enter counts once, or it would empty the inbox.
+- **`useInboxColumnFocus.ts` moves the focus on when the check leaves**, with its row or because the row has no inbox tag any more: to the
+  next one, else the one before, else the first of the list, else the list's surface. If the user has moved it meanwhile, it stays there.
+  The grid moves it by itself as well, to what is in the old place now: the header of a group perhaps, or a cell of another column that
+  it believes to have the focus. What tells the two apart is whether the row was still in the grid's model.
+
+What a click sends: "Remove from inbox in the list" in `frontend-patterns.md`.
+
+Enforced by `DocumentsPage.inboxColumn.test.tsx`, `useInboxColumnFocus.test.tsx`, `useColumns.test.tsx`, `cells.test.tsx`,
+`DocumentGrid.test.tsx` and `frontend/e2e/documents.spec.ts`.
 
 ## Texts of the grid itself
 

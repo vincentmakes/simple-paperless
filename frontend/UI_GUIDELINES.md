@@ -275,12 +275,14 @@ Settings is limited to 760 px, Manage to 960 px. The document list uses the full
 | `IconButton` | Frequent, well-known actions; always with an `aria-label` and a tooltip |
 | `contained`, `color="error"` | The confirming button of a destructive dialog, never the button that opens it |
 | `contained`, `color="success"`, `radius.pill` | *Remove from inbox* on a document in the inbox, and nothing else |
+| `IconButton`, `color="success"` | The same action in a row of the document list (5.4) |
 
 One `contained` button per surface. Buttons have no shadow. Their text is a verb or names the
 action: "Upload 2 files", not "OK".
 
 **Remove from inbox is the exception in shape and colour**: a green pill with a `check` on the document page, a round green
-button in the preview panel. It is the one action that approves: the document is dealt with, and the next one in the inbox comes.
+button in the preview panel, and in the rows of a list of the inbox a green `check` without a fill: a filled one in every row would
+be a column of green dots. It is the one action that approves: the document is dealt with, and the next one in the inbox comes.
 It is not called "Done", which read as "finished looking at this document", and that is what Back is for. Save is the teal main
 action of an edit and keeps the document where it is. The two never stand side by side (6.1). The words or the `check` say the same as the
 colour. A second green button would take that meaning away. Tests: "has a bar for each state" in `DocumentDetailPage.test.tsx`, "is the
@@ -422,6 +424,16 @@ scrolls sideways, and the button's touch area reaches out of the chip to 44 × 4
   while pressed. Its tooltip is for the keyboard. The mouse gets it only while the panel is open and there are no
   thumbnails: never both. Phone rows have none: a tap there
   opens the document on its preview.
+- **Remove from inbox** is a column of its own at the right edge, 44 px wide, with an `inbox` icon as its header. It is there
+  while the list is filtered on the inbox: by the switch, or by an inbox tag under "Any of" or "All of", as in a saved view.
+  - A green `check` of 28 px, without a fill; only the pointer or the keyboard focus gives it a light green ground. A row has none
+    when its document is not in the inbox or may not be changed. A small spinner takes its place while the change is on its way.
+  - It is pinned: the other columns scroll below it, with a divider between them.
+  - The Columns panel does not list it, and it cannot be moved, resized or sorted by. The filter decides, and a column that is
+    ticked but not there would need an explanation.
+  - The row leaves the list, and a message offers *Undo*. The focus goes to the check of the row that takes its place, so that Enter
+    works through the inbox.
+  - Phone rows have none. There the button is on the document's page, and *Out of inbox* in the bar for a selection.
 - A click on a row opens the document; while the preview panel is open, it shows the document there
   instead. Enter always opens it. A click beside the checkbox selects, since it was most likely
   aimed at the box.

@@ -183,6 +183,8 @@ wrong and *Save*, then press **Remove from inbox**: that opens the next document
 the first from the top, and when the list shows no other, it returns to the list. So it works without the filter too. While there
 are unsaved changes, only *Save* is offered; it keeps the document in the inbox. The quick preview has the same as a round green check;
 the document stays open there and *Undo* puts it back.
+On a larger screen, each row of a list filtered on the inbox has such a check at its right edge as well, for documents that need no more than a look at the row.
+With the keyboard, Enter goes from one check to the next.
 For selected documents, *Out of inbox* in the bar does the same without opening any. Tags inside an inbox tag are removed with it, and the app names them.
 
 ### Saved views

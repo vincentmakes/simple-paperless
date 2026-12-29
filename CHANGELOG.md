@@ -4,6 +4,12 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.12.0] - 2026-12-29
+
+### Added
+
+- In a list filtered on the inbox, each row has a green check at its right edge that takes the document out of the inbox, with *Undo*.
+
 ## [0.11.1] - 2026-12-29
 
 ### Changed
