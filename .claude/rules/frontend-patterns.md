@@ -298,16 +298,21 @@ open. The document is an overlay, a child route of the list.
 - **`NextDocumentContext` tells the open document which one of the inbox comes after it.** `DocumentsLayout` provides it,
   `DocumentsPage` fills it with `useNextDocument`, and `DocumentView` asks `nextAfter(id)` for "Remove from inbox". The context has a file of its own
   without imports from the grid, which must not come along with a document's page.
-  - **The next one is always in the inbox**, by the tags of its row: the next below in the list, else the first from the top
-    of the list, else `null`, which means the list. Whoever works through the inbox from a list that is not filtered would
-    otherwise get documents that need nothing, and whoever started in the middle would miss those above.
+  - **The next one is always in the inbox, and one the user may change** (`user_can_change`), both by its row: the next below in
+    the list, else the first from the top of the list, else `null`, which means the list. Whoever works through the
+    inbox from a list that is not filtered would otherwise get documents that need nothing, and whoever started in the
+    middle would miss those above. A document that is read-only has no button, so the run would end on it instead of at the
+    list ("passes over what the user may not change").
   - **Ask before the request.** Afterwards the row may have left the list. At that moment the open document still has its
     inbox tag, and so may those it was reached through, until the list has heard of them: none of these is the answer
     (`through` in `useNextDocument.ts`).
+  - **The places are forgotten when the document closes.** The browser's Forward opens it again without a row, and with its old
+    place it would pass over a document that has come back to the inbox since. `noteOpened` runs before the document opens,
+    and the next document replaces the open one without closing, so neither place is lost ("forgets where a run has been").
   - It starts from the very row the document was opened from (`noteOpened`), since a document can be in several groups. After
     a change to the document it goes on from where that row was, like the preview: with the row that was next, or from there if that
-    one has left the inbox. A document that was not opened from a row, but by its address or after an upload, is followed by
-    the first of the list that is in the inbox.
+    one has left the inbox. A document that was not opened from a row, but by its address, after an upload or by the
+    browser's Forward, is followed by the first of the list that is in the inbox and may be changed.
   - The rows are those the grid has loaded and shows; those of a closed group are passed over. The server is not asked for
     more: it would name a document that the list does not hold, in an order nobody chose. Their tags may be
     older than the server's, and a document that has left the inbox elsewhere may open.

@@ -553,7 +553,7 @@ icons only, up to 830 px while *Out of inbox* is among them (`bulk/barWidths.ts`
 
   The button in bold is the `contained` one. There is one at a time: an edit is saved first, and then
   *Remove from inbox* is back. That one (`check`, a green pill, see 4.4) takes the document out of the inbox and opens the next
-  one that is in the inbox: the next below it in the list, else the first from the top, else the list. A document that is still in the inbox afterwards, because of a tag it has, stays open with a message. *Save*
+  one that is in the inbox and may be changed: the next below it in the list, else the first from the top, else the list. A document that is still in the inbox afterwards, because of a tag it has, stays open with a message. *Save*
   leaves the document in the inbox and open. The text stands beside the buttons on one line, also at 360 px, and
   the label of a button does not wrap (`e2e/documents.spec.ts`); where there is no room for the whole text, it goes above them. The bar has the padding of the form
   above it, so that their edges are in line.

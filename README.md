@@ -179,7 +179,7 @@ also choose the parent of a tag.
 ### Working through the inbox
 
 Paperless-ngx puts its inbox tags on new documents. Filter the list by *Inbox*, open the first document, correct what is
-wrong and *Save*, then press **Remove from inbox**: that opens the next document of the list that is in the inbox. After the last one it goes on with
+wrong and *Save*, then press **Remove from inbox**: that opens the next document of the list that is in the inbox and that you may change. After the last one it goes on with
 the first from the top, and when the list shows no other, it returns to the list. So it works without the filter too. While there
 are unsaved changes, only *Save* is offered; it keeps the document in the inbox. The quick preview has the same as a round green check;
 the document stays open there and *Undo* puts it back.

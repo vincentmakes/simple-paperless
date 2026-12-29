@@ -8,8 +8,8 @@ All notable changes to Simple Paperless are listed here. The format follows
 
 ### Changed
 
-- *Done* is now called *Remove from inbox*. After it, the next document that is still in the inbox opens, also from a list
-  that is not filtered.
+- *Done* is now called *Remove from inbox*.
+- *Remove from inbox* now opens the next document that is in the inbox, also from a list that is not filtered.
 
 ## [0.11.0] - 2026-12-29
 
