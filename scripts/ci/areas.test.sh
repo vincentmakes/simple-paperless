@@ -27,7 +27,7 @@ expect() {
 expect none README.md
 expect none CHANGELOG.md CLAUDE.md .claude/rules/gateway.md
 expect none .github/pull_request_template.md .github/SECURITY_PIPELINE.md .github/dependabot.yml
-expect none .github/workflows/code-scanning-report.yml
+expect none .github/workflows/code-scanning-report.yml .github/workflows/publish.yml
 expect none frontend/UI_GUIDELINES.md docs/screenshots/grid.png .gitignore
 
 # Everything for the workflow itself, for the version, and for a file nobody has heard of.

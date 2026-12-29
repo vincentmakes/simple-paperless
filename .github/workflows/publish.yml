@@ -1,0 +1,80 @@
+name: Publish image
+
+# Builds the image of a release and pushes it to the GitHub container registry, where Compose and
+# the Unraid template get it. A release is tagged v<VERSION>.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  # One group per tag. In a group shared by all releases, a third one would cancel the second while
+  # it waits, and that version would never get its image.
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    name: Publish image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      # A release event checks out its tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The tag is the version of the app
+        # The app shows VERSION. An image with another number on it would mislead whoever reports a problem.
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="$(cat VERSION)"
+          if [[ "$TAG" != "v$version" ]]; then
+            echo "::error::The release is tagged $TAG, but VERSION says $version, so the tag must be v$version."
+            exit 1
+          fi
+      # For arm64, which this runner can only emulate.
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      # Docker's default builder cannot push one image for several platforms.
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build for the check
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: simple-paperless:check
+      # Before the sign-in to the registry: an image that does not start is never pushed.
+      - run: bash scripts/ci/check-image.sh simple-paperless:check
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Tags and labels
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository }}
+          # "latest" is what Compose and Unraid install, so a pre-release never gets it, whether it
+          # is marked as one on GitHub or only by its version (1.0.0-rc.1).
+          flavor: latest=false
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ !github.event.release.prerelease && !contains(github.event.release.tag_name, '-') }}
+      - name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          # The checkout, not the action's own clone of the repository: what was checked is pushed.
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

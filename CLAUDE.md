@@ -275,7 +275,7 @@ cd backend && .venv/bin/python -m pytest tests/api/test_documents.py -q
 
 CI (`.github/workflows/ci.yml`) has six kinds of job: *Backend lint and tests*, *Frontend lint and build*,
 *Frontend tests* and *End-to-end tests* (three shards each, side by side), *Codespaces demo* and *Docker image*.
-The last one starts the image read-only and checks that it serves the app.
+The last one starts the image read-only and checks that it serves the app, for amd64 and, emulated, for arm64.
 
 **A pull request runs only the jobs that its files concern**; `main` runs all of them with every commit. Which
 files concern which job is decided by `scripts/ci/areas.sh`, whose examples are in `scripts/ci/areas.test.sh`.
@@ -308,6 +308,11 @@ workflow.
   user's point of view, under a concrete version. There is no `[Unreleased]` section.
 - Bump once per pull request, after [Semantic Versioning](https://semver.org/): patch for fixes,
   minor for features, major for a change that needs action from whoever runs it.
+- A release is a GitHub release tagged `v<VERSION>`. Publishing it runs *Publish image*
+  (`.github/workflows/publish.yml`), which refuses a tag that differs from `VERSION` and pushes the image for
+  amd64 and arm64 to `ghcr.io/vincentmakes/simple-paperless`.
+- The Unraid template lives in `vincentmakes/unraid-templates` and names the settings and the port, so a renamed or
+  removed setting needs a change there too.
 - Tests, CI, docs and tooling need neither a bump nor a changelog line. Nobody who runs the app can
   act on them.
 

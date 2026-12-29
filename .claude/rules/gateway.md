@@ -312,7 +312,7 @@ button "Try the demo" in `README.md`). It is not in the image.
 ## Image
 
 - Runs as an unprivileged user on a read-only file system; only `/tmp` is writable. CI starts it
-  that way. Anything that wants to write elsewhere fails there.
+  that way (`scripts/ci/check-image.sh`). Anything that wants to write elsewhere fails there.
 - No access log: its lines would hold searches and document ids.
 - **The image installs `backend/requirements.txt`, CI and `make install` `backend/requirements-dev.txt`**, both
   with `--require-hashes`. `make lock` writes them from `backend/pyproject.toml`, where a dependency and its

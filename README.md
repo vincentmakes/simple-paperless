@@ -6,7 +6,7 @@
 </h1>
 
 <p align="center">
-  Your <a href="https://docs.paperless-ngx.com/">Paperless-ngx</a> archive as folders:
+  Your <a href="https://docs.paperless-ngx.com/">Paperless-ngx</a> archive in virtual folders:
   a clean, mobile-friendly web client for your existing server
 </p>
 
@@ -26,11 +26,15 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-0f766e" height="20" alt="Licence: MIT"></a>
 </p>
 
-Simple Paperless shows your archive the way a file manager would. Storage paths become folders inside each
-other, nested tags become a tree, and every document sits indented under the folder or tag it belongs to.
-Group the list by tag, correspondent, type, storage path or date, open and close whole branches, filter with
-the same tree in the sidebar, and preview or edit a document beside the list, on a phone as well as on a
-desktop.
+Simple Paperless shows your archive in virtual folders. A folder here is a view, not a place. It is made from
+what Paperless-ngx already knows about a document: its storage path, its tags, its correspondent, its type and
+its date. So one document can be in several folders at once, for example under each of its tags, and you choose
+the hierarchy that suits what you are looking for. Group the list by storage path, tag, correspondent, type,
+year or month, open and close whole branches, filter with the same tree of storage paths or tags in the
+sidebar, and preview or edit a document beside the list, on a phone as well as on a desktop.
+
+Nothing in Paperless-ngx is altered for this. No folder is created on the server, no file is moved or copied,
+and its tags, storage paths, saved views and permissions are used as they are.
 
 It runs beside Paperless-ngx, uses its accounts and permissions, and stores no documents of its own. This is
 an independent project, not affiliated with or endorsed by the Paperless-ngx project.
@@ -72,8 +76,8 @@ an independent project, not affiliated with or endorsed by the Paperless-ngx pro
 ## Contents
 
 - **Look at it**: [Try the demo](#try-the-demo) · [Features](#features)
-- **Run it**: [Requirements](#requirements) · [Quick start](#quick-start) · [Configuration](#configuration) ·
-  [Reverse proxy](#reverse-proxy) · [Running without https](#running-without-https)
+- **Run it**: [Requirements](#requirements) · [Quick start](#quick-start) · [Unraid](#unraid) ·
+  [Configuration](#configuration) · [Reverse proxy](#reverse-proxy) · [Running without https](#running-without-https)
 - **Trust it**: [Sign-in and data](#sign-in-and-data) · [Security](#security)
 - **Work on it**: [Development](#development) · [In a codespace](#in-a-codespace) ·
   [Documentation](#documentation) · [Licence](#licence)
@@ -113,7 +117,8 @@ open it. "Open in Paperless-ngx" leads nowhere here, because there is no real se
 - **Document list** with columns you can sort, move, resize and hide
 - **Grouping** by tag, correspondent, document type, storage path, year or month; a document with several tags is in
   each of their groups
-- **Storage paths as folders** inside each other, in the list and in the filter, see [below](#storage-paths-as-folders)
+- **Storage paths as virtual folders** inside each other, in the list and in the filter, see
+  [below](#storage-paths-as-folders)
 - **Nested tags** inside their parents, in the list, the filter and wherever you pick one, see [below](#nested-tags)
 - **Search and filters** that are part of the address, so you can bookmark them
 - **Saved views** for a search, filters and an order, shared with Paperless-ngx, see [below](#saved-views)
@@ -131,7 +136,7 @@ The interface is in English. It is prepared for other languages.
 ### Storage paths as folders
 
 In Paperless-ngx, storage paths are a plain list: each has a name, and a template that decides where the
-files are kept. This app shows them as folders inside each other. The folders come from the **names**:
+files are kept. This app shows them as virtual folders inside each other. The folders come from the **names**:
 
 | Storage path | Shown as |
 | --- | --- |
@@ -151,7 +156,7 @@ folders of its own to rename. If one fails, the app stops, and says how many wer
 after it are still in the old folder. Storage paths you may not change stay where they are, and the dialog names them
 before you save.
 
-The folders are a view of this app. They say nothing about the folders on the disk of your server, which
+The folders are only a view of this app. They say nothing about the folders on the disk of your server, which
 follow the template, and turning them on or off moves no file. Paperless-ngx does move files when you give a
 document another storage path, or change the template; renaming a folder changes neither.
 
@@ -183,13 +188,11 @@ current view* adds one. It is a real saved view of Paperless-ngx, private to you
 ## Requirements
 
 - **Paperless-ngx 3.5 or later.** The app says so at sign-in if the server is older.
-- Docker with Compose.
+- Docker with Compose, or [Unraid](#unraid).
 - HTTPS, see [Reverse proxy](#reverse-proxy). On a home network you trust it also works
   [without](#running-without-https).
 
 ## Quick start
-
-There is no published image; Compose builds it from this repository.
 
 ```bash
 cp .env.example .env
@@ -209,20 +212,49 @@ out phrases until one fits.
 Then start it, and open <http://localhost:8989>:
 
 ```bash
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
 Sign in with your Paperless-ngx account. From another device, use HTTPS or read [Running without
-https](#running-without-https) first. To update, get the new source, then rebuild with a fresh base image:
+https](#running-without-https) first. To update:
 
 ```bash
-docker compose build --pull
+docker compose pull
 docker compose up -d
 ```
+
+The image is `ghcr.io/vincentmakes/simple-paperless`, for amd64 and arm64, tagged with the version and
+`latest`. To build it from the source in this repository instead, run `docker compose up -d --build`.
 
 If Paperless-ngx runs in Docker on the same host, the app can join its network and reach it by its
 service name; `docker-compose.yml` has an example. Set `PAPERLESS_PUBLIC_URL` as well then, so that
 "Open in Paperless-ngx" leads to an address your browser knows.
+
+## Unraid
+
+The template is in <https://github.com/vincentmakes/unraid-templates>. In Community Applications, search for
+*Simple Paperless*. If it is not listed there, add the template by hand:
+
+1. Save it from Unraid's terminal:
+
+   ```bash
+   curl -fL -o /boot/config/plugins/dockerMan/templates-user/my-simple-paperless.xml \
+     https://raw.githubusercontent.com/vincentmakes/unraid-templates/main/templates/simple-paperless.xml
+   ```
+
+2. Choose it under *Docker → Add Container → Template*.
+
+Two fields are required:
+
+- **Paperless-ngx Address**: Paperless-ngx as the container reaches it, with the address and port of the
+  server, not `localhost`.
+- **Secret Key**: generate it with `openssl rand -base64 48` in Unraid's terminal.
+
+If you open the app at a plain `http://` address such as `http://tower:8989`, sign-in needs the field
+*HTTPS Only* (`SESSION_COOKIE_SECURE`) set to `false`; read [Running without https](#running-without-https)
+for what that means. The template starts the container with the same read-only file system and dropped
+capabilities as `docker-compose.yml`. The app stores nothing, so there is no appdata folder.
 
 ## Configuration
 
@@ -286,7 +318,7 @@ an upload that meets an expired sign-on still fails as if the server could not b
 ## Running without https
 
 If you open the app at an address such as `http://nas.local:8989`, set this in `.env` and start it again
-with `docker compose up -d`:
+with `docker compose up -d`, or set it in the template on [Unraid](#unraid):
 
 ```ini
 SESSION_COOKIE_SECURE=false
