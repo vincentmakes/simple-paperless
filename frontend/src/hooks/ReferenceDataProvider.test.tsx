@@ -161,11 +161,12 @@ it("keeps what it has when a refresh fails, and recovers", async () => {
   const { result } = mount();
   await waitFor(() => expect(result.current.data.loading).toBe(false));
   answers["/tags"] = new ApiError(502, "paperless_error", "x");
-  await act(() => result.current.data.refresh("tags"));
+  // Whoever asked for it is told, and can say so.
+  expect(await act(() => result.current.data.refresh("tags"))).toMatchObject({ code: "paperless_error" });
   expect(result.current.data.error).toMatchObject({ code: "paperless_error" });
   expect(result.current.data.tags).toHaveLength(1);
   answers["/tags"] = [];
-  await act(() => result.current.data.refresh());
+  expect(await act(() => result.current.data.refresh())).toBeNull();
   expect(result.current.data).toMatchObject({ error: null, tags: [] });
 });
 

@@ -45,8 +45,8 @@ export interface ReferenceDataValue extends ReferenceLists {
   loading: boolean;
   /** Why the latest load of a list failed; what was loaded before stays. */
   error: Error | null;
-  /** Reload one list, or all. Resolves when done and never rejects. */
-  refresh: (kind?: ReferenceKind) => Promise<void>;
+  /** Reload one list, or all. Never rejects: it resolves with why a list could not be loaded, or `null`. */
+  refresh: (kind?: ReferenceKind) => Promise<Error | null>;
   statusOf: (kind: ReferenceKind, id: number) => ReferenceStatus;
   /**
    * These ids are in use. One that no list knows may be newer than the list, so

@@ -5,6 +5,7 @@ import { appEvents } from "@/lib/appEvents";
 import { ALL_PERMISSIONS, makeCorrespondent, makeStoragePath, makeTag, NESTED_TAGS, READ_ONLY } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
 import { renderRoutes, type RenderOptions } from "@/test/render";
+import { pullDown } from "@/test/touch";
 import ManagePage from "./ManagePage";
 import { nextSort, visibleRows } from "./referenceRows";
 import { normalizeColor } from "./tagColor";
@@ -47,6 +48,23 @@ it("goes to the first tab, and keeps the tab in the address", async () => {
   expect(router.state.location.pathname).toBe("/manage/document-types");
   expect(screen.getByText("No document types yet")).toBeVisible();
   expect(referenceData.refresh).toHaveBeenCalledWith("documentTypes");
+});
+
+it("loads the list of the tab again when the page is pulled down", async () => {
+  const { referenceData } = open("/manage/correspondents");
+  vi.mocked(referenceData.refresh).mockClear();
+  pullDown(screen.getByText("City Power"), 140);
+  expect(referenceData.refresh).toHaveBeenCalledExactlyOnceWith("correspondents");
+  expect(screen.getByRole("progressbar", { name: "Refreshing…" })).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+});
+
+it("says so when a pulled refresh failed, since the list stays as it was", async () => {
+  const { referenceData } = open("/manage/correspondents");
+  vi.mocked(referenceData.refresh).mockResolvedValue(new ApiError(0, "network_error", "offline"));
+  pullDown(screen.getByText("City Power"), 140);
+  expect(await screen.findByRole("alert")).toHaveTextContent(/server/i);
+  expect(screen.getByText("City Power")).toBeVisible();
 });
 
 it("shows only the tabs the user may view", () => {

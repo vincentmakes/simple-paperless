@@ -598,6 +598,11 @@ only a value does. Components that sit in a panel go by their own width.
 - It has the tabs Filters and Views; phone rows have no columns. Each fills half of the width. The sheet has its
   full height in both, so that the tabs stay where they are. The footer belongs to Filters; opening a view closes the sheet.
 - Group, sort, select and refresh are in one view sheet behind one button.
+- **Pulling down refreshes** the document list and Manage (`PullToRefresh` in `frontend/src/components/`): the shell
+  turns the browser's own gesture off, and an installed app has no reload button. A round mark of 40 px comes down with
+  the finger, at half its speed, and turns to the primary colour once letting go refreshes (64 px). It stays, spinning,
+  until the work is over. Only on the list itself and from its top, and never as the only way: the view sheet has
+  Refresh, and Manage loads a list again with every visit of its tab.
 - One floating button at most. It disappears where it would cover something.
 
 ---
@@ -618,6 +623,7 @@ only a value does. Components that sit in a panel go by their own width.
 | --- | --- |
 | A page or panel loads for the first time | `LoadingState`, or a skeleton where the shape is known |
 | It loads again | Keep the content, show a thin progress line |
+| It loads again because it was pulled down | Keep the content; the mark of `PullToRefresh` spins |
 | Nothing there | `EmptyState`: icon, title, one sentence, one action |
 | Loading failed | `ErrorState` in place of the content, with "Try again" |
 | An action failed | `notify.apiError()`; in a form, at the field |
@@ -697,5 +703,5 @@ internal codes, no exclamation marks. Labels are in sentence case.
 | `frontend/src/lib/agGridSetup.ts` | Grid themes for light and dark |
 | `frontend/src/hooks/useViewport.ts` | `useIsPhone`, `useIsCompact` |
 | `frontend/src/hooks/useThemeMode.ts` | Light, dark or system |
-| `frontend/src/components/` | `ResponsiveDialog`, `ConfirmDialog`, `EmptyState`, `ErrorState`, `LoadingState`, `PageBody`, `PageHeader`, `TagChip`, `TagChips`, pickers |
+| `frontend/src/components/` | `ResponsiveDialog`, `ConfirmDialog`, `EmptyState`, `ErrorState`, `LoadingState`, `PageBody`, `PageHeader`, `PullToRefresh`, `TagChip`, `TagChips`, pickers |
 | `frontend/src/layouts/AppLayout.tsx` | Shell |
