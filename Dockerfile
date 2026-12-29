@@ -1,5 +1,6 @@
 # ── Web client ───────────────────────────────────────────────────────────────
-FROM node:22-alpine AS frontend
+# The built client is the same on every platform: built once, natively and not under emulation.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend
 WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci

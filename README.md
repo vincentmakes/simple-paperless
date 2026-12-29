@@ -72,8 +72,8 @@ an independent project, not affiliated with or endorsed by the Paperless-ngx pro
 ## Contents
 
 - **Look at it**: [Try the demo](#try-the-demo) · [Features](#features)
-- **Run it**: [Requirements](#requirements) · [Quick start](#quick-start) · [Configuration](#configuration) ·
-  [Reverse proxy](#reverse-proxy) · [Running without https](#running-without-https)
+- **Run it**: [Requirements](#requirements) · [Quick start](#quick-start) · [Unraid](#unraid) ·
+  [Configuration](#configuration) · [Reverse proxy](#reverse-proxy) · [Running without https](#running-without-https)
 - **Trust it**: [Sign-in and data](#sign-in-and-data) · [Security](#security)
 - **Work on it**: [Development](#development) · [In a codespace](#in-a-codespace) ·
   [Documentation](#documentation) · [Licence](#licence)
@@ -183,13 +183,11 @@ current view* adds one. It is a real saved view of Paperless-ngx, private to you
 ## Requirements
 
 - **Paperless-ngx 3.5 or later.** The app says so at sign-in if the server is older.
-- Docker with Compose.
+- Docker with Compose, or [Unraid](#unraid).
 - HTTPS, see [Reverse proxy](#reverse-proxy). On a home network you trust it also works
   [without](#running-without-https).
 
 ## Quick start
-
-There is no published image; Compose builds it from this repository.
 
 ```bash
 cp .env.example .env
@@ -209,20 +207,49 @@ out phrases until one fits.
 Then start it, and open <http://localhost:8989>:
 
 ```bash
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
 Sign in with your Paperless-ngx account. From another device, use HTTPS or read [Running without
-https](#running-without-https) first. To update, get the new source, then rebuild with a fresh base image:
+https](#running-without-https) first. To update:
 
 ```bash
-docker compose build --pull
+docker compose pull
 docker compose up -d
 ```
+
+The image is `ghcr.io/vincentmakes/simple-paperless`, for amd64 and arm64, tagged with the version and
+`latest`. To build it from the source in this repository instead, run `docker compose up -d --build`.
 
 If Paperless-ngx runs in Docker on the same host, the app can join its network and reach it by its
 service name; `docker-compose.yml` has an example. Set `PAPERLESS_PUBLIC_URL` as well then, so that
 "Open in Paperless-ngx" leads to an address your browser knows.
+
+## Unraid
+
+The template is in <https://github.com/vincentmakes/unraid-templates>. In Community Applications, search for
+*Simple Paperless*. If it is not listed there, add the template by hand:
+
+1. Save it from Unraid's terminal:
+
+   ```bash
+   curl -fL -o /boot/config/plugins/dockerMan/templates-user/my-simple-paperless.xml \
+     https://raw.githubusercontent.com/vincentmakes/unraid-templates/main/templates/simple-paperless.xml
+   ```
+
+2. Choose it under *Docker → Add Container → Template*.
+
+Two fields are required:
+
+- **Paperless-ngx Address**: Paperless-ngx as the container reaches it, with the address and port of the
+  server, not `localhost`.
+- **Secret Key**: generate it with `openssl rand -base64 48` in Unraid's terminal.
+
+If you open the app at a plain `http://` address such as `http://tower:8989`, sign-in needs the field
+*HTTPS Only* (`SESSION_COOKIE_SECURE`) set to `false`; read [Running without https](#running-without-https)
+for what that means. The template starts the container with the same read-only file system and dropped
+capabilities as `docker-compose.yml`. The app stores nothing, so there is no appdata folder.
 
 ## Configuration
 
@@ -286,7 +313,7 @@ an upload that meets an expired sign-on still fails as if the server could not b
 ## Running without https
 
 If you open the app at an address such as `http://nas.local:8989`, set this in `.env` and start it again
-with `docker compose up -d`:
+with `docker compose up -d`, or set it in the template on [Unraid](#unraid):
 
 ```ini
 SESSION_COOKIE_SECURE=false

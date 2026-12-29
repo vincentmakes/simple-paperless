@@ -4,6 +4,14 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.9.0] - 2026-12-29
+
+### Added
+
+- A ready-built image for amd64 and arm64, `ghcr.io/vincentmakes/simple-paperless`. Compose now pulls it: update with
+  `docker compose pull` and `docker compose up -d`. `docker compose up -d --build` still builds from the source.
+- A template to install the app on Unraid.
+
 ## [0.8.0] - 2026-12-28
 
 ### Added

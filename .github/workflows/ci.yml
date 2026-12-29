@@ -231,7 +231,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.image == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -249,21 +249,13 @@ jobs:
           rm .env
       - run: docker build -t simple-paperless:ci .
       - name: The image starts and serves the web client
-        run: |
-          docker run -d --name app --read-only --tmpfs /tmp --cap-drop ALL -p 8000:8000 \
-            -e PAPERLESS_URL=http://paperless.invalid \
-            -e SECRET_KEY=only-for-this-check-only-for-this-check \
-            simple-paperless:ci
-          curl --retry 15 --retry-delay 1 --retry-all-errors -fsS http://localhost:8000/api/v1/health
-          curl -fsS http://localhost:8000/ | grep -q '<div id="root">'
-          curl -fsSI http://localhost:8000/sw.js | grep -qi '^cache-control: no-cache'
-          curl -fsS http://localhost:8000/manifest.webmanifest | grep -q '"display":"standalone"'
-          curl -fsS http://localhost:8000/licences.txt | grep -c 'SIL OPEN FONT LICENSE'
-          docker exec app ls LICENSE THIRD_PARTY_NOTICES.md
-          test "$(docker exec app id -u)" != "0"
-      - name: Container log
-        if: failure()
-        run: docker logs app
+        run: bash scripts/ci/check-image.sh simple-paperless:ci
+      # A release is published for arm64 as well, and that workflow cannot run before the release:
+      # here is where a dependency without a wheel for arm64 shows.
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - run: docker buildx build --platform linux/arm64 --load -t simple-paperless:ci-arm64 .
+      - name: The arm64 image starts and serves the web client
+        run: bash scripts/ci/check-image.sh simple-paperless:ci-arm64 linux/arm64
 
   # How much of the code the two test suites reach, for the badges in the README. Not on a pull
   # request: measuring slows the tests down, and nobody waits for main. "make coverage" gives the

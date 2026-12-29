@@ -1,7 +1,8 @@
 services:
   simple-paperless:
+    # `docker compose pull` gets the published image; `up --build` builds from this source instead.
+    image: ghcr.io/vincentmakes/simple-paperless:latest
     build: .
-    image: simple-paperless:latest
     env_file: .env
     ports:
       # Without BIND_ADDRESS the port is open on every interface, IPv6 included.
