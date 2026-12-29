@@ -685,6 +685,15 @@ test.describe("on a phone", () => {
       await page.getByRole("tab", { name: "Details" }).tap();
       await page.getByLabel("Title", { exact: true }).fill(`${documents[first].title} filed`);
       await expect(page.getByRole("button", { name: "Save", exact: true })).toBeVisible();
+      // Without room beside the three buttons the text goes above them, instead of into two lines.
+      for (const width of [360, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        const text = (await page.getByText("Unsaved changes", { exact: true }).boundingBox())!;
+        expect(text.height).toBeLessThan(30);
+        const { x, width: wide } = (await done.boundingBox())!;
+        expect(x + wide).toBeLessThanOrEqual(width);
+        expect(await touchSize(done)).toBeGreaterThanOrEqual(44);
+      }
       await done.tap();
 
       await expect(page.getByText("Done. Removed from the inbox")).toBeVisible();

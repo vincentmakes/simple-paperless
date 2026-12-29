@@ -3,6 +3,7 @@ import Button from "@mui/material/Button";
 import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
 import Portal from "@mui/material/Portal";
+import type { SxProps, Theme } from "@mui/material/styles";
 import Tooltip from "@mui/material/Tooltip";
 import { useMemo, useRef, useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,7 +17,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useLookUpDocuments } from "@/hooks/useReferenceData";
 import { useInboxTagIds } from "@/hooks/useTagTree";
 import { isInInbox } from "@/lib/tagTree";
-import { iconSize, layout } from "@/theme";
+import { iconSize, layout, radius } from "@/theme";
 import type { DocumentRow } from "@/types";
 import PreviewDetails from "./preview/PreviewDetails";
 import PreviewTitle from "./preview/PreviewTitle";
@@ -97,6 +98,16 @@ export default function PreviewPanel({
   );
 }
 
+const QUIET: SxProps<Theme> = { color: "text.secondary" };
+/** The one that approves, unlike those that lead somewhere. As large as they are. */
+const DONE: SxProps<Theme> = {
+  mr: 0.5,
+  borderRadius: `${radius.pill}px`,
+  color: "success.contrastText",
+  bgcolor: "success.main",
+  "&:hover": { bgcolor: "success.dark" },
+};
+
 type ContentProps = Pick<
   PreviewPanelProps,
   "onPrevious" | "onNext" | "onOpen" | "onClose" | "detailsOpen" | "onDetailsOpenChange"
@@ -122,7 +133,7 @@ function Content({ edit, detailsOpen, onDetailsOpenChange, ...actions }: Content
     icon: IconName,
     label: string,
     onClick: (() => void) | undefined,
-    ref?: Ref<HTMLButtonElement>,
+    { ref, sx = QUIET }: { ref?: Ref<HTMLButtonElement>; sx?: SxProps<Theme> } = {},
   ) => (
     <Tooltip title={label}>
       {/* A disabled button shows no tooltip of its own. */}
@@ -132,7 +143,7 @@ function Content({ edit, detailsOpen, onDetailsOpenChange, ...actions }: Content
           aria-label={label}
           disabled={!onClick}
           onClick={onClick}
-          sx={{ color: "text.secondary" }}
+          sx={sx}
         >
           <MaterialSymbol icon={icon} size={iconSize.md} />
         </IconButton>
@@ -152,9 +163,9 @@ function Content({ edit, detailsOpen, onDetailsOpenChange, ...actions }: Content
           </Box>
           <Box sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
             {/* First, so that the others stay where they are when it goes. */}
-            {editable && inInbox && button("check", t("preview.done"), finish)}
+            {editable && inInbox && button("check", t("preview.done"), finish, { sx: DONE })}
             {button("keyboard_arrow_up", t("preview.previous"), onPrevious)}
-            {button("keyboard_arrow_down", t("preview.next"), onNext, nextButton)}
+            {button("keyboard_arrow_down", t("preview.next"), onNext, { ref: nextButton })}
             <Button ref={openButton} variant="outlined" size="small" onClick={onOpen} sx={{ mx: 0.75 }}>
               {t("preview.open")}
             </Button>

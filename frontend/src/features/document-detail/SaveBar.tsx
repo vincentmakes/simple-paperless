@@ -3,7 +3,7 @@ import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import { useTranslation } from "react-i18next";
 import MaterialSymbol from "@/components/MaterialSymbol";
-import { iconSize } from "@/theme";
+import { iconSize, radius } from "@/theme";
 import type { DocumentForm } from "./useDocumentForm";
 
 interface Props {
@@ -14,7 +14,8 @@ interface Props {
 
 /**
  * Save and Discard while something is changed, and Done while the document is in the inbox. Done is
- * the main action then: Save keeps the document where it is.
+ * the main action then: Save keeps the document where it is. Its shape and colour set it apart from
+ * Save, which stands right beside it.
  */
 export default function SaveBar({ form, onDone }: Props) {
   const { t } = useTranslation("detail");
@@ -25,11 +26,12 @@ export default function SaveBar({ form, onDone }: Props) {
       sx={{
         flexShrink: 0,
         display: "flex",
-        // The buttons stay side by side; without room beside them, the text goes above.
+        // The buttons stay side by side; without room for the whole text beside them, it goes above.
         flexWrap: "wrap",
         alignItems: "center",
         gap: 1,
-        px: 2,
+        // As the form above it, so that their edges are in line.
+        px: { xs: 2, sm: 2.5 },
         py: 1.25,
         pb: "calc(10px + env(safe-area-inset-bottom))",
         borderTop: 1,
@@ -41,7 +43,7 @@ export default function SaveBar({ form, onDone }: Props) {
         variant="body2"
         color="text.secondary"
         role="status"
-        sx={{ flex: "1 1 84px", minWidth: 0 }}
+        sx={{ flex: "1 1 auto", minWidth: 0 }}
       >
         {dirty ? t("actions.unsaved") : t("actions.inInbox")}
       </Typography>
@@ -64,6 +66,8 @@ export default function SaveBar({ form, onDone }: Props) {
         {onDone && (
           <Button
             variant="contained"
+            color="success"
+            sx={{ borderRadius: `${radius.pill}px` }}
             onClick={onDone}
             loading={saving === "done"}
             disabled={saving !== null}

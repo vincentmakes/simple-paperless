@@ -180,8 +180,8 @@ also choose the parent of a tag.
 
 Paperless-ngx puts its inbox tags on new documents. Filter the list by *Inbox*, open the first document, correct what is
 wrong and press **Done**: that saves your changes, takes the document out of the inbox and opens the next one of the list.
-*Save* keeps it in the inbox. *Done* is also in the quick preview, where the document stays open and *Undo* puts it back, and
-in the bar for selected documents. Tags inside an inbox tag are removed with it, and the app names them.
+*Save* keeps it in the inbox. *Done* is also in the quick preview, where the document stays open and *Undo* puts it back.
+For selected documents, *Out of inbox* in the bar does the same without opening any. Tags inside an inbox tag are removed with it, and the app names them.
 
 ### Saved views
 

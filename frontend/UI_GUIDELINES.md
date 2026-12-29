@@ -53,7 +53,7 @@ which follow the theme. Import the raw token only where MUI cannot reach.
 
 | Status | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `success` | `#15803d` | `#63c98c` | Upload finished |
+| `success` | `#15803d` | `#63c98c` | Upload finished; *Done* and *Out of inbox* (4.4) |
 | `warning` | `#b45309` | `#f0b454` | Works, but needs attention: list capped or incomplete |
 | `error` | `#c0362c` | `#f28b80` | Failed, invalid, destructive action |
 | `info` | `#1c6ea4` | `#7dbdea` | Neutral information |
@@ -111,7 +111,7 @@ The MUI unit is 8 px. `spacing` has aliases for `sx` spacing props.
 | `radius.chip` | 6 | Chips, tags, group labels |
 | `radius.control` | 8 | Buttons, icon buttons, fields, menus |
 | `radius.surface` | 12 | Cards, dialogs, the grid's frame, floating panels |
-| `radius.pill` | 999 | Preview controls, active item in the bottom navigation |
+| `radius.pill` | 999 | Preview controls, active item in the bottom navigation, *Done* |
 
 These are pixels, while a number in `sx` is multiplied by the theme's radius. Write
 ``borderRadius: `${radius.surface}px` ``.
@@ -221,12 +221,13 @@ its lower right corner. The outline stops short of the leaf, and the vein is a c
 - `washOn()` mixes 12 % of the colour into the paper in the light theme and 22 % in the dark one.
   The result is opaque, so its contrast does not depend on what lies below.
 - On a primary fill use `primary.contrastText`. It is white in the light theme and black in the dark
-  one, because the dark theme's primary is a light teal.
+  one, because the dark theme's primary is a light teal. The same goes for `success.contrastText`, which the theme takes
+  from `inkOn()`: 5.0:1 on the light theme's green, 10.3:1 on the dark one's.
 - Never write a condition on the mode in a component to pick between two colours. If a colour needs
   two values, it is a token with two values.
 
 `frontend/src/theme/theme.test.ts` checks primary, status and text colours for AA contrast on
-paper, on the page and on washes, in both themes. A new pair of colours joins that test.
+paper, on the page and on washes, in both themes, and the ink of *Done* on its green, also while the mouse is on it. A new pair of colours joins that test.
 
 ---
 
@@ -273,9 +274,16 @@ Settings is limited to 760 px, Manage to 960 px. The document list uses the full
 | `text` | Cancel, and actions in a row of several |
 | `IconButton` | Frequent, well-known actions; always with an `aria-label` and a tooltip |
 | `contained`, `color="error"` | The confirming button of a destructive dialog, never the button that opens it |
+| `contained`, `color="success"`, `radius.pill` | *Done* on a document in the inbox, and nothing else |
 
 One `contained` button per surface. Buttons have no shadow. Their text is a verb or names the
 action: "Upload 2 files", not "OK".
+
+**Done is the exception in shape and colour**: a green pill with a `check` on the document page, a round green button in the
+preview panel. It is the one action that approves: the document is dealt with, and the next one comes. In teal and square it
+looked like Save, which stands right beside it and keeps the document in the inbox. The word or the `check` says the same as the
+colour. A second green button would take that meaning away. Tests: "has a bar for each state" in `DocumentDetailPage.test.tsx`, "is the
+round green one" in `PreviewPanel.test.tsx`.
 
 ### 4.5 Dialogs
 
@@ -449,16 +457,19 @@ level would mean nothing. Tags keep the pill in their own colour. All else is th
 ### 5.6 Bulk actions
 
 From the first selected document a bar floats 16 px above the lower edge of the grid: number
-selected, Done, Tags, Correspondent, Type, Storage path, Delete, clear selection. Below 790 px of room its buttons have
-icons only. On phones it is docked at the bottom, with actions at least 48 px high and as wide as their words need.
+selected, Out of inbox, Tags, Correspondent, Type, Storage path, Delete, clear selection. Up to 700 px of room its buttons have
+icons only, up to 830 px while *Out of inbox* is among them (`bulk/barWidths.ts`). On phones it is docked at the bottom, with actions at least 48 px high and as wide as their words need.
 
 - The list gets extra room at its end, so that the bar never covers the last row for good.
 - Actions the user may not perform are missing.
-- **Done** (`check`) takes the inbox tags off the selected documents. It is there while one of them is in the inbox, and its
-  accessible name says what it does: "Done: remove from the inbox". The message names the tags below an inbox tag that
-  went along.
-- Only Delete asks for confirmation. Done starts at once: there is nothing to choose, and the tag can be given back. The
-  others open a dialog anyway, to choose a value. While a change is on its way, the actions are disabled.
+- **Out of inbox** (`check`) takes the inbox tags off those of the selected documents that have one. It is there while one of
+  them is in the inbox. It is not called *Done*: beside a selection, that reads as "finish selecting". The message counts only
+  the documents that were in the inbox, and names the tags below an inbox tag that went along. These documents leave the
+  selection, the others stay in it.
+- *Out of inbox* is in `success.main` and *Delete* in `error.main`, icon and label; the others have the text's colour.
+- Only Delete asks for confirmation. *Out of inbox* starts at once: there is nothing to choose, and the tag can be given back.
+  The others open a dialog anyway, to choose a value. While a change is on its way, the actions are disabled, and *Out of
+  inbox* shows its own with a spinner: Paperless-ngx may take up to a minute, and no dialog is there to show it.
 
 ### 5.7 States of the list
 
@@ -487,7 +498,7 @@ icons only. On phones it is docked at the bottom, with actions at least 48 px hi
 - Header: title on up to two lines; Done, Previous, Next, Open, Close; below them the details. The row gives all of it
   at once; what the server says a moment later takes its place, since the list may be hours old.
   Previous and Next follow the order on screen and are disabled at its ends.
-- **Done** is a `check` icon button, "Done: remove from the inbox", for a document that is in the inbox and may be changed.
+- **Done** is a round green `check` button (4.4), as large as the others, "Done: remove from the inbox", for a document that is in the inbox and may be changed.
   The panel stays on the document, with *Undo* in the message, and the focus goes to Next. The button is the first of the
   row, so that the others do not move when it goes.
 - **Details, to be edited in place**: tags as chips, each with its own × and a dashed "Add tag" after the last, then
@@ -504,8 +515,8 @@ icons only. On phones it is docked at the bottom, with actions at least 48 px hi
 - The title changes at once, the file 150 ms later, so that going through the rows does not download each one.
 - The row shown has a primary tint and a bar of 3 px at its left edge. The bar tells it from a selected
   row, whose tint is much the same. Under several tags it is marked in each group.
-- The bulk bar moves into the part of the grid that is free. With less than 384 px there, it floats over
-  the panel, which keeps room for it at its lower edge.
+- The bulk bar moves into the part of the grid that is free. With less than 340 px there, or 464 px while it
+  has *Out of inbox*, it floats over the panel, which keeps room for it at its lower edge.
 - An open document takes its place. Going back shows it again as it was, page and zoom included.
 - Escape closes the panel; in a field or an open picker it only closes or restores that. When another filter takes the
   document out of the list, the panel closes too. When an edit in the panel does, it stays. Previous and Next
@@ -533,12 +544,15 @@ icons only. On phones it is docked at the bottom, with actions at least 48 px hi
   | --- | --- | --- |
   | In the inbox, nothing changed | "In the inbox" | **Done** |
   | In the inbox, changed | "Unsaved changes" | Discard, Save (`outlined`), **Done** |
-  | Not in the inbox, changed | "Unsaved changes" | Discard, **Save** |
+  | In the inbox, inbox tag taken off by hand | "Unsaved changes" | Discard, **Save** |
+  | Not in the inbox, changed, also by adding an inbox tag | "Unsaved changes" | Discard, **Save** |
   | Not in the inbox, nothing changed | — | No bar |
 
-  The button in bold is the `contained` one. *Done* (`check`) saves the changes, takes the document out of the inbox and
-  opens the next one of the list, or the list after the last. *Save* leaves the document in the inbox and open. Where the
-  buttons leave no room for the text, it stands above them.
+  The button in bold is the `contained` one. *Done* (`check`, a green pill, see 4.4) saves the changes, takes the document out of the inbox and
+  opens the next one of the list, or the list after the last. A document that is still in the inbox afterwards, because of a tag
+  below an inbox tag, stays open with a message. *Save* leaves the document in the inbox and open. Where the
+  buttons leave no room for the whole text, it stands above them on a line of its own, as at 390 px with all three. The bar has
+  the padding of the form above it, so that their edges are in line.
 - Without the permission to change, the same details are shown as text, not as disabled fields.
 - Preview: the page fits the width at first, up to 1100 px. The zoom goes from 25 % to 500 %, by
   button, Ctrl + wheel or pinch. The controls float in a pill at the bottom.

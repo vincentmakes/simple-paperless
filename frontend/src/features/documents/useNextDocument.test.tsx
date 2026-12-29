@@ -135,6 +135,27 @@ it("goes on from where the document was after a save has taken its row away", as
   await opened("Third");
 });
 
+it("goes on from where the document was after a save has moved its row", async () => {
+  store({ groupBy: "correspondent" });
+  rows = new Map([[1, 4], [2, 4], [3, 3]].map(([id, correspondent]) => [
+    id,
+    makeRow(id, { title: ["First", "Second", "Third"][id - 1], tags: [INBOX], correspondent }),
+  ]));
+  const view = start("/documents");
+  await view.user.click(await screen.findByText("First"));
+  await opened("First");
+  const order = () =>
+    within(screen.getByTestId("document-list")).getAllByText(/^(First|Second|Third)$/).map((x) => x.textContent);
+  expect(order()).toEqual(["First", "Second", "Third"]);
+  await view.user.click(overlay().getByRole("combobox", { name: "Correspondent" }));
+  await view.user.click(await screen.findByRole("option", { name: /Zenith/ }));
+  await view.user.click(overlay().getByRole("button", { name: "Save" }));
+  // From here, the row after it would be the third.
+  await waitFor(() => expect(order()).toEqual(["Second", "First", "Third"]));
+  await done(view);
+  await opened("Second");
+});
+
 it("goes on like the preview it was opened from", async () => {
   const view = start("/documents");
   await screen.findByText("First");

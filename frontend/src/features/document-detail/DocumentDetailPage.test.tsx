@@ -352,6 +352,40 @@ describe("Done", () => {
     expect(screen.queryByText(/Removed from the inbox/)).not.toBeInTheDocument();
   });
 
+  it("stays on a document that is still in the inbox, because of a tag that came with the edit", async () => {
+    answer({ tags: [INVOICE, INBOX, SCANNED] });
+    const { user, router } = start();
+    await user.click(await screen.findByRole("combobox", { name: "Tags" }));
+    await user.click(await screen.findByRole("option", { name: /Scanned/ }));
+    await user.keyboard("{Escape}");
+    await user.click(await done());
+    expect(await screen.findByText(/is still in the inbox/)).toBeVisible();
+    const [[, body]] = vi.mocked(api.patch).mock.calls;
+    expect(body).toMatchObject({ remove_inbox_tags: true });
+    expect((body as { tags: number[] }).tags).toContain(SCANNED);
+    expect(router.state.location.pathname).toBe("/documents/41");
+    // Saved, and still to be done.
+    expect(screen.getByText("In the inbox")).toBeVisible();
+    expect(await done()).toBeEnabled();
+  });
+
+  it("is not offered for an inbox tag that was only added by hand: Save puts it in the inbox", async () => {
+    answer({ tags: [INVOICE, INBOX] });
+    const { user } = start({ tags: [INVOICE] });
+    await user.click(await screen.findByRole("combobox", { name: "Tags" }));
+    await user.click(await screen.findByRole("option", { name: /^Inbox(?!.*Scanned)/ }));
+    await user.keyboard("{Escape}");
+    expect(screen.getByText("Unsaved changes")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Discard" })).toBeVisible();
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toHaveClass("MuiButton-contained");
+    await user.click(save);
+    expect(vi.mocked(api.patch).mock.calls).toEqual([["/documents/41", { tags: [INVOICE, INBOX] }]]);
+    // Now it is stored, and there is something to be done.
+    expect(await done()).toBeVisible();
+  });
+
   it("has a bar for each state", async () => {
     answer({ title: "Electricity billx" });
     const { user } = start();
@@ -364,7 +398,7 @@ describe("Done", () => {
     expect(screen.getByText("Unsaved changes")).toBeVisible();
     expect(screen.queryByText("In the inbox")).not.toBeInTheDocument();
     // One main action at a time.
-    expect(await done()).toHaveClass("MuiButton-contained");
+    expect(await done()).toHaveClass("MuiButton-contained", "MuiButton-colorSuccess");
     expect(screen.getByRole("button", { name: "Discard" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Save" })).toHaveClass("MuiButton-outlined");
 

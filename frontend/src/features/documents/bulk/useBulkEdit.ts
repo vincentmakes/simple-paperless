@@ -15,15 +15,17 @@ export type BulkAction = WithoutDocuments<BulkEditRequest>;
 
 export interface BulkEdit {
   busy: boolean;
-  /**
-   * Resolves to whether it worked; a failure has been shown by then. `said` is the message for a
-   * change that is confirmed, in place of "3 documents updated".
-   */
-  run: (
-    ids: readonly number[],
-    action: BulkAction,
-    said?: (count: number) => string,
-  ) => Promise<boolean>;
+  /** The `name` of the change that is running, if it was given one. */
+  running: string | null;
+  /** Resolves to whether it worked; a failure has been shown by then. */
+  run: (ids: readonly number[], action: BulkAction, options?: BulkRunOptions) => Promise<boolean>;
+}
+
+export interface BulkRunOptions {
+  /** For a control that shows its own change running, see `running`. */
+  name?: string;
+  /** The message for a change that is confirmed, in place of "3 documents updated". */
+  said?: (count: number) => string;
 }
 
 /**
@@ -45,11 +47,11 @@ export function useBulkEdit(): BulkEdit {
   const { t } = useTranslation("documents");
   const notify = useNotify();
   const { sessionSignal } = useAuth();
-  const [busy, setBusy] = useState(false);
+  const [current, setCurrent] = useState<{ name: string | null } | null>(null);
 
   const run = useCallback<BulkEdit["run"]>(
-    async (ids, action, said) => {
-      setBusy(true);
+    async (ids, action, { name = null, said } = {}) => {
+      setCurrent({ name });
       const accepted: { documents: number[]; taskId: string | null }[] = [];
       let refusal: unknown = null;
       try {
@@ -78,7 +80,7 @@ export function useBulkEdit(): BulkEdit {
           return { documents, outcome: outcome.status };
         }),
       );
-      setBusy(false);
+      setCurrent(null);
       if (sessionSignal.aborted) return false;
 
       const documentsOf = (parts: Sent[]) => parts.flatMap(({ documents }) => documents);
@@ -110,5 +112,5 @@ export function useBulkEdit(): BulkEdit {
     },
     [notify, sessionSignal, t],
   );
-  return { busy, run };
+  return { busy: current !== null, running: current?.name ?? null, run };
 }

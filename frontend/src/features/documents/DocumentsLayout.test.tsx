@@ -1,5 +1,7 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { useContext, useEffect, useState } from "react";
+import { useAppEvent } from "@/hooks/useAppEvent";
+import { appEvents } from "@/lib/appEvents";
 import { renderRoutes } from "@/test/render";
 import DocumentsLayout from "./DocumentsLayout";
 import { NextDocumentContext } from "./nextDocumentContext";
@@ -12,6 +14,8 @@ function FakeList() {
   const { openDocument } = useDocumentNavigation();
   const { provide } = useContext(NextDocumentContext);
   useEffect(() => provide((id) => (id < 43 ? id + 1 : null)), [provide]);
+  const [listed, setListed] = useState(true);
+  useAppEvent("documentsChanged", () => setListed(false));
   const [clicks, setClicks] = useState(() => {
     mounts.count += 1;
     return 0;
@@ -19,7 +23,7 @@ function FakeList() {
   return (
     <>
       <button onClick={() => setClicks((n) => n + 1)}>clicks {clicks}</button>
-      <button onClick={() => openDocument(41)}>open 41</button>
+      {listed && <button onClick={() => openDocument(41)}>open 41</button>}
     </>
   );
 }
@@ -72,6 +76,52 @@ it("keeps the list mounted, but out of reach, under an open document", async () 
   expect(screen.getByText("clicks 1")).toBeInTheDocument();
   expect(mounts.count).toBe(1);
   expect(screen.getByText("open 41")).toHaveFocus();
+});
+
+describe("when the row is gone that the document was opened from", () => {
+  const leavesTheList = () => act(() => appEvents.emit("documentsChanged", { ids: [41] }));
+  const start = async () => {
+    const view = setup();
+    await view.user.click(screen.getByText("open 41"));
+    await screen.findByText("document 41");
+    return view;
+  };
+  const close = async ({ user }: Awaited<ReturnType<typeof start>>) => {
+    await user.click(screen.getByText("close"));
+    await waitFor(() => expect(screen.queryByText("document 41")).not.toBeInTheDocument());
+  };
+
+  it("puts the focus on the list, without scrolling", async () => {
+    const view = await start();
+    leavesTheList();
+    const focus = vi.spyOn(list(), "focus");
+    await close(view);
+    expect(list()).toHaveFocus();
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+  });
+
+  it("does so too when the row goes a moment after the document", async () => {
+    const view = await start();
+    await close(view);
+    expect(screen.getByText("open 41")).toHaveFocus();
+    leavesTheList();
+    await waitFor(() => expect(list()).toHaveFocus());
+  });
+
+  it("leaves the focus alone once it has moved on", async () => {
+    const view = await start();
+    await close(view);
+    const other = screen.getByText("clicks 0");
+    act(() => other.focus());
+    leavesTheList();
+    // The browser reports what was removed after the current task.
+    await act(async () => {});
+    expect(other).toHaveFocus();
+    act(() => other.blur());
+    act(() => document.body.append(document.createElement("i")));
+    await act(async () => {});
+    expect(list()).not.toHaveFocus();
+  });
 });
 
 it("goes from document to document and back to the list in one step", async () => {

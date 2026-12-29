@@ -45,13 +45,32 @@ export default function DocumentsLayout() {
       overlay.current?.focus({ preventScroll: true });
     }
   }, [openId]);
-  // It returns to the row it came from.
+  // It returns to the row it came from, or to the list if that row is gone. After Done it often goes
+  // a moment later, when the list has heard of the change, and would take the focus along.
+  const list = useRef<HTMLDivElement>(null);
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (!open) return;
-    return () => {
-      const target = lastFocused.current;
-      if (target?.isConnected) target.focus({ preventScroll: true });
+    if (open) wasOpen.current = true;
+    if (open || !wasOpen.current) return;
+    const target = lastFocused.current;
+    if (target?.isConnected) target.focus({ preventScroll: true });
+    const catchFocus = () => {
+      if (target?.isConnected || document.activeElement !== document.body) return;
+      list.current?.focus({ preventScroll: true });
     };
+    const removals = new MutationObserver(catchFocus);
+    const stop = () => {
+      removals.disconnect();
+      document.removeEventListener("focusin", movedOn);
+    };
+    const movedOn = (event: Event) => {
+      if (event.target !== target) stop();
+    };
+    // The whole page: the document may have been opened from the preview, which is not in the list.
+    removals.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener("focusin", movedOn);
+    catchFocus();
+    return stop;
   }, [open]);
 
   useEscapeKey(open, closeDocument);
@@ -60,12 +79,18 @@ export default function DocumentsLayout() {
     <NextDocumentContext.Provider value={nextDocument}>
       <Box sx={{ position: "relative", height: "100%" }}>
         <Box
+          ref={list}
+          tabIndex={-1}
           data-testid="document-list"
           inert={open}
           onFocus={(event: FocusEvent<HTMLElement>) => {
             lastFocused.current = event.target;
           }}
-          sx={{ height: "100%", visibility: open ? "hidden" : "visible" }}
+          sx={{
+            height: "100%",
+            visibility: open ? "hidden" : "visible",
+            "&:focus-visible": { outline: "none" },
+          }}
         >
           <DocumentsPage />
         </Box>

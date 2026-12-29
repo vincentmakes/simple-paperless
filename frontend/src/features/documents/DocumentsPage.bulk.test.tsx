@@ -1,6 +1,7 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { ApiError } from "@/api/client";
-import { get, post, resetGateway, ROWS, setup } from "@/test/documentsPage";
+import { appEvents } from "@/lib/appEvents";
+import { get, openPreview, post, resetGateway, ROWS, setup } from "@/test/documentsPage";
 import { ALL_PERMISSIONS, makeTag, READ_ONLY } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
 import type { RenderOptions } from "@/test/render";
@@ -44,34 +45,103 @@ describe("bulk actions", () => {
     await waitFor(() => expect(screen.queryByRole("toolbar")).not.toBeInTheDocument());
   });
 
-  describe("Done", () => {
-    const NAME = "Done: remove from the inbox";
+  describe("Out of inbox", () => {
+    const NAME = "Out of inbox: remove the inbox tags";
     const [INBOX, BANK, SCANNED] = [1, 2, 30];
+    const inboxAction = (documents: number[]) => [
+      "/documents/bulk-edit",
+      { documents, action: "modify_tags", add_tags: [], remove_tags: [INBOX] },
+    ];
 
-    it("takes the inbox tags off at once, without a question", async () => {
+    it("takes the inbox tags off at once, without a question, and only where there are any", async () => {
+      expect(ROWS[1].tags).toEqual([BANK]);
       const { user, bar } = await select();
-      expect(bar.getByRole("button", { name: NAME })).toHaveTextContent("Done");
+      const button = bar.getByRole("button", { name: NAME });
+      expect(button).toHaveTextContent("Out of inbox");
+      expect(button).toHaveClass("MuiButton-colorSuccess");
+      await user.click(button);
+      expect(await screen.findByText("1 document is now out of the inbox")).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(post.mock.calls).toEqual([inboxAction([1])]);
+      // The other one was not touched, and stays selected.
+      expect(await screen.findByRole("toolbar", { name: "1 selected" })).toBeInTheDocument();
+    });
+
+    it("ends the selection when all of it was in the inbox", async () => {
+      get.mockResolvedValue(makePage([ROWS[0], { ...ROWS[1], tags: [INBOX, BANK] }]));
+      const { user, bar } = await select();
       await user.click(bar.getByRole("button", { name: NAME }));
       expect(await screen.findByText("2 documents are now out of the inbox")).toBeInTheDocument();
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      expect(post.mock.calls).toEqual([
-        [
-          "/documents/bulk-edit",
-          { documents: [1, 2], action: "modify_tags", add_tags: [], remove_tags: [INBOX] },
-        ],
-      ]);
+      expect(post.mock.calls).toEqual([inboxAction([1, 2])]);
       await waitFor(() => expect(screen.queryByRole("toolbar")).not.toBeInTheDocument());
     });
 
     it("says which tags below the inbox tag go along", async () => {
+      // The second is not in the inbox: what is on it stays.
       get.mockResolvedValue(makePage([{ ...ROWS[0], tags: [INBOX, SCANNED] }, ROWS[1]]));
       const tags = [...REFERENCE.tags, makeTag(SCANNED, "Scanned", { parent: INBOX })];
       const { user, bar } = await select({ reference: { ...REFERENCE, tags } });
       await user.click(bar.getByRole("button", { name: NAME }));
       expect(
-        await screen.findByText("2 documents are now out of the inbox. Also removed: Scanned"),
+        await screen.findByText("1 document is now out of the inbox. Also removed: Scanned"),
       ).toBeInTheDocument();
       expect(sent()?.[1]).toMatchObject({ remove_tags: [INBOX] });
+    });
+
+    it("follows a queued change to its end, and shows that it is running", async () => {
+      const task = (status: string) => ({ task_id: "t", status, message: null });
+      let status = "started";
+      const list = get.getMockImplementation()!;
+      get.mockImplementation(async (path, options) =>
+        path === "/tasks/t" ? task(status) : list(path, options),
+      );
+      post.mockResolvedValue({ task_id: "t" });
+      const changed = vi.fn();
+      const stop = appEvents.on("documentsChanged", changed);
+      const { bar } = await select();
+      const button = bar.getByRole("button", { name: NAME });
+      vi.useFakeTimers();
+      try {
+        fireEvent.click(button);
+        await act(() => vi.advanceTimersByTimeAsync(2_500));
+        expect(get).toHaveBeenCalledWith("/tasks/t", expect.anything());
+        expect(button).toHaveAttribute("aria-busy", "true");
+        expect(within(button).getByRole("progressbar")).toBeInTheDocument();
+        expect(bar.getByRole("button", { name: "Delete" })).toBeDisabled();
+        expect(within(bar.getByRole("button", { name: "Delete" })).queryByRole("progressbar")).toBeNull();
+        expect(changed).not.toHaveBeenCalled();
+        expect(screen.queryByText(/out of the inbox/)).not.toBeInTheDocument();
+        status = "success";
+        await act(() => vi.advanceTimersByTimeAsync(1_000));
+        expect(changed.mock.calls).toEqual([[{ ids: [1] }]]);
+        expect(screen.getByText("1 document is now out of the inbox")).toBeInTheDocument();
+        expect(screen.getByRole("toolbar", { name: "1 selected" })).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+        stop();
+      }
+    });
+
+    it("does not show as running while another action is", async () => {
+      post.mockReturnValue(new Promise(() => {}));
+      const { user, bar } = await select();
+      await user.click(bar.getByRole("button", { name: "Type" }));
+      await user.click(await screen.findByRole("button", { name: "Remove type" }));
+      const button = screen.getByRole("button", { name: NAME, hidden: true });
+      expect(button).toBeDisabled();
+      expect(within(button).queryByRole("progressbar", { hidden: true })).toBeNull();
+    });
+
+    it("needs more room beside the preview, but only while it is there", async () => {
+      // The panel covers 624 px of it, which leaves 400.
+      vi.stubGlobal("innerWidth", 1024);
+      const { user } = await openPreview();
+      const end = (name: string) => getComputedStyle(screen.getByRole("toolbar", { name }).parentElement!).right;
+      await user.click(screen.getByRole("button", { name: "tick 2" }));
+      expect(end("1 selected")).toBe("624px");
+      await user.click(screen.getByRole("button", { name: "tick 1" }));
+      expect(end("2 selected")).toBe("0px");
+      vi.unstubAllGlobals();
     });
 
     it("runs once, and leaves what was selected meanwhile", async () => {
@@ -120,6 +190,7 @@ describe("bulk actions", () => {
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
       await user.click(await screen.findByText("Water bill"));
       const bar = within(await screen.findByRole("toolbar", { name: "1 selected" }));
+      expect(bar.getByRole("button", { name: NAME })).toHaveTextContent("Out of inbox");
       await user.click(bar.getByRole("button", { name: NAME }));
       expect(await screen.findByText("1 document is now out of the inbox")).toBeInTheDocument();
       await waitFor(() => expect(screen.queryByRole("toolbar")).not.toBeInTheDocument());

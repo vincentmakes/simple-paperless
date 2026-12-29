@@ -112,10 +112,16 @@ Every bulk edit goes through `useBulkEdit`. It answers with a `task_id`.
 - Emit `deleted: true` only for deletions that are confirmed. A document that is still there would vanish from
   the list.
 - It goes on when the page is left, and stops with `sessionSignal`: neither the rest nor a message reaches the next user.
-- **"Done" in the bulk bar has no dialog**, so the list stays in use while the task runs. The bar disables its actions
-  meanwhile, and `onFinished` takes only the documents of that change out of the selection (`DocumentsPage.bulk.test.tsx`).
+- **"Out of inbox" in the bulk bar has no dialog**, so the list stays in use while the task runs. The bar disables its actions
+  meanwhile and shows which one is running (`name` and `running` of `useBulkEdit`), and `onFinished` takes only the documents of
+  that change out of the selection (`DocumentsPage.bulk.test.tsx`).
+- **It sends only the selected documents that are in the inbox**, by the rows of the list. Sent with the others, the message
+  would count documents that never were in it, and the server would touch them for nothing. The others stay selected
+  (`DocumentsPage.bulk.test.tsx`).
+- **The bar's widths depend on whether that action is there** (`bulk/barWidths.ts`). They are counted from its texts, so a
+  longer label or another action needs new ones.
 
-Enforced by `frontend/src/features/documents/bulk/useBulkEdit.test.tsx` and `frontend/src/lib/followTask.test.ts`.
+Enforced by `useBulkEdit.test.tsx` and `barWidths.test.ts` in `frontend/src/features/documents/bulk/`, and `frontend/src/lib/followTask.test.ts`.
 
 ## Folders of storage paths
 
@@ -168,7 +174,7 @@ browser. What refers to objects that not every user sees has the user's id in it
 - **What the inbox tags are is asked with `useInboxTagIds()`** (`frontend/src/hooks/useTagTree.ts`), and whether a document
   is in the inbox with `isInInbox()`. The hook gives none to a user who may not see tags, so nothing about the inbox is
   offered then.
-- **"Done" never sends a list of tags without the inbox tag.** One document gets `remove_inbox_tags: true`, many get
+- **"Done" and "Out of inbox" never send a list of tags without the inbox tag.** One document gets `remove_inbox_tags: true`, many get
   `modify_tags` with the inbox tags alone. The server takes those below them off as well, from what the document has at
   that moment. It keeps an inbox tag that the same request adds, so read in the answer what has gone
   (`goneWithInbox`, `useDoneText`), and never say that a document left the inbox which is still there.
@@ -220,9 +226,13 @@ action. A `persistent` one stays until it is answered, and lets others pass.
 - **Done is a save too**: `save({ done: true })` sends the changed fields and `remove_inbox_tags` in one PATCH, so that a
   document cannot leave the inbox without the changes, and a failure leaves both undone. It then behaves like
   any failed save: the document stays open with what was typed.
-- Whether Done is offered is read from the tags in the form, not from the stored ones. After the inbox tag was taken off by
-  hand, Save does it, and a Done beside it would promise something else. Enter in a field is Save, never Done: it must
+- **Done is offered while the stored document is in the inbox and the tags in the form still say so.** After the inbox tag
+  was taken off by hand, Save does it, and a Done beside it would promise something else. After one was added by hand, Done
+  would put the document into the inbox: the server keeps an inbox tag that the same request adds. Enter in a field is Save, never Done: it must
   not open another document (`DocumentDetailPage.test.tsx`).
+- **Done goes on only from a document that has left the inbox.** If the answer says that it is still there, for example because
+  a tag below an inbox tag was added in the same edit, it stays open with the message, since the cause is on that page
+  (`DocumentDetailPage.test.tsx`).
 - Whoever has left the document while Done was on its way is not taken to the next one.
 
 ## Quick edits in the preview
@@ -282,7 +292,9 @@ open. The document is an overlay, a child route of the list.
 - The list is hidden with `visibility: hidden` and `inert`, not with `display: none` or by
   unmounting. It keeps its layout, scroll position, loaded rows and selection.
 - Navigate with `useDocumentNavigation`, which keeps the query string, and with it the filters.
-- Closing returns the focus to the row. Escape closes, except from a field or an open dialog.
+- Closing returns the focus to the row, or to the list itself if the row is gone. **After Done the row goes a moment after the
+  document**, once the list has asked the server, and the browser would drop the focus on the page with it. So
+  `DocumentsLayout` watches until the focus has moved on (`DocumentsLayout.test.tsx`). Escape closes, except from a field or an open dialog.
 - **`NextDocumentContext` tells the open document what comes after it.** `DocumentsLayout` provides it, `DocumentsPage` fills
   it with `useNextDocument`, and `DocumentView` asks `nextAfter(id)` for Done. The context has a file of its own
   without imports from the grid, which must not come along with a document's page.

@@ -1,4 +1,5 @@
-import { contrastRatio, TEXT_CONTRAST_MIN, washOn } from "@/lib/color";
+import { getContrastRatio } from "@mui/material/styles";
+import { contrastRatio, inkOn, TEXT_CONTRAST_MIN, washOn } from "@/lib/color";
 import { buildTheme, CATEGORICAL_COLORS, categoricalColor, STATUS_COLORS, type ThemeMode } from ".";
 
 describe.each<ThemeMode>(["light", "dark"])("%s theme", (mode) => {
@@ -15,6 +16,13 @@ describe.each<ThemeMode>(["light", "dark"])("%s theme", (mode) => {
       }
     },
   );
+
+  it("gives Done an ink that reads on its green, also under the mouse", () => {
+    const { main, dark, contrastText } = palette.success;
+    expect(contrastText).toBe(inkOn(main));
+    expect(contrastRatio(contrastText, main)).toBeGreaterThanOrEqual(TEXT_CONTRAST_MIN);
+    expect(getContrastRatio(contrastText, dark)).toBeGreaterThanOrEqual(TEXT_CONTRAST_MIN);
+  });
 
   it("keeps both text colours readable on paper, page and any wash", () => {
     const grounds = [

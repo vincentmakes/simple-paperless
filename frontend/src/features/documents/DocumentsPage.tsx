@@ -27,9 +27,11 @@ import { useLookUpDocuments, useReferenceData } from "@/hooks/useReferenceData";
 import { useInboxTagIds, useTagTree } from "@/hooks/useTagTree";
 import { useIsCompact, useIsPhone } from "@/hooks/useViewport";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { isInInbox } from "@/lib/tagTree";
 import { iconSize, layout, radius } from "@/theme";
 import type { DocumentRow } from "@/types";
 import ActiveFilters from "./ActiveFilters";
+import { barWidths } from "./bulk/barWidths";
 import BulkBar from "./bulk/BulkBar";
 import { useBulkEdit } from "./bulk/useBulkEdit";
 import DocumentGrid from "./DocumentGrid";
@@ -72,8 +74,6 @@ const ROOM_FOR_FAB = 88;
 const ROOM_FOR_BULK_BAR = 80;
 /** Between the list and the edges of the window, which is where the preview starts. */
 const GUTTER = 16;
-/** The bulk bar with icons only, and a little air. With less it goes over the preview. */
-const BULK_BAR_MIN_WIDTH = 384;
 
 interface Previewed {
   row: DocumentRow;
@@ -183,7 +183,11 @@ export default function DocumentsPage() {
   const selectedIds = useSelectedIds(selection);
   const [selecting, setSelecting] = useState(false);
   const selectedList = useMemo(() => [...selectedIds], [selectedIds]);
-  const selectedRows = useMemo(() => rows.filter(({ id }) => selectedIds.has(id)), [rows, selectedIds]);
+  const canChange = can("change_document");
+  const selectedInInbox = useMemo(
+    () => (canChange ? rows.filter(({ id, tags }) => selectedIds.has(id) && isInInbox(tags, inboxTagIds)) : []),
+    [canChange, rows, selectedIds, inboxTagIds],
+  );
   const endSelection = useCallback(() => {
     store.clear();
     setSelecting(false);
@@ -301,7 +305,7 @@ export default function DocumentsPage() {
   const wide = useMediaQuery(useTheme().breakpoints.up("lg"), { noSsr: true });
   const previewWidth = previewed ? layout.previewPanelWidth[wide ? "lg" : "sm"] : 0;
   const coveredWidth = Math.max(previewWidth - GUTTER, 0);
-  const barBeside = gridWidth - coveredWidth >= BULK_BAR_MIN_WIDTH;
+  const barBeside = gridWidth - coveredWidth >= barWidths(selectedInInbox.length > 0).besidePreview;
   useEffect(() => {
     if (isPhone && api && !api.isDestroyed()) api.resetRowHeights();
   }, [api, isPhone, gridWidth]);
@@ -418,7 +422,7 @@ export default function DocumentsPage() {
   const bulkBar = (isPhone && selecting) || selectedList.length > 0;
   const bulkProps = {
     ids: selectedList,
-    documents: selectedRows,
+    inInbox: selectedInInbox,
     bulk,
     onClear: endSelection,
     onFinished: endSelectionOf,
