@@ -31,6 +31,7 @@
   },
   "states": {
     "loading": "Loading…",
+    "refreshing": "Refreshing…",
     "errorTitle": "Something went wrong"
   },
   "notFound": {

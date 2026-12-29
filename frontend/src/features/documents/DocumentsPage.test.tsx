@@ -5,6 +5,7 @@ import { get, lastListCall, resetGateway, ROWS, rowTexts, setup, store, UP_TO_3 
 import { grid } from "@/test/documentsPageStubs";
 import { ALL_PERMISSIONS, READ_ONLY } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
+import { pullDown } from "@/test/touch";
 import { makePage, makeRow } from "./testRows";
 
 // The list itself. The rest of the page is in the files beside this one: bulk, folders, preview, previewEdits.
@@ -340,6 +341,16 @@ describe("a list longer than the limit", () => {
   });
 });
 
+it("leaves pulling to the phone: beside the columns there is a button", async () => {
+  setup();
+  const title = await screen.findByText("Water bill");
+  get.mockClear();
+  pullDown(title, 140);
+  expect(screen.queryByRole("progressbar", { name: "Refreshing…" })).not.toBeInTheDocument();
+  expect(lastListCall()).toBeUndefined();
+  expect(screen.getByRole("button", { name: "Refresh" })).toBeInTheDocument();
+});
+
 describe("on a phone", () => {
   beforeEach(() => setViewportWidth(390));
 
@@ -393,6 +404,23 @@ describe("on a phone", () => {
     await user.click(screen.getByRole("button", { name: "Clear selection" }));
     await user.click(screen.getByText("Water bill"));
     expect(router.state.location.pathname).toBe("/documents/1");
+  });
+
+  it("refreshes the list and the names when it is pulled down", async () => {
+    const { referenceData } = setup();
+    const title = await screen.findByText("Water bill");
+    get.mockClear();
+    get.mockResolvedValue(makePage([ROWS[1]]));
+    pullDown(title, 140);
+    expect(await screen.findByText("1 document")).toBeInTheDocument();
+    expect(lastListCall()).toContain("page=1");
+    expect(referenceData.refresh).toHaveBeenCalledWith();
+    // The toolbar does not scroll, and says nothing about where the list is.
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+    get.mockClear();
+    pullDown(screen.getByLabelText("Search documents"), 140);
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(lastListCall()).toBeUndefined();
   });
 
   it("starts selecting with a long press, and does not open the document", async () => {

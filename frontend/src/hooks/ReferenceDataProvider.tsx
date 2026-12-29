@@ -66,9 +66,9 @@ export default function ReferenceDataProvider({ children }: { children: ReactNod
   const loadKind = useCallback(
     async (kind: ReferenceKind) => {
       // A list the user may not see stays empty; asking would only be refused.
-      if (!mayView(kind)) return;
+      if (!mayView(kind)) return null;
+      let error: Error | undefined;
       await requests[kind].run(async ({ signal, isCurrent }) => {
-        let error: Error | undefined;
         try {
           const { results } = await api.get<ListResponse<ReferenceItems[ReferenceKind]>>(
             REFERENCE_PATHS[kind],
@@ -84,13 +84,16 @@ export default function ReferenceDataProvider({ children }: { children: ReactNod
         // An id noticed later has started a newer request: this one answers for all.
         setPending((current) => (current[kind] ? { ...current, [kind]: undefined } : current));
       });
+      // Of a run that a newer one replaced, nothing is known: that one answers.
+      return error ?? null;
     },
     [mayView, requests],
   );
 
   const refresh = useCallback(
     async (kind?: ReferenceKind) => {
-      await Promise.all((kind ? [kind] : KINDS).map(loadKind));
+      const failures = await Promise.all((kind ? [kind] : KINDS).map(loadKind));
+      return failures.find(Boolean) ?? null;
     },
     [loadKind],
   );

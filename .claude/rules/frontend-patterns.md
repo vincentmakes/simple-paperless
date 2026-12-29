@@ -266,6 +266,34 @@ open. The document is an overlay, a child route of the list.
 
 Enforced by `frontend/src/features/documents/DocumentsLayout.test.tsx`.
 
+## Pull to refresh
+
+`frontend/src/components/PullToRefresh.tsx`, for touch screens. The theme sets `overscroll-behavior-y: none`, which takes
+the browser's own gesture away, and that one would reload the whole app and drop unsaved edits; an installed app has
+no reload button at all.
+
+- **It goes into the element that is pulled**, which is positioned and does not scroll itself. It listens there, and
+  draws its mark at the top edge. On Manage that is a box around `PageBody`: inside the page, the mark would scroll away.
+- **Only what scrolls, or lies in it, belongs into that element.** A pull begins where nothing between the finger and
+  the element is scrolled down, so a bar beside the list would refresh wherever the list is. On the documents page the
+  element is the list's surface for this reason, without the toolbar and the bulk bar.
+- **The first 8 px decide nothing**, since no finger comes down still. Then a touch is a pull if it went down more than
+  sideways, and a scroll otherwise, until it is lifted. Until then a movement that leans down is held back all the
+  same: a scroll that has started cannot be stopped.
+- **The listeners are native and `touchmove` is not passive.** React's cannot prevent the scroll, and without that the list
+  is dragged along and bounces on iOS. A movement the browser does not let it prevent ends the pull: it scrolls already.
+- **A touch reports to the element it began on**, also after that is gone, as a placeholder is when the rows arrive. The
+  component listens there as well, or the mark would stay on screen with no end to the pull.
+- `onRefresh` starts the same work as the page's Refresh and reports its own failures: the mark only ends. The document
+  list has its notice for that; Manage keeps its list, so `refresh()` of the reference data resolves with the failure
+  and the page passes it to `notify.apiError()`. The mark stays for a promise `onRefresh` returns, while `refreshing`
+  is true, and for half a second at least. No second refresh starts meanwhile.
+- **It is never the only way to refresh**: a gesture is nothing a keyboard or a screen reader can do.
+- A page with gestures of its own under the finger (the file preview with its pinch and pan) gets none.
+
+Enforced by `PullToRefresh.test.tsx`, "on a phone" in `DocumentsPage.test.tsx`, `ManagePage.test.tsx` and, over the real
+grid, `frontend/e2e/pull-to-refresh.spec.ts`. Tests pull with `pullDown` from `frontend/src/test/touch.ts`.
+
 ## Upload queue
 
 `frontend/src/features/upload/uploadQueue.ts` is a plain class outside React, read with

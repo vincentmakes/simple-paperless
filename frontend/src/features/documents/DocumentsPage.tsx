@@ -17,6 +17,7 @@ import { useRowNeighbours } from "@/components/grid/useRowNeighbours";
 import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
 import MaterialSymbol from "@/components/MaterialSymbol";
+import PullToRefresh from "@/components/PullToRefresh";
 import { useUpload } from "@/features/upload/UploadProvider";
 import { useAppEvent } from "@/hooks/useAppEvent";
 import { useAuth, useBootstrap } from "@/hooks/useAuth";
@@ -518,6 +519,8 @@ export default function DocumentsPage() {
         longPressed.current = false;
       }}
     >
+      {/* The columns have a button for it, and headers that are dragged. */}
+      {isPhone && <PullToRefresh onRefresh={controls.onRefresh} refreshing={phase !== "idle"} />}
       {phase !== "idle" && rows.length > 0 && (
         <LinearProgress
           aria-label={t("common:states.loading")}

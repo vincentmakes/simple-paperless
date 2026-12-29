@@ -4,6 +4,12 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.10.0] - 2026-12-29
+
+### Added
+
+- Pull down to refresh: the document list on a phone, and the lists in Manage on any touch screen.
+
 ## [0.9.0] - 2026-12-29
 
 ### Added
