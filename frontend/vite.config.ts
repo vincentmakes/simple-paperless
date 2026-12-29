@@ -161,7 +161,7 @@ const pwa = VitePWA({
     id: "/",
     name: "Simple Paperless",
     short_name: "Paperless",
-    description: "Your Paperless-ngx archive as folders: a clean, mobile-friendly web client for your existing server.",
+    description: "Your Paperless-ngx archive in virtual folders: a clean, mobile-friendly web client for your existing server.",
     lang: "en",
     display: "standalone",
     start_url: "/",

@@ -1,7 +1,7 @@
 [project]
 name = "simple-paperless-backend"
 version = "0.0.0" # Placeholder: the real version is read from /VERSION at runtime
-description = "Gateway of Simple Paperless. Your Paperless-ngx archive as folders: a clean, mobile-friendly web client for your existing server"
+description = "Gateway of Simple Paperless. Your Paperless-ngx archive in virtual folders: a clean, mobile-friendly web client for your existing server"
 requires-python = ">=3.11"
 license = "MIT"
 # The one place where a dependency and its range are declared. What gets installed are the exact

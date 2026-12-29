@@ -6,7 +6,7 @@
 </h1>
 
 <p align="center">
-  Your <a href="https://docs.paperless-ngx.com/">Paperless-ngx</a> archive as folders:
+  Your <a href="https://docs.paperless-ngx.com/">Paperless-ngx</a> archive in virtual folders:
   a clean, mobile-friendly web client for your existing server
 </p>
 
@@ -26,11 +26,15 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-0f766e" height="20" alt="Licence: MIT"></a>
 </p>
 
-Simple Paperless shows your archive the way a file manager would. Storage paths become folders inside each
-other, nested tags become a tree, and every document sits indented under the folder or tag it belongs to.
-Group the list by tag, correspondent, type, storage path or date, open and close whole branches, filter with
-the same tree in the sidebar, and preview or edit a document beside the list, on a phone as well as on a
-desktop.
+Simple Paperless shows your archive in virtual folders. A folder here is a view, not a place. It is made from
+what Paperless-ngx already knows about a document: its storage path, its tags, its correspondent, its type and
+its date. So one document can be in several folders at once, for example under each of its tags, and you choose
+the hierarchy that suits what you are looking for. Group the list by storage path, tag, correspondent, type,
+year or month, open and close whole branches, filter with the same tree of storage paths or tags in the
+sidebar, and preview or edit a document beside the list, on a phone as well as on a desktop.
+
+Nothing in Paperless-ngx is altered for this. No folder is created on the server, no file is moved or copied,
+and its tags, storage paths, saved views and permissions are used as they are.
 
 It runs beside Paperless-ngx, uses its accounts and permissions, and stores no documents of its own. This is
 an independent project, not affiliated with or endorsed by the Paperless-ngx project.
@@ -113,7 +117,8 @@ open it. "Open in Paperless-ngx" leads nowhere here, because there is no real se
 - **Document list** with columns you can sort, move, resize and hide
 - **Grouping** by tag, correspondent, document type, storage path, year or month; a document with several tags is in
   each of their groups
-- **Storage paths as folders** inside each other, in the list and in the filter, see [below](#storage-paths-as-folders)
+- **Storage paths as virtual folders** inside each other, in the list and in the filter, see
+  [below](#storage-paths-as-folders)
 - **Nested tags** inside their parents, in the list, the filter and wherever you pick one, see [below](#nested-tags)
 - **Search and filters** that are part of the address, so you can bookmark them
 - **Saved views** for a search, filters and an order, shared with Paperless-ngx, see [below](#saved-views)
@@ -131,7 +136,7 @@ The interface is in English. It is prepared for other languages.
 ### Storage paths as folders
 
 In Paperless-ngx, storage paths are a plain list: each has a name, and a template that decides where the
-files are kept. This app shows them as folders inside each other. The folders come from the **names**:
+files are kept. This app shows them as virtual folders inside each other. The folders come from the **names**:
 
 | Storage path | Shown as |
 | --- | --- |
@@ -151,7 +156,7 @@ folders of its own to rename. If one fails, the app stops, and says how many wer
 after it are still in the old folder. Storage paths you may not change stay where they are, and the dialog names them
 before you save.
 
-The folders are a view of this app. They say nothing about the folders on the disk of your server, which
+The folders are only a view of this app. They say nothing about the folders on the disk of your server, which
 follow the template, and turning them on or off moves no file. Paperless-ngx does move files when you give a
 document another storage path, or change the template; renaming a folder changes neither.
 

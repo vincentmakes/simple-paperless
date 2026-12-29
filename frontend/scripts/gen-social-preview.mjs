@@ -106,7 +106,7 @@ const html = `<!doctype html>
 </style>
 <div class="text">
   ${lockupOnBrand}
-  <p>Your Paperless-ngx archive as folders</p>
+  <p>Your Paperless-ngx archive in virtual folders</p>
 </div>
 <img class="desktop" src="${desktop}" alt="">
 <img class="phone" src="${phone}" alt="">`;
