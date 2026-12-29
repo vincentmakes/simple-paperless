@@ -213,6 +213,10 @@ action. A `persistent` one stays until it is answered, and lets others pass.
 - **Every dialog renders a `NotifyHost`**; `ResponsiveDialog` and `ConfirmDialog` do. An open dialog
   hides the rest of the page from the keyboard and from screen readers, so a message has to appear
   inside it (`NotifyProvider.test.tsx`).
+- **A bar at the lower edge of the page takes `ref={messagesAbove}`** (`frontend/src/hooks/messagesAbove.ts`), or messages lie on
+  top of it. It sets a CSS property on the root while the bar is mounted, which `NotifyProvider` reads for messages on the
+  page; those in a dialog ignore it. Only one bar may hold it at a time, so a bar that is hidden gives it up: the bulk bar
+  under an open document does (`NotifyProvider.test.tsx`, `DocumentsPage.bulk.test.tsx`, `e2e/documents.spec.ts`).
 - A change the user started is confirmed with one short `success` message ("Changes saved"). Loading,
   filtering and changes to preferences are not.
 
@@ -223,15 +227,11 @@ action. A `persistent` one stays until it is answered, and lets others pass.
 - After a failure, the form keeps what was typed.
 - On the full page, document details are saved with an explicit Save, which appears once something has changed, and
   only the changed fields are sent. Leaving with unsaved changes asks first (`useUnsavedGuard`).
-- **Done is a save too**: `save({ done: true })` sends the changed fields and `remove_inbox_tags` in one PATCH, so that a
-  document cannot leave the inbox without the changes, and a failure leaves both undone. It then behaves like
-  any failed save: the document stays open with what was typed.
-- **Done is offered while the stored document is in the inbox and the tags in the form still say so.** After the inbox tag
-  was taken off by hand, Save does it, and a Done beside it would promise something else. After one was added by hand, Done
-  would put the document into the inbox: the server keeps an inbox tag that the same request adds. Enter in a field is Save, never Done: it must
-  not open another document (`DocumentDetailPage.test.tsx`).
+- **Done is offered only without unsaved changes**, while the stored document is in the inbox. It sends `remove_inbox_tags`
+  alone (`finish` of `useDocumentForm`). With changes there is Save, and Done comes back after it: two filled buttons that both
+  finish an edit, side by side, were confused, while Save and then Done are two clear steps (`DocumentDetailPage.test.tsx`).
 - **Done goes on only from a document that has left the inbox.** If the answer says that it is still there, for example because
-  a tag below an inbox tag was added in the same edit, it stays open with the message, since the cause is on that page
+  a workflow has put a tag back, it stays open with the message, since the cause is on that page
   (`DocumentDetailPage.test.tsx`).
 - Whoever has left the document while Done was on its way is not taken to the next one.
 
@@ -298,7 +298,7 @@ open. The document is an overlay, a child route of the list.
 - **`NextDocumentContext` tells the open document what comes after it.** `DocumentsLayout` provides it, `DocumentsPage` fills
   it with `useNextDocument`, and `DocumentView` asks `nextAfter(id)` for Done. The context has a file of its own
   without imports from the grid, which must not come along with a document's page.
-  - **Ask before the save.** Afterwards the row may have left the list.
+  - **Ask before the request.** Afterwards the row may have left the list.
   - It starts from the very row the document was opened from (`noteOpened`), since a document can be in several groups. After
     a change to the document it goes on from where that row was, like the preview. Without a row, as for a document opened by its
     address or after an upload, the answer is `null`, which means the list.

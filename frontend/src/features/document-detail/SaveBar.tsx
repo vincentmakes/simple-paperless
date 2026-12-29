@@ -8,14 +8,13 @@ import type { DocumentForm } from "./useDocumentForm";
 
 interface Props {
   form: DocumentForm;
-  /** Save, take the document out of the inbox and go on. Left out when it is not in the inbox. */
+  /** Take the document out of the inbox and go on. Left out when that is not possible. */
   onDone?: () => void;
 }
 
 /**
- * Save and Discard while something is changed, and Done while the document is in the inbox. Done is
- * the main action then: Save keeps the document where it is. Its shape and colour set it apart from
- * Save, which stands right beside it.
+ * Save and Discard while something is changed; otherwise Done, if the document is in the inbox. Never
+ * both: two filled buttons that finish an edit, side by side, were hard to tell apart.
  */
 export default function SaveBar({ form, onDone }: Props) {
   const { t } = useTranslation("detail");
@@ -48,29 +47,22 @@ export default function SaveBar({ form, onDone }: Props) {
         {dirty ? t("actions.unsaved") : t("actions.inInbox")}
       </Typography>
       <Box sx={{ display: "flex", gap: 1, ml: "auto" }}>
-        {dirty && (
+        {dirty ? (
           <>
-            <Button onClick={form.discard} disabled={saving !== null}>
+            <Button onClick={form.discard} disabled={saving}>
               {t("actions.discard")}
             </Button>
-            <Button
-              variant={onDone ? "outlined" : "contained"}
-              onClick={() => void form.save()}
-              loading={saving === "save"}
-              disabled={saving !== null}
-            >
+            <Button variant="contained" onClick={() => void form.save()} loading={saving}>
               {t("actions.save")}
             </Button>
           </>
-        )}
-        {onDone && (
+        ) : (
           <Button
             variant="contained"
             color="success"
             sx={{ borderRadius: `${radius.pill}px` }}
             onClick={onDone}
-            loading={saving === "done"}
-            disabled={saving !== null}
+            loading={saving}
             startIcon={<MaterialSymbol icon="check" size={iconSize.sm} />}
           >
             {t("actions.done")}

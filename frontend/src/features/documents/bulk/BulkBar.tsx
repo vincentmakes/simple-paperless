@@ -11,6 +11,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
+import { messagesAbove } from "@/hooks/messagesAbove";
 import { useAuth } from "@/hooks/useAuth";
 import { useReferenceName } from "@/hooks/useReferenceData";
 import { useInboxTagIds, useTagTree } from "@/hooks/useTagTree";
@@ -37,6 +38,8 @@ export interface BulkBarProps {
   onFinished: (ids: readonly number[]) => void;
   /** Pixels at the end of the list that something else covers. Not on phones. */
   insetEnd?: number;
+  /** An open document hides the list, and the bar with it. */
+  covered?: boolean;
 }
 
 /** What can be done with the selected documents, and the dialogs for it. */
@@ -47,6 +50,7 @@ export default function BulkBar({
   onClear,
   onFinished,
   insetEnd = 0,
+  covered = false,
 }: BulkBarProps) {
   const { t, i18n } = useTranslation("documents");
   const { can } = useAuth();
@@ -122,6 +126,7 @@ export default function BulkBar({
         clearLabel={t("bulk.clear")}
         onClear={onClear}
         insetEnd={insetEnd}
+        covered={covered}
         disabled={count === 0 || bulk.busy}
         actions={actions}
       />
@@ -158,6 +163,7 @@ interface BarProps {
   clearLabel: string;
   onClear: () => void;
   insetEnd: number;
+  covered: boolean;
   disabled: boolean;
   actions: BarAction[];
 }
@@ -170,7 +176,7 @@ const toneOf = (name: BarAction["name"]) =>
  * Floats over the lower edge of the list, so nothing moves when it appears, and
  * over the preview, a drawer, where the list has no room for it.
  */
-function DesktopBar({ title, clearLabel, onClear, insetEnd, disabled, actions }: BarProps) {
+function DesktopBar({ title, clearLabel, onClear, insetEnd, covered, disabled, actions }: BarProps) {
   const { iconsOnlyUpTo } = barWidths(actions.some(({ name }) => name === INBOX));
   return (
     <Box
@@ -188,6 +194,7 @@ function DesktopBar({ title, clearLabel, onClear, insetEnd, disabled, actions }:
       })}
     >
       <Paper
+        ref={covered ? null : messagesAbove}
         role="toolbar"
         aria-label={title}
         elevation={8}
@@ -244,9 +251,10 @@ function DesktopBar({ title, clearLabel, onClear, insetEnd, disabled, actions }:
 }
 
 /** Docked under the list, above the navigation. It takes the place of the upload button. */
-function PhoneBar({ title, clearLabel, onClear, disabled, actions }: BarProps) {
+function PhoneBar({ title, clearLabel, onClear, covered, disabled, actions }: BarProps) {
   return (
     <Paper
+      ref={covered ? null : messagesAbove}
       square
       role="toolbar"
       aria-label={title}

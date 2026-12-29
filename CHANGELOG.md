@@ -8,8 +8,12 @@ All notable changes to Simple Paperless are listed here. The format follows
 
 ### Added
 
-- *Done* takes a document out of the inbox in one step: on its page it also saves your changes and opens the next document,
-  and it is in the quick preview too. For selected documents the bar has *Out of inbox*.
+- *Done* takes a document out of the inbox in one step: on its page it also opens the next document, and it is in the quick
+  preview too. For selected documents the bar has *Out of inbox*.
+
+### Changed
+
+- On a phone, a selected document is marked with a round check on its thumbnail, which stays visible.
 
 ## [0.10.0] - 2026-12-29
 

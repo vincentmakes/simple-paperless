@@ -4,7 +4,7 @@ import { api, ApiError } from "@/api/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useNotify } from "@/hooks/useNotify";
 import { appEvents } from "@/lib/appEvents";
-import type { DocumentDetail } from "@/types";
+import type { DocumentDetail, DocumentPatch } from "@/types";
 import {
   changedFields,
   serverErrors,
@@ -22,14 +22,16 @@ export interface DocumentForm {
   values: DocumentValues;
   errors: Errors;
   dirty: boolean;
-  /** What is on its way: `done` is a save that also takes the document out of the inbox. */
-  saving: "save" | "done" | null;
+  /** A change is on its way: the edits, or the document's way out of the inbox. */
+  saving: boolean;
   set: <K extends DocumentField>(field: K, value: DocumentValues[K]) => void;
+  /** Send the changes, if there are any. */
+  save: () => Promise<void>;
   /**
-   * Send the changes. With `done` also without any, and in the same request the document leaves the
-   * inbox. Resolves to the stored document; `null` when nothing was saved, which has been said by then.
+   * Take the document out of the inbox. Only without unsaved changes, which it would not send. Resolves
+   * to the stored document; `null` when nothing was changed, which has been said by then.
    */
-  save: (options?: { done?: boolean }) => Promise<DocumentDetail | null>;
+  finish: () => Promise<DocumentDetail | null>;
   discard: () => void;
 }
 
@@ -45,7 +47,7 @@ export function useDocumentForm(
   /** Only what the user touched; everything else follows the document. */
   const [edits, setEdits] = useState<Partial<DocumentValues>>({});
   const [errors, setErrors] = useState<Errors>({});
-  const [saving, setSaving] = useState<DocumentForm["saving"]>(null);
+  const [saving, setSaving] = useState(false);
 
   const values = useMemo(() => ({ ...toValues(document), ...edits }), [document, edits]);
   const patch = useMemo(() => changedFields(document, values), [document, values]);
@@ -61,30 +63,17 @@ export function useDocumentForm(
     setErrors({});
   }, []);
 
-  const save: DocumentForm["save"] = async ({ done = false } = {}) => {
-    if (saving || !(dirty || done)) return null;
-    const problems = Object.entries(validate(patch, values));
-    if (problems.length > 0) {
-      setErrors(Object.fromEntries(problems.map(([field, code]) => [field, problemText(code, t)])));
-      return null;
-    }
-    setSaving(done ? "done" : "save");
+  /** `say` is called with the answer, once it is on screen. */
+  const send = async (body: DocumentPatch, say: (saved: DocumentDetail) => void) => {
+    setSaving(true);
     try {
-      const saved = await api.patch<DocumentDetail>(
-        `/documents/${document.id}`,
-        done ? { ...patch, remove_inbox_tags: true } : patch,
-      );
+      const saved = await api.patch<DocumentDetail>(`/documents/${document.id}`, body);
       // It may have been carried out, but the next user is not to hear of it.
       if (sessionSignal.aborted) return null;
       discard();
       onSaved(saved);
       appEvents.emit("documentsChanged", { ids: [saved.id] });
-      if (done) {
-        // Only the answer tells: an inbox tag that this very request added stays.
-        const { text, left } = doneText(values.tags, saved);
-        if (left) notify.success(text);
-        else notify.info(text);
-      } else notify.success(t("form.saved"));
+      say(saved);
       return saved;
     } catch (err) {
       if (sessionSignal.aborted) return null;
@@ -94,9 +83,28 @@ export function useDocumentForm(
       if (rest) notify.apiError(err);
       return null;
     } finally {
-      setSaving(null);
+      setSaving(false);
     }
   };
 
-  return { values, errors, dirty, saving, set, save, discard };
+  const save = async () => {
+    if (saving || !dirty) return;
+    const problems = Object.entries(validate(patch, values));
+    if (problems.length > 0) {
+      setErrors(Object.fromEntries(problems.map(([field, code]) => [field, problemText(code, t)])));
+      return;
+    }
+    await send(patch, () => notify.success(t("form.saved")));
+  };
+
+  const finish = async () => {
+    if (saving || dirty) return null;
+    return send({ remove_inbox_tags: true }, (saved) => {
+      const { text, left } = doneText(document.tags, saved);
+      if (left) notify.success(text);
+      else notify.info(text);
+    });
+  };
+
+  return { values, errors, dirty, saving, set, save, finish, discard };
 }

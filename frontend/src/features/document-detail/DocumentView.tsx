@@ -57,10 +57,8 @@ export default function DocumentView({ document, onSaved }: Props) {
   const form = useDocumentForm(document, onSaved);
   const guard = useUnsavedGuard(form.dirty);
 
-  // By both. Once the inbox tag is taken off by hand, Save does it. One that was only added by hand
-  // would stay: the server keeps an inbox tag that the same request adds.
   const inboxTagIds = useInboxTagIds();
-  const inInbox = [document.tags, form.values.tags].every((tags) => isInInbox(tags, inboxTagIds));
+  const canFinish = canChange && isInInbox(document.tags, inboxTagIds);
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -69,20 +67,17 @@ export default function DocumentView({ document, onSaved }: Props) {
     };
   }, []);
   const finish = async () => {
-    // Before the save: afterwards the row may have left the list.
+    // Before the request: afterwards the row may have left the list.
     const next = nextAfter(document.id);
-    const saved = await form.save({ done: true });
+    const saved = await form.finish();
     // Whoever has gone somewhere else meanwhile stays there.
     if (!saved || !mounted.current) return;
     // Not done after all, as the message says: what keeps it in the inbox is on this page.
     if (isInInbox(saved.tags, inboxTagIds)) return;
-    guard.release();
     if (next === null) closeDocument();
     else openDocument(next);
   };
-  const saveBar = (
-    <SaveBar form={form} onDone={canChange && inInbox ? () => void finish() : undefined} />
-  );
+  const saveBar = <SaveBar form={form} onDone={canFinish ? () => void finish() : undefined} />;
 
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);

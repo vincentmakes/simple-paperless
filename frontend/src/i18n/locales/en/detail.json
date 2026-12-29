@@ -45,7 +45,7 @@
   "done": {
     "removed": "Done. Removed from the inbox",
     "removedWithBelow": "Done. Removed from the inbox, and with it: {{names}}",
-    "stillThere": "“{{title}}” was saved but is still in the inbox, because of a tag it has."
+    "stillThere": "“{{title}}” is still in the inbox, because of a tag it has."
   },
   "facts": {
     "heading": "File",

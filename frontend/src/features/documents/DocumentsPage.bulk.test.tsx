@@ -67,6 +67,18 @@ describe("bulk actions", () => {
       expect(await screen.findByRole("toolbar", { name: "1 selected" })).toBeInTheDocument();
     });
 
+    it("keeps messages above the bar while it is there, and not once a document covers it", async () => {
+      const room = () => document.documentElement.style.getPropertyValue("--sp-room-below-messages");
+      const { user, router } = await select();
+      expect(room()).not.toBe("");
+      await act(() => router.navigate("/documents/1"));
+      expect(room()).toBe("");
+      await act(() => router.navigate("/documents"));
+      expect(room()).not.toBe("");
+      await user.click(screen.getByRole("button", { name: "Clear selection" }));
+      await waitFor(() => expect(room()).toBe(""));
+    });
+
     it("ends the selection when all of it was in the inbox", async () => {
       get.mockResolvedValue(makePage([ROWS[0], { ...ROWS[1], tags: [INBOX, BANK] }]));
       const { user, bar } = await select();

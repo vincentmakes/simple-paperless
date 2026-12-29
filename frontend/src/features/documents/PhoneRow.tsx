@@ -121,7 +121,7 @@ function Thumbnail({ id, selecting, selected }: { id: number; selecting: boolean
         borderRadius: "6px",
         overflow: "hidden",
         border: 1,
-        borderColor: selected ? "primary.main" : "divider",
+        borderColor: "divider",
         bgcolor: "background.default",
         "& img": {
           display: "block",
@@ -142,24 +142,24 @@ function Thumbnail({ id, selecting, selected }: { id: number; selecting: boolean
             inset: 0,
             display: "grid",
             placeItems: "center",
-            bgcolor: selected ? "primary.main" : "transparent",
-            color: "primary.contrastText",
           }}
         >
-          {selected ? (
-            <MaterialSymbol icon="check" size={iconSize.lg + 4} />
-          ) : (
-            <Box
-              sx={{
-                width: 22,
-                height: 22,
-                borderRadius: `${radius.pill}px`,
-                border: 2,
-                borderColor: "text.secondary",
-                bgcolor: "background.paper",
-              }}
-            />
-          )}
+          {/* The same circle, empty or filled, so that nothing jumps under the finger. */}
+          <Box
+            sx={{
+              display: "grid",
+              placeItems: "center",
+              width: 22,
+              height: 22,
+              borderRadius: `${radius.pill}px`,
+              border: 2,
+              borderColor: selected ? "primary.main" : "text.secondary",
+              bgcolor: selected ? "primary.main" : "background.paper",
+              color: "primary.contrastText",
+            }}
+          >
+            {selected && <MaterialSymbol icon="check" size={iconSize.xs} />}
+          </Box>
         </Box>
       )}
     </Box>

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { ApiError } from "@/api/client";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { messagesAbove } from "./messagesAbove";
 import NotifyProvider from "./NotifyProvider";
 import { useNotify, type Notify } from "./useNotify";
 
@@ -79,6 +80,41 @@ it("shows a message that comes while another one is closing", async () => {
   });
   expect(await screen.findByText("Saved")).toBeInTheDocument();
   expect(screen.queryByText("New version")).not.toBeInTheDocument();
+});
+
+describe("above a bar at the lower edge", () => {
+  const bottom = async () => getComputedStyle((await screen.findByRole("alert")).parentElement!).bottom;
+  const at = (top: number) => vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, top));
+  function Bar() {
+    return <div ref={messagesAbove} />;
+  }
+
+  it("makes room while the bar is there, and only then", async () => {
+    vi.stubGlobal("innerHeight", 800);
+    at(712);
+    act(() => notify.success("Saved"));
+    const usual = await bottom();
+    const { unmount } = render(<Bar />);
+    expect(await bottom()).toBe("96px");
+    unmount();
+    expect(await bottom()).toBe(usual);
+    expect(usual).not.toBe("96px");
+  });
+
+  it("leaves a message in a dialog where it is", async () => {
+    vi.stubGlobal("innerHeight", 800);
+    at(712);
+    render(
+      <NotifyProvider>
+        <Probe />
+        <Bar />
+        <ConfirmDialog open title="Delete?" body="" onConfirm={vi.fn()} onClose={vi.fn()} />
+      </NotifyProvider>,
+    );
+    await screen.findByRole("alertdialog");
+    act(() => notify.error("Not allowed"));
+    expect(await bottom()).not.toBe("96px");
+  });
 });
 
 describe("with an open dialog", () => {

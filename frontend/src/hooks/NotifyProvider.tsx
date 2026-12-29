@@ -9,6 +9,7 @@ import { ApiError, isAbortError } from "@/api/client";
 import MaterialSymbol from "@/components/MaterialSymbol";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { iconSize, layout } from "@/theme";
+import { aboveBar } from "./messagesAbove";
 import { NotifyContext, NotifyHostContext, type Notify, type NotifyOptions } from "./useNotify";
 
 interface Message extends NotifyOptions {
@@ -92,11 +93,15 @@ export default function NotifyProvider({ children }: { children: ReactNode }) {
           },
         },
       }}
-      sx={(theme) => ({
-        [theme.breakpoints.down("sm")]: {
-          bottom: `calc(${layout.bottomNavHeight + 8}px + env(safe-area-inset-bottom))`,
-        },
-      })}
+      sx={(theme) => {
+        const phone = `calc(${layout.bottomNavHeight + 8}px + env(safe-area-inset-bottom))`;
+        // A dialog covers the bar at the lower edge, so there a message keeps its usual place.
+        const bottom = place.host ? (usual: string) => usual : aboveBar;
+        return {
+          [theme.breakpoints.down("sm")]: { bottom: bottom(phone) },
+          [theme.breakpoints.up("sm")]: { bottom: bottom(theme.spacing(3)) },
+        };
+      }}
     >
       {message && (
         <Alert

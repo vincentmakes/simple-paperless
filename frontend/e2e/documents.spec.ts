@@ -154,6 +154,39 @@ test("shows a picture", async ({ page }) => {
     .toBeGreaterThan(0);
 });
 
+test("says what left the inbox above the bar, which stays for the others", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const name = unique("Mixed");
+  const documents = [1, 2].map((n) => ({ title: `${name} ${n}`, created: `2020-05-0${n}` }));
+  await withOwnDocuments(page, documents, async (ids) => {
+    // The server puts a new document in the inbox by itself.
+    const taken = await page.request.patch(`/api/v1/documents/${ids[1]}`, {
+      headers: { ...HEADERS, Origin: new URL(page.url()).origin },
+      data: { remove_inbox_tags: true },
+    });
+    expect(taken.ok()).toBe(true);
+    await page.goto(`/documents?query=${encodeURIComponent(name)}`);
+    for (const id of ids) {
+      await page.locator(`.ag-center-cols-container [row-id="${id}"]`).getByRole("checkbox").click();
+    }
+    const outOfInbox = /^Out of inbox/;
+    await page.getByRole("toolbar", { name: "2 selected" }).getByRole("button", { name: outOfInbox }).click();
+
+    const message = page.getByRole("alert");
+    await expect(message).toHaveText("1 document is now out of the inbox");
+    const bar = page.getByRole("toolbar", { name: "1 selected" });
+    await expect(bar.getByRole("button", { name: outOfInbox })).toHaveCount(0);
+    await expect(page.locator(`.ag-center-cols-container [row-id="${ids[1]}"]`).getByRole("checkbox")).toBeChecked();
+    // It grows into place.
+    await expect
+      .poll(async () => {
+        const [above, below] = [(await message.boundingBox())!, (await bar.boundingBox())!];
+        return above.y + above.height <= below.y;
+      })
+      .toBe(true);
+  });
+});
+
 test.describe("the preview beside the list", () => {
   /** Not the newest ones: another test adds a document of today and deletes it. */
   const OLDER = { search: "created_to=2025-12-31" };
@@ -681,19 +714,35 @@ test.describe("on a phone", () => {
       const heading = page.getByRole("heading", { level: 1 });
       await expect(heading).toHaveText(documents[first].title);
       const done = page.getByRole("button", { name: "Done", exact: true });
-      expect(await touchSize(done)).toBeGreaterThanOrEqual(44);
+      const save = page.getByRole("button", { name: "Save", exact: true });
+      const discard = page.getByRole("button", { name: "Discard", exact: true });
+      // The hidden list has a filter of the same name.
+      const opened = page.getByTestId("document-overlay");
+      /** The bar on the smaller phones: its text on one line, beside buttons a finger can hit. */
+      const expectBar = async (text: string, buttons: Locator[]) => {
+        for (const width of [360, 390]) {
+          await page.setViewportSize({ width, height: 844 });
+          const label = (await opened.getByText(text, { exact: true }).boundingBox())!;
+          expect(label.height).toBeLessThan(30);
+          for (const button of buttons) {
+            const box = (await button.boundingBox())!;
+            expect(box.x).toBeGreaterThanOrEqual(label.x + label.width);
+            expect(box.x + box.width).toBeLessThanOrEqual(width);
+            expect(await touchSize(button)).toBeGreaterThanOrEqual(44);
+          }
+        }
+      };
+      await expectBar("In the inbox", [done]);
+
+      // While something is changed there is only Save; then Done is back.
       await page.getByRole("tab", { name: "Details" }).tap();
       await page.getByLabel("Title", { exact: true }).fill(`${documents[first].title} filed`);
-      await expect(page.getByRole("button", { name: "Save", exact: true })).toBeVisible();
-      // Without room beside the three buttons the text goes above them, instead of into two lines.
-      for (const width of [360, 390]) {
-        await page.setViewportSize({ width, height: 844 });
-        const text = (await page.getByText("Unsaved changes", { exact: true }).boundingBox())!;
-        expect(text.height).toBeLessThan(30);
-        const { x, width: wide } = (await done.boundingBox())!;
-        expect(x + wide).toBeLessThanOrEqual(width);
-        expect(await touchSize(done)).toBeGreaterThanOrEqual(44);
-      }
+      await expect(save).toBeVisible();
+      await expect(done).toHaveCount(0);
+      await expectBar("Unsaved changes", [discard, save]);
+      await save.tap();
+      await expect(page.getByText("Changes saved")).toBeVisible();
+      await expect(save).toHaveCount(0);
       await done.tap();
 
       await expect(page.getByText("Done. Removed from the inbox")).toBeVisible();

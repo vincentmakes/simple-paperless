@@ -426,6 +426,7 @@ export default function DocumentsPage() {
     bulk,
     onClear: endSelection,
     onFinished: endSelectionOf,
+    covered: openId !== null,
   };
 
   const content = () => {

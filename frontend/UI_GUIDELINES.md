@@ -280,8 +280,8 @@ One `contained` button per surface. Buttons have no shadow. Their text is a verb
 action: "Upload 2 files", not "OK".
 
 **Done is the exception in shape and colour**: a green pill with a `check` on the document page, a round green button in the
-preview panel. It is the one action that approves: the document is dealt with, and the next one comes. In teal and square it
-looked like Save, which stands right beside it and keeps the document in the inbox. The word or the `check` says the same as the
+preview panel. It is the one action that approves: the document is dealt with, and the next one comes. Save is the teal main
+action of an edit and keeps the document where it is. The two never stand side by side (6.1). The word or the `check` says the same as the
 colour. A second green button would take that meaning away. Tests: "has a bar for each state" in `DocumentDetailPage.test.tsx`, "is the
 round green one" in `PreviewPanel.test.tsx`.
 
@@ -461,6 +461,8 @@ selected, Out of inbox, Tags, Correspondent, Type, Storage path, Delete, clear s
 icons only, up to 830 px while *Out of inbox* is among them (`bulk/barWidths.ts`). On phones it is docked at the bottom, with actions at least 48 px high and as wide as their words need.
 
 - The list gets extra room at its end, so that the bar never covers the last row for good.
+- A message appears 8 px above the bar while the bar is there, on a phone too, so that it never hides the count and the
+  actions (`messagesAbove`; `e2e/documents.spec.ts`).
 - Actions the user may not perform are missing.
 - **Out of inbox** (`check`) takes the inbox tags off those of the selected documents that have one. It is there while one of
   them is in the inbox. It is not called *Done*: beside a selection, that reads as "finish selecting". The message counts only
@@ -542,17 +544,16 @@ icons only, up to 830 px while *Out of inbox* is among them (`bulk/barWidths.ts`
 
   | State | Text | Buttons |
   | --- | --- | --- |
+  | Something changed, in the inbox or not | "Unsaved changes" | Discard, **Save** |
   | In the inbox, nothing changed | "In the inbox" | **Done** |
-  | In the inbox, changed | "Unsaved changes" | Discard, Save (`outlined`), **Done** |
-  | In the inbox, inbox tag taken off by hand | "Unsaved changes" | Discard, **Save** |
-  | Not in the inbox, changed, also by adding an inbox tag | "Unsaved changes" | Discard, **Save** |
   | Not in the inbox, nothing changed | — | No bar |
 
-  The button in bold is the `contained` one. *Done* (`check`, a green pill, see 4.4) saves the changes, takes the document out of the inbox and
-  opens the next one of the list, or the list after the last. A document that is still in the inbox afterwards, because of a tag
-  below an inbox tag, stays open with a message. *Save* leaves the document in the inbox and open. Where the
-  buttons leave no room for the whole text, it stands above them on a line of its own, as at 390 px with all three. The bar has
-  the padding of the form above it, so that their edges are in line.
+  The button in bold is the `contained` one. There is one at a time: an edit is saved first, and then *Done* is back.
+  *Done* (`check`, a green pill, see 4.4) takes the document out of the inbox and opens the next one of the list, or the list
+  after the last. A document that is still in the inbox afterwards, because of a tag it has, stays open with a message. *Save*
+  leaves the document in the inbox and open. The text stands beside the buttons on one line, also at 360 px
+  (`e2e/documents.spec.ts`); where there is no room for the whole text, it goes above them. The bar has the padding of the form
+  above it, so that their edges are in line.
 - Without the permission to change, the same details are shown as text, not as disabled fields.
 - Preview: the page fits the width at first, up to 1100 px. The zoom goes from 25 % to 500 %, by
   button, Ctrl + wheel or pinch. The controls float in a pill at the bottom.
@@ -623,7 +624,8 @@ only a value does. Components that sit in a panel go by their own width.
 - **Document row**: thumbnail of 46 × 60 px, title in 15 px on up to two lines, correspondent and date
   in the second line, then tags. At least 76 px high.
 - **Selection mode** starts with a long press (450 ms) or from the view sheet. A tap then selects, and
-  the bulk bar replaces the bottom of the list. It ends with the close
+  the bulk bar replaces the bottom of the list. Each thumbnail, dimmed, carries a circle of 22 px: a ring, or for a selected
+  document the same circle filled in the primary colour, with a check (`PhoneRow.test.tsx`). It ends with the close
   button of the bar or after an action.
 - **Bottom sheets** (`frontend/src/features/documents/BottomSheet.tsx`) replace menus and the sidebar:
   up to 88 % of the screen, 16 px radius at the top, a header of 56 px with title and close button.

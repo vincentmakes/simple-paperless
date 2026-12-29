@@ -355,8 +355,8 @@ Enforced by `useDocuments.test.ts`, `DocumentsPage.test.tsx`, `DocumentGrid.test
 - **Row heights are computed, not measured from the DOM**, because the grid needs them before it
   draws. The sizes are in `PHONE_ROW` in `frontend/src/features/documents/phoneRowHeight.ts`, and
   `PhoneRow.tsx` draws with the same constants. Change them only there.
-- A long press (450 ms) starts selection mode, in which a tap selects. Checkboxes are not shown
-  otherwise.
+- A long press (450 ms) starts selection mode, in which a tap selects. The round marks on the thumbnails are not shown
+  otherwise. Empty and filled are one element of one size, so that nothing jumps at a tap (`PhoneRow.test.tsx`).
 - The grid is mounted anew when the layout changes between phone and desktop (`key`).
 
 ## Performance
