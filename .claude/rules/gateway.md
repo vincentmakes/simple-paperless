@@ -133,6 +133,9 @@ later versions belong into `mappers.py` and `upstream_errors.py`.
   `fields.parent`.
 - The server changes more tags than it was told to (table in `dev/ARCHITECTURE.md`). Never compute the result
   here; return what the server answered.
+- **A document leaves the inbox through `remove_inbox_tags`, not through a tag list without the inbox tag.** The
+  server removes the tags from what the document has at that moment; a list from the client may be stale and
+  would undo what somebody else changed (`test_the_inbox_flag_goes_upstream_as_sent`).
 - The fake's rules are in `backend/fake_paperless/tag_tree.py` and follow 3.6.3. Paperless-ngx is under the
   GPL: write its rules anew, never copy its code.
 
