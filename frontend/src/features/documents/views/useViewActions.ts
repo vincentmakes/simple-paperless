@@ -81,10 +81,10 @@ export function useViewActions({
 }: Options): ViewActions {
   const { t } = useTranslation("documents");
   const { filters, viewId, goTo } = address;
-  const { displayFor, keepOnly, inTurn, store } = useViewDisplays();
   const [updating, setUpdating] = useState(false);
 
   const { views } = list;
+  const { displayFor, keepOnly, inTurn, store } = useViewDisplays(views);
   useEffect(() => {
     if (views) keepOnly(views.map(({ id }) => id));
     // Only a change of the views can tell that one is gone, not a change of the entries.
@@ -169,9 +169,7 @@ export function useViewActions({
     },
     rename: async (view, name) => {
       const saved = await inTurn(() => send(api.patch<SavedView>(`/saved-views/${view.id}`, { name })));
-      // Its look has not changed, and the answer does not name it.
-      const { display } = view;
-      appEvents.emit("savedViewsChanged", { saved: { ...saved, ...(display && { display }) } });
+      appEvents.emit("savedViewsChanged", { saved });
     },
     remove: async (view) => {
       await inTurn(() => send(api.delete(`/saved-views/${view.id}`)));

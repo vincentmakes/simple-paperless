@@ -27,6 +27,10 @@ interface Change {
   number: number;
 }
 
+/** Only the list and the answer to a new look have one: any other answer says nothing about it. */
+const withLookOf = (view: SavedView, before: SavedView | null | undefined): SavedView =>
+  view.display || !before?.display ? view : { ...view, display: before.display };
+
 /** The saved views of this user, kept up to date by `savedViewsChanged`. */
 export function useSavedViews(): SavedViewList {
   const { can } = useAuth();
@@ -42,7 +46,12 @@ export function useSavedViews(): SavedViewList {
   const [changes, setChanges] = useState<ReadonlyMap<number, Change>>(new Map());
   const record = (id: number, view: SavedView | null) => {
     const number = ++lastChange.current;
-    setChanges((current) => new Map(current).set(id, { view, number }));
+    setChanges((current) => {
+      const before = current.get(id);
+      // One that the list includes by now is compared with the list, below.
+      const pending = before && before.number > (data?.includes ?? 0) ? before.view : null;
+      return new Map(current).set(id, { view: view && withLookOf(view, pending), number });
+    });
   };
   useAppEvent("savedViewsChanged", ({ saved, deleted }) => {
     if (saved) record(saved.id, saved);
@@ -60,7 +69,8 @@ export function useSavedViews(): SavedViewList {
     return [
       ...listed.flatMap((view) => {
         const change = pending.get(view.id);
-        return change ? (change.view ?? []) : [view];
+        if (!change) return [view];
+        return change.view ? [withLookOf(change.view, view)] : [];
       }),
       ...added,
     ];

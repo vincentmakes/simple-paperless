@@ -1,5 +1,5 @@
 import { COLUMN_IDS, DEFAULT_PREFS } from "../prefs";
-import { displayOf, fromServer, keepExisting, toServer, validateDisplays, withoutEntry } from "./viewDisplay";
+import { displayOf, fromServer, keepExisting, toServer, validateDisplays } from "./viewDisplay";
 
 const DISPLAY = displayOf({ ...DEFAULT_PREFS, groupBy: "tags", storagePathFolders: false });
 const validate = (byView: unknown) => validateDisplays({ byView }).byView;
@@ -86,8 +86,4 @@ it("cuts what comes from the server down to what it knows, like what was stored 
 
 it.each([undefined, {}, { group_by: "owner" }])("has no look in %j", (sent) => {
   expect(fromServer(sent)).toBeUndefined();
-});
-
-it("takes out one view", () => {
-  expect(withoutEntry({ byView: { 3: DISPLAY, 33: DISPLAY } }, 3)).toEqual({ byView: { 33: DISPLAY } });
 });

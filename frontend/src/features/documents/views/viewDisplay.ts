@@ -1,6 +1,6 @@
 /**
  * How a saved view looks: what a view of Paperless-ngx has no field for. It is kept in the user's
- * settings there, through the gateway, and in this browser as long as it is not there.
+ * settings there, through the gateway, and in this browser for when it is not there.
  */
 import type { ViewDisplay as SentDisplay } from "@/types";
 import { AXIS_KEYS, isRecord, validatePrefs, type DocumentPrefs } from "../prefs";
@@ -73,10 +73,6 @@ export function validateDisplays(raw: Record<string, unknown>): Partial<ViewDisp
   });
   return { byView: Object.fromEntries(entries) };
 }
-
-export const withoutEntry = ({ byView }: ViewDisplays, id: number): ViewDisplays => ({
-  byView: Object.fromEntries(Object.entries(byView).filter(([key]) => key !== String(id))),
-});
 
 /**
  * Without the entries of views that are gone; the same object when there are none.

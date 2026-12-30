@@ -13,7 +13,6 @@ import type { DocumentRow } from "@/types";
 import DocumentsLayout from "./DocumentsLayout";
 import { NextDocumentContext, type NextAfter } from "./nextDocumentContext";
 import { makePage, makeRow, REFERENCE } from "./testRows";
-import ViewDisplaysProvider from "./views/ViewDisplaysProvider";
 import { useNextDocument, type NoteOpened } from "./useNextDocument";
 
 // The list, the document over it and what is between them. The document page alone is in
@@ -65,9 +64,7 @@ const start = (route = "/documents?inbox=true") =>
         path: "/documents",
         element: (
           <UploadProvider>
-            <ViewDisplaysProvider>
-              <DocumentsLayout />
-            </ViewDisplaysProvider>
+            <DocumentsLayout />
           </UploadProvider>
         ),
         children: [{ path: ":id", element: <DocumentDetailPage /> }],

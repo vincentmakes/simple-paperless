@@ -194,8 +194,8 @@ current view* adds one. It is a real saved view of Paperless-ngx, private to you
 
 - **Grouping and columns are remembered with the view, for you alone.** They are kept in your own settings in
   Paperless-ngx and follow you to every device. Somebody you share the view with has their own.
-- They get there when you save or update the view. Until then, and for an account that may not change its settings in
-  Paperless-ngx, each browser remembers them for itself.
+- They get there when you save or update the view. Until then, each browser remembers them for itself. So it does for an
+  account without the permission *UISettings: Add* in Paperless-ngx.
 - **A view made in Paperless-ngx may have rules that this app does not know**, such as custom fields. It is marked
   *Partly shown*: the list then has more documents than the view has there. Updating it here keeps those rules.
 - The inbox filter is saved as the inbox tags there are at that moment.

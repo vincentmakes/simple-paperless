@@ -425,7 +425,8 @@ under a key of this app:
 - Paperless-ngx replaces all settings of a user at once. For a `PUT` the gateway lists the views (404 `not_found` for one
   that is not there), reads the settings, and posts them back whole with this one entry changed and those of views that
   are gone taken out. If the settings cannot be read, nothing is written: 502 `paperless_error`.
-- An account that may not change its settings in Paperless-ngx gets a 403 `permission_denied`.
+  An entry with an id above all listed ones stays: another device may just have saved that view.
+- An account without the permission `add_uisettings` in Paperless-ngx gets a 403 `permission_denied`.
 
 A taken name is a 400 `validation_error` with `fields.name`, on servers from 3.0 on; before, two views can
 have the same name. Two errors come from the gateway itself, before anything is saved:
@@ -492,13 +493,13 @@ Views. The parts are in `frontend/src/features/documents/views/`.
 | What | Where it is kept |
 | --- | --- |
 | Name, search, filters, order | Paperless-ngx, through `/saved-views` |
-| Grouping, folders, nested tags, visible columns and their order | The user's settings in Paperless-ngx, through `/saved-views/{id}/display`; until they are there, this browser, `simplepaperless.documentViews.<user id>`, by the id of the view |
+| Grouping, folders, nested tags, visible columns and their order | The user's settings in Paperless-ngx, through `/saved-views/{id}/display`; also this browser, `simplepaperless.documentViews.<user id>`, by the id of the view |
 | Which view is open | The address |
 | An order chosen while a view is open | Nowhere; it ends with the view, or is saved by Update |
 
-- Saving and updating a view writes its entry in the browser and then sends it. Once it is stored, the entry in the
-  browser is removed. When that fails, the entry stays and a message says so; for an account that may not store its
-  settings it stays without one, and nothing more is sent until the next sign-in.
+- Saving and updating a view writes its entry in the browser and then sends it. When that fails, or takes longer than
+  15 seconds, a message says so. An account that may not store its settings sees one only for a view with an older look on
+  the server, and nothing more is sent as long as the documents page stays open.
 - Opening a view takes the look from the server, else the one in the browser. A view without either leaves grouping and
   columns as they are. Entries of views the server does not list any more are dropped.
 - Nothing is sent by itself: a look from before stays in its browser until the view is updated there.

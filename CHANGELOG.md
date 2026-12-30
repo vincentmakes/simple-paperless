@@ -10,6 +10,10 @@ All notable changes to Simple Paperless are listed here. The format follows
 
 - A saved view keeps its grouping and columns on every device you sign in on, once you save or update it there.
 
+### Fixed
+
+- With a saved view open, a click on a column header is no longer sometimes undone at once.
+
 ## [0.12.0] - 2026-12-29
 
 ### Added

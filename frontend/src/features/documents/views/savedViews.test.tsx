@@ -1,18 +1,20 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
-import { useLocation } from "react-router";
+import { createMemoryRouter, RouterProvider, useLocation } from "react-router";
 import { api, ApiError } from "@/api/client";
+import RequireAuth from "@/features/auth/RequireAuth";
 import { UploadProvider } from "@/features/upload/UploadProvider";
+import type { AuthValue } from "@/hooks/useAuth";
 import { appEvents } from "@/lib/appEvents";
 import { ALL_PERMISSIONS, makeBootstrap, makeSavedView } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
 import { returnAfter } from "@/test/returnToApp";
-import { renderWithProviders, type RenderOptions } from "@/test/render";
+import { makeAuth, makeReferenceData, Providers, renderWithProviders, type RenderOptions } from "@/test/render";
 import type { Permission, SavedView, SavedViewInput, ViewDisplay } from "@/types";
 import DocumentsPage from "../DocumentsPage";
 import { DEFAULT_PREFS } from "../prefs";
 import { makePage, makeRow, REFERENCE } from "../testRows";
-import ViewDisplaysProvider from "./ViewDisplaysProvider";
 
 vi.mock("@/api/client", async (original) => (await import("@/test/apiMock")).mockClient(original));
 vi.mock("ag-grid-react", () => ({ AgGridReact: GridStub }));
@@ -95,7 +97,7 @@ beforeEach(() => {
  */
 const Address = () => <output data-testid="address">{useLocation().search}</output>;
 
-/** The page can be left, and what is mounted for the whole session stays. */
+/** The page can be left. */
 function Pages() {
   const [left, setLeft] = useState(false);
   return (
@@ -109,10 +111,8 @@ function Pages() {
 const setup = (search = "", without: Permission[] = [], userId = 3, auth: RenderOptions["auth"] = {}) => {
   const view = renderWithProviders(
     <UploadProvider>
-      <ViewDisplaysProvider>
-        <Pages />
-        <Address />
-      </ViewDisplaysProvider>
+      <Pages />
+      <Address />
     </UploadProvider>,
     {
       route: `/documents${search}`,
@@ -676,9 +676,17 @@ describe("the look in Paperless-ngx", () => {
     });
     return () => act(async () => release());
   };
+  const refresh = async ({ user }: Setup) => {
+    get.mockClear();
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(get).toHaveBeenCalledWith("/saved-views", expect.anything()));
+    await act(async () => {});
+  };
+  /** Without the signal that goes with them. */
+  const sentLooks = () => put.mock.calls.map(([path, look]) => [path, look]);
   const order = (mock: typeof put | typeof patch | typeof post, call = 0) => mock.mock.invocationCallOrder[call];
 
-  it("is sent with Update, once the view has answered, and then leaves the browser", async () => {
+  it("is sent with Update, once the view has answered, and then comes from the server", async () => {
     const page = setup("?tags_any=3&view=7");
     await openHome(page);
     await groupBy(page, "Tags");
@@ -690,15 +698,32 @@ describe("the look in Paperless-ngx", () => {
     await answerView();
     // The view is saved, whatever is still on its way.
     expect(await screen.findByText("View updated")).toBeInTheDocument();
-    expect(put.mock.calls).toEqual([["/saved-views/7/display", LOOK]]);
+    expect(sentLooks()).toEqual([["/saved-views/7/display", LOOK]]);
     expect(here()).toHaveProperty("7.groupBy", "tags");
     await answerLook();
-    await waitFor(() => expect(here()).toEqual({}));
-    // And is back from the server.
+    // A tab of Paperless-ngx can still erase it there, so this browser keeps its own.
+    expect(here()).toHaveProperty("7.groupBy", "tags");
+    // The one of the server comes first all the same.
+    stored = stored.map((view) => (view.id === 7 ? { ...view, display: { ...LOOK, hidden_columns: ["tags"] } } : view));
+    await refresh(page);
     await groupBy(page, "None");
     await page.user.click(await viewButton("Home"));
     await waitFor(async () => expect(await grid()).toHaveAttribute("data-groups", "2"));
+    expect(screen.queryByRole("button", { name: "Sort by Tags" })).not.toBeInTheDocument();
     expect(screen.queryByText(NOT_STORED)).not.toBeInTheDocument();
+  });
+
+  it("is still in this browser when it was erased on the server", async () => {
+    const page = setup("?tags_any=3&view=7");
+    await openHome(page);
+    await groupBy(page, "Tags");
+    await update(page);
+    await waitFor(() => expect(stored.find(({ id }) => id === 7)?.display).toEqual(LOOK));
+    stored = [HOME, TAXES];
+    await refresh(page);
+    await groupBy(page, "None");
+    await page.user.click(await viewButton("Home"));
+    await waitFor(async () => expect(await grid()).toHaveAttribute("data-groups", "2"));
   });
 
   it("is sent with a new view, which is open before that is done", async () => {
@@ -709,13 +734,12 @@ describe("the look in Paperless-ngx", () => {
     await saveAs(page, "New");
     await dialogGone();
     expect(page.search()).toBe("?tags_any=3&view=9");
-    expect(put.mock.calls).toEqual([["/saved-views/9/display", LOOK]]);
+    expect(sentLooks()).toEqual([["/saved-views/9/display", LOOK]]);
     // It can be used meanwhile, with its look.
     await groupBy(page, "None");
     await page.user.click(await viewButton("New"));
     await waitFor(async () => expect(await grid()).toHaveAttribute("data-groups", "2"));
     await answerLook();
-    await waitFor(() => expect(here()).toEqual({}));
     expect(await viewButton("New")).toHaveAttribute("aria-current", "true");
   });
 
@@ -753,7 +777,23 @@ describe("the look in Paperless-ngx", () => {
     await page.user.click(await viewButton("Home"));
     await waitFor(async () => expect(await grid()).toHaveAttribute("data-groups", "2"));
     await answerLook();
-    await waitFor(() => expect(here()).toEqual({}));
+    expect(here()).toHaveProperty("7.groupBy", "tags");
+  });
+
+  it.each([
+    ["cannot be stored", new ApiError(502, "paperless_unreachable", "x")],
+    ["may not be stored any more", new ApiError(403, "permission_denied", "x")],
+  ])("gives way to the older one of the server when it %s, and that is said", async (_, error) => {
+    stored = [{ ...HOME, display: { ...LOOK, group_by: null } }];
+    put.mockRejectedValue(error);
+    const page = setup("?tags_any=3&view=7");
+    await openHome(page);
+    await groupBy(page, "Tags");
+    await update(page);
+    expect(await screen.findByText(NOT_STORED)).toBeInTheDocument();
+    expect(patch).toHaveBeenCalledTimes(1);
+    await page.user.click(await viewButton("Home"));
+    await waitFor(async () => expect(await grid()).toHaveAttribute("data-groups", "0"));
   });
 
   it("stays in this browser when it cannot be stored, and that is said", async () => {
@@ -769,7 +809,7 @@ describe("the look in Paperless-ngx", () => {
     await waitFor(async () => expect(await grid()).toHaveAttribute("data-groups", "2"));
     // The next Update tries again.
     await update(page);
-    await waitFor(() => expect(here()).toEqual({}));
+    await waitFor(() => expect(stored.find(({ id }) => id === 7)?.display).toEqual({ ...LOOK }));
     expect(put).toHaveBeenCalledTimes(2);
   });
 
@@ -794,26 +834,55 @@ describe("the look in Paperless-ngx", () => {
     expect(screen.queryByText(NOT_STORED)).not.toBeInTheDocument();
   });
 
-  it("is stored also when the page is left, and a refusal is remembered there", async () => {
+  it("is sent also when the page is left before the view has answered", async () => {
     const page = setup("?tags_any=3&view=7");
     await openHome(page);
     await groupBy(page, "Tags");
     const answerView = hold(patch);
     await update(page);
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
-    put.mockRejectedValue(new ApiError(403, "permission_denied", "x"));
     await page.user.click(screen.getByRole("button", { name: "Another page" }));
     expect(screen.queryByTestId("grid")).not.toBeInTheDocument();
     await answerView();
-    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(sentLooks()).toEqual([["/saved-views/7/display", LOOK]]));
     expect(here()).toHaveProperty("7.groupBy", "tags");
+  });
 
-    await page.user.click(screen.getByRole("button", { name: "Another page" }));
+  it("is sent for the next user, also when the one before might not store any", async () => {
+    const signedInAs = (id: number) =>
+      makeAuth({
+        bootstrap: makeBootstrap({ user: { ...makeBootstrap().user, id }, permissions: ALL_PERMISSIONS }),
+      });
+    const router = createMemoryRouter(
+      [
+        { path: "/login", element: <p>login</p> },
+        { path: "*", element: <RequireAuth><UploadProvider><Pages /><Address /></UploadProvider></RequireAuth> },
+      ],
+      { initialEntries: ["/documents?tags_any=3&view=7"] },
+    );
+    const app = (auth: AuthValue) => (
+      <Providers auth={auth} referenceData={makeReferenceData(REFERENCE)}>
+        <RouterProvider router={router} />
+      </Providers>
+    );
+    const view = render(app(signedInAs(3)));
+    const page = { ...view, user: userEvent.setup(), search: () => "" } as unknown as Setup;
+    put.mockRejectedValue(new ApiError(403, "permission_denied", "x"));
+    await openHome(page);
+    for (let i = 0; i < 2; i++) {
+      await update(page);
+      await waitFor(() => expect(patch).toHaveBeenCalledTimes(i + 1));
+      await act(async () => {});
+    }
+    expect(put).toHaveBeenCalledTimes(1);
+
+    view.rerender(app(makeAuth({ status: "signedOut", bootstrap: null, signedOutReason: "signedOut" })));
+    expect(await screen.findByText("login")).toBeInTheDocument();
+    view.rerender(app(signedInAs(8)));
+    await act(() => router.navigate("/documents?tags_any=3&view=7"));
     await openHome(page);
     await update(page);
-    await screen.findByText("View updated");
-    await act(async () => {});
-    expect(put).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(2));
   });
 
   it("is not sent beside another change: each waits for the one before, with its look", async () => {
@@ -833,7 +902,6 @@ describe("the look in Paperless-ngx", () => {
     expect([order(post), order(put), order(patch), order(put, 1)]).toEqual(
       [order(post), order(put), order(patch), order(put, 1)].sort((a, b) => a - b),
     );
-    await waitFor(() => expect(here()).toEqual({}));
   });
 
   it("is not sent when a view is renamed, and is still known then", async () => {

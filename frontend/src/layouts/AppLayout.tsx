@@ -12,7 +12,6 @@ import { NavLink, Outlet, useLocation, useMatch } from "react-router";
 import LoadingState from "@/components/LoadingState";
 import LogoMark from "@/components/LogoMark";
 import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
-import ViewDisplaysProvider from "@/features/documents/views/ViewDisplaysProvider";
 import { UploadProvider, useUpload } from "@/features/upload/UploadProvider";
 import ReferenceDataProvider from "@/hooks/ReferenceDataProvider";
 import { useAuth } from "@/hooks/useAuth";
@@ -66,9 +65,7 @@ export default function AppLayout() {
   return (
     <ReferenceDataProvider>
       <UploadProvider>
-        <ViewDisplaysProvider>
-          <Shell />
-        </ViewDisplaysProvider>
+        <Shell />
       </UploadProvider>
     </ReferenceDataProvider>
   );
