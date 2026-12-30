@@ -385,7 +385,7 @@ test("turns a PDF, and shows the turned page in the preview and on the full page
     const turn = panel.getByRole("button", { name: "Rotate right" });
     await turn.click();
     await expect(turn).toHaveAttribute("aria-busy", "true");
-    await expect(page.getByText("Document rotated")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(`“${title}” rotated`)).toBeVisible({ timeout: 20_000 });
     await expect.poll(() => wide(panel).catch(() => false)).toBe(true);
     await expectRenderedPdf(page);
     // The page came with a toolbar of its own.
@@ -1040,10 +1040,17 @@ test.describe("on a phone", () => {
       await expect(toolbar).toBeVisible();
       await expect(toolbar.getByRole("button")).toHaveCount(5);
       await expectInView([toolbar, analyse, done]);
-      await page.setViewportSize({ width: 390, height: 844 });
-      for (const button of [analyse, done]) expect(await touchSize(button)).toBeGreaterThanOrEqual(44);
-      const [left, right] = [(await analyse.boundingBox())!, (await done.boundingBox())!];
-      expect(left.y).toBe(right.y);
+      // One row on a phone: the text, and both buttons beside it.
+      for (const width of [360, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const button of [analyse, done]) expect(await touchSize(button)).toBeGreaterThanOrEqual(44);
+        const middles = [opened.getByText("In the inbox"), analyse, done].map(async (part) => {
+          const box = (await part.boundingBox())!;
+          return box.y + box.height / 2;
+        });
+        const [text, ...buttons] = await Promise.all(middles);
+        for (const middle of buttons) expect(Math.abs(middle - text)).toBeLessThan(2);
+      }
 
       await analyse.tap();
       await expect(waiting).toBeVisible();

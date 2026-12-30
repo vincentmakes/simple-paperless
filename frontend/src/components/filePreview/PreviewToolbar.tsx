@@ -16,11 +16,12 @@ export type QuarterTurn = 270 | 90;
 export interface FileRotation {
   /** The file is being turned. A press does nothing then. */
   busy: boolean;
-  onRotate: (degrees: QuarterTurn) => void;
+  /** Resolves to whether there is a turned file now. */
+  onRotate: (degrees: QuarterTurn) => Promise<boolean>;
 }
 
 export interface ToolbarRotation extends FileRotation {
-  /** The button that was pressed last, for the toolbar that comes after this one. */
+  /** The button whose file is on its way, for the toolbar that comes with that. */
   pressed: RefObject<QuarterTurn | null>;
 }
 
@@ -150,10 +151,15 @@ function RotateButtons({ busy, onRotate, pressed }: ToolbarRotation) {
         size="small"
         aria-label={label}
         aria-busy={busy}
+        // A press does nothing meanwhile, and a screen reader says so.
+        aria-disabled={busy}
         onClick={() => {
           if (busy) return;
           pressed.current = degrees;
-          onRotate(degrees);
+          void onRotate(degrees).then((turned) => {
+            // No other toolbar comes, and one that comes later for another reason leaves the focus alone.
+            if (!turned) pressed.current = null;
+          });
         }}
         sx={{ borderRadius: `${radius.pill}px` }}
       >

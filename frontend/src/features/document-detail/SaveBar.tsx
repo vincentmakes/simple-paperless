@@ -4,7 +4,9 @@ import Typography from "@mui/material/Typography";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import MaterialSymbol from "@/components/MaterialSymbol";
+import { useIsPhone } from "@/hooks/useViewport";
 import { iconSize, radius } from "@/theme";
+import AnalyseAgainButton from "./AnalyseAgainButton";
 import { ANALYSE_AGAIN_ICON } from "./analyseAgainIcon";
 import { REMOVE_FROM_INBOX_ICON } from "./removeFromInboxIcon";
 import type { DocumentForm } from "./useDocumentForm";
@@ -28,15 +30,23 @@ export default function SaveBar({ form, onDone, analysis }: Props) {
   const { dirty, saving } = form;
   // Which of the two shows that it is running.
   const [pressed, setPressed] = useState<"done" | "analysis" | null>(null);
-  const waitingText = useRef<HTMLElement>(null);
-  const waiting = analysis === "waiting";
+  const asked = useRef(false);
   useEffect(() => {
-    // The button goes with the answer, and the focus with it.
-    if (waiting && pressed === "analysis" && document.activeElement === document.body) {
-      waitingText.current?.focus({ preventScroll: true });
-    }
-  }, [waiting, pressed]);
+    // Refused. Another analysis that begins later is not what was pressed for here.
+    if (!saving) asked.current = false;
+  }, [saving]);
+  const isPhone = useIsPhone();
+  const waiting = analysis === "waiting";
   if (!dirty && !onDone && !analysis) return null;
+  const analyse = {
+    onClick: () => {
+      asked.current = true;
+      setPressed("analysis");
+      if (typeof analysis === "function") analysis();
+    },
+    disabled: saving,
+    loading: saving && pressed === "analysis",
+  };
   return (
     <Box
       sx={{
@@ -75,22 +85,21 @@ export default function SaveBar({ form, onDone, analysis }: Props) {
           </>
         ) : (
           <>
-            {waiting && <WaitingForAnalysis ref={waitingText} />}
-            {typeof analysis === "function" && (
-              <Button
-                variant="outlined"
-                sx={{ borderRadius: `${radius.pill}px`, whiteSpace: "nowrap" }}
-                onClick={() => {
-                  setPressed("analysis");
-                  analysis();
-                }}
-                disabled={saving}
-                loading={saving && pressed === "analysis"}
-                startIcon={<MaterialSymbol icon={ANALYSE_AGAIN_ICON} size={iconSize.sm} />}
-              >
-                {t("actions.analyse")}
-              </Button>
-            )}
+            {waiting && <WaitingForAnalysis asked={asked} />}
+            {typeof analysis === "function" &&
+              // In words, it would not fit on one line with the rest.
+              (isPhone ? (
+                <AnalyseAgainButton {...analyse} />
+              ) : (
+                <Button
+                  {...analyse}
+                  variant="outlined"
+                  sx={{ borderRadius: `${radius.pill}px`, whiteSpace: "nowrap" }}
+                  startIcon={<MaterialSymbol icon={ANALYSE_AGAIN_ICON} size={iconSize.sm} />}
+                >
+                  {t("actions.analyse")}
+                </Button>
+              ))}
             {onDone && (
               <Button
                 variant="contained"

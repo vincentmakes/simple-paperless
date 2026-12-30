@@ -57,7 +57,6 @@
     "previous": "Previous document",
     "next": "Next document",
     "done": "Remove from inbox",
-    "analyse": "Analyse again",
     "open": "Open",
     "close": "Close preview",
     "showDetails": "Show details",
@@ -83,10 +82,10 @@
     "notSaved": "“{{title}}” was not changed. {{reason}}"
   },
   "rotate": {
-    "done": "Document rotated",
+    "done": "“{{title}}” rotated",
     "failed": "“{{title}}” could not be rotated.",
     "failedBecause": "“{{title}}” could not be rotated. {{message}}",
-    "unconfirmed": "“{{title}}” is not rotated yet. Paperless-ngx may still be working on it."
+    "unconfirmed": "“{{title}}” is not rotated yet. The turned page shows after a refresh, once Paperless-ngx has stored it."
   },
   "search": {
     "label": "Search documents",

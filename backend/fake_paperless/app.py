@@ -248,6 +248,13 @@ def _versions_json(store: Store, document: Document) -> list[dict[str, Any]]:
     ]
 
 
+def _may_change_document(document: Document, user: User) -> bool:
+    if user.is_superuser:
+        return True
+    permitted = document.shared or document.owner in (None, user.id)
+    return "change_document" in user.permissions and permitted
+
+
 def _document_json(store: Store, document: Document, user: User) -> dict[str, Any]:
     return {
         "id": document.id,
@@ -267,7 +274,7 @@ def _document_json(store: Store, document: Document, user: User) -> dict[str, An
         if _has_archive(document)
         else None,
         "owner": document.owner,
-        "user_can_change": user.is_superuser or "change_document" in user.permissions,
+        "user_can_change": _may_change_document(document, user),
         "notes": document.notes,
         "page_count": document.page_count,
         "mime_type": document.mime_type,
@@ -446,6 +453,10 @@ def _add_document_routes(app: FastAPI) -> None:
         body = await request.json()
         documents, degrees = body.get("documents"), body.get("degrees")
         errors: dict[str, list[str]] = {}
+        known = [store.documents[n] for n in {*(documents or [])} & store.documents.keys()]
+        if len(known) != len(documents or []):
+            message = "Some documents in documents don't exist or were specified twice."
+            errors["documents"] = [message]
         if "degrees" not in body:
             errors["degrees"] = ["This field is required."]
         elif type(degrees) is not int:
@@ -457,13 +468,10 @@ def _add_document_routes(app: FastAPI) -> None:
         if documents is None:
             message = "documents is required unless all is true."
             raise UpstreamError(400, {"non_field_errors": [message]})
-        known = [store.documents[number] for number in {*documents} & store.documents.keys()]
-        if len(known) != len(documents):
-            message = "Some documents in documents don't exist or were specified twice."
-            raise UpstreamError(400, {"non_field_errors": [message]})
+        may_change = all(_may_change_document(document, user) for document in known)
         # Stricter than for other changes: also with the right to change it, only the owner.
-        _require(user, "change_document")
-        if not all(user.is_superuser or doc.owner in (None, user.id) for doc in known):
+        owns = all(user.is_superuser or doc.owner in (None, user.id) for doc in known)
+        if not (may_change and owns):
             raise UpstreamError(403, "Insufficient permissions")
         task_id = store.enqueue_bulk_edit(lambda: store.rotate(documents, degrees))
         return {"result": "OK", "task_id": task_id}
@@ -477,8 +485,9 @@ def _add_document_routes(app: FastAPI) -> None:
     async def update_document(
         document_id: int, request: Request, store: StoreDep, user: UserDep
     ) -> dict[str, Any]:
-        _require(user, "change_document")
         document = _find(store, document_id)
+        if not _may_change_document(document, user):
+            raise UpstreamError(403, "Insufficient permissions")
         changes = await request.json()
         _check_references(store, changes)
         number = changes.get("archive_serial_number")

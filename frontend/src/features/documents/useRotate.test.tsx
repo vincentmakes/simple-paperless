@@ -1,19 +1,21 @@
 import { act, fireEvent, screen } from "@testing-library/react";
+import { useState } from "react";
 import { api, ApiError } from "@/api/client";
 import FilePreview from "@/components/filePreview/FilePreview";
 import { appEvents } from "@/lib/appEvents";
 import { READ_ONLY } from "@/test/fixtures";
 import { renderWithProviders, type RenderOptions } from "@/test/render";
 import type { DocumentRow } from "@/types";
-import { RotateContext, useRotation } from "./rotateContext";
+import RotateProvider from "./RotateProvider";
+import { useRotation } from "./rotateContext";
 import { makeRow } from "./testRows";
-import { FILE_TIMEOUT_MS, TASK_TIMEOUT_MS, useRotate } from "./useRotate";
+import { FILE_TIMEOUT_MS, TASK_TIMEOUT_MS } from "./useRotate";
 
 vi.mock("@/api/client", async (original) => (await import("@/test/apiMock")).mockClient(original));
 vi.mock("@/components/filePreview/FilePreview", () => ({
   default: ({ rotation }: Parameters<typeof FilePreview>[0]) =>
     rotation ? (
-      <button aria-busy={rotation.busy} onClick={() => rotation.onRotate(90)}>
+      <button aria-busy={rotation.busy} onClick={() => void rotation.onRotate(90).then(settled)}>
         rotate
       </button>
     ) : (
@@ -25,20 +27,21 @@ const BILL = makeRow(1, { title: "Water bill", file_version: 1 });
 const TURNED = { ...BILL, file_version: 8, modified: "2026-02-01T10:00:00Z" };
 const get = vi.mocked(api.get);
 const post = vi.mocked(api.post);
+const DONE = "“Water bill” rotated";
 const changed = vi.fn();
+const settled = vi.hoisted(() => vi.fn());
 
 function File({ document }: { document: DocumentRow }) {
   return <FilePreview kind="pdf" url="/p" downloadUrl="/d" title="x" rotation={useRotation(document)} />;
 }
 function Host({ documents }: { documents: DocumentRow[] }) {
-  const rotate = useRotate();
+  // As when the user goes to another page: the provider stays, what asked for the turn does not.
+  const [away, setAway] = useState(false);
   return (
-    <RotateContext.Provider value={rotate}>
-      {documents.map((document) => (
-        <File key={document.id} document={document} />
-      ))}
-      <p data-testid="turned">{rotate.turned.get(1)?.file_version}</p>
-    </RotateContext.Provider>
+    <RotateProvider>
+      <button onClick={() => setAway((is) => !is)}>elsewhere</button>
+      {!away && documents.map((document) => <File key={document.id} document={document} />)}
+    </RotateProvider>
   );
 }
 const mount = (documents = [BILL], options: RenderOptions = {}) =>
@@ -97,14 +100,44 @@ describe("a turn", () => {
     await wait(5_000);
     expect(get).toHaveBeenCalledWith("/tasks/t", expect.anything());
     expect(changed).not.toHaveBeenCalled();
-    expect(screen.queryByText("Document rotated")).not.toBeInTheDocument();
+    expect(screen.queryByText(DONE)).not.toBeInTheDocument();
 
     document = async () => TURNED;
     await wait(5_000);
     expect(changed.mock.calls).toEqual([[{ ids: [1] }]]);
-    expect(screen.getByText("Document rotated")).toBeInTheDocument();
-    expect(screen.getByTestId("turned")).toHaveTextContent("8");
+    expect(screen.getByText(DONE)).toBeInTheDocument();
+    expect(settled.mock.calls).toEqual([[true]]);
     expect(button()).toHaveAttribute("aria-busy", "false");
+  });
+
+  it("goes on without the page it was started on, and is known when that is back", async () => {
+    mount();
+    await press();
+    fireEvent.click(screen.getByText("elsewhere"));
+    expect(screen.queryByRole("button", { name: "rotate" })).not.toBeInTheDocument();
+    await wait(5_000);
+    fireEvent.click(screen.getByText("elsewhere"));
+    expect(button()).toHaveAttribute("aria-busy", "true");
+    await press();
+    expect(post).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText("elsewhere"));
+    document = async () => TURNED;
+    await wait(10_000);
+    expect(changed.mock.calls).toEqual([[{ ids: [1] }]]);
+    expect(screen.getByText(DONE)).toBeInTheDocument();
+  });
+
+  it("is waited for ten minutes, ever less often", async () => {
+    mount();
+    await press();
+    await wait(9 * 60_000);
+    expect(button()).toHaveAttribute("aria-busy", "true");
+    const looks = get.mock.calls.filter(([path]) => path === "/documents/1").length;
+    expect(looks).toBeGreaterThan(50);
+    expect(looks).toBeLessThan(65);
+    document = async () => TURNED;
+    await wait(10_000);
+    expect(screen.getByText(DONE)).toBeInTheDocument();
   });
 
   it("is not taken for an older one that the row does not know of", async () => {
@@ -135,6 +168,7 @@ describe("a turn", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("“Water bill” could not be rotated. Rotation failed");
     expect(changed).not.toHaveBeenCalled();
     expect(button()).toHaveAttribute("aria-busy", "false");
+    expect(settled.mock.calls).toEqual([[false]]);
   });
 
   it("names the document when it is refused", async () => {
@@ -160,7 +194,7 @@ describe("a turn", () => {
     await press();
     document = async () => TURNED;
     await wait(3_000);
-    expect(screen.getByText("Document rotated")).toBeInTheDocument();
+    expect(screen.getByText(DONE)).toBeInTheDocument();
   });
 
   it("claims nothing that it has not seen, and goes on after a failed look", async () => {
@@ -171,8 +205,8 @@ describe("a turn", () => {
     mount();
     await press();
     await wait(TASK_TIMEOUT_MS + FILE_TIMEOUT_MS + 5_000);
-    expect(screen.getByText(/“Water bill” is not rotated yet/)).toBeInTheDocument();
-    expect(screen.queryByText("Document rotated")).not.toBeInTheDocument();
+    expect(screen.getByText(/“Water bill” is not rotated yet.*after a refresh/)).toBeInTheDocument();
+    expect(screen.queryByText(DONE)).not.toBeInTheDocument();
     expect(changed.mock.calls).toEqual([[{ ids: [1] }]]);
     expect(button()).toHaveAttribute("aria-busy", "false");
   });
@@ -195,6 +229,6 @@ describe("a turn", () => {
     expect(post).toHaveBeenCalledTimes(point === "read" ? 0 : 1);
     expect(changed).not.toHaveBeenCalled();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.queryByText("Document rotated")).not.toBeInTheDocument();
+    expect(screen.queryByText(DONE)).not.toBeInTheDocument();
   });
 });

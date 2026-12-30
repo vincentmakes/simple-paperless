@@ -7,9 +7,7 @@ import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import DocumentsPage from "./DocumentsPage";
 import { NextDocumentContext, type NextAfter, type NextDocument } from "./nextDocumentContext";
-import { RotateContext } from "./rotateContext";
 import { useDocumentNavigation } from "./useDocumentNavigation";
-import { useRotate } from "./useRotate";
 
 /**
  * The document list with an open document on top of it. The list stays mounted
@@ -40,8 +38,6 @@ export default function DocumentsLayout() {
     }),
     [],
   );
-
-  const rotate = useRotate();
 
   // Focus follows the surface in use. The next document takes the button away that led to it.
   useEffect(() => {
@@ -82,43 +78,41 @@ export default function DocumentsLayout() {
 
   return (
     <NextDocumentContext.Provider value={nextDocument}>
-      <RotateContext.Provider value={rotate}>
-        <Box sx={{ position: "relative", height: "100%" }}>
+      <Box sx={{ position: "relative", height: "100%" }}>
+        <Box
+          ref={list}
+          tabIndex={-1}
+          data-testid="document-list"
+          inert={open}
+          onFocus={(event: FocusEvent<HTMLElement>) => {
+            lastFocused.current = event.target;
+          }}
+          sx={{
+            height: "100%",
+            visibility: open ? "hidden" : "visible",
+            "&:focus-visible": { outline: "none" },
+          }}
+        >
+          <DocumentsPage />
+        </Box>
+        {open && (
           <Box
-            ref={list}
+            ref={overlay}
             tabIndex={-1}
-            data-testid="document-list"
-            inert={open}
-            onFocus={(event: FocusEvent<HTMLElement>) => {
-              lastFocused.current = event.target;
-            }}
+            data-testid="document-overlay"
             sx={{
-              height: "100%",
-              visibility: open ? "hidden" : "visible",
+              position: "absolute",
+              inset: 0,
+              bgcolor: "background.default",
               "&:focus-visible": { outline: "none" },
             }}
           >
-            <DocumentsPage />
+            <Suspense fallback={<LoadingState />}>
+              <Outlet />
+            </Suspense>
           </Box>
-          {open && (
-            <Box
-              ref={overlay}
-              tabIndex={-1}
-              data-testid="document-overlay"
-              sx={{
-                position: "absolute",
-                inset: 0,
-                bgcolor: "background.default",
-                "&:focus-visible": { outline: "none" },
-              }}
-            >
-              <Suspense fallback={<LoadingState />}>
-                <Outlet />
-              </Suspense>
-            </Box>
-          )}
-        </Box>
-      </RotateContext.Provider>
+        )}
+      </Box>
     </NextDocumentContext.Provider>
   );
 }

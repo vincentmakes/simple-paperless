@@ -9,7 +9,7 @@ function show(selecting: boolean) {
   const selection = createSelectionStore();
   const { container } = renderWithProviders(
     <PhoneListContext.Provider value={{ selecting, selection, startSelecting: () => {} }}>
-      <PhoneRow {...({ data: makeRow(1) } as Parameters<typeof PhoneRow>[0])} />
+      <PhoneRow {...({ data: makeRow(1, { file_version: 8 }) } as Parameters<typeof PhoneRow>[0])} />
     </PhoneListContext.Provider>,
     { reference: REFERENCE },
   );
@@ -38,4 +38,8 @@ it("marks a selected document with a round check, where the empty ring was", () 
 
 it("has no mark while nothing is being selected", () => {
   expect(show(false).mark()).toBeNull();
+});
+
+it("shows the thumbnail of the version that the document has", () => {
+  expect(show(false).image).toHaveAttribute("src", "/api/v1/documents/1/thumb?v=8");
 });

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef } from "react";
-import { api, ApiError, isAbortError } from "@/api/client";
+import { api, isAbortError } from "@/api/client";
 import { useLatestRequest } from "@/hooks/useLatestRequest";
+import { isGone } from "@/lib/isGone";
 import type { DocumentDetail, DocumentOrdering, DocumentPage, DocumentRow } from "@/types";
 import { movesRow } from "./views/viewOrder";
 
@@ -160,9 +161,6 @@ function withChanges(state: State): State {
   );
 }
 
-/** The document was deleted, or the list has become too short for the page. */
-const isGone = (error: Error) => error instanceof ApiError && error.status === 404;
-
 function reducer(state: State, action: Action): State {
   switch (action.type) {
     case "start":
@@ -209,6 +207,7 @@ function reducer(state: State, action: Action): State {
         ...state,
         phase: "idle",
         error: action.error,
+        // The list has become too short for the page.
         startOver: state.phase !== "appending" || isGone(action.error),
       };
     case "gaveUp":
@@ -405,7 +404,7 @@ export function useDocuments(
           .get<DocumentDetail>(`/documents/${id}`, { signal })
           .then(toRow)
           .catch((err: unknown) => {
-            if (err instanceof Error && isGone(err)) return null;
+            if (isGone(err)) return null;
             throw err;
           });
         return versions.current.get(id) === version ? { id, row } : undefined;

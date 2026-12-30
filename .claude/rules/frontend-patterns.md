@@ -102,7 +102,8 @@ Reference data and uploads are mounted inside, for signed-in users only.
   - **On return to the app: `useOnReturn`**, at most every 30 s. `DocumentsPage` does what its Refresh button does, also
     below an open document. On every other page `AppLayout` calls `refresh()`. It has no listener under `/documents`, so
     nothing is loaded twice (`useOnReturn.test.ts`, `AppLayout.test.tsx`, `DocumentsPage.test.tsx`). A return emits no
-    `documentsChanged`: nobody knows of a change, and an open form is not to be touched.
+    `documentsChanged`: nobody knows of a change, and an open form is not to be touched. The document page reads its document
+    again itself, and only without unsaved changes (see "Forms").
     **It is quiet**: nobody asked for it, and a phone that wakes up may not have its network yet. The documents are loaded with
     `refresh({ quiet: true })`, after whose failure rows, texts and errors are what they were before it (`useDocuments.test.ts`,
     `DocumentsPage.test.tsx`, `savedViews.test.tsx`, `AppLayout.test.tsx`). Without a connection, nothing is asked for.
@@ -153,18 +154,21 @@ Every bulk edit goes through `useBulkEdit`. It answers with a `task_id`.
 
 ### Rotating one document
 
-`useRotate` (`frontend/src/features/documents/`) turns a PDF. `DocumentsLayout` has the only one, for the preview and
-the document over it (`RotateContext`), so a turn that began in one is seen to run in the other.
+`useRotate` (`frontend/src/features/documents/`) turns a PDF. There is one, in `RotateProvider`, which `AppLayout` mounts.
 
+- **A turn outlives the page it was started on, but not the session**: it can take minutes, and someone who comes back from
+  Manage would otherwise start a second one. So the provider is in the layout of all pages, below `RequireAuth`, and the waiting,
+  the message and the event go on there. It stops with `sessionSignal`. A reload of the browser does forget it: Paperless-ngx turns the
+  document all the same, but the buttons are free before it has, and nothing says when it is done.
 - **The end of the task is not the end**: it only queues the task that stores the file, whose id is not known. After it the document
   is read until `file_version` differs from the one read just before the request. The row's own may be old, and an earlier turn would
-  be taken for this one. The wait has an end, and then the message says that nothing is confirmed.
-- **Who may turn what is asked with `useRotation`**, and nowhere else: PDFs alone, and only for the owner or a superuser,
-  unlike other changes. Where Paperless-ngx would do nothing, there is no button.
-- A press while the same document is being turned is ignored. The buttons stay enabled and show that they are busy, or the focus
-  would be lost.
-- **The page of the document gets the turned one from the context**, as loading it again would drop what is typed there
-  (`DocumentDetailPage.test.tsx`).
+  be taken for this one. Paperless-ngx reads the text of all pages again, so the wait is ten minutes, with a look every 2 s at first
+  and every 10 s later. After that the message says that the turned page shows after a refresh, once it is stored.
+- **Who may turn what is asked with `useRotation`**, and nowhere else: PDFs alone, and only for the owner, for anyone who may change
+  it if it has no owner, or for a superuser. Other changes are not that strict. Where Paperless-ngx would do nothing, there is no button.
+- A press while the same document is being turned is ignored. The buttons stay focusable, or the focus would be lost, and are
+  `aria-busy` and `aria-disabled` meanwhile.
+- **Pages hear of the turned file through `documentsChanged`**, as of any other change; see "Forms" for the one with a form.
 
 Enforced by `useRotate.test.tsx`, and in a browser by `frontend/e2e/documents.spec.ts`. The rest is enforced by `useBulkEdit.test.tsx` and `barWidths.test.ts` in `frontend/src/features/documents/bulk/`, and `frontend/src/lib/followTask.test.ts`.
 
@@ -278,8 +282,14 @@ action. A `persistent` one stays until it is answered, and lets others pass.
 - **It goes on only from a document that has left the inbox.** If the answer says that it is still there, for example because
   a workflow has put a tag back, it stays open with the message, since the cause is on that page
   (`DocumentDetailPage.test.tsx`).
-- **"Analyse again" follows the same rule**, and leaves the document open. It sends the stored tags and the one of `RESCAN_TAG`, through
-  the tag tree (`analyseAgain`). Which tag that is, is asked with `useRescanTagId()` (`frontend/src/hooks/useTagTree.ts`); with `null`
+- **The page follows changes that were made elsewhere, but never under unsaved changes.** On a `documentsChanged` for its document that it
+  did not send itself, `useDocumentForm` reads the document again, without a word if that fails. A form without changes shows the
+  answer. One with changes takes only `file_version` from it, so that a turned file shows, and the rest after Save or Discard. The
+  answer to a save is newer than a read that is still on its way, which is dropped. On return to the app it does the same, unless
+  something is unsaved: an AI tool that has taken its tag off tells nobody (`DocumentDetailPage.test.tsx`).
+- **"Analyse again" is offered under the same rule as "Remove from inbox"**, and leaves the document open. A PATCH of the tags carries the
+  whole list and the page may be hours old, so `analyseAgain` reads the document first and sends its tags and the one of
+  `RESCAN_TAG`, through the tag tree. If it cannot be read, nothing is sent. Which tag that is, is asked with `useRescanTagId()` (`frontend/src/hooks/useTagTree.ts`); with `null`
   nothing of it is on screen. Nobody waits for the AI tool: the app cannot know when it is done (`DocumentDetailPage.test.tsx`).
 - Whoever has left the document while the request was on its way is not taken to the next one.
 
@@ -327,7 +337,8 @@ action. A `persistent` one stays until it is answered, and lets others pass.
   A tag that someone else has removed meanwhile is not put back. The panel stays on the document, since Undo
   belongs to it.
 - **"Analyse again" adds one tag through the same queue**, as "Add tag" does, with words of its own. Undo takes away what it added and
-  nothing else, and sends nothing if the AI tool has removed the tag by then.
+  nothing else, and sends nothing if the AI tool has removed the tag by then. The focus goes to "Waiting for analysis" and not to a
+  button, where one more Enter would leave the document (`PreviewPanel.test.tsx`).
 - The queue stops with `sessionSignal`: what is still waiting would be sent as the next user.
 - `EntityPicker` gets `emptyIsNone={false}` where a change is saved at once: emptying the text is the start of typing
   another name. The date is saved when it is picked, or when typing ends.
@@ -457,7 +468,8 @@ Enforced by `frontend/src/features/upload/UploadProvider.test.tsx`.
 - **Addresses of a document's files come from `documentFileUrl()`** (`frontend/src/lib/`), which puts `file_version` into them. An address
   made by hand shows the old page for up to a day after the document was turned (`documentFileUrl.test.ts`).
 - **The folder knows nothing of documents.** What turns the file comes in as `rotation`; the turned file is another `url`, and
-  so a new preview with a new toolbar. The focus of the button that was pressed goes along (`FilePreview.test.tsx`).
+  so a new preview with a new toolbar. The focus of the button that was pressed goes along, but not to a toolbar
+  that comes later for another reason, after a turn that was refused (`FilePreview.test.tsx`).
 - TIFF has no preview, since most browsers cannot show it. It is offered as a download.
 
 ## Installable app

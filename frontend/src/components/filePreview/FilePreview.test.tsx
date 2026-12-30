@@ -129,7 +129,7 @@ it("recovers from an image that did not load", async () => {
 });
 
 describe("turning the file", () => {
-  const onRotate = vi.fn();
+  const onRotate = vi.fn(async () => true);
   const file = (props: Partial<FilePreviewProps> = {}) => (
     <FilePreview
       kind="pdf"
@@ -174,6 +174,8 @@ describe("turning the file", () => {
     show(file({ rotation: { busy: true, onRotate } }));
     for (const name of ["Rotate left", "Rotate right"]) {
       expect(button(name)).toHaveAttribute("aria-busy", "true");
+      // Said to be out of use, but not disabled: that would drop the focus.
+      expect(button(name)).toHaveAttribute("aria-disabled", "true");
       expect(button(name)).toBeEnabled();
     }
     expect(button("Rotate right")).toHaveFocus();
@@ -202,6 +204,22 @@ describe("turning the file", () => {
     await waitFor(() => expect(openPdf).toHaveBeenLastCalledWith("/p?v=2"));
     expect(await screen.findByRole("button", { name: "Rotate left" })).toBeInTheDocument();
     expect(screen.getByLabelText("elsewhere")).toHaveFocus();
+  });
+
+  it.each<[string, () => Partial<FilePreviewProps>]>([
+    ["it was refused", () => (onRotate.mockResolvedValueOnce(false), {})],
+    ["a file without these buttons came in between", () => ({ rotation: undefined })],
+  ])("leaves the focus alone later on if %s", async (_, next) => {
+    answer(Promise.resolve(pdf(1)));
+    const between = next();
+    const { user, show } = mount(file());
+    await user.click(await screen.findByRole("button", { name: "Rotate left" }));
+    show(file(between));
+    answer(Promise.resolve(pdf(1)));
+    show(file({ url: "/p?v=2" }));
+    await waitFor(() => expect(openPdf).toHaveBeenLastCalledWith("/p?v=2"));
+    expect(await screen.findByRole("button", { name: "Rotate left" })).toBeInTheDocument();
+    expect(document.body).toHaveFocus();
   });
 
   it("makes room for its buttons on a phone", async () => {

@@ -11,7 +11,7 @@ import FilePreview from "@/components/filePreview/FilePreview";
 import { previewKind } from "@/components/filePreview/previewKind";
 import PreviewSkeleton from "@/components/filePreview/PreviewSkeleton";
 import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
-import { ANALYSE_AGAIN_ICON } from "@/features/document-detail/analyseAgainIcon";
+import AnalyseAgainButton from "@/features/document-detail/AnalyseAgainButton";
 import { REMOVE_FROM_INBOX_ICON } from "@/features/document-detail/removeFromInboxIcon";
 import WaitingForAnalysis from "@/features/document-detail/WaitingForAnalysis";
 import { useAuth } from "@/hooks/useAuth";
@@ -112,15 +112,6 @@ const DONE: SxProps<Theme> = {
   "&:hover": { bgcolor: "success.dark" },
 };
 
-/** The one that asks for something. Outlined, so that it does not compete with the filled one. */
-const ANALYSE: SxProps<Theme> = {
-  mr: 0.5,
-  borderRadius: `${radius.pill}px`,
-  // Inside, so that it is as large as the others.
-  boxShadow: ({ palette }) => `inset 0 0 0 1px ${palette.divider}`,
-  color: "primary.main",
-};
-
 type ContentProps = Pick<
   PreviewPanelProps,
   "onPrevious" | "onNext" | "onOpen" | "onClose" | "detailsOpen" | "onDetailsOpenChange"
@@ -139,14 +130,14 @@ function Content({ edit, detailsOpen, onDetailsOpenChange, ...actions }: Content
   const rescanTagId = useRescanTagId();
   const waiting = editable && rescanTagId !== null && document.tags.includes(rescanTagId);
   const rotation = useRotation(document);
-  // These buttons go when they are pressed. The focus moves to what is probably wanted next.
-  const moveOn = () => (onNext ? nextButton : openButton).current?.focus();
+  const askedForAnalysis = useRef(false);
   const finish = () => {
-    moveOn();
+    // The button goes with the inbox tag. The focus moves to what is probably wanted next.
+    (onNext ? nextButton : openButton).current?.focus();
     edit.finish();
   };
   const analyseAgain = (tag: number) => {
-    moveOn();
+    askedForAnalysis.current = true;
     edit.analyseAgain(tag);
   };
   const button = (
@@ -181,14 +172,15 @@ function Content({ edit, detailsOpen, onDetailsOpenChange, ...actions }: Content
             {/* What is typed for one document ends with it. */}
             <PreviewTitle key={document.id} edit={edit} editable={editable} />
             {/* Not among the buttons, where words have no room. */}
-            {waiting && <WaitingForAnalysis />}
+            {waiting && <WaitingForAnalysis asked={askedForAnalysis} />}
           </Box>
           <Box sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
             {/* First, so that the others stay where they are when they go. */}
-            {editable &&
-              rescanTagId !== null &&
-              !waiting &&
-              button(ANALYSE_AGAIN_ICON, t("preview.analyse"), () => analyseAgain(rescanTagId), { sx: ANALYSE })}
+            {editable && rescanTagId !== null && !waiting && (
+              <Box sx={{ mr: 0.5 }}>
+                <AnalyseAgainButton onClick={() => analyseAgain(rescanTagId)} />
+              </Box>
+            )}
             {editable && inInbox && button(REMOVE_FROM_INBOX_ICON, t("preview.done"), finish, { sx: DONE })}
             {button("keyboard_arrow_up", t("preview.previous"), onPrevious)}
             {button("keyboard_arrow_down", t("preview.next"), onNext, { ref: nextButton })}

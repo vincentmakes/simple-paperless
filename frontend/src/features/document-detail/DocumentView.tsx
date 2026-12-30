@@ -34,14 +34,17 @@ const SPLIT_MIN_WIDTH = 760;
 type TabName = "preview" | "details" | "text";
 
 interface Props {
+  /** The newest that is known of it. */
   document: DocumentDetail;
-  onSaved: (document: DocumentDetail) => void;
+  onNews: (document: DocumentDetail) => void;
 }
 
 /** One loaded document: preview, details and text. Mount it per document. */
-export default function DocumentView({ document, onSaved }: Props) {
+export default function DocumentView({ document: latest, onNews }: Props) {
   const { t } = useTranslation("detail");
   const { can } = useAuth();
+  const form = useDocumentForm(latest, onNews);
+  const { document } = form;
   const notify = useNotify();
   const isPhone = useIsPhone();
   const split = useMediaQuery(useTheme().breakpoints.up(SPLIT_MIN_WIDTH), { noSsr: true });
@@ -56,7 +59,6 @@ export default function DocumentView({ document, onSaved }: Props) {
 
   const canChange = can("change_document") && document.user_can_change;
   const canDelete = can("delete_document") && document.user_can_change;
-  const form = useDocumentForm(document, onSaved);
   const guard = useUnsavedGuard(form.dirty);
 
   const inboxTagIds = useInboxTagIds();

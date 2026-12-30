@@ -1,5 +1,5 @@
 import Button from "@mui/material/Button";
-import { lazy, Suspense, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import EmptyState from "@/components/EmptyState";
 import MaterialSymbol from "@/components/MaterialSymbol";
@@ -27,6 +27,10 @@ export default function FilePreview({ kind, url, downloadUrl, title, rotation }:
   const { t } = useTranslation("detail");
   // The turned file is another one, and comes with a toolbar of its own: the focus goes along.
   const pressed = useRef<QuarterTurn | null>(null);
+  const turnable = rotation !== undefined;
+  useEffect(() => {
+    if (!turnable) pressed.current = null;
+  }, [turnable]);
   const download = (
     <Button
       variant="outlined"

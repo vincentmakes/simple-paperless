@@ -1,12 +1,13 @@
 import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { api, ApiError } from "@/api/client";
+import { api } from "@/api/client";
 import { useDoneText } from "@/features/document-detail/useDoneText";
 import { useAppEvent } from "@/hooks/useAppEvent";
 import { useAuth } from "@/hooks/useAuth";
 import { useNotify } from "@/hooks/useNotify";
 import { useInboxTagIds, useTagTree } from "@/hooks/useTagTree";
 import { appEvents, type AppEvents } from "@/lib/appEvents";
+import { isGone } from "@/lib/isGone";
 import { isInInbox } from "@/lib/tagTree";
 import type { DocumentDetail, DocumentRow } from "@/types";
 import { useNotSaved } from "./useNotSaved";
@@ -66,7 +67,7 @@ export function useRemoveFromInbox(): RemoveFromInbox {
         } catch (err) {
           if (sessionSignal.aborted) return false;
           notSaved(title, err);
-          if (err instanceof ApiError && err.status === 404) emit({ ids: [id], deleted: true });
+          if (isGone(err)) emit({ ids: [id], deleted: true });
           return false;
         } finally {
           running.current.delete(id);

@@ -1,21 +1,19 @@
 import { createContext, useContext } from "react";
 import type { FileRotation, QuarterTurn } from "@/components/filePreview/PreviewToolbar";
 import { useAuth, useBootstrap } from "@/hooks/useAuth";
-import type { DocumentDetail, DocumentRow } from "@/types";
+import type { DocumentRow } from "@/types";
 
 export interface Rotate {
-  /** Does nothing for a document that is being turned already. */
-  rotate: (document: DocumentRow, degrees: QuarterTurn) => void;
+  /**
+   * Resolves to whether the turned file is there; whatever else became of it has been said by then.
+   * Does nothing for a document that is being turned already.
+   */
+  rotate: (document: DocumentRow, degrees: QuarterTurn) => Promise<boolean>;
   /** The documents that are being turned. */
   pending: ReadonlySet<number>;
-  /** The documents that were turned here, as they were read afterwards. */
-  turned: ReadonlyMap<number, DocumentDetail>;
 }
 
-/**
- * One for the list, its preview and the document over it: a turn that was started in the preview is
- * still running when the document is opened. Without a provider nothing can be turned.
- */
+/** See `RotateProvider`. Without one, nothing can be turned. */
 export const RotateContext = createContext<Rotate | null>(null);
 
 /**

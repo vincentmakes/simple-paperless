@@ -17,6 +17,7 @@ import { useNotify } from "@/hooks/useNotify";
 import { useReferenceName } from "@/hooks/useReferenceData";
 import { useInboxTagIds, useTagTree } from "@/hooks/useTagTree";
 import { appEvents, type AppEvents } from "@/lib/appEvents";
+import { isGone } from "@/lib/isGone";
 import { isInInbox } from "@/lib/tagTree";
 import type { DocumentDetail, DocumentPatch, DocumentRow } from "@/types";
 import { toRow } from "../useDocuments";
@@ -231,7 +232,7 @@ export function useQuickEdit(
       } catch (err) {
         if (sessionSignal.aborted) return false;
         entry.unread = true;
-        const gone = err instanceof ApiError && err.status === 404;
+        const gone = isGone(err);
         // A change that was made while this ran has not had its try yet.
         if (!asked && !gone) return entry.waiting.length > 0;
         if (entry.waiting.length > 0) {

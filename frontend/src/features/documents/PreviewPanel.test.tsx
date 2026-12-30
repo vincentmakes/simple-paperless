@@ -450,7 +450,8 @@ describe("Analyse again", () => {
     expect(await screen.findByText("Marked to be analysed again")).toBeInTheDocument();
     expect(within(panel()).getByText(WAITING)).toBeInTheDocument();
     expect(analyse()).not.toBeInTheDocument();
-    expect(button("Next document")).toHaveFocus();
+    // Not on a button, where Enter would do something else.
+    expect(within(panel()).getByText(WAITING).parentElement).toHaveFocus();
     // Undo brings the button back.
     await user.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(analyse()).toBeInTheDocument());

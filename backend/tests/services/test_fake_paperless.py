@@ -436,6 +436,12 @@ async def test_what_rotate_refuses(fake):
         {"documents": [1, 1], "degrees": 90},
     ):  # fmt: skip
         assert (await _post_rotate(client, **body)).status_code == 400
+    # Under the name of the field, together with what is wrong in the others.
+    answer = await _post_rotate(client, documents=[1, 999999], degrees=45)
+    assert answer.json() == {
+        "documents": ["Some documents in documents don't exist or were specified twice."],
+        "degrees": ["degrees must be a multiple of 90"],
+    }
     for name, owner, status in (
         ("reader", 2, 403), ("demo", 2, 403), ("demo", 1, 200), ("demo", None, 200), ("mfa", 1, 200)
     ):  # fmt: skip
@@ -443,6 +449,23 @@ async def test_what_rotate_refuses(fake):
         answer = await _post_rotate(client, name, documents=[1], degrees=-90)
         assert answer.status_code == status
         assert status == 200 or answer.text == "Insufficient permissions"
+
+
+async def test_a_document_that_is_not_shared_for_changes(fake):
+    app = create_app(Store())
+    client, document = fake(app), app.state.store.documents[1]
+    url = "/api/documents/1/"
+    for owner, shared, change, rotate in (
+        (2, True, 200, 403), (2, False, 403, 403), (1, False, 200, 200), (None, False, 200, 200)
+    ):  # fmt: skip
+        document.owner, document.shared = owner, shared
+        seen = (await client.get(url, headers=_headers("demo"))).json()
+        assert seen["user_can_change"] is (change == 200)
+        answer = await client.patch(url, json={"title": "x"}, headers=_headers("demo"))
+        assert answer.status_code == change
+        assert (await _post_rotate(client, documents=[1], degrees=90)).status_code == rotate
+        assert (await _post_rotate(client, "reader", documents=[1], degrees=90)).status_code == 403
+        assert (await _post_rotate(client, "mfa", documents=[1], degrees=90)).status_code == 200
 
 
 def test_a_turned_pdf_can_be_turned_again():
