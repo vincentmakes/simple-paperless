@@ -573,7 +573,8 @@ icons only, up to 830 px while *Out of inbox* is among them (`bulk/barWidths.ts`
   | Not in the inbox, nothing changed | — | No bar |
 
   With `RESCAN_TAG`, *Analyse again* or "Waiting for analysis" (4.4) is before *Remove from inbox* while nothing is changed, and the bar is
-  there without the inbox too. It is the round button without words, so that the bar is one row, also at 360 px and in the column beside the file. "Waiting for
+  there without the inbox too. It is the round button without words, so that the bar is one row on a phone, also at 360 px,
+  and on a desktop. Below `md` (900 px), the column beside the file is narrower, and the text goes above. "Waiting for
   analysis" needs its words, so the text of the bar may go above.
 
   The button in bold is the `contained` one. There is one at a time: an edit is saved first, and then

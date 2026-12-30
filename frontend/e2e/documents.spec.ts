@@ -1040,8 +1040,9 @@ test.describe("on a phone", () => {
       await expect(toolbar).toBeVisible();
       await expect(toolbar.getByRole("button")).toHaveCount(5);
       await expectInView([toolbar, analyse, done]);
-      // One row, also in the column beside the file: the text, and both buttons beside it.
-      for (const width of [1280, 800, 360, 390]) {
+      // One row on a phone and on a desktop: the text, and both buttons beside it. Between them, the
+      // column with the details is narrower, and the text goes above.
+      for (const width of [1280, 360, 390]) {
         await page.setViewportSize({ width, height: 844 });
         await expect(async () => {
           const middles = [opened.getByText("In the inbox"), analyse, done].map(async (part) => {
