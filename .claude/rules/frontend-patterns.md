@@ -102,7 +102,8 @@ Reference data and uploads are mounted inside, for signed-in users only.
   - **On return to the app: `useOnReturn`**, at most every 30 s. `DocumentsPage` does what its Refresh button does, also
     below an open document. On every other page `AppLayout` calls `refresh()`. It has no listener under `/documents`, so
     nothing is loaded twice (`useOnReturn.test.ts`, `AppLayout.test.tsx`, `DocumentsPage.test.tsx`). A return emits no
-    `documentsChanged`: nobody knows of a change, and an open form is not to be touched.
+    `documentsChanged`: nobody knows of a change, and an open form is not to be touched. The document page reads its document
+    again itself, and only without unsaved changes (see "Forms").
     **It is quiet**: nobody asked for it, and a phone that wakes up may not have its network yet. The documents are loaded with
     `refresh({ quiet: true })`, after whose failure rows, texts and errors are what they were before it (`useDocuments.test.ts`,
     `DocumentsPage.test.tsx`, `savedViews.test.tsx`, `AppLayout.test.tsx`). Without a connection, nothing is asked for.
@@ -151,7 +152,25 @@ Every bulk edit goes through `useBulkEdit`. It answers with a `task_id`.
 - **The bar's widths depend on whether that action is there** (`bulk/barWidths.ts`). They are counted from its texts, so a
   longer label or another action needs new ones.
 
-Enforced by `useBulkEdit.test.tsx` and `barWidths.test.ts` in `frontend/src/features/documents/bulk/`, and `frontend/src/lib/followTask.test.ts`.
+### Rotating one document
+
+`useRotate` (`frontend/src/features/documents/`) turns a PDF. There is one, in `RotateProvider`, which `AppLayout` mounts.
+
+- **A turn outlives the page it was started on, but not the session**: it can take minutes, and someone who comes back from
+  Manage would otherwise start a second one. So the provider is in the layout of all pages, below `RequireAuth`, and the waiting,
+  the message and the event go on there. It stops with `sessionSignal`. A reload of the browser does forget it: Paperless-ngx turns the
+  document all the same, but the buttons are free before it has, and nothing says when it is done.
+- **The end of the task is not the end**: it only queues the task that stores the file, whose id is not known. After it the document
+  is read until `file_version` differs from the one read just before the request. The row's own may be old, and an earlier turn would
+  be taken for this one. Paperless-ngx reads the text of all pages again, so the wait is ten minutes, with a look every 2 s at first
+  and every 10 s later. After that the message says that the turned page shows after a refresh, once it is stored.
+- **Who may turn what is asked with `useRotation`**, and nowhere else: PDFs alone, and only for the owner, for anyone who may change
+  it if it has no owner, or for a superuser. Other changes are not that strict. Where Paperless-ngx would do nothing, there is no button.
+- A press while the same document is being turned is ignored. The buttons stay focusable, or the focus would be lost. Both are
+  `aria-disabled` meanwhile, and the one for the direction in `pending` is `aria-busy` with a spinner.
+- **Pages hear of the turned file through `documentsChanged`**, as of any other change; see "Forms" for the one with a form.
+
+Enforced by `useRotate.test.tsx`, and in a browser by `frontend/e2e/documents.spec.ts`. The rest is enforced by `useBulkEdit.test.tsx` and `barWidths.test.ts` in `frontend/src/features/documents/bulk/`, and `frontend/src/lib/followTask.test.ts`.
 
 ## Folders of storage paths
 
@@ -263,6 +282,15 @@ action. A `persistent` one stays until it is answered, and lets others pass.
 - **It goes on only from a document that has left the inbox.** If the answer says that it is still there, for example because
   a workflow has put a tag back, it stays open with the message, since the cause is on that page
   (`DocumentDetailPage.test.tsx`).
+- **The page follows changes that were made elsewhere, but never under unsaved changes.** On a `documentsChanged` for its document that it
+  did not send itself, `useDocumentForm` reads the document again, without a word if that fails. A form without changes shows the
+  answer. One with changes takes only `file_version` from it, so that a turned file shows, and the rest after Save or Discard. The
+  answer to a save is newer than a read that is still on its way, which is dropped. On return to the app it does the same, unless
+  something is unsaved: an AI tool that has taken its tag off tells nobody (`DocumentDetailPage.test.tsx`).
+- **"Analyse again" is offered under the same rule as "Remove from inbox"**, and leaves the document open. A PATCH of the tags carries the
+  whole list and the page may be hours old, so `analyseAgain` reads the document first and sends its tags and the one of
+  `RESCAN_TAG`, through the tag tree. If it cannot be read, nothing is sent. Which tag that is, is asked with `useRescanTagId()` (`frontend/src/hooks/useTagTree.ts`); with `null`
+  nothing of it is on screen. Nobody waits for the AI tool: the app cannot know when it is done (`DocumentDetailPage.test.tsx`).
 - Whoever has left the document while the request was on its way is not taken to the next one.
 
 ## Quick edits in the preview
@@ -308,6 +336,9 @@ action. A `persistent` one stays until it is answered, and lets others pass.
   and what Undo puts back come from the answer, not from what was expected: inbox tags and those below them that are gone.
   A tag that someone else has removed meanwhile is not put back. The panel stays on the document, since Undo
   belongs to it.
+- **"Analyse again" adds one tag through the same queue**, as "Add tag" does, with words of its own. Undo takes away what it added and
+  nothing else, and sends nothing if the AI tool has removed the tag by then. The focus goes to "Waiting for analysis" and not to a
+  button, where one more Enter would leave the document (`PreviewPanel.test.tsx`).
 - The queue stops with `sessionSignal`: what is still waiting would be sent as the next user.
 - `EntityPicker` gets `emptyIsNone={false}` where a change is saved at once: emptying the text is the start of typing
   another name. The date is saved when it is picked, or when typing ends.
@@ -434,6 +465,11 @@ Enforced by `frontend/src/features/upload/UploadProvider.test.tsx`.
 - The file is loaded in ranges of 256 KB as pages come into view. Pages far from the view are
   freed; phones run out of canvas memory quickly.
 - Pages are drawn to a canvas only. There is no text layer; the extracted text is in the Text tab.
+- **Addresses of a document's files come from `documentFileUrl()`** (`frontend/src/lib/`), which puts `file_version` into them. An address
+  made by hand shows the old page for up to a day after the document was turned (`documentFileUrl.test.ts`).
+- **The folder knows nothing of documents.** What turns the file comes in as `rotation`; the turned file is another `url`, and
+  so a new preview with a new toolbar. The focus of the button that was pressed goes along, but not to a toolbar
+  that comes later for another reason, after a turn that was refused (`FilePreview.test.tsx`).
 - TIFF has no preview, since most browsers cannot show it. It is offered as a download.
 
 ## Installable app
@@ -457,12 +493,20 @@ production builds only; tests use `frontend/src/test/pwaRegister.ts` in its plac
 - **A new version waits for the user.** `frontend/src/pwa/UpdateNotice.tsx` offers a reload and never
   reloads by itself: someone may be in the middle of an edit. It looks for a version when the app is
   shown again, at most once an hour.
+- **After a Reload, the server decides whether there is more to offer.** The browser announces a version whenever `sw.js`
+  differs from the one it has. If a cache or proxy in front delivers changing copies of it, that is after every
+  reload, for ever. Pressing Reload therefore stores the running version (`usePrefs`, key `update`). When the version that is running
+  now is the stored one, `/health` is asked, and nothing is offered while the server runs the same. A request that fails, or an
+  answer without a version, offers as before. The waiting worker is never activated silently: it may be the old copy.
+  The price is that a rebuild with an unchanged `VERSION` is not announced in that browser after a Reload; it takes over when all
+  tabs are closed.
 - `frontend/src/pwa/install.ts` keeps the browser's install offer for the button in Settings. iOS has no
   such offer, so Settings explains the two steps there. Where neither applies, the section is absent.
 - The app icons, `docs/logo.svg` and `docs/logo-dark.svg` are made by `npm run gen:app-icons`. `frontend/src/components/LogoMark.test.tsx`
   fails when the shapes in `logo.ts` have changed and the tab icon has not.
-- `index.html`, `sw.js` and the manifest are served with `no-cache` by `backend/app/static.py`. A cached
-  `sw.js` would keep an old version alive.
+- `backend/app/static.py` serves `index.html` and the manifest with `no-cache`, and `sw.js` with `no-store`: no cache in front may
+  keep a copy, because an old one keeps an old version alive or, in turns with the new one, causes the loop above.
+  The page is not `no-store`, which would cost it the back/forward cache.
 
 Enforced by `frontend/src/pwa/pwa.test.tsx`, `backend/tests/api/test_static.py` and, against a real service
 worker, `frontend/e2e/pwa.spec.ts`.

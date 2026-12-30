@@ -17,6 +17,7 @@ import { useNotify } from "@/hooks/useNotify";
 import { useReferenceName } from "@/hooks/useReferenceData";
 import { useInboxTagIds, useTagTree } from "@/hooks/useTagTree";
 import { appEvents, type AppEvents } from "@/lib/appEvents";
+import { isGone } from "@/lib/isGone";
 import { isInInbox } from "@/lib/tagTree";
 import type { DocumentDetail, DocumentPatch, DocumentRow } from "@/types";
 import { toRow } from "../useDocuments";
@@ -75,7 +76,9 @@ function storedOf({ row, stored }: Pick<Entry, "row" | "stored">): DocumentRow {
 
 /** In what the panel shows. Not by `modified`: not every change on the server has to move it. */
 const differ = (a: DocumentRow, b: DocumentRow) =>
-  a.user_can_change !== b.user_can_change || Object.keys(changedFields(a, toValues(b))).length > 0;
+  a.user_can_change !== b.user_can_change ||
+  a.file_version !== b.file_version ||
+  Object.keys(changedFields(a, toValues(b))).length > 0;
 
 /** How long the list may take to fetch a change that it was told about. */
 const CATCHING_UP_MS = 10_000;
@@ -104,6 +107,8 @@ export interface QuickEdit {
   set: <K extends SingleField>(field: K, value: DocumentRow[K]) => boolean;
   addTag: (id: number) => void;
   removeTag: (id: number) => void;
+  /** Give the document this tag, on which an AI tool analyses it again. */
+  analyseAgain: (tag: number) => void;
   /** Take the document out of the inbox. */
   finish: () => void;
   /** The field is back to what is stored. */
@@ -227,7 +232,7 @@ export function useQuickEdit(
       } catch (err) {
         if (sessionSignal.aborted) return false;
         entry.unread = true;
-        const gone = err instanceof ApiError && err.status === 404;
+        const gone = isGone(err);
         // A change that was made while this ran has not had its try yet.
         if (!asked && !gone) return entry.waiting.length > 0;
         if (entry.waiting.length > 0) {
@@ -418,23 +423,27 @@ export function useQuickEdit(
       }
       return true;
     };
-    const addTag = (tag: number) => {
+    /** `said` gets how many tags came with it, from above it. */
+    const give = (tag: number, said: (count: number) => string) => {
       say("tags");
       const document = shownOf(known());
       if (document.tags.includes(tag)) return;
       const apply = plus([tag]);
       const count = lacking(document, apply(document)).length - 1;
-      const name = () => tagName(tag);
       change({
         field: "tags",
         apply,
-        said: () =>
-          count > 0
-            ? t("preview.tagAddedWithAbove", { name: name(), count })
-            : t("preview.tagAdded", { name: name() }),
+        said: () => said(count),
         revert: (before) => without(lacking(before, apply(before))),
       });
     };
+    const addTag = (tag: number) =>
+      give(tag, (count) =>
+        count > 0
+          ? t("preview.tagAddedWithAbove", { name: tagName(tag), count })
+          : t("preview.tagAdded", { name: tagName(tag) }),
+      );
+    const analyseAgain = (tag: number) => give(tag, () => t("preview.analysisAsked"));
     const removeTag = (tag: number) => {
       say("tags");
       const document = shownOf(known());
@@ -471,7 +480,7 @@ export function useQuickEdit(
         },
       });
     };
-    return { set, addTag, removeTag, finish, clearError: (field: QuickField) => say(field) };
+    return { set, addTag, removeTag, analyseAgain, finish, clearError: (field: QuickField) => say(field) };
   }, [row, tree, inboxTagIds, entryOf, enqueue, setError, t]);
 
   if (!row || !actions) return null;

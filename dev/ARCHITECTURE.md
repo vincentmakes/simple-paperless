@@ -48,6 +48,7 @@ An empty value means the default. A wrong one stops the gateway at start with a 
 | `LOGIN_RATE_LIMIT` | `10/minute` | Per-client limit on `POST /auth/login`. |
 | `PAPERLESS_TIMEOUT_SECONDS` | `30` | Upstream request timeout. |
 | `PAPERLESS_CA_BUNDLE` | empty | Path to a CA bundle for a Paperless-ngx server with a private certificate. |
+| `RESCAN_TAG` | empty | Name of the tag that the button *Analyse again* gives to a document, for an AI tool that reacts to it. At most 128 characters. Empty: no such button. The gateway only hands the name out, it does not check it and never talks to the AI tool. |
 | `STATIC_DIR` | `/app/static` | Where the built SPA lives; when the directory is absent the gateway serves the API only. |
 
 Three more variables are read by the tools around the gateway, not by its own settings:
@@ -177,9 +178,13 @@ unknown field in a request body is refused with 422.
                   "view_storagepath", "add_storagepath", "change_storagepath", "delete_storagepath",
                   "view_savedview", "add_savedview", "change_savedview", "delete_savedview"],
   "paperless": { "url": "https://paperless.example.com", "host": "paperless.example.com", "version": "3.6.3" },
-  "limits": { "max_upload_mb": 100, "max_documents": 10000 }
+  "limits": { "max_upload_mb": 100, "max_documents": 10000 },
+  "rescan_tag": "ai-process"
 }
 ```
+
+`rescan_tag` is `RESCAN_TAG`, empty when it is not set. The client looks for a tag of this name, first as it is written and
+then in any case, and offers nothing if this user sees none.
 
 `permissions` is filtered to the four actions on `document`, `tag`, `correspondent`, `documenttype`,
 `storagepath` and `savedview`; a superuser gets all twenty-four. `paperless.version` is `null` when unknown.
@@ -226,7 +231,8 @@ The client sends `ordering` for a list that is not grouped, which matters when i
       "created": "2026-03-04", "added": "2026-03-06T09:12:44Z", "modified": "2026-03-06T09:13:02Z",
       "archive_serial_number": null, "original_file_name": "scan_0041.pdf",
       "archived_file_name": "2026-03-04 Electricity bill March.pdf",
-      "page_count": 2, "mime_type": "application/pdf", "user_can_change": true
+      "page_count": 2, "mime_type": "application/pdf",
+      "file_version": 41, "owner": 3, "user_can_change": true
     }
   ]
 }
@@ -234,6 +240,10 @@ The client sends `ordering` for a list that is not grouped, which matters when i
 
 `page_count` and `mime_type` are `null` when the server does not report them. `mime_type` is that of the
 original; when `archived_file_name` is set, the preview is the archived PDF whatever the original is.
+
+`file_version` is the id of the newest version of the document, whose file is the one that is served. It is the
+document's own id until there is another version, changes with the file and not with an edit, and is `null` when the server
+does not report versions. `owner` is the id of a user, or `null` for a document that belongs to nobody.
 
 `storage_path` is `null` or an id. **It can be the id of a storage path that `GET /storage-paths` does not
 list**: Paperless-ngx names it on the document even if the user may not see the storage path itself.
@@ -253,7 +263,7 @@ shows. They come from the `selection_data` of its documents list (3.5 and later)
 502 `paperless_error`. The client shows them in place of `document_count`.
 
 `GET /documents/{id}` → the row above plus
-`{ "content": "extracted text…", "owner": 3 | null,
+`{ "content": "extracted text…",
 "notes": [ { "id": 1, "note": "…", "created": "…", "user": "alex" | null } ] }`.
 
 `PATCH /documents/{id}` — any subset of
@@ -281,9 +291,23 @@ With `"task_id": null` the change is done. Paperless-ngx from 3.5 on queues ever
 `task_id` is then the task to follow with `GET /tasks/{task_id}`: until it is finished, the documents still
 show their old values. Wrong input and missing permissions are reported at once in both cases.
 
+`POST /documents/{id}/rotate` with `{ "degrees": 90 | 180 | 270 }` → 200 `{ "task_id": "uuid" | null }`. Turns all pages
+clockwise, on top of how they stand, and for everybody: Paperless-ngx makes a new version of the document and keeps the
+old file.
+
+- **When the task has succeeded, the file is not turned yet.** This task only queues another one, of which nothing is said.
+  The turned file is there once `file_version` of the document has changed.
+- Only a PDF is turned (`mime_type`). For any other type, also one with an archived PDF, the task succeeds and nothing changes.
+- Paperless-ngx allows it to the owner of the document and to superusers, or to anyone who may change it if it has no owner; 403
+  `permission_denied` otherwise, also with `user_can_change`.
+- An unknown document is a 400 `validation_error` here, as in a bulk edit.
+
 `GET /documents/{id}/thumb` → the thumbnail image.
 `GET /documents/{id}/preview` → the archived PDF (or the original when there is none), `inline`.
 `GET /documents/{id}/download?original=false` → `attachment` with the file name.
+
+All three take `v`, the `file_version` of the document. It is there for the browser's cache alone, which then keeps each
+version under an address of its own. It has to be an id, chooses no version and does not go upstream.
 
 File responses are streamed and carry `X-Content-Type-Options: nosniff` and
 `Content-Security-Policy: sandbox`. Anything that is not a PDF or a raster image is sent as
@@ -298,7 +322,8 @@ of a file for 60 seconds is disconnected. These numbers are not configurable.
 | Thumbnail | `private`, 24 hours; `Vary: Cookie` |
 | Preview, download | `private`, 5 minutes; `Vary: Cookie` |
 | Everything else under `/api` | `no-store` |
-| `index.html`, `sw.js`, `manifest.webmanifest` | `no-cache` |
+| `index.html`, `manifest.webmanifest` | `no-cache` |
+| `sw.js` | `no-store` |
 | `/assets/*` | 1 year, `immutable` (names carry a hash or version) |
 | Other static files | 1 hour |
 
@@ -480,6 +505,7 @@ parameters: `query`, `tags_all`, `tags_any`, `tags_none`, `untagged`, `correspon
 gateway's `storage_paths_none` has no control in the client, so the address does not take it. Grouping,
 sorting and columns are not in the address; they are preferences, stored in the browser under
 `simplepaperless.documents`, as are the tab of the sidebar and whether the details in the preview are folded.
+`simplepaperless.update` holds the version that was running when *Reload* was last pressed in the message about a new one.
 
 `view` holds the id of the open saved view, after the filters: `?tags_any=2&view=3`. It never goes to the gateway.
 The filters beside it are what the list shows; the view is what they are compared with. An id that is not in the list
@@ -628,10 +654,13 @@ Start the fake with `FAKE_TROUBLE=<mode>`, or switch it while it runs with
 change is made only when the task is read as finished, 1.5 seconds later or after that. A client that does
 not wait for the task keeps getting the old values.
 
-**An old version of a document**, which the lists of tags and the like count and nothing shows:
+**An old version of a document**, which the lists of tags and the like count and nothing shows but `file_version`:
 `curl -X POST http://localhost:8010/__fake__/documents/41/versions`. It has the tags, correspondent, document type
 and storage path of the document, or those in a JSON body, such as `{"tags": [1]}`, and goes when the document
 is deleted.
+
+**Rotating** always takes two tasks of 1.5 seconds each, as on the real server: the first is finished when it is read, and
+queues the second, after which the document has a new version with the turned file.
 
 **A server that is too old**: start the fake with `FAKE_VERSION=3.4.2`. It says so and is otherwise the same.
 

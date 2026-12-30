@@ -17,6 +17,8 @@ export const makeRow = (id: number, overrides: Partial<DocumentRow> = {}): Docum
   archived_file_name: null,
   page_count: 1,
   mime_type: "application/pdf",
+  file_version: null,
+  owner: 3,
   user_can_change: true,
   ...overrides,
 });

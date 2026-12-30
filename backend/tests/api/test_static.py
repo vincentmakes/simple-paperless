@@ -36,7 +36,7 @@ async def test_index_for_every_page(spa, path):
     [
         ("/assets/app-1a2b.js", "text/javascript", "public, max-age=31536000, immutable"),
         ("/assets/pdf.worker-3c.mjs", "text/javascript", "public, max-age=31536000, immutable"),
-        ("/sw.js", "text/javascript", "no-cache"),
+        ("/sw.js", "text/javascript", "no-store"),
         ("/manifest.webmanifest", "application/manifest+json", "no-cache"),
         ("/icons/icon-192.png", "image/png", "public, max-age=3600"),
         ("/licences.txt", "text/plain", "public, max-age=3600"),

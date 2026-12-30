@@ -1,26 +1,41 @@
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import MaterialSymbol from "@/components/MaterialSymbol";
 import { iconSize, radius } from "@/theme";
+import AnalyseAgainButton from "./AnalyseAgainButton";
 import { REMOVE_FROM_INBOX_ICON } from "./removeFromInboxIcon";
 import type { DocumentForm } from "./useDocumentForm";
+import WaitingForAnalysis from "./WaitingForAnalysis";
 
 interface Props {
   form: DocumentForm;
   /** Take the document out of the inbox and go on. Left out when that is not possible. */
   onDone?: () => void;
+  /** Have an AI tool analyse the document again; `waiting` when it was asked to. Left out when that is not possible. */
+  analysis?: (() => void) | "waiting";
 }
 
 /**
  * Save and Discard while something is changed; otherwise "Remove from inbox", if the document is in it. Never
- * both: two filled buttons that finish an edit, side by side, were hard to tell apart.
+ * both: two filled buttons that finish an edit, side by side, were hard to tell apart. "Analyse again"
+ * finishes nothing, so it is outlined and may stand beside the latter. It is an icon: the column with the
+ * details has no room for both in words, no more than a phone has.
  */
-export default function SaveBar({ form, onDone }: Props) {
+export default function SaveBar({ form, onDone, analysis }: Props) {
   const { t } = useTranslation("detail");
   const { dirty, saving } = form;
-  if (!dirty && !onDone) return null;
+  // Which of the two shows that it is running.
+  const [pressed, setPressed] = useState<"done" | "analysis" | null>(null);
+  const asked = useRef(false);
+  useEffect(() => {
+    // Refused. Another analysis that begins later is not what was pressed for here.
+    if (!saving) asked.current = false;
+  }, [saving]);
+  const waiting = analysis === "waiting";
+  if (!dirty && !onDone && !analysis) return null;
   return (
     <Box
       sx={{
@@ -45,9 +60,9 @@ export default function SaveBar({ form, onDone }: Props) {
         role="status"
         sx={{ flex: "1 1 auto", minWidth: 0 }}
       >
-        {dirty ? t("actions.unsaved") : t("actions.inInbox")}
+        {dirty ? t("actions.unsaved") : onDone && t("actions.inInbox")}
       </Typography>
-      <Box sx={{ display: "flex", gap: 1, ml: "auto" }}>
+      <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 1, ml: "auto" }}>
         {dirty ? (
           <>
             <Button onClick={form.discard} disabled={saving}>
@@ -58,16 +73,36 @@ export default function SaveBar({ form, onDone }: Props) {
             </Button>
           </>
         ) : (
-          <Button
-            variant="contained"
-            color="success"
-            sx={{ borderRadius: `${radius.pill}px`, whiteSpace: "nowrap" }}
-            onClick={onDone}
-            loading={saving}
-            startIcon={<MaterialSymbol icon={REMOVE_FROM_INBOX_ICON} size={iconSize.sm} />}
-          >
-            {t("actions.done")}
-          </Button>
+          <>
+            {waiting && <WaitingForAnalysis asked={asked} />}
+            {typeof analysis === "function" && (
+              <AnalyseAgainButton
+                onClick={() => {
+                  asked.current = true;
+                  setPressed("analysis");
+                  analysis();
+                }}
+                disabled={saving}
+                loading={saving && pressed === "analysis"}
+              />
+            )}
+            {onDone && (
+              <Button
+                variant="contained"
+                color="success"
+                sx={{ borderRadius: `${radius.pill}px`, whiteSpace: "nowrap" }}
+                onClick={() => {
+                  setPressed("done");
+                  onDone();
+                }}
+                disabled={saving}
+                loading={saving && pressed === "done"}
+                startIcon={<MaterialSymbol icon={REMOVE_FROM_INBOX_ICON} size={iconSize.sm} />}
+              >
+                {t("actions.done")}
+              </Button>
+            )}
+          </>
         )}
       </Box>
     </Box>

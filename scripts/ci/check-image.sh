@@ -65,7 +65,7 @@ echo
 page="$(get "$url/")"
 expect "the root page is the web client" "$page" '<div id="root">'
 headers="$(get -I "$url/sw.js")"
-expect "the service worker is not cached" "$headers" -i '^cache-control: no-cache'
+expect "the service worker is not cached" "$headers" -i '^cache-control: no-store'
 manifest="$(get "$url/manifest.webmanifest")"
 expect "the app can be installed" "$manifest" '"display":"standalone"'
 licences="$(get "$url/licences.txt")"

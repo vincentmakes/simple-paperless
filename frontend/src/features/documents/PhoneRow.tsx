@@ -2,12 +2,12 @@ import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import type { ICellRendererParams } from "ag-grid-community";
 import { useContext, useEffect, useRef, type PointerEvent } from "react";
-import { fileUrl } from "@/api/client";
 import type { GroupedRow } from "@/components/grid/rowGrouping";
 import { useSelectedIds } from "@/components/grid/selection";
 import MaterialSymbol from "@/components/MaterialSymbol";
 import TagChips from "@/components/TagChips";
 import { formatDate } from "@/lib/dates";
+import { documentFileUrl } from "@/lib/documentFileUrl";
 import { iconSize, radius } from "@/theme";
 import type { DocumentRow } from "@/types";
 import { PhoneListContext } from "./phoneListContext";
@@ -71,7 +71,7 @@ export default function PhoneRow({ data }: ICellRendererParams<GroupedRow<Docume
         WebkitTouchCallout: "none",
       }}
     >
-      <Thumbnail id={data.id} selecting={selecting} selected={selected} />
+      <Thumbnail document={data} selecting={selecting} selected={selected} />
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography
           component="div"
@@ -110,7 +110,7 @@ export default function PhoneRow({ data }: ICellRendererParams<GroupedRow<Docume
   );
 }
 
-function Thumbnail({ id, selecting, selected }: { id: number; selecting: boolean; selected: boolean }) {
+function Thumbnail({ document, selecting, selected }: { document: DocumentRow; selecting: boolean; selected: boolean }) {
   return (
     <Box
       sx={(theme) => ({
@@ -134,7 +134,7 @@ function Thumbnail({ id, selecting, selected }: { id: number; selecting: boolean
         },
       })}
     >
-      <img src={fileUrl(`/documents/${id}/thumb`)} alt="" loading="lazy" draggable={false} />
+      <img src={documentFileUrl(document, "thumb")} alt="" loading="lazy" draggable={false} />
       {selecting && (
         <Box
           sx={{

@@ -21,6 +21,7 @@ PROTECTED = [
     ("GET", "/tasks/7b0c2f0e-6a59-4d21-9a3e-0a3f9b1c2d4e"),
     ("GET", "/documents/counts"),
     ("PUT", "/saved-views/1/display"),
+    ("POST", "/documents/1/rotate"),
 ] + [
     (method, f"/{collection}{suffix}")
     for collection in ("tags", "correspondents", "document-types", "storage-paths", "saved-views")

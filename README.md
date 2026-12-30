@@ -128,6 +128,9 @@ open it. "Open in Paperless-ngx" leads nowhere here, because there is no real se
 - **Editing of many documents** at once
 - **Remove from inbox** with one button, which then opens the next document in the inbox, see
   [below](#working-through-the-inbox)
+- **Rotating a PDF** in the preview, which turns it in Paperless-ngx too. The buttons are there for PDFs, and only for the
+  owner of the document or if it has none, because Paperless-ngx lets nobody else but a superuser do it
+- **Analyse again** with one button, for an AI tool such as Paperless-AI, see [below](#analyse-again-with-an-ai-tool)
 - **Full page** for a document, with a preview of PDFs and images and the extracted text
 - **Upload** by button, drag and drop, or phone camera
 - **Management** of tags, correspondents, document types and storage paths, with nested tags and folders as a tree
@@ -287,7 +290,24 @@ The most common settings of `.env`. The complete list is in
 | `SESSION_MAX_AGE_DAYS` | `30` | Days until you have to sign in again |
 | `MAX_UPLOAD_MB` | `100` | Largest file for upload |
 | `MAX_DOCUMENTS` | `10000` | Up to this many documents, the list is loaded whole; a longer one loads while you scroll |
+| `RESCAN_TAG` | none | Tag for the button *Analyse again*, see [below](#analyse-again-with-an-ai-tool) |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Address of your reverse proxy |
+
+### Analyse again with an AI tool
+
+Tools such as [Paperless-AI](https://github.com/clusterzx/paperless-ai) can analyse a document when it gets a certain tag.
+Create that tag in Paperless-ngx and set `RESCAN_TAG` to its name. The quick preview and the page of a document
+then have a button **Analyse again**, which gives the document this tag. That is all this app does: it does not talk
+to the AI tool, and shows *Waiting for analysis* for as long as the document has the tag.
+
+Whatever analyses the document has to take the tag off again afterwards. Until then the document stays
+*Waiting for analysis*, and the button does not come back.
+
+As the [configuration guide](https://github.com/clusterzx/paperless-ai/blob/main/docs/guide/configuration.md) of
+Paperless-AI describes it, three settings make it process only documents with a certain tag: `PROCESS_PREDEFINED_DOCUMENTS`,
+`TAGS` and `REMOVE_TRIGGER_TAGS`. New documents then need the tag too. For the values, for other ways to start an analysis
+and for what applies to your version, see that guide and its
+[installation guide](https://github.com/clusterzx/paperless-ai/blob/main/docs/guide/installation.md).
 
 ## Reverse proxy
 
@@ -322,6 +342,10 @@ of the Docker network. Until then, all users share one limit for sign-in attempt
 and get around the limit. For the same reason, do not name an address from which the port can also be
 reached directly. The app needs a host name of its own; it cannot run under a path such as
 `/simple-paperless/`.
+
+**A cache in front**, in the proxy or at a CDN, must not keep `/sw.js`, the file by which browsers notice a new
+version. The app sends it with `Cache-Control: no-store`. If you have a rule that overrides the headers of the
+app, exempt this file from it, and purge a copy that was stored earlier once.
 
 **A sign-on in front** (an authenticating proxy) protects the app only if it is the only way in: set
 `BIND_ADDRESS` as above, or close the port with a firewall that also covers the ports Docker publishes. It

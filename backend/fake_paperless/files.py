@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import io
 import random
+import re
 import textwrap
 from functools import lru_cache
 
@@ -22,6 +23,11 @@ def _accent(document: Document) -> tuple[int, int, int]:
 
 
 def original_file(document: Document) -> bytes:
+    data = _as_uploaded(document)
+    return turn_pdf(data, document.turned) if document.turned else data
+
+
+def _as_uploaded(document: Document) -> bytes:
     if document.upload is not None:
         return document.upload
     if document.mime_type == "image/jpeg":
@@ -46,7 +52,43 @@ def thumbnail(document: Document) -> bytes:
             image = Image.new("RGB", (400, 560), "white")
         image.thumbnail((400, 566))
         return _webp(image)
-    return _page_thumbnail(document.id, document.title, document.content, _accent(document))
+    page = _page_thumbnail(document.id, document.title, document.content, _accent(document))
+    if not document.turned:
+        return page
+    # Pillow counts the other way round.
+    return _webp(Image.open(io.BytesIO(page)).rotate(-document.turned, expand=True))
+
+
+_OBJECT = re.compile(rb"\n(\d+) 0 obj\s*(<<(?:(?!endobj).)*>>)\s*endobj", re.DOTALL)
+
+
+def turn_pdf(data: bytes, degrees: int) -> bytes:
+    """Every page turned clockwise, by new page objects appended to the file: an "incremental
+    update" with an index of its own, so that readers need not repair anything.
+
+    For the plain files that are drawn here and in the tests. One whose pages it cannot find is a
+    ``ValueError``, as a damaged or protected file is an error on the real server.
+    """
+    pages = {
+        int(number): body
+        for number, body in _OBJECT.findall(data)
+        if re.search(rb"/Type\s*/Page\b(?!s)", body)
+    }
+    root = re.search(rb"/Root \d+ 0 R", data)
+    size = re.search(rb"/Size \d+", data)
+    index = re.findall(rb"startxref\s+(\d+)", data)
+    if not (pages and root and size and index):
+        raise ValueError("not a PDF that can be turned")
+    out = bytearray(data.rstrip(b"\n") + b"\n")
+    entries = b""
+    for number, body in pages.items():
+        before = re.search(rb"/Rotate (\d+)", body)
+        angle = ((int(before[1]) if before else 0) + degrees) % 360
+        body = re.sub(rb"/Rotate \d+", b"", body).replace(b"<<", b"<< /Rotate %d" % angle, 1)
+        entries += b"%d 1\n%010d 00000 n \n" % (number, len(out))
+        out += b"%d 0 obj\n%s\nendobj\n" % (number, body)
+    trailer = b"trailer\n<< %s %s /Prev %s >>" % (size[0], root[0], index[-1])
+    return bytes(out + b"xref\n%s%s\nstartxref\n%d\n%%%%EOF\n" % (entries, trailer, len(out)))
 
 
 @lru_cache(maxsize=64)

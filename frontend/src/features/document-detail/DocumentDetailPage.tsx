@@ -25,16 +25,19 @@ export default function DocumentDetailPage() {
   const { data, error, refetch } = useApiQuery<DocumentDetail>(known ? `/documents/${id}` : null, {
     keepPreviousData: false,
   });
-  /** The server's answer to the last save, newer than what was loaded. */
-  const [saved, setSaved] = useState<DocumentDetail | null>(null);
-  const current = [data, saved].filter((d) => d && d.id === Number(id)) as DocumentDetail[];
+  /** What the server has said since `data` was loaded. Once that is loaded again, it is out of date. */
+  const [news, setNews] = useState<{ since: DocumentDetail; document: DocumentDetail } | null>(null);
   // The address changes a moment before the data does.
-  const document = current.sort((a, b) => a.modified.localeCompare(b.modified)).at(-1);
+  const loaded = data?.id === Number(id) ? data : undefined;
+  const document = loaded && news?.since === loaded ? news.document : loaded;
 
   const notFound = !known || (error instanceof ApiError && error.code === "not_found");
   usePageTitle(document?.title ?? (notFound ? t("notFound.title") : ""));
 
-  if (document) return <DocumentView key={document.id} document={document} onSaved={setSaved} />;
+  if (loaded && document) {
+    const onNews = (document: DocumentDetail) => setNews({ since: loaded, document });
+    return <DocumentView key={document.id} document={document} onNews={onNews} />;
+  }
   if (notFound) return <Placeholder kind="notFound" />;
   if (error) return <Placeholder kind="error" error={error} onRetry={refetch} />;
   return <Placeholder kind="loading" />;

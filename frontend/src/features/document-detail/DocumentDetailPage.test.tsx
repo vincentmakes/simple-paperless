@@ -1,15 +1,23 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { api, ApiError } from "@/api/client";
+import type { FilePreviewProps } from "@/components/filePreview/FilePreview";
 import { appEvents } from "@/lib/appEvents";
 import { ALL_PERMISSIONS, makeCorrespondent, makeDocumentType, makeStoragePath, makeTag, READ_ONLY } from "@/test/fixtures";
+import { returnAfter } from "@/test/returnToApp";
 import { setViewportWidth } from "@/test/matchMedia";
+import { RotateContext } from "@/features/documents/rotateContext";
 import { renderRoutes, type RenderOptions } from "@/test/render";
 import type { DocumentDetail } from "@/types";
 import DocumentDetailPage from "./DocumentDetailPage";
 
 vi.mock("@/api/client", async (original) => (await import("@/test/apiMock")).mockClient(original));
 vi.mock("@/components/filePreview/FilePreview", () => ({
-  default: ({ kind, url }: { kind: string; url: string }) => <div>{`preview ${kind} ${url}`}</div>,
+  default: ({ kind, url, rotation }: FilePreviewProps) => (
+    <div>
+      {`preview ${kind} ${url}`}
+      {rotation && <button onClick={() => void rotation.onRotate(90)}>rotate</button>}
+    </div>
+  ),
 }));
 
 const bill: DocumentDetail = {
@@ -26,6 +34,7 @@ const bill: DocumentDetail = {
   original_file_name: "scan_0041.pdf",
   page_count: 2,
   mime_type: "application/pdf",
+  file_version: null,
   user_can_change: true,
   content: "Dear customer",
   archived_file_name: "bill.pdf",
@@ -502,4 +511,257 @@ describe("Remove from inbox", () => {
       expect(await done()).toBeVisible();
     }
   });
+});
+
+describe("Analyse again", () => {
+  const [INVOICE, INBOX, AI, SPECIAL] = [1, 5, 8, 9];
+  const reference = {
+    tags: [
+      makeTag(AI, "ai-process", { parent: SPECIAL }),
+      makeTag(INBOX, "Inbox", { is_inbox_tag: true }),
+      makeTag(INVOICE, "Invoice"),
+      makeTag(SPECIAL, "Special"),
+    ],
+  };
+  const start = (document: Partial<DocumentDetail> = {}, options: RenderOptions = {}) => {
+    vi.mocked(api.get).mockResolvedValue({ ...bill, ...document });
+    return open({ reference, bootstrap: { rescan_tag: "ai-process" }, ...options });
+  };
+  const NAME = "Analyse again";
+  const WAITING = "Waiting for analysis";
+  const absent = async () => {
+    await screen.findByRole("heading", { name: "Electricity bill" });
+    expect(screen.queryByRole("button", { name: NAME })).not.toBeInTheDocument();
+  };
+
+  it("sends the stored tags and this one, and leaves the document open", async () => {
+    vi.mocked(api.patch).mockResolvedValue({
+      ...bill, tags: [INVOICE, SPECIAL, AI], modified: "2026-04-01T00:00:00Z",
+    });
+    const { user, router } = start();
+    await user.click(await screen.findByRole("button", { name: NAME }));
+    expect(vi.mocked(api.patch).mock.calls).toEqual([
+      ["/documents/41", { tags: [INVOICE, SPECIAL, AI] }],
+    ]);
+    expect(await screen.findByText("Marked to be analysed again")).toBeVisible();
+    expect(screen.getByText(WAITING)).toBeVisible();
+    expect(screen.queryByRole("button", { name: NAME })).not.toBeInTheDocument();
+    expect(onChanged).toHaveBeenCalledWith({ ids: [41] });
+    expect(router.state.location.pathname).toBe("/documents/41");
+  });
+
+  it("builds on the tags that the document has by now", async () => {
+    vi.mocked(api.patch).mockResolvedValue({ ...bill, tags: [INVOICE, INBOX, SPECIAL, AI] });
+    const { user } = start({ tags: [INVOICE] });
+    const button = await screen.findByRole("button", { name: NAME });
+    vi.mocked(api.get).mockResolvedValue({ ...bill, tags: [INVOICE, INBOX] });
+    await user.click(button);
+    expect(vi.mocked(api.patch).mock.calls).toEqual([
+      ["/documents/41", { tags: [INVOICE, INBOX, SPECIAL, AI] }],
+    ]);
+  });
+
+  it("sends nothing if the document has the tag by now", async () => {
+    const { user } = start();
+    const button = await screen.findByRole("button", { name: NAME });
+    vi.mocked(api.get).mockResolvedValue({ ...bill, tags: [SPECIAL, AI] });
+    await user.click(button);
+    expect(await screen.findByText(WAITING)).toBeVisible();
+    expect(api.patch).not.toHaveBeenCalled();
+    expect(onChanged).toHaveBeenCalledWith({ ids: [41] });
+  });
+
+  it.each([
+    [502, "paperless_unreachable", []],
+    [404, "not_found", [[{ ids: [41], deleted: true }]]],
+  ] as const)("gives up when the document cannot be read (%i)", async (status, code, events) => {
+    const { user } = start();
+    const button = await screen.findByRole("button", { name: NAME });
+    vi.mocked(api.get).mockRejectedValue(new ApiError(status, code, "x"));
+    await user.click(button);
+    expect(await screen.findByText(/^“Electricity bill” was not changed\./)).toBeVisible();
+    expect(api.patch).not.toHaveBeenCalled();
+    expect(onChanged.mock.calls).toEqual(events);
+    expect(await screen.findByRole("button", { name: NAME })).toBeEnabled();
+  });
+
+  it("follows the AI tool once the list has heard that the tag is gone", async () => {
+    start({ tags: [AI, SPECIAL] });
+    expect(await screen.findByText(WAITING)).toBeVisible();
+    await elsewhere({ tags: [INVOICE] });
+    expect(await screen.findByRole("button", { name: NAME })).toBeVisible();
+    expect(screen.queryByText(WAITING)).not.toBeInTheDocument();
+  });
+
+  it.each([390, 1280])("is an icon with its name, and gives its focus to what comes in its place (%i px)", async (width) => {
+    setViewportWidth(width);
+    vi.mocked(api.patch).mockResolvedValue({ ...bill, tags: [INVOICE, INBOX, SPECIAL, AI] });
+    const { user } = start({ tags: [INVOICE, INBOX] });
+    const button = await screen.findByRole("button", { name: NAME });
+    expect(button).not.toHaveTextContent(NAME);
+    expect(button.querySelector('[data-icon="wand_stars"]')).toBeInTheDocument();
+    expect(screen.getByText("In the inbox")).toBeVisible();
+    await user.click(button);
+    expect((await screen.findByText(WAITING)).parentElement).toHaveFocus();
+  });
+
+  it("stands beside Remove from inbox, not filled, and gives way to unsaved changes", async () => {
+    const { user } = start({ tags: [INVOICE, INBOX] });
+    expect(await screen.findByRole("button", { name: NAME })).not.toHaveClass("MuiButton-contained");
+    expect(screen.getByRole("button", { name: "Remove from inbox" })).toHaveClass("MuiButton-contained");
+    await user.type(await titleField(), "x");
+    expect(screen.queryByRole("button", { name: NAME })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeVisible();
+  });
+
+  it("only says so while the document waits", async () => {
+    start({ tags: [AI, SPECIAL] });
+    expect(await screen.findByText(WAITING)).toBeVisible();
+    expect(screen.queryByRole("button", { name: NAME })).not.toBeInTheDocument();
+    expect(screen.queryByText("In the inbox")).not.toBeInTheDocument();
+  });
+
+  it.each<[string, Partial<DocumentDetail>, RenderOptions]>([
+    ["no tag is set", {}, { bootstrap: {} }],
+    ["there is no such tag", {}, { bootstrap: { rescan_tag: "other" } }],
+    ["the user may only look at the document", { user_can_change: false }, {}],
+    ["the user may change nothing", {}, { bootstrap: { rescan_tag: "ai-process", permissions: READ_ONLY } }],
+  ])("is not there if %s", async (_, document, options) => {
+    start(document, options);
+    await absent();
+    expect(screen.queryByText(WAITING)).not.toBeInTheDocument();
+  });
+
+  it("says why it failed, and stays", async () => {
+    vi.mocked(api.patch).mockRejectedValue(new ApiError(502, "paperless_unreachable", "x"));
+    const { user } = start();
+    await user.click(await screen.findByRole("button", { name: NAME }));
+    expect(await screen.findByText("The Paperless-ngx server is not answering.")).toBeVisible();
+    expect(screen.getByRole("button", { name: NAME })).toBeEnabled();
+  });
+});
+
+/** Somebody else changed the document, and the list has heard of it. */
+const elsewhere = async (change: Partial<DocumentDetail>, ids = [41]) => {
+  vi.mocked(api.get).mockResolvedValue({ ...bill, ...change });
+  await act(async () => appEvents.emit("documentsChanged", { ids }));
+};
+const reads = () => vi.mocked(api.get).mock.calls.length;
+
+describe("a change that was made elsewhere", () => {
+  it("shows in a form without unsaved changes", async () => {
+    open();
+    await titleField();
+    // The time of the last change need not move.
+    await elsewhere({ title: "Power bill", tags: [2] });
+    expect(await screen.findByRole("heading", { name: "Power bill" })).toBeVisible();
+    expect(await titleField()).toHaveValue("Power bill");
+    expect(screen.getByText("Paid")).toBeVisible();
+    expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
+    expect(reads()).toBe(2);
+  });
+
+  it("does not turn what was typed back into a change", async () => {
+    const { user } = open();
+    await user.type(await titleField(), "x{Backspace}");
+    await elsewhere({ title: "Power bill" });
+    expect(await titleField()).toHaveValue("Power bill");
+    expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
+  });
+
+  it("leaves unsaved changes alone, and shows after Discard", async () => {
+    const { user } = open();
+    await user.type(await titleField(), " 2");
+    await elsewhere({ title: "Power bill", correspondent: null });
+    expect(await titleField()).toHaveValue("Electricity bill 2");
+    expect(screen.getByLabelText("Correspondent")).toHaveValue("City Power");
+    expect(screen.getByRole("heading", { name: "Electricity bill" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+    expect(await titleField()).toHaveValue("Power bill");
+    expect(screen.getByLabelText("Correspondent")).toHaveValue("");
+  });
+
+  it("is not asked for after a change of this page, or of another document", async () => {
+    vi.mocked(api.patch).mockResolvedValue({ ...bill, title: "Power" });
+    const { user } = open();
+    await user.type(await titleField(), "x");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("heading", { name: "Power" })).toBeVisible();
+    await elsewhere({ title: "Other" }, [42]);
+    expect(reads()).toBe(1);
+  });
+
+  it("is not taken from an answer that is older than the save", async () => {
+    const { user } = open();
+    await user.type(await titleField(), "x");
+    let late!: (document: DocumentDetail) => void;
+    vi.mocked(api.get).mockReturnValue(new Promise((resolve) => (late = resolve)) as never);
+    act(() => appEvents.emit("documentsChanged", { ids: [41] }));
+    vi.mocked(api.patch).mockResolvedValue({ ...bill, title: "Saved" });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("heading", { name: "Saved" })).toBeVisible();
+    await act(async () => late(bill));
+    expect(screen.getByRole("heading", { name: "Saved" })).toBeVisible();
+  });
+
+  it("keeps the page when it cannot be read", async () => {
+    open();
+    await titleField();
+    vi.mocked(api.get).mockRejectedValue(new ApiError(502, "paperless_unreachable", "x"));
+    await act(async () => appEvents.emit("documentsChanged", { ids: [41] }));
+    expect(screen.getByRole("heading", { name: "Electricity bill" })).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("on return to the app", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("reads the document again, but not over unsaved changes", async () => {
+    const { user } = open();
+    await titleField();
+    vi.mocked(api.get).mockResolvedValue({ ...bill, title: "Power bill" });
+    returnAfter(31_000);
+    expect(await screen.findByRole("heading", { name: "Power bill" })).toBeVisible();
+    await user.type(await titleField(), " 2");
+    returnAfter(62_000);
+    await act(async () => {});
+    expect(reads()).toBe(2);
+    expect(await titleField()).toHaveValue("Power bill 2");
+  });
+});
+
+it("shows the turned file and links to it, and keeps what is typed", async () => {
+  const before = { ...bill, file_version: 41 };
+  vi.mocked(api.get).mockResolvedValue(before);
+  const rotate = vi.fn(async () => true);
+  const { user } = renderRoutes(
+    [
+      {
+        path: "/documents/:id",
+        element: (
+          <RotateContext.Provider value={{ rotate, pending: new Map() }}>
+            <DocumentDetailPage />
+          </RotateContext.Provider>
+        ),
+      },
+    ],
+    { route: "/documents/41" },
+  );
+  await user.type(await titleField(), " 2");
+  expect(screen.getByText("preview pdf /api/v1/documents/41/preview?v=41")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "rotate" }));
+  expect(rotate).toHaveBeenCalledWith(before, 90);
+  await elsewhere({ file_version: 90 });
+  expect(await screen.findByText("preview pdf /api/v1/documents/41/preview?v=90")).toBeVisible();
+  expect(await titleField()).toHaveValue("Electricity bill 2");
+  expect(screen.getByText("Unsaved changes")).toBeVisible();
+
+  await user.click(screen.getByRole("button", { name: "Download" }));
+  for (const [name, href] of [
+    ["Archived PDF", "/api/v1/documents/41/download?v=90"],
+    ["Original file", "/api/v1/documents/41/download?original=true&v=90"],
+  ]) {
+    expect(screen.getByRole("menuitem", { name })).toHaveAttribute("href", href);
+  }
 });

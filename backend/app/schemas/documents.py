@@ -28,6 +28,9 @@ class DocumentRow(BaseModel):
     archived_file_name: str | None
     page_count: int | None
     mime_type: str | None
+    # The id of the version whose file is served. It changes with the file and with nothing else.
+    file_version: int | None
+    owner: int | None
     user_can_change: bool
 
 
@@ -40,7 +43,6 @@ class Note(BaseModel):
 
 class DocumentDetail(DocumentRow):
     content: str
-    owner: int | None
     notes: list[Note]
 
 
@@ -133,6 +135,12 @@ BulkEdit = Annotated[
     ModifyTags | SetCorrespondent | SetDocumentType | SetStoragePath | DeleteDocuments,
     Field(discriminator="action"),
 ]
+
+
+class RotateDocument(RequestModel):
+    """Clockwise, on top of how the pages stand now."""
+
+    degrees: Literal[90, 180, 270]
 
 
 class UploadMetadata(RequestModel):

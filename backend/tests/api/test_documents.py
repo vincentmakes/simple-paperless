@@ -12,7 +12,7 @@ TASK_ID = "0f8fad5b-d9cb-469f-a165-70867728950e"
 ROW_KEYS = {
     "id", "title", "correspondent", "document_type", "storage_path", "tags", "created", "added",
     "modified", "archive_serial_number", "original_file_name", "archived_file_name", "page_count",
-    "mime_type", "user_can_change",
+    "mime_type", "file_version", "owner", "user_can_change",
 }  # fmt: skip
 
 
@@ -35,7 +35,8 @@ async def test_list_shape_and_paging(client, store):
 async def test_list_asks_upstream_for_the_row_fields_only(client, upstream):
     await client.get(DOCUMENTS)
     params = upstream.last.url.params
-    assert set(params["fields"].split(",")) == ROW_KEYS
+    # `versions` says which file is served, and becomes `file_version`.
+    assert set(params["fields"].split(",")) == ROW_KEYS - {"file_version"} | {"versions"}
     assert set(params) == {"fields", "page", "page_size", "ordering"}
 
 
@@ -226,7 +227,7 @@ async def test_counts_from_a_server_that_does_not_send_them(client, upstream, bo
 async def test_detail(client, store):
     noted = next(document for document in store.documents.values() if document.notes)
     body = (await client.get(f"{DOCUMENTS}/{noted.id}")).json()
-    assert set(body) == ROW_KEYS | {"content", "owner", "notes"}
+    assert set(body) == ROW_KEYS | {"content", "notes"}
     assert body["storage_path"] == noted.storage_path is not None
     assert body["content"] == noted.content
     assert set(body["notes"][0]) == {"id", "note", "created", "user"}
@@ -489,6 +490,61 @@ async def test_bulk_edit_queued_as_a_task_nobody_can_follow(client, upstream, ta
     assert_error(await client.post(f"{DOCUMENTS}/bulk-edit", json=edit), 502, "paperless_error")
 
 
+async def test_rotate_is_done_when_the_document_has_a_new_version(client, upstream, store, clock):
+    url = f"{DOCUMENTS}/1"
+    before = (await client.get(url)).json()
+    preview = (await client.get(f"{url}/preview")).content
+    response = await client.post(f"{url}/rotate", json={"degrees": 90})
+    assert (upstream.last.method, upstream.last.url.path) == ("POST", "/api/documents/rotate/")
+    assert json.loads(upstream.last.content) == {"documents": [1], "degrees": 90}
+    task_id = response.json()["task_id"]
+    assert (response.status_code, response.json()) == (200, {"task_id": task_id}) and task_id
+
+    clock.now += 20
+    task = (await client.get(f"/api/v1/tasks/{task_id}")).json()
+    assert (task["status"], task["document_id"]) == ("success", None)
+    # That task has only queued the one that stores the turned file.
+    assert (await client.get(url)).json() == before
+    clock.now += 20
+    after = (await client.get(url)).json()
+    assert after["file_version"] != before["file_version"]
+    assert after["modified"] > before["modified"]
+    changed = {"file_version", "modified"}
+    assert {k: v for k, v in after.items() if k not in changed} == {
+        k: v for k, v in before.items() if k not in changed
+    }
+    turned = (await client.get(f"{url}/preview")).content
+    assert b"/Rotate 90" in turned and b"/Rotate" not in preview
+    # An edit of the document is no new file.
+    renamed = (await client.patch(url, json={"title": "Other"})).json()
+    assert renamed["file_version"] == after["file_version"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{}, {"degrees": 0}, {"degrees": 45}, {"degrees": -90}, {"degrees": 360}, {"degrees": "90"},
+     {"degrees": None}, {"degrees": 90, "documents": [2]}, {"degrees": 90, "source_mode": "x"}],
+)  # fmt: skip
+async def test_rotate_rejects_other_input(client, upstream, body):
+    response = await client.post(f"{DOCUMENTS}/1/rotate", json=body)
+    assert_error(response, 422, "invalid_request")
+    assert upstream.requests == []
+
+
+async def test_rotate_refused_by_paperless(client, store):
+    rotate = {"degrees": 270}
+    # The right to change it is not enough: Paperless-ngx wants the owner for this.
+    store.documents[1].owner = 2
+    row = (await client.get(f"{DOCUMENTS}/1")).json()
+    assert (row["user_can_change"], row["owner"]) == (True, 2)
+    response = await client.post(f"{DOCUMENTS}/1/rotate", json=rotate)
+    assert_error(response, 403, "permission_denied")
+    # It calls an unknown document wrong input, as in a bulk edit.
+    response = await client.post(f"{DOCUMENTS}/999999/rotate", json=rotate)
+    assert_error(response, 400, "validation_error")
+    assert store.tasks == {}
+
+
 async def test_a_reader_cannot_write(reader, store):
     before = store.documents[1].title
     responses = [
@@ -496,6 +552,7 @@ async def test_a_reader_cannot_write(reader, store):
         await reader.delete(f"{DOCUMENTS}/1"),
         await reader.post(f"{DOCUMENTS}/bulk-edit", json={"documents": [1], "action": "delete"}),
         await reader.post(f"{DOCUMENTS}/upload", files={"file": ("a.pdf", b"x")}),
+        await reader.post(f"{DOCUMENTS}/1/rotate", json={"degrees": 90}),
     ]
     for response in responses:
         assert_error(response, 403, "permission_denied")

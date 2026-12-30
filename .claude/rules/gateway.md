@@ -219,6 +219,16 @@ A 2xx whose body cannot be read is `null` as well, never an error: the change is
 (`test_bulk_edit_that_succeeded_is_never_an_error`). Only a `task_id` that is no UUID is a 502.
 `test_a_queued_bulk_edit_is_done_when_its_task_is` covers it with the fake's switch.
 
+### Rotating
+
+- **The task of `POST /documents/{id}/rotate` says nothing about the turned file.** In Paperless-ngx 3.5 it only queues a second
+  task, whose id nobody is told, and that one stores the file as a new version of the document. A route that waited, or
+  that called this "done", would be wrong. What tells is `file_version` (`test_rotate_is_done_when_the_document_has_a_new_version`).
+- **It is passed on without a check of the type.** Paperless-ngx skips whatever is not a PDF without a word, so the client
+  offers it for PDFs only.
+- **`file_version` is read leniently** (`_file_version` in the mappers): a server that does not list the versions gives `null`,
+  not an error (`test_the_file_is_that_of_the_newest_version`).
+
 ### Ordering
 
 - Without a search the gateway appends `,-id`. Many documents share a date, and without a unique
@@ -275,6 +285,10 @@ which becomes a `paperless_error` that names the reason. To move to another vers
 - `Accept-Encoding: identity` is sent, because lengths and ranges have to refer to the file itself.
 - Files are cached `private` with `Vary: Cookie`, thumbnails for 24 hours, previews and downloads
   for 5 minutes, so that one browser shared by two users does not serve one the other's files.
+- **A new file needs a new address, or the browser shows the old one for up to a day.** The client puts `file_version` into it
+  as `v`. The three routes declare it, refuse anything but an id, and leave it out upstream
+  (`test_the_version_in_the_address_is_for_the_browser_alone`). It is not `modified`: that changes with every edit, and an
+  open preview would load its file again each time.
 - File names are cleaned of control and bidirectional characters, and sent in both the plain and
   the RFC 5987 form.
 - **The upstream response is closed on every path**, also when the browser goes away in the middle.
@@ -349,7 +363,8 @@ button "Try the demo" in `README.md`). It is not in the image.
 
   `/__fake__/bulk/async` (or `FAKE_BULK_ASYNC=1`) queues bulk edits as Paperless-ngx 3.5 does.
 
-  `/__fake__/documents/{id}/versions` gives a document an old version. Versions are kept apart from the documents
+  `/__fake__/documents/{id}/versions` gives a document another version, and so does `rotate`, whose two tasks take their time
+  as on the real server. Versions are kept apart from the documents
   (`Store.versions`): `document_count` of the lists includes them, and nothing else does
   (`test_old_versions_are_counted_by_the_lists_and_shown_nowhere`).
 

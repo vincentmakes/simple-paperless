@@ -38,7 +38,8 @@ export async function followTask(
   return { status: "unknown" };
 }
 
-function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+/** Ends early when the signal does. Never rejects. */
+export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     if (signal?.aborted) return resolve();
     const done = () => {

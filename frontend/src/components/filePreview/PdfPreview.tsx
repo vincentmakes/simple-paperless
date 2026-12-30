@@ -6,12 +6,14 @@ import PdfPageCanvas from "./PdfPageCanvas";
 import { openPdf, type PdfFile } from "./pdfjs";
 import PreviewError from "./PreviewError";
 import PreviewSkeleton from "./PreviewSkeleton";
+import type { ToolbarRotation } from "./PreviewToolbar";
 import ZoomViewport from "./ZoomViewport";
 
 interface Props {
   url: string;
   title: string;
   download: ReactNode;
+  rotation?: ToolbarRotation;
 }
 
 type State =
@@ -19,7 +21,7 @@ type State =
   | { status: "failed"; error: unknown }
   | { status: "ready"; file: PdfFile; firstPage: PageSize };
 
-export default function PdfPreview({ url, title, download }: Props) {
+export default function PdfPreview({ url, title, download, rotation }: Props) {
   const { t } = useTranslation("detail");
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -76,6 +78,7 @@ export default function PdfPreview({ url, title, download }: Props) {
     <ZoomViewport
       label={t("preview.label", { title })}
       pages={pages}
+      rotation={rotation}
       showPageNumber
       renderPage={(index, scale) => (
         <PdfPageCanvas file={state.file} index={index} scale={scale} onSize={onSize} />

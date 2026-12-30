@@ -9,11 +9,11 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { fileUrl } from "@/api/client";
 import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
 import { useBootstrap } from "@/hooks/useAuth";
 import { useReferenceData, useReferenceName } from "@/hooks/useReferenceData";
 import { formatDate } from "@/lib/dates";
+import { documentFileUrl } from "@/lib/documentFileUrl";
 import { iconSize, layout } from "@/theme";
 import type { DocumentDetail } from "@/types";
 
@@ -46,7 +46,7 @@ export default function DocumentHeader({ document, compact, onBack, onDelete }: 
   const { paperless } = useBootstrap();
   const { statusOf } = useReferenceData();
   const nameOf = useReferenceName();
-  const path = `/documents/${document.id}/download`;
+  const file = documentFileUrl(document, "download");
   const hasOriginal = document.archived_file_name !== null;
 
   const downloads: LinkItem[] = hasOriginal
@@ -55,16 +55,16 @@ export default function DocumentHeader({ document, compact, onBack, onDelete }: 
           key: "archived",
           icon: "picture_as_pdf",
           label: compact ? t("actions.downloadArchivedLong") : t("actions.downloadArchived"),
-          href: fileUrl(path),
+          href: file,
         },
         {
           key: "original",
           icon: "draft",
           label: compact ? t("actions.downloadOriginalLong") : t("actions.downloadOriginal"),
-          href: fileUrl(`${path}?original=true`),
+          href: documentFileUrl(document, "download", { original: true }),
         },
       ]
-    : [{ key: "file", icon: "download", label: t("actions.download"), href: fileUrl(path) }];
+    : [{ key: "file", icon: "download", label: t("actions.download"), href: file }];
   const paperlessLink: LinkItem = {
     key: "paperless",
     icon: "open_in_new",

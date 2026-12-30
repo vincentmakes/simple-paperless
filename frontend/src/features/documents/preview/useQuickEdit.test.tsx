@@ -592,6 +592,36 @@ describe("nested tags", () => {
   });
 });
 
+describe("Analyse again", () => {
+  it("adds the one tag to what is stored by now, and Undo takes away exactly that", async () => {
+    // Bank (2) is below Money (20).
+    const view = await setup({ ...BILL, tags: [3] }, { ...REFERENCE, tags: NESTED_TAGS });
+    view.do((edit) => edit.analyseAgain(2));
+    expect(requests[0].patch).toEqual({ tags: [3, 20, 2] });
+    await requests[0].ok();
+    expect(await screen.findByText("Marked to be analysed again")).toBeInTheDocument();
+    elsewhere(1, { tags: [3, 20, 2, 1] });
+    act(() => appEvents.emit("documentsChanged", { ids: [1] }));
+    await view.wasRead(2);
+    await view.user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(requests[1].patch).toEqual({ tags: [3, 1] });
+  });
+
+  it("sends nothing for a document that has the tag, or has lost it again before Undo", async () => {
+    const view = await setup();
+    view.do((edit) => edit.analyseAgain(3));
+    expect(requests).toHaveLength(0);
+    view.do((edit) => edit.analyseAgain(2));
+    await requests[0].ok();
+    // The AI tool was fast.
+    elsewhere(1, { tags: [3] });
+    act(() => appEvents.emit("documentsChanged", { ids: [1] }));
+    await view.wasRead(2);
+    await view.user.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(requests).toHaveLength(1);
+  });
+});
+
 describe("Remove from inbox", () => {
   const [INBOX, HOME, PAID, SCANNED, URGENT] = [1, 3, 2, 30, 31];
   const tags = [

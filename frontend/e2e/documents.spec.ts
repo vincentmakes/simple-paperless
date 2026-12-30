@@ -367,6 +367,39 @@ test.describe("the preview beside the list", () => {
   });
 });
 
+test("turns a PDF, and shows the turned page in the preview and on the full page", async ({ page }) => {
+  const title = unique("Upside down");
+  await withOwnDocuments(page, [{ title, created: "2020-04-01" }], async ([id]) => {
+    const address = `/api/v1/documents/${id}`;
+    const { file_version: version } = await (await page.request.get(address)).json();
+    await page.goto(`/documents?query=${encodeURIComponent(title)}`);
+    await page.locator(".ag-center-cols-container").getByRole("button", { name: "Preview" }).click();
+    const panel = page.getByRole("complementary", { name: "Document preview" });
+    const wide = async (of: Locator) => {
+      const { width, height } = (await of.getByTestId("preview-page-box").first().boundingBox())!;
+      return width > height;
+    };
+    await expectRenderedPdf(page);
+    expect(await wide(panel)).toBe(false);
+
+    const turn = panel.getByRole("button", { name: "Rotate right" });
+    await turn.click();
+    await expect(turn).toHaveAttribute("aria-busy", "true");
+    await expect(page.getByText(`“${title}” rotated`)).toBeVisible({ timeout: 20_000 });
+    await expect.poll(() => wide(panel).catch(() => false)).toBe(true);
+    await expectRenderedPdf(page);
+    // The page came with a toolbar of its own.
+    await expect(turn).toBeFocused();
+    await expect(turn).toHaveAttribute("aria-busy", "false");
+    expect((await (await page.request.get(address)).json()).file_version).not.toBe(version);
+
+    await panel.getByRole("button", { name: "Open", exact: true }).click();
+    const opened = page.getByTestId("document-overlay");
+    await expect.poll(() => wide(opened).catch(() => false)).toBe(true);
+    await expect(opened.getByRole("button", { name: "Rotate left" })).toBeVisible();
+  });
+});
+
 test.describe("editing in the preview", () => {
   const panelOf = (page: Page) => page.getByRole("complementary", { name: "Document preview" });
   const rowOf = (page: Page, id: number) => page.locator(`.ag-center-cols-container [row-id="${id}"]`);
@@ -973,6 +1006,60 @@ test.describe("on a phone", () => {
       await done.tap();
       await expect(page.getByText("No documents match")).toBeVisible();
       expect(new URL(page.url()).pathname).toBe("/documents");
+    });
+  });
+
+  test("has room for the button of an AI tool, and for the ones that rotate", async ({ page }) => {
+    const title = unique("For the AI");
+    await withOwnDocuments(page, [{ title, created: "2020-05-03" }], async ([id]) => {
+      // The gateway with RESCAN_TAG, see playwright.config.ts. A cookie is for all ports of a host.
+      await page.goto(`http://localhost:8105/documents/${id}`);
+      const opened = page.getByTestId("document-overlay");
+      const toolbar = opened.getByRole("toolbar", { name: "Preview controls" });
+      const analyse = opened.getByRole("button", { name: "Analyse again" });
+      const done = opened.getByRole("button", { name: "Remove from inbox" });
+      const waiting = opened.getByText("Waiting for analysis");
+      const expectInView = async (controls: Locator[]) => {
+        // The last one has the details beside the file, in a narrow column.
+        for (const width of [360, 390, 800]) {
+          await page.setViewportSize({ width, height: 844 });
+          // With another layout, the file is loaded once more.
+          await expect(async () => {
+            for (const control of controls) {
+              const box = (await control.boundingBox({ timeout: 1_000 }))!;
+              expect(box.x).toBeGreaterThanOrEqual(0);
+              expect(box.x + box.width).toBeLessThanOrEqual(width);
+            }
+          }).toPass();
+          if (width > 600) continue;
+          for (const button of await toolbar.getByRole("button").all()) {
+            expect(await touchSize(button)).toBeGreaterThanOrEqual(44);
+          }
+        }
+      };
+      await expect(toolbar).toBeVisible();
+      await expect(toolbar.getByRole("button")).toHaveCount(5);
+      await expectInView([toolbar, analyse, done]);
+      // One row on a phone and on a desktop: the text, and both buttons beside it. Between them, the
+      // column with the details is narrower, and the text goes above.
+      for (const width of [1280, 360, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expect(async () => {
+          const middles = [opened.getByText("In the inbox"), analyse, done].map(async (part) => {
+            const box = (await part.boundingBox({ timeout: 1_000 }))!;
+            return box.y + box.height / 2;
+          });
+          const [text, ...buttons] = await Promise.all(middles);
+          for (const middle of buttons) expect(Math.abs(middle - text)).toBeLessThan(2);
+        }).toPass();
+        if (width > 600) continue;
+        for (const button of [analyse, done]) expect(await touchSize(button)).toBeGreaterThanOrEqual(44);
+      }
+
+      await analyse.tap();
+      await expect(waiting).toBeVisible();
+      await expect(analyse).toHaveCount(0);
+      await expectInView([waiting, done]);
     });
   });
 

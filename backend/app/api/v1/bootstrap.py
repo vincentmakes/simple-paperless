@@ -45,6 +45,7 @@ def build_bootstrap(ui: UiSettings, settings: Settings) -> Bootstrap:
             version=ui.version,
         ),
         limits=Limits(max_upload_mb=settings.max_upload_mb, max_documents=settings.max_documents),
+        rescan_tag=settings.rescan_tag,
     )
 
 

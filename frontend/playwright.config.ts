@@ -61,6 +61,11 @@ export default defineConfig({
     gateway(GATEWAY, { SESSION_COOKIE_SECURE: "false" }),
     gateway(STRICT_GATEWAY, {}),
     // Also the size of a page. With 100, the first one is so short that the second follows at once.
-    gateway(LONG_LIST_GATEWAY, { SESSION_COOKIE_SECURE: "false", MAX_DOCUMENTS: "150" }),
+    gateway(LONG_LIST_GATEWAY, {
+      SESSION_COOKIE_SECURE: "false",
+      MAX_DOCUMENTS: "150",
+      // A tag of the archive, for the test of the button that sets it.
+      RESCAN_TAG: "To do",
+    }),
   ],
 });

@@ -47,3 +47,5 @@ class Bootstrap(BaseModel):
     permissions: list[str]
     paperless: PaperlessInfo
     limits: Limits
+    # The tag that asks an AI tool to analyse a document again, by name; empty when there is none.
+    rescan_tag: str

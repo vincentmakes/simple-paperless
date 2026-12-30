@@ -15,6 +15,7 @@ async def test_shape(client):
         "url": PAPERLESS_URL, "host": "paperless.internal:8000", "version": "3.6.3",
     }  # fmt: skip
     assert body["limits"] == {"max_upload_mb": 100, "max_documents": 10_000}
+    assert body["rescan_tag"] == ""
 
 
 async def test_permissions_are_filtered(client, reader):
@@ -41,12 +42,14 @@ async def test_a_superuser_has_every_permission(anonymous):
 
 async def test_public_url_and_limits_come_from_the_configuration(gateway):
     client = await gateway(
-        paperless_public_url="https://docs.example.com/", max_upload_mb=7, max_documents=50
-    )
+        paperless_public_url="https://docs.example.com/", max_upload_mb=7, max_documents=50,
+        rescan_tag=" ai-process ",
+    )  # fmt: skip
     body = (await sign_in(client)).json()
     assert body["paperless"]["url"] == "https://docs.example.com"
     assert body["paperless"]["host"] == "docs.example.com"
     assert body["limits"] == {"max_upload_mb": 7, "max_documents": 50}
+    assert body["rescan_tag"] == "ai-process"
 
 
 async def test_version_falls_back_to_the_header_then_to_null(client, upstream):

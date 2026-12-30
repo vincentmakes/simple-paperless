@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { FileOwner } from "@/lib/documentFileUrl";
 import ThumbnailPreview, { type ThumbnailPlace } from "./ThumbnailPreview";
 
 const DELAY_MS = 450;
@@ -11,7 +12,7 @@ export const hasThumbnails = (shownId: number | null) =>
   shownId === null && window.matchMedia("(hover: hover)").matches;
 
 interface Target {
-  id: number;
+  document: FileOwner;
   place: ThumbnailPlace;
 }
 
@@ -41,14 +42,14 @@ export function useThumbnailPreview() {
     setShown(null);
   }, [cancel]);
   const show = useCallback(
-    (id: number, place: ThumbnailPlace) => {
+    (document: FileOwner, place: ThumbnailPlace) => {
       cancel();
       const timer = window.setTimeout(() => {
         const target = waiting.current;
         waiting.current = null;
-        if (target) setShown({ id: target.id, place: target.place });
+        if (target) setShown({ document: target.document, place: target.place });
       }, DELAY_MS);
-      waiting.current = { id, place, timer };
+      waiting.current = { document, place, timer };
     },
     [cancel],
   );
@@ -65,7 +66,7 @@ export function useThumbnailPreview() {
     };
   }, [hide, cancel]);
   return useMemo(
-    () => ({ show, move, hide, preview: shown && <ThumbnailPreview key={shown.id} {...shown} /> }),
+    () => ({ show, move, hide, preview: shown && <ThumbnailPreview key={shown.document.id} {...shown} /> }),
     [show, move, hide, shown],
   );
 }

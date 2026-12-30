@@ -143,6 +143,14 @@ describe("the thumbnail", () => {
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 
+  it("is the one of the version that the document has", async () => {
+    setup();
+    act(() => setRows([makeRow(1, { file_version: 8 }), makeRow(2)]));
+    go(null, eye(1));
+    await wait(500);
+    expect(shown()).toBe("/api/v1/documents/1/thumb?v=8");
+  });
+
   it("does not wait again between the eye and the title of a row, but in another row", async () => {
     setup();
     go(null, eye(1));

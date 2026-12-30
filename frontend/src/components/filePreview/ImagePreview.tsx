@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { PageSize } from "./pageLayout";
 import PreviewError from "./PreviewError";
 import PreviewSkeleton from "./PreviewSkeleton";
+import type { ToolbarRotation } from "./PreviewToolbar";
 import { UnreadableFileError } from "./unreadableFile";
 import ZoomViewport from "./ZoomViewport";
 
@@ -11,9 +12,10 @@ interface Props {
   url: string;
   title: string;
   download: ReactNode;
+  rotation?: ToolbarRotation;
 }
 
-export default function ImagePreview({ url, title, download }: Props) {
+export default function ImagePreview({ url, title, download, rotation }: Props) {
   const { t } = useTranslation("detail");
   const [pages, setPages] = useState<PageSize[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -49,6 +51,7 @@ export default function ImagePreview({ url, title, download }: Props) {
     <ZoomViewport
       label={t("preview.label", { title })}
       pages={pages}
+      rotation={rotation}
       renderPage={() => (
         <Box
           component="img"

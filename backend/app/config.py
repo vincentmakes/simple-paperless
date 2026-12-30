@@ -61,6 +61,8 @@ class Settings(BaseSettings):
     login_rate_limit: str = "10/minute"
     paperless_timeout_seconds: float = Field(default=30, gt=0)
     paperless_ca_bundle: Path | None = None
+    # The name of a tag. 128 characters is the length of that column in Paperless-ngx.
+    rescan_tag: str = Field(default="", max_length=128)
     static_dir: Path = Path("/app/static")
 
     @field_validator("paperless_url")
@@ -78,6 +80,12 @@ class Settings(BaseSettings):
     @classmethod
     def _check_allowed_origins(cls, value: str) -> str:
         return ",".join(_http_url(origin) for origin in value.split(",") if origin.strip())
+
+    @field_validator("rescan_tag", mode="before")
+    @classmethod
+    def _trim_rescan_tag(cls, value: object) -> object:
+        # Before the length is checked. Paperless-ngx trims the names of tags as well.
+        return value.strip() if isinstance(value, str) else value
 
     @field_validator("login_rate_limit")
     @classmethod

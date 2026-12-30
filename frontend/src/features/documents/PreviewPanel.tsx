@@ -7,22 +7,25 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import Tooltip from "@mui/material/Tooltip";
 import { useMemo, useRef, useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
-import { fileUrl } from "@/api/client";
 import FilePreview from "@/components/filePreview/FilePreview";
 import { previewKind } from "@/components/filePreview/previewKind";
 import PreviewSkeleton from "@/components/filePreview/PreviewSkeleton";
 import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
+import AnalyseAgainButton from "@/features/document-detail/AnalyseAgainButton";
 import { REMOVE_FROM_INBOX_ICON } from "@/features/document-detail/removeFromInboxIcon";
+import WaitingForAnalysis from "@/features/document-detail/WaitingForAnalysis";
 import { useAuth } from "@/hooks/useAuth";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useLookUpDocuments } from "@/hooks/useReferenceData";
-import { useInboxTagIds } from "@/hooks/useTagTree";
+import { useInboxTagIds, useRescanTagId } from "@/hooks/useTagTree";
+import { documentFileUrl } from "@/lib/documentFileUrl";
 import { isInInbox } from "@/lib/tagTree";
 import { iconSize, layout, radius } from "@/theme";
 import type { DocumentRow } from "@/types";
 import PreviewDetails from "./preview/PreviewDetails";
 import PreviewTitle from "./preview/PreviewTitle";
 import { SETTLE_DELAY_MS, useQuickEdit, type QuickEdit } from "./preview/useQuickEdit";
+import { useRotation } from "./rotateContext";
 
 export interface PreviewPanelProps {
   /** `null`: closed. */
@@ -118,18 +121,25 @@ function Content({ edit, detailsOpen, onDetailsOpenChange, ...actions }: Content
   const { t } = useTranslation("documents");
   const { onPrevious, onNext, onOpen, onClose } = actions;
   const { document } = edit;
-  const [fileOf, pending] = useDebouncedValue(document.id, SETTLE_DELAY_MS);
+  const [, pending] = useDebouncedValue(document.id, SETTLE_DELAY_MS);
   const { can } = useAuth();
   const editable = document.user_can_change && can("change_document");
   const inInbox = isInInbox(document.tags, useInboxTagIds());
   const nextButton = useRef<HTMLButtonElement>(null);
   const openButton = useRef<HTMLButtonElement>(null);
+  const rescanTagId = useRescanTagId();
+  const waiting = editable && rescanTagId !== null && document.tags.includes(rescanTagId);
+  const rotation = useRotation(document);
+  const askedForAnalysis = useRef(false);
   const finish = () => {
     // The button goes with the inbox tag. The focus moves to what is probably wanted next.
     (onNext ? nextButton : openButton).current?.focus();
     edit.finish();
   };
-  const path = `/documents/${fileOf}`;
+  const analyseAgain = (tag: number) => {
+    askedForAnalysis.current = true;
+    edit.analyseAgain(tag);
+  };
   const button = (
     icon: IconName,
     label: string,
@@ -161,9 +171,16 @@ function Content({ edit, detailsOpen, onDetailsOpenChange, ...actions }: Content
           <Box sx={{ flex: 1, minWidth: 0 }}>
             {/* What is typed for one document ends with it. */}
             <PreviewTitle key={document.id} edit={edit} editable={editable} />
+            {/* Not among the buttons, where words have no room. */}
+            {waiting && <WaitingForAnalysis asked={askedForAnalysis} />}
           </Box>
           <Box sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
-            {/* First, so that the others stay where they are when it goes. */}
+            {/* First, so that the others stay where they are when they go. */}
+            {editable && rescanTagId !== null && !waiting && (
+              <Box sx={{ mr: 0.5 }}>
+                <AnalyseAgainButton onClick={() => analyseAgain(rescanTagId)} />
+              </Box>
+            )}
             {editable && inInbox && button(REMOVE_FROM_INBOX_ICON, t("preview.done"), finish, { sx: DONE })}
             {button("keyboard_arrow_up", t("preview.previous"), onPrevious)}
             {button("keyboard_arrow_down", t("preview.next"), onNext, { ref: nextButton })}
@@ -187,9 +204,10 @@ function Content({ edit, detailsOpen, onDetailsOpenChange, ...actions }: Content
         ) : (
           <FilePreview
             kind={previewKind(document)}
-            url={fileUrl(`${path}/preview`)}
-            downloadUrl={fileUrl(`${path}/download`)}
+            url={documentFileUrl(document, "preview")}
+            downloadUrl={documentFileUrl(document, "download")}
             title={document.title}
+            rotation={rotation}
           />
         )}
       </Box>

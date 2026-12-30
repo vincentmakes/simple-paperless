@@ -110,20 +110,27 @@ test("starts without a connection, and says so", async ({ page, context }) => {
 /** Passes everything on to the gateway, and can bring out a new service worker. */
 async function startReleaseServer(gateway: string) {
   const { hostname, port } = new URL(gateway);
-  let extra = "";
+  let extra = () => "";
   // Playwright cannot replace a service worker's script for an update check.
   const server = await startStandIn((path, _, response) => {
-    const upstream = http.get({ hostname, port, path }, async (answer) => {
+    // A connection of its own: the gateway closes an idle one at some point, perhaps under a request.
+    const upstream = http.get({ hostname, port, path, agent: false }, async (answer) => {
       const body = await buffer(answer);
       const headers = Object.fromEntries(
         Object.entries(answer.headers).filter(([name]) => !/^(content-length|date|server)$/.test(name)),
       );
       response.writeHead(answer.statusCode ?? 502, headers);
-      response.end(path === "/sw.js" ? Buffer.concat([body, Buffer.from(extra)]) : body);
+      response.end(path === "/sw.js" ? Buffer.concat([body, Buffer.from(extra())]) : body);
     });
     upstream.on("error", () => response.destroy());
   });
-  return { ...server, release: () => void (extra = "\n// the next version") };
+  let copies = 0;
+  return {
+    ...server,
+    release: () => void (extra = () => "\n// the next version"),
+    /** From now on every request gets another copy, as from a cache in front that takes turns. */
+    deliverChangingCopies: () => void (extra = () => `\n// copy ${++copies}`),
+  };
 }
 
 test("offers a new version, and loads it when asked to", async ({ page, baseURL }) => {
@@ -148,6 +155,46 @@ test("offers a new version, and loads it when asked to", async ({ page, baseURL 
     await reloaded;
     await expect(page.getByLabel("Username")).toBeVisible();
     expect(await hasWaiting()).toBe(false);
+  } finally {
+    server.close();
+  }
+});
+
+test("does not offer the same version again after every reload", async ({ page, baseURL }) => {
+  const server = await startReleaseServer(baseURL ?? "");
+  const notice = page.getByRole("alert").filter({ hasText: "A new version is available." });
+  const hasWaiting = () =>
+    page.evaluate(async () => (await navigator.serviceWorker.ready).waiting !== null);
+  let questions = 0;
+  page.on("response", (response) => {
+    if (new URL(response.url()).pathname === "/api/v1/health" && response.ok()) questions += 1;
+  });
+  const stayedQuiet = async (asked: number) => {
+    await expect(page.getByLabel("Username")).toBeVisible();
+    // The browser has found another "new version" once more …
+    await expect.poll(hasWaiting).toBe(true);
+    // … and the page had the time to say so.
+    await page.waitForTimeout(1500);
+    await expect(notice, `after ${questions - asked} answers to /health`).toHaveCount(0);
+    expect(questions).toBeGreaterThan(asked);
+  };
+  try {
+    await page.goto(server.url);
+    await shellStored(page);
+    server.deliverChangingCopies();
+    await page.reload();
+    await expect(notice).toBeVisible();
+    expect(questions).toBe(0);
+
+    const reloaded = page.waitForEvent("load");
+    await notice.getByRole("button", { name: "Reload" }).click();
+    await reloaded;
+    await stayedQuiet(0);
+    for (let visit = 0; visit < 2; visit += 1) {
+      const asked = questions;
+      await page.reload();
+      await stayedQuiet(asked);
+    }
   } finally {
     server.close();
   }

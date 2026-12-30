@@ -20,12 +20,20 @@ export interface PaperlessServer {
   version: string | null;
 }
 
+/** `/health`, which needs no session. */
+export interface Health {
+  status: string;
+  version: string;
+}
+
 export interface Bootstrap {
   version: string;
   user: SessionUser;
   permissions: Permission[];
   paperless: PaperlessServer;
   limits: { max_upload_mb: number; max_documents: number };
+  /** The name of the tag that asks an AI tool to analyse a document again. Empty: there is none. */
+  rescan_tag: string;
 }
 
 export type LoginRequest =
@@ -86,6 +94,9 @@ export interface DocumentRow {
   archived_file_name: string | null;
   page_count: number | null;
   mime_type: string | null;
+  /** Changes with the file and with nothing else. `null`: the server does not say. */
+  file_version: number | null;
+  owner: number | null;
   user_can_change: boolean;
 }
 
@@ -98,7 +109,6 @@ export interface DocumentNote {
 
 export interface DocumentDetail extends DocumentRow {
   content: string;
-  owner: number | null;
   notes: DocumentNote[];
 }
 

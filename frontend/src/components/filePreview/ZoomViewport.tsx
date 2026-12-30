@@ -8,7 +8,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import PreviewToolbar from "./PreviewToolbar";
+import PreviewToolbar, { type ToolbarRotation } from "./PreviewToolbar";
 import {
   anchorAt,
   layoutPages,
@@ -29,6 +29,7 @@ export interface ZoomViewportProps {
   /** The content of a page's box. Only called for pages near the view. */
   renderPage: (index: number, scale: number) => ReactNode;
   showPageNumber?: boolean;
+  rotation?: ToolbarRotation;
 }
 
 /** Around and between the pages. */
@@ -47,6 +48,7 @@ export default function ZoomViewport({
   pages,
   renderPage,
   showPageNumber = false,
+  rotation,
 }: ZoomViewportProps) {
   const box = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState({ width: 0, height: 0 });
@@ -177,6 +179,7 @@ export default function ZoomViewport({
         onZoomIn={zoomIn}
         onZoomOut={zoomOut}
         onFit={() => zoomTo("fit")}
+        rotation={rotation}
       />
     </Box>
   );

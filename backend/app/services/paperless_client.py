@@ -53,7 +53,7 @@ _ACCEPT_JSON = f"application/json; version={API_VERSION}"
 _ROW_FIELDS = (
     "id,title,correspondent,document_type,storage_path,tags,created,added,modified,"
     "archive_serial_number,original_file_name,archived_file_name,page_count,mime_type,"
-    "user_can_change"
+    "versions,owner,user_can_change"
 )
 _LIST_PAGE_SIZE = 1000
 _MAX_LIST_PAGES = 1000
@@ -239,15 +239,21 @@ class PaperlessClient:
 
         Up to 3.4, Paperless-ngx has applied the change when it answers. From 3.5 on it queues
         every bulk edit and answers with the id of the task.
-
-        A success without a readable task id is still a success: calling it a failure would invite
-        a second attempt at a change that is made.
         """
         body = {"documents": documents, "method": method, "parameters": parameters}
         response = await self._request("POST", "/api/documents/bulk_edit/", json=body)
-        answer = json_body(response)
-        task_id = answer.get("task_id") if isinstance(answer, dict) else None
-        return None if task_id is None else _task_id(task_id)
+        return _queued_task(response)
+
+    async def rotate_document(self, document_id: int, degrees: int) -> UUID | None:
+        """Turn all pages of a PDF clockwise.
+
+        The task that is returned only starts the work: it queues another one, which stores the
+        turned file as a new version of the document. Of anything but a PDF, Paperless-ngx makes
+        no new version and says nothing.
+        """
+        body = {"documents": [document_id], "degrees": degrees}
+        response = await self._request("POST", "/api/documents/rotate/", json=body)
+        return _queued_task(response)
 
     async def open_file(
         self,
@@ -481,6 +487,17 @@ def _json(response: httpx.Response) -> Any:
     if body is None:
         raise paperless_error("Paperless-ngx did not answer with JSON. Check PAPERLESS_URL.")
     return body
+
+
+def _queued_task(response: httpx.Response) -> UUID | None:
+    """The task of a change that was accepted.
+
+    A success without a readable task id is still a success: calling it a failure would invite a
+    second attempt at a change that is made.
+    """
+    answer = json_body(response)
+    task_id = answer.get("task_id") if isinstance(answer, dict) else None
+    return None if task_id is None else _task_id(task_id)
 
 
 def _task_id(value: Any) -> UUID:

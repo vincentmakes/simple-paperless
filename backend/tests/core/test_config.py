@@ -17,6 +17,15 @@ def test_defaults_match_the_documented_ones():
     assert settings.paperless_timeout_seconds == 30
     assert settings.public_url == settings.paperless_url
     assert settings.extra_origins == ()
+    assert settings.rescan_tag == ""
+
+
+@pytest.mark.parametrize(
+    ("value", "name"),
+    [("  Analyse  again ", "Analyse  again"), ("   ", ""), ("x" * 128, "x" * 128)],
+)
+def test_the_rescan_tag_is_trimmed(value, name):
+    assert make_settings(rescan_tag=value).rescan_tag == name
 
 
 def test_version_comes_from_the_version_file():
@@ -46,7 +55,7 @@ def test_trailing_slash_is_dropped_and_path_prefix_kept():
     "bad",
     [{"secret_key": "x" * 31}, {"login_rate_limit": "often"}, {"allowed_origins": "example.com"},
      {"environment": "staging"}, {"paperless_ca_bundle": "/no/such/file"}, {"max_upload_mb": 0},
-     {"session_cookie_secure": "sometimes"}],
+     {"session_cookie_secure": "sometimes"}, {"rescan_tag": "x" * 129}],
 )  # fmt: skip
 def test_refuses_other_bad_values(bad):
     with pytest.raises(ValidationError):
