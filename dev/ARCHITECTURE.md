@@ -15,7 +15,7 @@ Paperless-ngx  (PAPERLESS_URL, fixed in server configuration; REST API version 9
 ## Deliberately not here
 
 - *No database.* The session is in a cookie, view preferences in the browser, everything else in
-  Paperless-ngx.
+  Paperless-ngx, the grouping and columns of a saved view included (in the user's settings there).
 - *No service account.* Every upstream call is made with the token of the signed-in user, so
   Paperless-ngx decides what they may see and do.
 - *No generic proxy.* Each endpoint below is a typed route; unknown parameters go nowhere.
@@ -382,12 +382,16 @@ Views are kept in Paperless-ngx and are the same ones its own web interface show
 | `GET /saved-views` | | 200 `{ "results": SavedView[] }`, all of them, in the order of the server (by name) |
 | `POST /saved-views` | `{ "name", "filters", "ordering"? }` | 201 `SavedView`; private to the user |
 | `PATCH /saved-views/{id}` | any of `name`, `filters`, `ordering` | 200 `SavedView` |
+| `PUT /saved-views/{id}/display` | `ViewDisplay` | 200 `ViewDisplay` |
 | `DELETE /saved-views/{id}` | | 204 |
 
 ```json
 SavedView { "id": 2, "name": "Invoices this year",
             "filters": { "document_types": [1], "created_from": "2026-01-01" },
-            "ordering": "-created" | null, "unsupported": 0, "owner": 1 | null, "user_can_change": true }
+            "ordering": "-created" | null, "unsupported": 0, "owner": 1 | null, "user_can_change": true,
+            "display": ViewDisplay }
+ViewDisplay { "group_by": "storage_path" | null, "storage_path_folders": true, "nested_tags": false,
+              "column_order": ["file_type", "title"], "hidden_columns": ["added"] }
 ```
 
 - `filters` has the filters of `GET /documents` under the same names and with the same limits, ids as JSON
@@ -403,6 +407,25 @@ SavedView { "id": 2, "name": "Invoices this year",
   documents than the view does in Paperless-ngx. These rules survive every change made here.
 - `owner` is a user id. A view of somebody else is one they shared; `null` is a view for everybody. Servers
   up to 2.20 list only the user's own views.
+
+**The look of a view** (`display`) is how the list is grouped and which columns it has while the view is open. A saved
+view of Paperless-ngx has no field for that, so it is kept in the settings of the signed-in user (`/api/ui_settings/`),
+under a key of this app:
+
+```json
+"simple_paperless": { "views": { "2": { "group_by": "storage_path", "storage_path_folders": true, "…": "…" } } }
+```
+
+- It belongs to the user, not to the view: a view that is shared looks different for each of them.
+- Only `GET /saved-views` returns it. The field is **absent, never `null`**, when nothing is stored or nothing of it can
+  be read, when the settings cannot be read (the list does not fail for that), and in the answers to `POST` and
+  `PATCH`. A part that is not valid is left out, so any part can be missing here. `"group_by": null` means "not grouped".
+- In a `PUT`, every field is required. A name matches `^[a-z][a-z0-9_]{0,31}$`, and a list has at most 40, each once.
+  The gateway does not know the names of columns and groupings; the client checks what it gets.
+- Paperless-ngx replaces all settings of a user at once. For a `PUT` the gateway lists the views (404 `not_found` for one
+  that is not there), reads the settings, and posts them back whole with this one entry changed and those of views that
+  are gone taken out. If the settings cannot be read, nothing is written: 502 `paperless_error`.
+- An account that may not change its settings in Paperless-ngx gets a 403 `permission_denied`.
 
 A taken name is a 400 `validation_error` with `fields.name`, on servers from 3.0 on; before, two views can
 have the same name. Two errors come from the gateway itself, before anything is saved:
@@ -469,12 +492,16 @@ Views. The parts are in `frontend/src/features/documents/views/`.
 | What | Where it is kept |
 | --- | --- |
 | Name, search, filters, order | Paperless-ngx, through `/saved-views` |
-| Grouping, folders, nested tags, visible columns and their order | This browser, `simplepaperless.documentViews.<user id>`, by the id of the view |
+| Grouping, folders, nested tags, visible columns and their order | The user's settings in Paperless-ngx, through `/saved-views/{id}/display`; until they are there, this browser, `simplepaperless.documentViews.<user id>`, by the id of the view |
 | Which view is open | The address |
 | An order chosen while a view is open | Nowhere; it ends with the view, or is saved by Update |
 
-- Saving and updating a view writes its entry in the browser, opening it brings it back. A view without an entry
-  leaves grouping and columns as they are. Entries of views the server does not list any more are dropped.
+- Saving and updating a view writes its entry in the browser and then sends it. Once it is stored, the entry in the
+  browser is removed. When that fails, the entry stays and a message says so; for an account that may not store its
+  settings it stays without one, and nothing more is sent until the next sign-in.
+- Opening a view takes the look from the server, else the one in the browser. A view without either leaves grouping and
+  columns as they are. Entries of views the server does not list any more are dropped.
+- Nothing is sent by itself: a look from before stays in its browser until the view is updated there.
 - Relevance and the orders by tags, storage path and file name cannot be saved, since the gateway has no `ordering` for them. A new view
   gets `-created` then, and an update leaves the order of the view; the client says so.
 

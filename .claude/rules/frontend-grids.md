@@ -301,12 +301,24 @@ by `OptionTree.tsx`; `StoragePathTree.tsx` and `TagTree.tsx` only say what a row
 - **`unsupported` is no reason to forbid anything.** The gateway keeps the rules it cannot show when the filters are
   updated. The page says that the list shows more than the view.
 - **An `ordering` that cannot be saved is said, not replaced in silence** (`toOrdering` returns `null`).
-- Grouping and columns do not make a view "changed": they are not in Paperless-ngx. The menu of the open view
-  offers the update all the same, which stores them.
+- Grouping and columns do not make a view "changed": they are this user's, not part of the view, and people switch them
+  while they look around. The menu of the open view offers the update all the same, which stores them.
+- **The look goes to the user's settings in Paperless-ngx**, after the view itself has been saved. `apply` takes the one of
+  the server before the one of this browser, except while a newer one is on its way. Nothing is uploaded by itself.
+- **`ViewDisplaysProvider` is mounted in `AppLayout`, above the pages**, because two things must not begin anew when the
+  user has been to Manage: the changes that are on their way, and that this account may not store its settings.
+- **Every change of a view goes through `inTurn`.** All looks are in one object that is read and written back as a whole,
+  and the server may write to it itself when a view is saved. Two at a time would undo each other.
+- `create` and `update` are done when the view is saved, and do not wait for the look: the view can be used, and a slow
+  server would hold the dialog for nothing. The next change waits instead.
+- **The entry in the browser is written first and removed once the server has it.** After a failure it stays, and a message
+  says that other devices will not have it. `permission_denied` is no failure: no message, and no further try until the
+  next sign-in. The client does not look for a permission's name.
 - The id of a view is only taken out of the address when the list has been loaded. A list that failed to load says
   nothing about what exists; the same goes for dropping stored entries.
 
-Enforced by `savedViews.test.tsx`, `viewOrder.test.ts` and `viewDisplay.test.ts` in that folder, and
+Enforced by `savedViews.test.tsx` ("the look in Paperless-ngx" for where it is kept), `viewOrder.test.ts` and
+`viewDisplay.test.ts` in that folder, and
 `frontend/e2e/saved-views.spec.ts`.
 
 ## Where state lives
@@ -317,7 +329,7 @@ Enforced by `savedViews.test.tsx`, `viewOrder.test.ts` and `viewDisplay.test.ts`
 | Group, folders, nested tags, sort, columns, widths, collapsed groups, open sections, sidebar tab, folded preview details | `usePrefs("documents")` | A habit of this person on this device |
 | Sort chosen during a search | Component state | A search starts by relevance; it must not overwrite the usual sort |
 | Open saved view | URL (`view`) | A reload and Back keep it |
-| Grouping and columns of a saved view | `usePrefs("documentViews")` | Paperless-ngx has no place for them |
+| Grouping and columns of a saved view | The user's settings in Paperless-ngx; `usePrefs("documentViews")` until they are there, or if they cannot be | They follow the user to other devices |
 | Sort chosen in a saved view | Component state | It must not overwrite the usual sort, nor the view before Update |
 | Selection | Selection store | Ends with the visit |
 

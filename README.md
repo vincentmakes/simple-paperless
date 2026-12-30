@@ -192,8 +192,10 @@ For selected documents, *Out of inbox* in the bar does the same without opening 
 *Views* in the sidebar, or in the filter sheet on a phone, lists the saved views of your Paperless-ngx account. *Save
 current view* adds one. It is a real saved view of Paperless-ngx, private to you, and is there on every device.
 
-- **Grouping and columns are not part of it**, because Paperless-ngx has no place for them. This browser remembers
-  them for each view.
+- **Grouping and columns are remembered with the view, for you alone.** They are kept in your own settings in
+  Paperless-ngx and follow you to every device. Somebody you share the view with has their own.
+- They get there when you save or update the view. Until then, and for an account that may not change its settings in
+  Paperless-ngx, each browser remembers them for itself.
 - **A view made in Paperless-ngx may have rules that this app does not know**, such as custom fields. It is marked
   *Partly shown*: the list then has more documents than the view has there. Updating it here keeps those rules.
 - The inbox filter is saved as the inbox tags there are at that moment.
@@ -354,7 +356,7 @@ then on acts as you: you see and change what Paperless-ngx allows you, and nothi
 | --- | --- |
 | Password | Nowhere; it is used once, to get the token |
 | API token | In a cookie, encrypted with `SECRET_KEY`; scripts in the browser cannot read it |
-| View settings (theme, columns, grouping) | In your browser |
+| View settings (theme, columns, grouping) | In your browser; those of a saved view in your Paperless-ngx settings |
 | Documents, tags and everything else | In Paperless-ngx only |
 
 Signing out deletes the cookie on that device, and over HTTPS also the files the browser has cached. The

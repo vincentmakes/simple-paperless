@@ -4,6 +4,12 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.13.0] - 2026-12-30
+
+### Added
+
+- A saved view keeps its grouping and columns on every device you sign in on, once you save or update it there.
+
 ## [0.12.0] - 2026-12-29
 
 ### Added
