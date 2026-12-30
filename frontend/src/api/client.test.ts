@@ -17,7 +17,7 @@ const caught = (promise: Promise<unknown>) =>
   );
 
 describe("requests", () => {
-  it("sends the CSRF header and same-origin credentials on every method", async () => {
+  it("sends the CSRF header and same-origin credentials on every method, past the browser's cache", async () => {
     fetchMock.mockImplementation(async () => json(200, { ok: 1 }));
     await api.get("/tags");
     await api.post("/tags", { name: "a" });
@@ -32,6 +32,7 @@ describe("requests", () => {
     for (const [, init] of fetchMock.mock.calls) {
       expect(init?.headers).toMatchObject({ "X-Requested-With": "SimplePaperless" });
       expect(init?.credentials).toBe("same-origin");
+      expect(init?.cache).toBe("no-store");
       expect(init?.redirect).toBe("manual");
     }
     expect(fetchMock.mock.calls[1][1]?.body).toBe('{"name":"a"}');

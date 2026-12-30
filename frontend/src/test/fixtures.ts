@@ -1,6 +1,7 @@
 import type {
   Bootstrap,
   Correspondent,
+  DocumentCounts,
   DocumentType,
   Permission,
   SavedView,
@@ -14,6 +15,14 @@ export const ALL_PERMISSIONS = (
   (["view", "add", "change", "delete"] as const).map((a): Permission => `${a}_${object}`),
 );
 export const READ_ONLY = ALL_PERMISSIONS.filter((p) => p.startsWith("view_"));
+
+/** The answer of `/documents/counts` where the numbers do not matter: nothing has a document. */
+export const NO_COUNTS: DocumentCounts = {
+  tags: {},
+  correspondents: {},
+  document_types: {},
+  storage_paths: {},
+};
 
 export function makeBootstrap(overrides: Partial<Bootstrap> = {}): Bootstrap {
   return {

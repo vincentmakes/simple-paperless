@@ -5,6 +5,7 @@ import { get, lastListCall, resetGateway, ROWS, rowTexts, setup, store, UP_TO_3 
 import { grid } from "@/test/documentsPageStubs";
 import { ALL_PERMISSIONS, READ_ONLY } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
+import { returnAfter } from "@/test/returnToApp";
 import { pullDown } from "@/test/touch";
 import { makePage, makeRow } from "./testRows";
 
@@ -177,14 +178,41 @@ describe("empty and broken", () => {
 });
 
 it("updates a document that was edited elsewhere, without reloading the list", async () => {
-  const { referenceData } = setup();
+  setup();
   await screen.findByText("Water bill");
   const before = get.mock.calls.length;
   get.mockResolvedValue({ ...ROWS[0], title: "Gas bill", content: "", notes: [] });
   act(() => appEvents.emit("documentsChanged", { ids: [1] }));
   expect(await screen.findByText("Gas bill")).toBeInTheDocument();
   expect(get.mock.calls.slice(before).map(([path]) => path)).toEqual(["/documents/1"]);
-  expect(referenceData.refresh).toHaveBeenCalled();
+});
+
+describe("what is older than the server", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each(["/documents", "/documents/1"])("is reloaded when the user comes back to %s", async (route) => {
+    const { referenceData } = setup({ route });
+    await screen.findByText("Water bill");
+    get.mockClear();
+    get.mockResolvedValue(makePage([ROWS[1]]));
+    returnAfter(29_000);
+    expect(get).not.toHaveBeenCalled();
+    returnAfter(31_000);
+    await waitFor(() => expect(screen.queryByText("Water bill")).not.toBeInTheDocument());
+    expect(screen.getByText("Tax letter")).toBeInTheDocument();
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(referenceData.refresh).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  it("has its counts checked with other filters, not with the first ones", async () => {
+    const { user, referenceData } = setup();
+    await screen.findByText("Water bill");
+    expect(referenceData.refreshIfStale).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("switch", { name: /^Only documents in the inbox/ }));
+    await waitFor(() => expect(lastListCall()).toContain("inbox=true"));
+    expect(referenceData.refreshIfStale).toHaveBeenCalledTimes(1);
+    expect(referenceData.refresh).not.toHaveBeenCalled();
+  });
 });
 
 it("takes a deleted document off the list without asking for it", async () => {

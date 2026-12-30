@@ -7,7 +7,7 @@ import AuthProvider from "@/hooks/AuthProvider";
 import NotifyProvider from "@/hooks/NotifyProvider";
 import ThemeModeProvider from "@/hooks/ThemeModeProvider";
 import AppLayout from "@/layouts/AppLayout";
-import { makeBootstrap, makeStoragePath } from "@/test/fixtures";
+import { makeBootstrap, makeStoragePath, NO_COUNTS } from "@/test/fixtures";
 import type { Bootstrap } from "@/types";
 import ManagePage from "./ManagePage";
 
@@ -39,9 +39,11 @@ beforeEach(() => {
   user = makeBootstrap();
   renames = [];
   said = [];
-  get.mockReset().mockImplementation(async (path) =>
-    path === "/bootstrap" ? user : { results: path === "/storage-paths" ? PATHS : [] },
-  );
+  get.mockReset().mockImplementation(async (path) => {
+    if (path === "/bootstrap") return user;
+    if (path === "/documents/counts") return NO_COUNTS;
+    return { results: path === "/storage-paths" ? PATHS : [] };
+  });
   patch.mockReset().mockImplementation(
     () =>
       new Promise((resolve, reject) =>

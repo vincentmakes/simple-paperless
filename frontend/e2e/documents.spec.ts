@@ -730,6 +730,62 @@ test.describe("the button in a list of the inbox", () => {
     });
   });
 
+  /**
+   * What the lists of Paperless-ngx count and the documents list does not: old versions. The test
+   * has a tag of its own below Inbox, which leaves with it: how many documents are in the inbox
+   * changes while other tests upload and delete, so an exact number is compared for that tag only.
+   */
+  test("agrees with the counts beside the filters, which leave out old versions", async ({ page, request }) => {
+    const name = unique("Counted");
+    await withOwnDocuments(page, titled(name), async (ids) => {
+      const headers = { ...HEADERS, Origin: new URL(page.url()).origin };
+      const get = async (path: string) => (await page.request.get(`/api/v1${path}`)).json();
+      const inTheList = async (id: number): Promise<number> =>
+        (await get("/tags")).results.find((tag: { id: number }) => tag.id === id).document_count;
+      const { results: tags } = await get("/tags");
+      const inbox: number = tags.find((tag: { is_inbox_tag: boolean }) => tag.is_inbox_tag).id;
+      const made = await page.request.post("/api/v1/tags", {
+        headers,
+        data: { name, color: "#3f7d3a", parent: inbox },
+      });
+      expect(made.status()).toBe(201);
+      const { id: own } = await made.json();
+      try {
+        for (const id of ids) {
+          const data = { tags: [inbox, own] };
+          expect((await page.request.patch(`/api/v1/documents/${id}`, { headers, data })).ok()).toBe(true);
+        }
+        // They have the tags of their documents, and go with them.
+        for (const id of [ids[0], ids[0], ids[1]]) {
+          const version = await request.post(`http://localhost:8113/__fake__/documents/${id}/versions`);
+          expect(version.status()).toBe(201);
+        }
+        expect(await inTheList(own)).toBe(6);
+
+        const [, second] = await openInbox(page, name);
+        // Asked again until no other test came between.
+        await expect(async () => {
+          await page.getByRole("button", { name: "Refresh" }).click();
+          const { count: listed } = await get("/documents?inbox=true&page_size=1");
+          const options = { timeout: 1000 };
+          const inboxSwitch = page.locator("label").filter({ hasText: "Only documents in the inbox" });
+          await expect(inboxSwitch).toHaveText(`Only documents in the inbox${listed}`, options);
+          await expect(page.getByRole("checkbox", { name: `Inbox, ${listed} documents`, exact: true })).toBeVisible(options);
+        }).toPass();
+
+        await page.getByRole("textbox", { name: "Find a tag" }).fill(name);
+        const counted = (documents: string) =>
+          page.getByRole("complementary").getByRole("checkbox", { name: new RegExp(`${name}, ${documents}$`) });
+        await expect(counted("3 documents")).toBeVisible();
+        await buttonOf(page, second).click();
+        await expect(page.locator(`[row-id="${second}"]`)).toHaveCount(0);
+        await expect(counted("2 documents")).toBeVisible();
+      } finally {
+        await page.request.delete(`/api/v1/tags/${own}`, { headers });
+      }
+    });
+  });
+
   test("stays at the right edge, and a row is one row in both of its parts", async ({ page }) => {
     const name = unique("Two parts");
     await page.setViewportSize({ width: 1024, height: 700 });

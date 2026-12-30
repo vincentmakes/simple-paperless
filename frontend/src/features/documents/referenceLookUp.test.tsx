@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { api } from "@/api/client";
 import { UploadProvider } from "@/features/upload/UploadProvider";
 import ReferenceDataProvider from "@/hooks/ReferenceDataProvider";
-import { makeStoragePath } from "@/test/fixtures";
+import { makeStoragePath, NO_COUNTS } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
 import { renderWithProviders } from "@/test/render";
 import type { DocumentRow, StoragePath } from "@/types";
@@ -28,6 +28,7 @@ beforeEach(() => {
   localStorage.setItem("simplepaperless.documents", JSON.stringify({ groupBy: "storage_path", storagePathFolders: false }));
   get.mockReset().mockImplementation(async (path) => {
     if (path.startsWith("/documents?")) return makePage(rows);
+    if (path === "/documents/counts") return NO_COUNTS;
     if (path !== "/storage-paths") return { results: [] };
     if (asked() > 2) await new Promise<void>((resolve) => (answerPaths = resolve));
     return { results: paths };

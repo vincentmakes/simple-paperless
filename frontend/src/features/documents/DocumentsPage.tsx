@@ -22,6 +22,7 @@ import { useUpload } from "@/features/upload/UploadProvider";
 import { useAppEvent } from "@/hooks/useAppEvent";
 import { useAuth, useBootstrap } from "@/hooks/useAuth";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
+import { useOnReturn } from "@/hooks/useOnReturn";
 import { usePrefs } from "@/hooks/usePrefs";
 import { useLookUpDocuments, useReferenceData } from "@/hooks/useReferenceData";
 import { useInboxTagIds, useTagTree } from "@/hooks/useTagTree";
@@ -98,7 +99,7 @@ export default function DocumentsPage() {
   const { limits } = useBootstrap();
   const { openUpload } = useUpload();
   const { openId, openDocument } = useDocumentNavigation();
-  const { refresh: refreshReferenceData } = useReferenceData();
+  const { refresh: refreshReferenceData, refreshIfStale } = useReferenceData();
   const { nested } = useTagTree();
   const columnLabels = useColumnLabels();
   const isPhone = useIsPhone();
@@ -149,9 +150,22 @@ export default function DocumentsPage() {
       setPreview((shown) => (shown && ids.includes(shown.row.id) ? { ...shown, movedIn: listOrder } : shown));
       documents.refreshRows(ids);
     } else documents.refresh();
-    // The counts beside tags and correspondents changed with them.
-    void refreshReferenceData();
   });
+  // New filters bring rows as they are now, so the counts beside the filters must not be from this
+  // morning. Not for the first ones: whoever provides the counts has just loaded them.
+  const countedFor = useRef(params);
+  useEffect(() => {
+    if (countedFor.current === params) return;
+    countedFor.current = params;
+    refreshIfStale();
+  }, [params, refreshIfStale]);
+  const refreshAll = () => {
+    documents.refresh();
+    savedViews.refetch();
+    void refreshReferenceData();
+  };
+  // Also below an open document, whose form does not depend on the list. `AppLayout` does it for the other pages.
+  useOnReturn(refreshAll);
 
   // ── Preview ────────────────────────────────────────────────────────────
   // The row itself stays as well: a reload may be without it for a moment.
@@ -401,11 +415,7 @@ export default function DocumentsPage() {
     serverSorted: long,
     relevance: !searching ? null : shownSort ? "available" : "active",
     onSortByRelevance: order.sortByRelevance,
-    onRefresh: () => {
-      documents.refresh();
-      savedViews.refetch();
-      void refreshReferenceData();
-    },
+    onRefresh: refreshAll,
     countText,
   };
   const filterPanel = {

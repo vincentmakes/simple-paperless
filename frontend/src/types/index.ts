@@ -274,5 +274,16 @@ export interface ReferenceItems {
   storagePaths: StoragePath;
 }
 export type ReferenceKind = keyof ReferenceItems;
+
+/**
+ * How many documents each item has, by its id: every item of the server, 0 included. Unlike
+ * `document_count` of the lists, it leaves out old versions of documents.
+ */
+export interface DocumentCounts {
+  tags: Record<number, number>;
+  correspondents: Record<number, number>;
+  document_types: Record<number, number>;
+  storage_paths: Record<number, number>;
+}
 export type ReferenceLists = { [K in ReferenceKind]: ReferenceItems[K][] };
 export type ReferenceMaps = { [K in ReferenceKind]: ReadonlyMap<number, ReferenceItems[K]> };

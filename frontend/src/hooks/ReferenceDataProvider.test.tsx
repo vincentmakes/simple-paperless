@@ -4,7 +4,7 @@ import { api, ApiError } from "@/api/client";
 import { appEvents } from "@/lib/appEvents";
 import { makeBootstrap, makeCorrespondent, makeDocumentType, makeStoragePath, makeTag } from "@/test/fixtures";
 import { makeAuth } from "@/test/render";
-import type { Permission } from "@/types";
+import type { DocumentCounts, Permission } from "@/types";
 import ReferenceDataProvider from "./ReferenceDataProvider";
 import { AuthContext, type AuthValue } from "./useAuth";
 import { useLookUpDocuments, useReferenceData, useReferenceName } from "./useReferenceData";
@@ -14,6 +14,15 @@ vi.mock("@/api/client", async (original) =>
 );
 const get = vi.mocked(api.get);
 
+const COUNTS = "/documents/counts";
+/** Every item of the lists below, with other numbers than the lists have. */
+const counts = (tags: Record<number, number> = { 1: 30 }): DocumentCounts => ({
+  tags,
+  correspondents: { 7: 31 },
+  document_types: { 2: 32 },
+  storage_paths: { 11: 33 },
+});
+
 let answers: Record<string, unknown>;
 beforeEach(() => {
   answers = {
@@ -21,19 +30,23 @@ beforeEach(() => {
     "/correspondents": [makeCorrespondent(7, "City Power")],
     "/document-types": [makeDocumentType(2, "Bill")],
     "/storage-paths": [makeStoragePath(11, "Finance/Bank")],
+    [COUNTS]: counts(),
   };
   get.mockReset();
   get.mockImplementation(async (path) => {
     const answer = answers[path];
     if (answer instanceof Error) throw answer;
-    return { results: answer };
+    return path === COUNTS ? answer : { results: answer };
   });
 });
 
-function mount(permissions?: Permission[]) {
-  const auth: AuthValue = makeAuth(
-    permissions ? { bootstrap: makeBootstrap({ permissions }) } : {},
-  );
+const asked = (path: string) => get.mock.calls.filter(([p]) => p === path).length;
+
+function mount(permissions?: Permission[], overrides: Partial<AuthValue> = {}) {
+  const auth: AuthValue = makeAuth({
+    ...(permissions && { bootstrap: makeBootstrap({ permissions }) }),
+    ...overrides,
+  });
   return renderHook(() => ({ data: useReferenceData(), nameOf: useReferenceName() }), {
     wrapper: ({ children }: { children: ReactNode }) => (
       <AuthContext.Provider value={auth}>
@@ -47,7 +60,9 @@ it("loads each list once and resolves ids", async () => {
   const { result } = mount();
   expect(result.current.data.loading).toBe(true);
   await waitFor(() => expect(result.current.data.loading).toBe(false));
-  expect(get).toHaveBeenCalledTimes(4);
+  expect(get.mock.calls.map(([path]) => path).sort()).toEqual([
+    "/correspondents", "/document-types", COUNTS, "/storage-paths", "/tags",
+  ]);
   expect(result.current.data.byId.documentTypes.get(2)?.name).toBe("Bill");
   expect(result.current.nameOf("correspondents", 7)).toBe("City Power");
   expect(result.current.nameOf("correspondents", null)).toBeNull();
@@ -91,7 +106,6 @@ describe("an id that is not in the list", () => {
     );
     return { ...view, seen };
   }
-  const asked = (path: string) => get.mock.calls.filter(([p]) => p === path).length;
   const settled = async () => {
     for (let i = 0; i < 5; i += 1) await act(async () => {});
   };
@@ -177,5 +191,154 @@ it("reloads the list an event names", async () => {
   answers["/tags"] = [makeTag(1, "Invoice"), makeTag(5, "Paid")];
   act(() => appEvents.emit("referenceDataChanged", { kind: "tags" }));
   await waitFor(() => expect(result.current.data.tags).toHaveLength(2));
-  expect(get.mock.calls.map(([path]) => path)).toEqual(["/tags"]);
+  expect(get.mock.calls.map(([path]) => path).sort()).toEqual([COUNTS, "/tags"]);
+});
+
+describe("how many documents an item has", () => {
+  const tagCount = (data: { tags: { document_count: number }[] }) => data.tags[0]?.document_count;
+
+  it("is what the documents say, not the lists, for each kind", async () => {
+    // The lists count old versions of documents as well.
+    answers["/tags"] = [makeTag(1, "Inbox", { document_count: 5 }), makeTag(2, "New", { document_count: 4 })];
+    answers[COUNTS] = counts({ 1: 0, 99: 7 });
+    const { result } = mount();
+    await waitFor(() => expect(result.current.data.documentTypes[0]?.document_count).toBe(32));
+    const { tags, correspondents, storagePaths, byId } = result.current.data;
+    // One that is not named has none, and one that no list knows is left alone.
+    expect(tags.map(({ id, document_count }) => [id, document_count])).toEqual([[1, 0], [2, 0]]);
+    expect(byId.tags.get(1)?.document_count).toBe(0);
+    expect([correspondents[0].document_count, storagePaths[0].document_count]).toEqual([31, 33]);
+  });
+
+  it("is what the lists say when it cannot be loaded, without an error", async () => {
+    answers["/tags"] = [makeTag(1, "Inbox", { document_count: 5 })];
+    answers[COUNTS] = new ApiError(502, "paperless_error", "x");
+    const { result } = mount();
+    await waitFor(() => expect(asked(COUNTS)).toBe(1));
+    await waitFor(() => expect(result.current.data.loading).toBe(false));
+    expect(tagCount(result.current.data)).toBe(5);
+    expect(result.current.data.error).toBeNull();
+    expect(await act(() => result.current.data.refresh())).toBeNull();
+  });
+
+  it("stays as it was last known when it cannot be loaded again", async () => {
+    const { result } = mount();
+    await waitFor(() => expect(tagCount(result.current.data)).toBe(30));
+    answers[COUNTS] = new ApiError(502, "paperless_error", "x");
+    await act(() => result.current.data.refresh());
+    expect(asked(COUNTS)).toBe(2);
+    expect(tagCount(result.current.data)).toBe(30);
+  });
+
+  it("is not asked for by someone who may not see documents", async () => {
+    answers["/tags"] = [makeTag(1, "Inbox", { document_count: 5 })];
+    const { result } = mount(["view_tag"]);
+    await waitFor(() => expect(tagCount(result.current.data)).toBe(5));
+    act(() => appEvents.emit("referenceDataChanged", {}));
+    await waitFor(() => expect(asked("/tags")).toBe(2));
+    expect(asked(COUNTS)).toBe(0);
+  });
+
+  it("does not wait for the counts to show the names", async () => {
+    get.mockImplementation(async (path) => (path === COUNTS ? new Promise(() => {}) : { results: answers[path] }));
+    const { result } = mount();
+    await waitFor(() => expect(result.current.data.loading).toBe(false));
+    expect(result.current.nameOf("tags", 1)).toBe("Invoice");
+  });
+
+  it("takes the newest answer, also when an older one comes last", async () => {
+    const pending: ((value: DocumentCounts) => void)[] = [];
+    get.mockImplementation(async (path) =>
+      path === COUNTS ? new Promise((resolve) => pending.push(resolve)) : { results: answers[path] },
+    );
+    const { result } = mount();
+    await waitFor(() => expect(result.current.data.loading).toBe(false));
+    await act(() => result.current.data.refresh());
+    expect(pending).toHaveLength(2);
+    await act(async () => pending[1](counts({ 1: 2 })));
+    expect(tagCount(result.current.data)).toBe(2);
+    await act(async () => pending[0](counts({ 1: 1 })));
+    expect(tagCount(result.current.data)).toBe(2);
+  });
+
+  it("is loaded again with the list for an id that is new", async () => {
+    const { result } = mount();
+    await waitFor(() => expect(tagCount(result.current.data)).toBe(30));
+    answers["/tags"] = [makeTag(1, "Invoice"), makeTag(9, "Fresh")];
+    answers[COUNTS] = counts({ 1: 30, 9: 1 });
+    act(() => result.current.data.lookUp({ tags: [9] }));
+    await waitFor(() => expect(result.current.data.byId.tags.get(9)?.document_count).toBe(1));
+    expect([asked(COUNTS), asked("/tags"), asked("/correspondents")]).toEqual([2, 2, 1]);
+  });
+
+  describe("as time goes by", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+    it("follows changes to documents, once for a burst of them, and leaves the lists alone", async () => {
+      const { result } = mount();
+      await pass(0);
+      expect(tagCount(result.current.data)).toBe(30);
+      get.mockClear();
+      answers[COUNTS] = counts({ 1: 27 });
+      for (const id of [1, 2, 3]) {
+        act(() => appEvents.emit("documentsChanged", { ids: [id] }));
+        await pass(200);
+      }
+      expect(get).not.toHaveBeenCalled();
+      await pass(99);
+      expect(get).not.toHaveBeenCalled();
+      await pass(1);
+      expect(get.mock.calls.map(([path]) => path)).toEqual([COUNTS]);
+      expect(tagCount(result.current.data)).toBe(27);
+    });
+
+    it("asks once when a list changes right after documents", async () => {
+      mount();
+      await pass(0);
+      get.mockClear();
+      act(() => appEvents.emit("documentsChanged", {}));
+      act(() => appEvents.emit("referenceDataChanged", { kind: "tags" }));
+      await pass(1000);
+      expect(get.mock.calls.map(([path]) => path).sort()).toEqual([COUNTS, "/tags"]);
+    });
+
+    it("asks for nothing after the session, and nothing once it is gone", async () => {
+      const session = new AbortController();
+      const { unmount } = mount(undefined, { sessionSignal: session.signal });
+      await pass(0);
+      get.mockClear();
+      act(() => appEvents.emit("documentsChanged", {}));
+      session.abort();
+      await pass(1000);
+      expect(get).not.toHaveBeenCalled();
+
+      const other = mount();
+      await pass(0);
+      get.mockClear();
+      act(() => appEvents.emit("documentsChanged", {}));
+      other.unmount();
+      unmount();
+      await pass(1000);
+      expect(get).not.toHaveBeenCalled();
+    });
+
+    it("is refreshed with the lists only when they are older than half a minute", async () => {
+      const { result } = mount();
+      await pass(29_000);
+      get.mockClear();
+      act(() => result.current.data.refreshIfStale());
+      await pass(0);
+      expect(get).not.toHaveBeenCalled();
+      await pass(1000);
+      act(() => result.current.data.refreshIfStale());
+      await pass(0);
+      expect(get).toHaveBeenCalledTimes(5);
+      // Which makes them new again.
+      act(() => result.current.data.refreshIfStale());
+      await pass(0);
+      expect(get).toHaveBeenCalledTimes(5);
+    });
+  });
 });
