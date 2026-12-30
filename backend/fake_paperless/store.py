@@ -7,7 +7,7 @@ import hashlib
 import time
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import PurePath
 from typing import Any
 
@@ -127,6 +127,10 @@ class Store:
     version: str = SERVER_VERSION
     items: dict[str, dict[int, Item]] = field(default_factory=dict)
     documents: dict[int, Document] = field(default_factory=dict)
+    # Old versions, by the id of their document. The real server has them in one table with the
+    # documents (`root_document`) and leaves them out almost everywhere; apart, nothing here can
+    # show one by mistake.
+    versions: dict[int, list[Document]] = field(default_factory=dict)
     saved_views: dict[int, SavedView] = field(default_factory=dict)
     tasks: dict[str, ConsumeTask | BulkEditTask] = field(default_factory=dict)
     name_conflicts: int = 0
@@ -181,10 +185,52 @@ class Store:
         )
 
     def documents_with(self, collection: str, item_id: int) -> list[Document]:
+        """What the relation of the item leads to: the documents, and their old versions."""
+        versions = [version for group in self.versions.values() for version in group]
+        return [
+            document
+            for document in [*self.documents.values(), *versions]
+            if self._refers(document, collection, item_id)
+        ]
+
+    @staticmethod
+    def _refers(document: Document, collection: str, item_id: int) -> bool:
         if collection == "tags":
-            return [doc for doc in self.documents.values() if item_id in doc.tags]
-        attribute = REFERENCES[collection]
-        return [doc for doc in self.documents.values() if getattr(doc, attribute) == item_id]
+            return item_id in document.tags
+        return getattr(document, REFERENCES[collection]) == item_id
+
+    def selection_data(self, documents: list[Document]) -> dict[str, list[dict[str, int]]]:
+        """How many of these documents each item has, for every item there is, 0 included. The
+        real server does not leave out items that the user may not see."""
+        data = {
+            f"selected_{collection}": [
+                {
+                    "id": item_id,
+                    "document_count": sum(
+                        self._refers(document, collection, item_id) for document in documents
+                    ),
+                }
+                for item_id in items
+            ]
+            for collection, items in self.items.items()
+        }
+        return {**data, "selected_custom_fields": []}
+
+    def add_version(self, document: Document, values: dict[str, Any]) -> Document:
+        """An old version of the document, with what the document has unless ``values`` say
+        otherwise."""
+        version = replace(
+            document,
+            **{"tags": [*document.tags], "archive_serial_number": None, **values},
+            id=self.next_id("documents"),
+        )
+        self.versions.setdefault(document.id, []).append(version)
+        return version
+
+    def delete_document(self, document_id: int) -> None:
+        """Its old versions go with it."""
+        del self.documents[document_id]
+        self.versions.pop(document_id, None)
 
     def tag_tree(self) -> TagTree:
         """The nesting as it is now."""

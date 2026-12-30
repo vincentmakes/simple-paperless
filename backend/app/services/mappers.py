@@ -11,7 +11,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from app.schemas.documents import DocumentDetail, DocumentRow, Note, Task
+from app.schemas.documents import DocumentCounts, DocumentDetail, DocumentRow, Note, Task
 from app.schemas.metadata import Correspondent, DocumentType, StoragePath, Tag
 from app.schemas.saved_views import SavedView
 from app.services.view_rules import read_ordering, read_rules
@@ -58,6 +58,30 @@ def document_detail(raw: Raw) -> DocumentDetail:
         owner=raw.get("owner"),
         notes=[_note(note) for note in raw.get("notes") or []],
     )
+
+
+def document_counts(raw: Raw) -> DocumentCounts:
+    """From the selection data of the documents list.
+
+    A kind that is missing fails on purpose: without its counts, every item of it would look
+    unused. A single entry that cannot be read is left out.
+    """
+    return DocumentCounts(
+        tags=_counts(raw["selected_tags"]),
+        correspondents=_counts(raw["selected_correspondents"]),
+        document_types=_counts(raw["selected_document_types"]),
+        storage_paths=_counts(raw["selected_storage_paths"]),
+    )
+
+
+def _counts(entries: list[Any]) -> dict[int, int]:
+    pairs = [
+        (entry.get("id"), entry.get("document_count"))
+        for entry in entries
+        if isinstance(entry, Mapping)
+    ]
+    # `type`, because a boolean is an integer as well.
+    return {key: n for key, n in pairs if type(key) is int and type(n) is int and n >= 0}
 
 
 def _note(raw: Raw) -> Note:

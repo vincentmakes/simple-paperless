@@ -11,6 +11,7 @@ from app.schemas.documents import (
     BulkEdit,
     BulkEditAccepted,
     DeleteDocuments,
+    DocumentCounts,
     DocumentDetail,
     DocumentPage,
     DocumentPatch,
@@ -87,6 +88,14 @@ def _upstream_ordering(ordering: str | None, *, has_query: bool) -> str | None:
     if has_query:
         return ordering
     return f"{ordering or '-created'},-id"
+
+
+# Before `/{document_id}`, which would take "counts" for an id.
+@router.get("/counts")
+async def count_documents(paperless: PaperlessDep) -> DocumentCounts:
+    """How many documents of the whole archive have each tag, correspondent, document type and
+    storage path. The lists of these carry a count as well, but it includes old versions."""
+    return await paperless.count_documents()
 
 
 @router.post("/bulk-edit")

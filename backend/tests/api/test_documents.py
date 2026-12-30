@@ -129,6 +129,98 @@ async def test_page_past_the_end(client):
     assert_error(await client.get(DOCUMENTS, params={"page": 99}), 404, "not_found")
 
 
+KINDS = {
+    "tags": "tags", "correspondents": "correspondents", "document_types": "document-types",
+    "storage_paths": "storage-paths",
+}  # fmt: skip
+
+
+async def test_counts_are_those_of_the_documents(client, store):
+    response = await client.get(f"{DOCUMENTS}/counts")
+    # Not read as a document with the id "counts".
+    assert response.status_code == 200
+    counts = response.json()
+    assert set(counts) == set(KINDS)
+    # Every item is there, also one without documents.
+    unused = (await client.post("/api/v1/tags", json={"name": "Unused"})).json()["id"]
+    counts = (await client.get(f"{DOCUMENTS}/counts")).json()
+    assert counts["tags"][str(unused)] == 0
+    for kind in KINDS:
+        assert counts[kind] == {
+            str(number): len(store.documents_with(kind, number)) for number in store.items[kind]
+        }
+
+
+async def test_what_the_counts_ask_upstream(client, upstream):
+    """One small page, without a filter, whatever the query string says."""
+    params = {"tags_all": "1", "inbox": "true", "page_size": "500", "fields": "content"}
+    response = await client.get(f"{DOCUMENTS}/counts", params=params)
+    assert response.status_code == 200
+    [request] = upstream.requests
+    assert (request.method, request.url.path) == ("GET", "/api/documents/")
+    assert dict(request.url.params) == {
+        "page_size": "1", "fields": "id", "include_selection_data": "true",
+    }  # fmt: skip
+
+
+async def test_counts_leave_out_old_versions(client, store):
+    """The lists count them, and so say more than the documents list shows."""
+    document = next(d for d in store.documents.values() if d.tags and None not in (
+        d.correspondent, d.document_type, d.storage_path
+    ))  # fmt: skip
+    ids = {
+        "tags": document.tags[0], "correspondents": document.correspondent,
+        "document_types": document.document_type, "storage_paths": document.storage_path,
+    }  # fmt: skip
+    before = (await client.get(f"{DOCUMENTS}/counts")).json()
+    store.add_version(document, {})
+    assert (await client.get(f"{DOCUMENTS}/counts")).json() == before
+    for kind, path in KINDS.items():
+        items = (await client.get(f"/api/v1/{path}")).json()["results"]
+        listed = next(item for item in items if item["id"] == ids[kind])
+        assert listed["document_count"] == before[kind][str(ids[kind])] + 1
+
+
+async def test_counts_are_those_of_the_signed_in_user(client, reader, upstream):
+    """Paperless-ngx counts what this user may see, so each request needs the user's own token."""
+
+    def by_user(request: httpx.Request) -> httpx.Response:
+        count = 5 if request.headers["authorization"] == tokens[0] else 2
+        entries = [{"id": 1, "document_count": count}]
+        data = {f"selected_{kind}": entries for kind in KINDS}
+        return httpx.Response(200, json={"selection_data": data})
+
+    tokens = []
+    for browser in (client, reader):
+        await browser.get(f"{DOCUMENTS}/counts")
+        tokens.append(upstream.last.headers["authorization"])
+    assert tokens[0] != tokens[1]
+    upstream.override = by_user
+    assert (await client.get(f"{DOCUMENTS}/counts")).json()["tags"] == {"1": 5}
+    assert (await reader.get(f"{DOCUMENTS}/counts")).json()["tags"] == {"1": 2}
+
+
+async def test_counts_refused_by_paperless(client, upstream):
+    upstream.respond(403, text="Insufficient permissions")
+    assert_error(await client.get(f"{DOCUMENTS}/counts"), 403, "permission_denied")
+    upstream.fail()
+    assert_error(await client.get(f"{DOCUMENTS}/counts"), 502, "paperless_unreachable")
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        [], {"count": 1, "next": None, "results": [{"id": 1}]}, {"selection_data": None},
+        # Without its counts, every tag would look unused.
+        {"selection_data": {"selected_correspondents": [], "selected_document_types": [],
+                            "selected_storage_paths": []}},
+    ],
+)  # fmt: skip
+async def test_counts_from_a_server_that_does_not_send_them(client, upstream, body):
+    upstream.respond(200, json=body)
+    assert_error(await client.get(f"{DOCUMENTS}/counts"), 502, "paperless_error")
+
+
 async def test_detail(client, store):
     noted = next(document for document in store.documents.values() if document.notes)
     body = (await client.get(f"{DOCUMENTS}/{noted.id}")).json()
