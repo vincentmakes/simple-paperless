@@ -64,7 +64,7 @@ describe("the preview", () => {
       server.document = { ...server.document, tags: [3] };
       return server.document as never;
     });
-    await user.click(screen.getByRole("button", { name: "Remove from inbox" }));
+    await user.click(within(panel()!).getByRole("button", { name: "Remove from inbox" }));
     expect(await screen.findByText("No documents match")).toBeInTheDocument();
     expect(within(panel()!).getByRole("heading", { name: "Water bill" })).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Undo" })).toBeInTheDocument();

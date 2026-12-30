@@ -1,13 +1,14 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { ICellRendererParams, IHeaderParams } from "ag-grid-community";
 import { useState } from "react";
 import { setHover } from "@/test/matchMedia";
 import { renderWithProviders } from "@/test/render";
 import type { DocumentRow } from "@/types";
 import type { GroupedRow } from "@/components/grid/rowGrouping";
-import { FileTypeCell, FileTypeHeader, TitleCell } from "./cells";
+import { FileTypeCell, FileTypeHeader, InboxCell, InboxHeader, TitleCell } from "./cells";
 import { PreviewContext } from "./previewContext";
-import { makeRow } from "./testRows";
+import { RowActionsContext } from "./rowActionsContext";
+import { makeRow, REFERENCE } from "./testRows";
 
 const toggled = vi.fn();
 const cell = (id: number) => (
@@ -112,4 +113,80 @@ it("moves a title in by one step more than the header of its folder", () => {
   };
   // Not grouped, or in flat groups: none at all. Below the fifth level nothing moves in any more.
   expect([0, 1, 2, 3, 4].map(indentOf)).toEqual([null, "20px", "60px", "100px", "100px"]);
+});
+
+describe("the button in a list of the inbox", () => {
+  const INBOX = 1;
+  const removeFromInbox = vi.fn();
+  const onButtonGone = vi.fn();
+  beforeEach(() => vi.clearAllMocks());
+  const NAME = { name: "Remove from inbox" };
+
+  function show(overrides: Partial<DocumentRow> = {}, pending: number[] = []) {
+    const data = makeRow(7, { tags: [INBOX, 3], ...overrides });
+    const view = renderWithProviders(
+      <RowActionsContext.Provider value={{ removeFromInbox, pending: new Set(pending), onButtonGone }}>
+        <InboxCell {...({ data } as ICellRendererParams<DocumentRow>)} />
+      </RowActionsContext.Provider>,
+      { reference: REFERENCE },
+    );
+    return { ...view, data };
+  }
+
+  it("has its name in the header too", () => {
+    renderWithProviders(<InboxHeader {...({ displayName: "Remove from inbox" } as IHeaderParams<DocumentRow>)} />);
+    expect(screen.getByRole("img", NAME)).toBeInTheDocument();
+  });
+
+  it("shows the tray with an arrow out, not a tick, which would mean selected", () => {
+    show();
+    const button = screen.getByRole("button", NAME);
+    expect(button.querySelector('[data-icon="outbox"]')).toBeInTheDocument();
+    expect(button.querySelector('[data-icon="check"]')).not.toBeInTheDocument();
+  });
+
+  it("is a button with a name, and not a toggle: that would mark its row as the one in the preview", async () => {
+    const { user, data } = show();
+    const button = screen.getByRole("button", NAME);
+    expect(button).not.toHaveAttribute("aria-pressed");
+    expect(button).toHaveAttribute("aria-busy", "false");
+    await user.click(button);
+    expect(removeFromInbox).toHaveBeenLastCalledWith(data, false);
+    await user.keyboard("{Enter}");
+    expect(removeFromInbox).toHaveBeenLastCalledWith(data, true);
+    expect(removeFromInbox).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["is not in the inbox", { tags: [3] }],
+    ["may not be changed", { user_can_change: false }],
+  ])("is missing for a document that %s", (_, overrides) => {
+    show(overrides);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("shows that its document is on its way, and does nothing more meanwhile", async () => {
+    const { user } = show({}, [7]);
+    const button = screen.getByRole("button", NAME);
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button.querySelector("[role=progressbar]")).toBeInTheDocument();
+    await user.click(button);
+    expect(removeFromInbox).not.toHaveBeenCalled();
+    // Still able to hold the focus.
+    expect(button).toHaveFocus();
+  });
+
+  it("does not take a held Enter for one press after the other", () => {
+    show();
+    const button = screen.getByRole("button", NAME);
+    expect(fireEvent.keyDown(button, { key: "Enter" })).toBe(true);
+    expect(fireEvent.keyDown(button, { key: "Enter", repeat: true })).toBe(false);
+  });
+
+  it("says when it leaves", () => {
+    const { unmount, data } = show();
+    expect(onButtonGone).not.toHaveBeenCalled();
+    unmount();
+    expect(onButtonGone).toHaveBeenCalledExactlyOnceWith(data);
+  });
 });

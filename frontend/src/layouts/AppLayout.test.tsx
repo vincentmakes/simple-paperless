@@ -1,10 +1,12 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { api } from "@/api/client";
+import { api, ApiError } from "@/api/client";
+import ManagePage from "@/features/manage/ManagePage";
 import { useNotify } from "@/hooks/useNotify";
 import i18n from "@/i18n";
-import { READ_ONLY } from "@/test/fixtures";
+import { makeTag, READ_ONLY } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
 import { renderRoutes, type RenderOptions } from "@/test/render";
+import { returnAfter } from "@/test/returnToApp";
 import AppLayout from "./AppLayout";
 
 const openUpload = vi.hoisted(() => vi.fn());
@@ -16,10 +18,10 @@ vi.mock("@/features/upload/UploadProvider", () => ({
   useUpload: () => ({ openUpload }),
 }));
 
-function setup(width: number, options: RenderOptions = {}) {
+function setup(width: number, options: RenderOptions = {}, page = <p>page</p>) {
   setViewportWidth(width);
   return renderRoutes(
-    [{ element: <AppLayout />, children: [{ path: "*", element: <p>page</p> }] }],
+    [{ element: <AppLayout />, children: [{ path: "/manage/:tab", element: page }, { path: "*", element: page }] }],
     { route: "/documents", ...options },
   );
 }
@@ -38,6 +40,42 @@ it("has its navigation on top on a desktop, with the current page marked", async
   expect(screen.getByRole("link", { name: "Manage" })).not.toHaveAttribute("aria-current");
   await user.click(screen.getByRole("button", { name: "Upload" }));
   expect(openUpload).toHaveBeenCalledWith();
+});
+
+describe("on return to the app", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const asked = (path: string) => vi.mocked(api.get).mock.calls.filter(([p]) => p === path).length;
+
+  it.each(["/manage/tags", "/settings"])("loads tags and the like again on %s", async (route) => {
+    vi.mocked(api.get).mockClear();
+    setup(1280, { route });
+    await waitFor(() => expect([asked("/tags"), asked("/documents/counts")]).toEqual([1, 1]));
+    returnAfter(29_000);
+    expect(asked("/tags")).toBe(1);
+    returnAfter(31_000);
+    await waitFor(() => expect([asked("/tags"), asked("/documents/counts")]).toEqual([2, 2]));
+  });
+
+  it("keeps the lists without a word when they cannot be loaded", async () => {
+    vi.mocked(api.get).mockResolvedValue({ results: [makeTag(1, "Invoice")] });
+    setup(1280, { route: "/manage/tags" }, <ManagePage />);
+    expect(await screen.findByText("Invoice")).toBeInTheDocument();
+    vi.mocked(api.get).mockClear().mockRejectedValue(new ApiError(0, "network_error", "x"));
+    returnAfter(31_000);
+    await act(async () => {});
+    expect(asked("/tags")).toBe(1);
+    expect(screen.getByText("Invoice")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it.each(["/documents", "/documents/4"])("leaves it to the page on %s, which does it itself", async (route) => {
+    vi.mocked(api.get).mockClear();
+    setup(1280, { route });
+    await waitFor(() => expect(asked("/tags")).toBe(1));
+    returnAfter(31_000);
+    await act(async () => {});
+    expect(asked("/tags")).toBe(1);
+  });
 });
 
 it("toggles the theme", async () => {

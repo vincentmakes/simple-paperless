@@ -167,6 +167,83 @@ it("starts over after a refresh that failed", async () => {
   expect(calls[2].path).toContain("page=1&");
 });
 
+describe("a quiet refresh", () => {
+  const error = new ApiError(0, "network_error", "x");
+
+  it("replaces the rows when it succeeds", async () => {
+    const { result } = await loaded();
+    act(() => result.current.refresh({ quiet: true }));
+    expect(result.current).toMatchObject({ phase: "refreshing", quiet: true });
+    await answer(1, makePage([makeRow(2)]));
+    expect(result.current).toMatchObject({ phase: "idle", total: 1 });
+    expect(idsOf(result.current.rows)).toEqual([2]);
+  });
+
+  it("leaves everything as it was when it fails, halfway too", async () => {
+    const { result } = await loaded();
+    const { rows, total, phase, stale } = result.current;
+    act(() => result.current.refresh({ quiet: true }));
+    await answer(1, makePage([makeRow(8)], { count: 2, has_next: true }));
+    await fail(2, error);
+    expect(result.current).toMatchObject({ total, phase, stale, error: null });
+    expect(result.current.rows).toBe(rows);
+  });
+
+  it("keeps an error, and with it the place where it goes on", async () => {
+    const { result } = setup();
+    await answer(0, makePage(range(1, 2), { count: 3, has_next: true }));
+    await fail(1, new ApiError(502, "paperless_unreachable", "x"));
+    const { error: before } = result.current;
+    act(() => result.current.refresh({ quiet: true }));
+    expect(result.current.error).toBe(before);
+    await fail(2, error);
+    expect(result.current).toMatchObject({ phase: "idle", total: 3 });
+    expect(result.current.error).toBe(before);
+    act(() => result.current.retry());
+    expect(calls[3].path).toContain("page=2");
+    await answer(3, makePage([makeRow(3)], { count: 3, page: 2 }));
+    expect(result.current.error).toBeNull();
+    expect(idsOf(result.current.rows)).toEqual([1, 2, 3]);
+  });
+
+  it("ends an error when it succeeds", async () => {
+    const { result } = await loaded();
+    act(() => result.current.refresh());
+    await fail(1, error);
+    act(() => result.current.refresh({ quiet: true }));
+    await answer(2, makePage(range(1, 3)));
+    expect(result.current).toMatchObject({ error: null, total: 3 });
+  });
+
+  it("lets a long list go on after a failure", async () => {
+    const { result } = setup(2);
+    await answer(0, makePage(range(1, 2), { count: 5, has_next: true }));
+    act(() => result.current.refresh({ quiet: true }));
+    await fail(1, error);
+    act(() => result.current.loadMore());
+    expect(calls[2].path).toContain("page=2");
+    await answer(2, makePage(range(3, 4), { count: 5, page: 2, has_next: true }));
+    expect(idsOf(result.current.rows)).toEqual([1, 2, 3, 4]);
+  });
+
+  it("is as loud as the refresh it takes the place of", async () => {
+    const { result } = await loaded();
+    act(() => result.current.refresh());
+    act(() => result.current.refresh({ quiet: true }));
+    await fail(2, error);
+    expect(result.current.error).toBe(error);
+  });
+
+  it("is an ordinary load as long as there is no list", async () => {
+    const { result } = setup();
+    act(() => result.current.refresh({ quiet: true }));
+    expect(calls[0].signal?.aborted).toBe(true);
+    expect(result.current).toMatchObject({ phase: "loading", quiet: false });
+    await fail(1, error);
+    expect(result.current.error).toBe(error);
+  });
+});
+
 describe("changed documents", () => {
   it("fetches only them, and drops one that is gone", async () => {
     const { result } = await loaded();

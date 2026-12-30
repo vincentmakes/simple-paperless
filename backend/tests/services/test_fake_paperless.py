@@ -306,3 +306,92 @@ def test_a_hostile_template_is_refused_quickly():
         _check_template("{{{{a" * 40_000)
     # Milliseconds are normal. The bound leaves room for a slow machine.
     assert time.perf_counter() - started < 2
+
+
+async def test_selection_data_is_about_all_matches(fake):
+    client, headers = fake(), _headers("reader")
+    params = {"page_size": 1, "fields": "id", "is_in_inbox": "true"}
+    page = (await client.get("/api/documents/", params=params, headers=headers)).json()
+    assert "selection_data" not in page
+    params["include_selection_data"] = "true"
+    page = (await client.get("/api/documents/", params=params, headers=headers)).json()
+    assert page["count"] > len(page["results"]) == 1
+    data = page["selection_data"]
+    store = Store()
+    assert data.keys() == {f"selected_{kind}" for kind in (*store.items, "custom_fields")}
+    for kind, items in store.items.items():
+        # Every item, also one without documents and the storage path `reader` may not see.
+        assert [entry["id"] for entry in data[f"selected_{kind}"]] == list(items)
+    tags = {entry["id"]: entry["document_count"] for entry in data["selected_tags"]}
+    inbox = next(tag.id for tag in store.items["tags"].values() if tag.is_inbox_tag)
+    assert tags[inbox] == page["count"]
+    assert 0 in tags.values()
+
+
+async def test_old_versions_are_counted_by_the_lists_and_shown_nowhere(fake):
+    client, headers = fake(), _headers("demo")
+    kinds = ("tags", "correspondents", "document_types", "storage_paths")
+
+    async def state() -> tuple[dict, dict[str, int]]:
+        params = {"page_size": 1000, "include_selection_data": "true"}
+        documents = (await client.get("/api/documents/", params=params, headers=headers)).json()
+        counts = {}
+        for kind in kinds:
+            url = f"/api/{kind}/?page_size=1000"
+            for item in (await client.get(url, headers=headers)).json()["results"]:
+                counts[kind, item["id"]] = item["document_count"]
+        return documents, counts
+
+    documents, counts = await state()
+    values = {"tags": [1, 2], "correspondent": 3, "document_type": 4, "storage_path": 5}
+    url = f"/__fake__/documents/{documents['results'][0]['id']}/versions"
+    created = await client.post(url, json=values)
+    assert created.status_code == 201
+    version = created.json()["id"]
+
+    after, more = await state()
+    assert after == documents
+    changed = {key for key in counts if more[key] != counts[key]}
+    assert changed == {
+        ("tags", 1), ("tags", 2), ("correspondents", 3), ("document_types", 4), ("storage_paths", 5)
+    }  # fmt: skip
+    assert all(more[key] == counts[key] + 1 for key in changed)
+    assert (await client.get(f"/api/documents/{version}/", headers=headers)).status_code == 404
+
+    # The versions go with the document, and nothing else is counted for them any more.
+    document = documents["results"][0]
+    await client.delete(f"/api/documents/{document['id']}/", headers=headers)
+    _, left = await state()
+    assert all(
+        left["tags", tag] == counts["tags", tag] - (tag in document["tags"]) for tag in (1, 2)
+    )
+
+
+async def test_an_old_version_has_what_the_document_has_unless_told_otherwise(fake):
+    app = create_app(Store())
+    client, store = fake(app), app.state.store
+    await client.post("/__fake__/documents/1/versions")
+    await client.post("/__fake__/documents/1/versions", json={"tags": []})
+    [same, bare] = store.versions[1]
+    assert (same.tags, bare.tags) == (store.documents[1].tags, [])
+    assert same.correspondent == bare.correspondent == store.documents[1].correspondent
+    assert (await client.post("/__fake__/documents/999999/versions")).status_code == 404
+    for values in ({"title": "x"}, {"tags": [999]}):
+        answer = await client.post("/__fake__/documents/1/versions", json=values)
+        assert answer.status_code == 400
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "[]", "5", "null", '"tags"', "{", "\udcff", '{"tags": null}', '{"tags": 5}',
+        '{"tags": "12"}', '{"tags": [[1]]}', '{"tags": [true]}', '{"correspondent": [1]}',
+        '{"storage_path": "1"}',
+    ],
+)  # fmt: skip
+async def test_an_old_version_that_cannot_be_read_is_refused(fake, body):
+    app = create_app(Store())
+    content = body.encode("utf-8", "surrogateescape")
+    answer = await fake(app).post("/__fake__/documents/1/versions", content=content)
+    assert answer.status_code == 400
+    assert app.state.store.versions == {}

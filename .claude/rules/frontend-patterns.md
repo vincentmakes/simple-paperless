@@ -47,6 +47,10 @@ paths:
 - **The client reports it once**, and again only after the gateway has answered in between. A task that is followed asks
   every few seconds; without this, "Not now" would not last (`client.test.ts`).
 
+- **`api` sends `cache: "no-store"`.** The gateway's answers say so too, but a proxy may drop the header, and what
+  a browser stored would come back as the state of the server (`client.test.ts`). Images and files are not fetched through
+  `api` and have a short cache on purpose.
+
 Enforced by `frontend/src/hooks/requests.test.ts` for the hooks. That a component uses them is a
 convention.
 
@@ -76,6 +80,32 @@ Reference data and uploads are mounted inside, for signed-in users only.
   at sign-in and again by events and by the list's Refresh. Documents carry ids only: resolve them with
   `useReferenceName()`, which also has a text for an id it does not know. Never fetch these lists
   in a component. It skips lists the user may not view.
+- **`document_count` of these lists is not what the server's lists say.** Those numbers include old versions of documents,
+  so the provider writes the ones of `/documents/counts` over them, here and nowhere else. The server names
+  every item, so one that is not named is newer than the counts, and keeps the number of its list until the next ones. If the
+  counts cannot be loaded or have another shape, the last known ones stay, or else the server's own, and nobody is told
+  (`ReferenceDataProvider.test.tsx`).
+- **The first lists wait for the first counts, for 2 s at most** (`MAX_WAIT_FOR_COUNTS_MS`, from when the lists are there), or an
+  empty inbox would say 5 for a moment at every start. Until then nothing is handed out and all is `loading`, as during any
+  first load. Later loads never wait, nor does a user without `view_document` ("on the first load" in
+  `ReferenceDataProvider.test.tsx`).
+- **What has not changed stays the same object**: counts that say the same change no array, no `byId` and no tag tree, and a
+  reload of one list leaves the others alone (`documentCounts.ts`, `ReferenceDataProvider.test.tsx`). The counts are loaded
+  after every edit, and a new array makes the trees, the groups and all that shows a name again.
+- **Who loads the counts again, and when.** Each of these is one place; do not call `refresh()` for the counts in a page.
+  - `documentsChanged`: the provider, which is mounted on every page, 300 ms after the last event of a burst, and the
+    counts alone.
+  - `referenceDataChanged` and `refresh()`: with the list or lists.
+  - An id that is looked for: after its list, and only if that has an item now that the counts do not name. For one that
+    stays hidden, as storage paths often do, the server would go through all documents for nothing.
+  - Other filters in the document list: `refreshIfStale()`, which does nothing for half a minute after the last full load.
+  - **On return to the app: `useOnReturn`**, at most every 30 s. `DocumentsPage` does what its Refresh button does, also
+    below an open document. On every other page `AppLayout` calls `refresh()`. It has no listener under `/documents`, so
+    nothing is loaded twice (`useOnReturn.test.ts`, `AppLayout.test.tsx`, `DocumentsPage.test.tsx`). A return emits no
+    `documentsChanged`: nobody knows of a change, and an open form is not to be touched.
+    **It is quiet**: nobody asked for it, and a phone that wakes up may not have its network yet. The documents are loaded with
+    `refresh({ quiet: true })`, after whose failure rows, texts and errors are what they were before it (`useDocuments.test.ts`,
+    `DocumentsPage.test.tsx`, `savedViews.test.tsx`, `AppLayout.test.tsx`). Without a connection, nothing is asked for.
 - **An id that no list knows may be newer than the list**: the app stays open for days. Whoever loads
   documents passes them to `useLookUpDocuments()` (other ids: `useLookUp()`), and the provider loads the
   list again, once per id, so that a hidden one causes no loop. Until then `statusOf()` is `pending`, and the name
@@ -283,6 +313,24 @@ action. A `persistent` one stays until it is answered, and lets others pass.
   `frontend/src/features/document-detail/`.
 
 Enforced by `useQuickEdit.test.tsx`, `PreviewPanel.test.tsx`, `DocumentsPage.previewEdits.test.tsx`, `useRowNeighbours.test.tsx` and `frontend/e2e/documents.spec.ts`.
+
+## Remove from inbox in the list
+
+`useRemoveFromInbox` (`frontend/src/features/documents/`) is behind the button in each row of an inbox list. It is not `useQuickEdit`,
+whose queue belongs to the one document in the preview. The cells reach it through `RowActionsContext`.
+
+- **It reads the document, then sends the flag alone.** The row may be hours old, and message and Undo are about what this request
+  took away: from the document just read to the answer. If it has left the inbox elsewhere, nothing is sent and the list is told.
+- **Undo is built on the answer**: its tags and exactly those that went. It is offered for a few seconds, and is taken back when a
+  `documentsChanged` for that document comes from anywhere else, such as an edit in the preview: it would undo that as well.
+- **Message and Undo are for the document that was clicked last, not for the answer that comes last** (`clicks`). An earlier one still
+  tells the list, and says if it failed or is still in the inbox. A click that came to nothing does not count.
+- One change at a time per document (`pending`); several documents may be on their way at once. A second press on the same button is
+  ignored meanwhile, but **Undo never is: it waits for its turn**. Between the answer and the refresh of the list the button can be pressed again.
+- A failure names the document (`useNotSaved`, shared with the preview), and after a 404 it counts as deleted.
+- `sessionSignal` is asked before each request, message and event.
+
+Enforced by `useRemoveFromInbox.test.tsx`.
 
 ## Documents and the list below
 

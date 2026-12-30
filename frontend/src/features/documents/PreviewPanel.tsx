@@ -12,6 +12,7 @@ import FilePreview from "@/components/filePreview/FilePreview";
 import { previewKind } from "@/components/filePreview/previewKind";
 import PreviewSkeleton from "@/components/filePreview/PreviewSkeleton";
 import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
+import { REMOVE_FROM_INBOX_ICON } from "@/features/document-detail/removeFromInboxIcon";
 import { useAuth } from "@/hooks/useAuth";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useLookUpDocuments } from "@/hooks/useReferenceData";
@@ -163,7 +164,7 @@ function Content({ edit, detailsOpen, onDetailsOpenChange, ...actions }: Content
           </Box>
           <Box sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
             {/* First, so that the others stay where they are when it goes. */}
-            {editable && inInbox && button("check", t("preview.done"), finish, { sx: DONE })}
+            {editable && inInbox && button(REMOVE_FROM_INBOX_ICON, t("preview.done"), finish, { sx: DONE })}
             {button("keyboard_arrow_up", t("preview.previous"), onPrevious)}
             {button("keyboard_arrow_down", t("preview.next"), onNext, { ref: nextButton })}
             <Button ref={openButton} variant="outlined" size="small" onClick={onOpen} sx={{ mx: 0.75 }}>

@@ -5,6 +5,7 @@ import { get, lastListCall, resetGateway, ROWS, rowTexts, setup, store, UP_TO_3 
 import { grid } from "@/test/documentsPageStubs";
 import { ALL_PERMISSIONS, READ_ONLY } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
+import { returnAfter } from "@/test/returnToApp";
 import { pullDown } from "@/test/touch";
 import { makePage, makeRow } from "./testRows";
 
@@ -184,7 +185,104 @@ it("updates a document that was edited elsewhere, without reloading the list", a
   act(() => appEvents.emit("documentsChanged", { ids: [1] }));
   expect(await screen.findByText("Gas bill")).toBeInTheDocument();
   expect(get.mock.calls.slice(before).map(([path]) => path)).toEqual(["/documents/1"]);
-  expect(referenceData.refresh).toHaveBeenCalled();
+  // The provider of the counts hears of it by itself, on every page.
+  expect(referenceData.refresh).not.toHaveBeenCalled();
+});
+
+describe("what is older than the server", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each(["/documents", "/documents/1"])("is reloaded when the user comes back to %s", async (route) => {
+    const { referenceData } = setup({ route });
+    await screen.findByText("Water bill");
+    get.mockClear();
+    get.mockResolvedValue(makePage([ROWS[1]]));
+    returnAfter(29_000);
+    expect(get).not.toHaveBeenCalled();
+    returnAfter(31_000);
+    await waitFor(() => expect(screen.queryByText("Water bill")).not.toBeInTheDocument());
+    expect(screen.getByText("Tax letter")).toBeInTheDocument();
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(referenceData.refresh).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  describe("and cannot be reloaded on a return", () => {
+    const offline = new ApiError(0, "network_error", "x");
+    /** Back in the app, and the request that this starts has failed. */
+    const returnInVain = async () => {
+      get.mockClear().mockRejectedValue(offline);
+      returnAfter(31_000);
+      expect(get).toHaveBeenCalledTimes(1);
+      await act(async () => {});
+    };
+
+    it("stays as it is without a word, and the next return reloads it", async () => {
+      setup();
+      await screen.findByText("Water bill");
+      await returnInVain();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+      expect(rowTexts()).toHaveLength(3);
+      expect(screen.getByText("3 documents")).toBeInTheDocument();
+      get.mockResolvedValue(makePage([ROWS[1]]));
+      returnAfter(62_000);
+      await waitFor(() => expect(rowTexts()).toHaveLength(1));
+    });
+
+    it("leaves an empty list its text, also while the request is on its way", async () => {
+      get.mockResolvedValue(makePage([]));
+      setup({ route: "/documents?inbox=true" });
+      await screen.findByText("No documents match");
+      let refuse = (_: Error) => {};
+      get.mockReturnValue(new Promise((_, reject) => (refuse = reject)));
+      returnAfter(31_000);
+      expect(screen.getByText("No documents match")).toBeInTheDocument();
+      await act(async () => refuse(offline));
+      expect(screen.getByText("No documents match")).toBeInTheDocument();
+      get.mockReset().mockResolvedValue(makePage(ROWS));
+      returnAfter(62_000);
+      await waitFor(() => expect(screen.queryByText("No documents match")).not.toBeInTheDocument());
+    });
+
+    it("leaves an error that was there", async () => {
+      get
+        .mockResolvedValueOnce(makePage(ROWS, { count: 900, has_next: true }))
+        .mockRejectedValueOnce(new ApiError(502, "paperless_unreachable", "x"));
+      setup();
+      const { textContent } = await screen.findByRole("alert");
+      await returnInVain();
+      expect(screen.getByRole("alert").textContent).toBe(textContent);
+      expect(rowTexts()).toHaveLength(3);
+    });
+
+    it("is not even asked for without a connection", async () => {
+      const { referenceData } = setup();
+      await screen.findByText("Water bill");
+      get.mockClear();
+      vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+      returnAfter(31_000);
+      expect(get).not.toHaveBeenCalled();
+      expect(referenceData.refresh).not.toHaveBeenCalled();
+    });
+
+    it("says so after the Refresh button", async () => {
+      const { user } = setup();
+      await screen.findByText("Water bill");
+      get.mockRejectedValue(offline);
+      await user.click(screen.getByRole("button", { name: "Refresh" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("The list is not complete");
+    });
+  });
+
+  it("has its counts checked with other filters, not with the first ones", async () => {
+    const { user, referenceData } = setup();
+    await screen.findByText("Water bill");
+    expect(referenceData.refreshIfStale).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("switch", { name: /^Only documents in the inbox/ }));
+    await waitFor(() => expect(lastListCall()).toContain("inbox=true"));
+    expect(referenceData.refreshIfStale).toHaveBeenCalledTimes(1);
+    expect(referenceData.refresh).not.toHaveBeenCalled();
+  });
 });
 
 it("takes a deleted document off the list without asking for it", async () => {

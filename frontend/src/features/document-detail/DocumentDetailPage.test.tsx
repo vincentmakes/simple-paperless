@@ -395,7 +395,10 @@ describe("Remove from inbox", () => {
   it("has a bar for each state", async () => {
     answer({ title: "Electricity billx" });
     const { user } = start();
-    expect(await done()).toHaveClass("MuiButton-contained", "MuiButton-colorSuccess");
+    const button = await done();
+    expect(button).toHaveClass("MuiButton-contained", "MuiButton-colorSuccess");
+    expect(button.querySelector('[data-icon="outbox"]')).toBeInTheDocument();
+    expect(button.querySelector('[data-icon="check"]')).not.toBeInTheDocument();
     expect(screen.getByText("In the inbox")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();

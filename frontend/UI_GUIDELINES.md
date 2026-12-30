@@ -275,15 +275,18 @@ Settings is limited to 760 px, Manage to 960 px. The document list uses the full
 | `IconButton` | Frequent, well-known actions; always with an `aria-label` and a tooltip |
 | `contained`, `color="error"` | The confirming button of a destructive dialog, never the button that opens it |
 | `contained`, `color="success"`, `radius.pill` | *Remove from inbox* on a document in the inbox, and nothing else |
+| `IconButton`, `color="success"` | The same action in a row of the document list (5.4) |
 
 One `contained` button per surface. Buttons have no shadow. Their text is a verb or names the
 action: "Upload 2 files", not "OK".
 
-**Remove from inbox is the exception in shape and colour**: a green pill with a `check` on the document page, a round green
-button in the preview panel. It is the one action that approves: the document is dealt with, and the next one in the inbox comes.
+**Remove from inbox is the exception in shape and colour**: a green pill on the document page, a round green
+button in the preview panel, and in the rows of a list of the inbox a green icon without a fill: a filled one in every row would
+be a column of green dots. It is the one action that approves: the document is dealt with, and the next one in the inbox comes.
 It is not called "Done", which read as "finished looking at this document", and that is what Back is for. Save is the teal main
-action of an edit and keeps the document where it is. The two never stand side by side (6.1). The words or the `check` say the same as the
-colour. A second green button would take that meaning away. Tests: "has a bar for each state" in `DocumentDetailPage.test.tsx`, "is the
+action of an edit and keeps the document where it is. The two never stand side by side (6.1). The words or the icon say the same as the
+colour. The icon is `outbox` everywhere, in the bulk bar too (5.6): the tray of `inbox` with an arrow out of it. It is not a `check`: a
+tick already means selected, saved and OK, so on a button without words it would not say what happens. A second green button would take that meaning away. Tests: "has a bar for each state" in `DocumentDetailPage.test.tsx`, "is the
 round green one" in `PreviewPanel.test.tsx`.
 
 ### 4.5 Dialogs
@@ -422,6 +425,17 @@ scrolls sideways, and the button's touch area reaches out of the chip to 44 × 4
   while pressed. Its tooltip is for the keyboard. The mouse gets it only while the panel is open and there are no
   thumbnails: never both. Phone rows have none: a tap there
   opens the document on its preview.
+- **Remove from inbox** is a column of its own at the right edge, 44 px wide, with an `inbox` icon as its header. It is there
+  while the list is filtered on the inbox: by the switch, or by an inbox tag under "Any of" or "All of", as in a saved view.
+  - A green `outbox` button (4.4) of 28 px, without a fill; only the pointer or the keyboard focus gives it a light green ground. A row has none
+    when its document is not in the inbox or may not be changed. A small spinner takes its place while the change is on its way.
+  - It is pinned: the other columns scroll below it, with a divider between them.
+  - The Columns panel does not list it, and it cannot be moved, resized or sorted by. The filter decides, and a column that is
+    ticked but not there would need an explanation.
+  - The row leaves the list, and a message offers *Undo*. After a key, the focus goes to the button of the row that takes its place,
+    so that Enter works through the inbox. After a click it goes to a cell: a button that has the focus without a ring would react to a
+    stray key.
+  - Phone rows have none. There the button is on the document's page, and *Out of inbox* in the bar for a selection.
 - A click on a row opens the document; while the preview panel is open, it shows the document there
   instead. Enter always opens it. A click beside the checkbox selects, since it was most likely
   aimed at the box.
@@ -465,7 +479,7 @@ icons only, up to 830 px while *Out of inbox* is among them (`bulk/barWidths.ts`
 - A message appears 8 px above the bar while the bar is there, on a phone too, so that it never hides the count and the
   actions (`messagesAbove`; `e2e/documents.spec.ts`).
 - Actions the user may not perform are missing.
-- **Out of inbox** (`check`) takes the inbox tags off those of the selected documents that have one. It is there while one of
+- **Out of inbox** (`outbox`) takes the inbox tags off those of the selected documents that have one. It is there while one of
   them is in the inbox. It is shorter than *Remove from inbox* because six actions share the bar on a phone, and not
   called "Done", which reads as "finish selecting" beside a selection. The message counts only
   the documents that were in the inbox, and names the tags below an inbox tag that went along. These documents leave the
@@ -502,7 +516,7 @@ icons only, up to 830 px while *Out of inbox* is among them (`bulk/barWidths.ts`
 - Header: title on up to two lines; Remove from inbox, Previous, Next, Open, Close; below them the details. The row gives all of it
   at once; what the server says a moment later takes its place, since the list may be hours old.
   Previous and Next follow the order on screen and are disabled at its ends.
-- **Remove from inbox** is a round green `check` button (4.4), as large as the others, for a document that is in the inbox and
+- **Remove from inbox** is a round green `outbox` button (4.4), as large as the others, for a document that is in the inbox and
   may be changed. Its tooltip and accessible name are the words of the button on the document page.
   The panel stays on the document, with *Undo* in the message, and the focus goes to Next. The button is the first of the
   row, so that the others do not move when it goes.
@@ -552,7 +566,7 @@ icons only, up to 830 px while *Out of inbox* is among them (`bulk/barWidths.ts`
   | Not in the inbox, nothing changed | — | No bar |
 
   The button in bold is the `contained` one. There is one at a time: an edit is saved first, and then
-  *Remove from inbox* is back. That one (`check`, a green pill, see 4.4) takes the document out of the inbox and opens the next
+  *Remove from inbox* is back. That one (`outbox`, a green pill, see 4.4) takes the document out of the inbox and opens the next
   one that is in the inbox and may be changed: the next below it in the list, else the first from the top, else the list. A document that is still in the inbox afterwards, because of a tag it has, stays open with a message. *Save*
   leaves the document in the inbox and open. The text stands beside the buttons on one line, also at 360 px, and
   the label of a button does not wrap (`e2e/documents.spec.ts`); where there is no room for the whole text, it goes above them. The bar has the padding of the form

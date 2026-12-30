@@ -6,7 +6,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useFileTypeText } from "@/hooks/useFileTypeText";
 import { formatDate } from "@/lib/dates";
 import type { DocumentRow } from "@/types";
-import { FileTypeCell, FileTypeHeader, TagsCell, TextCell, TitleCell } from "./cells";
+import { FileTypeCell, FileTypeHeader, InboxCell, InboxHeader, TagsCell, TextCell, TitleCell } from "./cells";
+import { INBOX_COLUMN } from "./inbox";
 import { MAX_COLUMN_WIDTH, type ColumnId, type DocumentPrefs, type SortChoice } from "./prefs";
 import { canServerSort } from "./views/viewOrder";
 import { useCellNames, useColumnLabels } from "./useColumnText";
@@ -19,7 +20,7 @@ const NEWEST_FIRST: ColDef["sortingOrder"] = ["desc", "asc"];
 const A_TO_Z: ColDef["sortingOrder"] = ["asc", "desc"];
 const NUMBER_CLASS = "sp-number";
 /** An icon and the padding of its cell. */
-const FILE_TYPE_WIDTH = 44;
+const ICON_COLUMN_WIDTH = 44;
 /** What the title gets without a width of its own, however little room there is. */
 const TITLE_ROOM = 260;
 /** The user may make it narrower than that, by its own edge. */
@@ -29,14 +30,14 @@ const asText = ({ value }: Value) => (value == null ? "" : String(value));
 const asDate = ({ value }: Value) => formatDate(value);
 
 /**
- * Lets Tab go from the title's cell to the eye in it, and keeps Enter and the
- * space bar for the eye: the grid would go on to the next cell and select the row.
+ * Lets Tab go from a cell to the button in it, and keeps Enter and the space bar for
+ * the button: the grid would go on to the next cell and select the row.
  */
-function keyBelongsToEye({ event }: SuppressKeyboardEventParams): boolean {
+export function keyBelongsToButton({ event }: SuppressKeyboardEventParams): boolean {
   const { target, key, shiftKey } = event;
   if (!(target instanceof Element)) return false;
   if (target.closest("button")) return key === "Enter" || key === " ";
-  return key === "Tab" && !shiftKey;
+  return key === "Tab" && !shiftKey && target.querySelector("button") !== null;
 }
 
 /**
@@ -74,8 +75,8 @@ function useBaseColumns(serverSorted: boolean): Column[] {
       [
         column("file_type", {
           field: "mime_type",
-          width: FILE_TYPE_WIDTH,
-          minWidth: FILE_TYPE_WIDTH,
+          width: ICON_COLUMN_WIDTH,
+          minWidth: ICON_COLUMN_WIDTH,
           sortable: false,
           valueFormatter: ({ value }: Value) => fileTypeText(value),
           cellRenderer: FileTypeCell,
@@ -86,7 +87,7 @@ function useBaseColumns(serverSorted: boolean): Column[] {
           // On a very wide screen the rest of the grid may be more than a column can be dragged to.
           maxWidth: undefined,
           cellRenderer: TitleCell,
-          suppressKeyboardEvent: keyBelongsToEye,
+          suppressKeyboardEvent: keyBelongsToButton,
         }),
         column("correspondent", {
           width: 144,
@@ -127,6 +128,32 @@ function useBaseColumns(serverSorted: boolean): Column[] {
   }, [labels, name, sortTags, fileTypeText, canSeePaths, language, serverSorted]);
 }
 
+/**
+ * "Remove from inbox" in each row, at the right edge whatever the width of the others. The filter
+ * alone decides whether it is there, so it is not one of `COLUMN_IDS`: it cannot be hidden, moved,
+ * resized or sorted by, and nothing about it is stored.
+ */
+function useInboxColumn(): ColDef<DocumentRow> {
+  const { t } = useTranslation("documents");
+  return useMemo(
+    () => ({
+      colId: INBOX_COLUMN,
+      headerName: t("columns.removeFromInbox"),
+      headerComponent: InboxHeader,
+      cellRenderer: InboxCell,
+      pinned: "right",
+      lockPinned: true,
+      lockPosition: "right",
+      suppressMovable: true,
+      resizable: false,
+      sortable: false,
+      width: ICON_COLUMN_WIDTH,
+      suppressKeyboardEvent: keyBelongsToButton,
+    }),
+    [t],
+  );
+}
+
 /** What the title has to go by as long as the user has not given it a width. */
 export interface TitleSpace {
   /** Pixels for all columns of documents; `null`: not measured yet. */
@@ -143,20 +170,24 @@ export interface TitleSpace {
  * The title stretches. The grid has one minimum for that and for dragging, and the title needs
  * two: so it only stretches where that gives it `TITLE_ROOM`, and else has exactly this width.
  * While it stretches, only its own edge makes it narrower than that, not one that pushes it.
+ *
+ * The inbox column needs no place in that sum: it is pinned, so `room` is measured beside it.
  */
 export function useDesktopColumns(
   prefs: DocumentPrefs,
   sort: SortChoice | null,
   serverSorted: boolean,
   { room, held, grabbed }: TitleSpace,
-): Column[] {
+  withInbox: boolean,
+): ColDef<DocumentRow>[] {
+  const inboxColumn = useInboxColumn();
   const base = useBaseColumns(serverSorted);
   const { columnOrder, columnWidths, hiddenColumns } = prefs;
   const others = base
     .filter(({ colId }) => colId !== "title" && !hiddenColumns.includes(colId))
     .reduce((sum, { colId, width, minWidth }) => sum + Math.max(columnWidths[colId] ?? width!, minWidth!), 0);
   const stretches = held === null && (room === null || room - others >= TITLE_ROOM);
-  return useMemo(
+  const arranged = useMemo(
     () =>
       columnOrder.flatMap((id) => {
         const column = base.find((c) => c.colId === id);
@@ -176,6 +207,7 @@ export function useDesktopColumns(
       }),
     [base, columnOrder, columnWidths, hiddenColumns, sort, grabbed, stretches, held],
   );
+  return useMemo(() => (withInbox ? [...arranged, inboxColumn] : arranged), [arranged, withInbox, inboxColumn]);
 }
 
 /** Phones show one column with everything in it; the others are there to sort by. */

@@ -4,6 +4,18 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.12.0] - 2026-12-29
+
+### Added
+
+- In a list filtered on the inbox, each row has a green button at its right edge that takes the document out of the inbox, with *Undo*.
+
+### Fixed
+
+- The numbers of documents beside the filters and in Manage no longer include old versions of documents, so that an empty inbox says 0.
+- These numbers now follow an upload from any page of the app.
+- When you come back to the app after a while, the documents, the saved views and these numbers show what was changed elsewhere.
+
 ## [0.11.1] - 2026-12-29
 
 ### Changed

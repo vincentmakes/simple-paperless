@@ -32,6 +32,8 @@ export interface DocumentGridProps {
   onSortChange: (sort: SortChoice) => void;
   /** The rows are in the server's order, which the grid must not change. */
   serverSorted: boolean;
+  /** Whether the list has the column with "Remove from inbox"; phones never do. */
+  inboxColumn: boolean;
   /** The last rows are on screen or not far below. Reported more than once. */
   onNearEnd?: () => void;
   prefs: DocumentPrefs;
@@ -46,18 +48,24 @@ export interface DocumentGridProps {
 
 const isColumnId = (id: string): id is ColumnId => (COLUMN_IDS as readonly string[]).includes(id);
 
-const PREVIEWED_ROW = '& .ag-row:has(button[aria-pressed="true"])';
+const PRESSED_EYE = 'button[aria-pressed="true"]';
+/** With the inbox column a row is two elements, and only one of them has the eye. */
+const PREVIEWED_ROW = `& .ag-row:has(${PRESSED_EYE}, [data-previewed])`;
 
-const defaultColDef = { filter: false, resizable: true, sortable: true } as const;
+/**
+ * `lockPinned`: a header that is dragged to the edge, or onto the inbox column, would be pinned there.
+ * Nothing stores that and nothing in the app takes it back.
+ */
+const defaultColDef = { filter: false, resizable: true, sortable: true, lockPinned: true } as const;
 
 /** The documents in AG Grid: columns on wide screens, one composite row on phones. */
 export default function DocumentGrid(props: DocumentGridProps) {
-  const { grouping, phone, sort, serverSorted, prefs, scrollKey, paddingBottom } = props;
+  const { grouping, phone, sort, serverSorted, inboxColumn, prefs, scrollKey, paddingBottom } = props;
   const { mode } = useThemeMode();
   const { api } = grouping;
   const box = useRef<HTMLDivElement>(null);
   const { hold, onPointerDown, ...titleSpace } = useTitleSpace(box, api, prefs, grouping.gridProps.rowSelection?.checkboxes ?? false);
-  const desktopColumns = useDesktopColumns(prefs, sort, serverSorted, titleSpace);
+  const desktopColumns = useDesktopColumns(prefs, sort, serverSorted, titleSpace, inboxColumn);
   const phoneColumns = usePhoneColumns(sort, serverSorted, PhoneRow);
   const columnDefs = phone ? phoneColumns : desktopColumns;
   const localeText = useGridLocaleText();
@@ -111,7 +119,7 @@ export default function DocumentGrid(props: DocumentGridProps) {
       onColumnResized: ({ api, finished, source, columns, flexColumns }: ColumnResizedEvent) => {
         if (!finished || !["uiColumnResized", "autosizeColumns"].includes(source)) return;
         // The title only took up the slack.
-        const sized = (columns ?? []).filter((column) => !flexColumns?.includes(column));
+        const sized = (columns ?? []).filter((column) => !flexColumns?.includes(column) && isColumnId(column.getColId()));
         const widths = sized.map((column) => [
           column.getColId(),
           Math.min(Math.round(column.getActualWidth()), MAX_COLUMN_WIDTH),
@@ -164,7 +172,7 @@ export default function DocumentGrid(props: DocumentGridProps) {
             // The document in the preview, in each group it is in. The bar tells it
             // from a selected row, whose tint is much the same.
             [PREVIEWED_ROW]: { backgroundColor: washOn(palette.primary.main, palette.mode) },
-            [`${PREVIEWED_ROW}::after`]: {
+            [`& .ag-row:has(${PRESSED_EYE})::after`]: {
               content: '""',
               position: "absolute",
               insetBlock: 0,

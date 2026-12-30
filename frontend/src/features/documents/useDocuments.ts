@@ -50,6 +50,8 @@ interface State {
   nextPage: number;
   /** `nextPage` is no place to go on from: `rows` were to be replaced, or there is no such page. */
   startOver: boolean;
+  /** Nobody asked for the refresh that was started last, see `RefreshOptions`. */
+  quiet: boolean;
   /**
    * What `patch` did since the running load or refresh started: the new row, or
    * `null` for one taken away. Its pages may have been put together on the
@@ -72,16 +74,19 @@ const INITIAL: State = {
   asked: null,
   nextPage: 1,
   startOver: false,
+  quiet: false,
   changes: new Map(),
 };
 
 type Action =
-  | { type: "start"; phase: LoadPhase; request: ListRequest }
+  | { type: "start"; phase: LoadPhase; request: ListRequest; quiet?: boolean }
   /** `last`: none is asked for after this page. */
   | { type: "page"; request: ListRequest; page: DocumentPage; long: boolean; last: boolean }
   /** `page` is the last of those that `rows` are made of. */
   | { type: "replace"; request: ListRequest; rows: DocumentRow[]; page: DocumentPage; long: boolean }
   | { type: "failed"; error: Error }
+  /** A quiet refresh failed: as if it had never been started. */
+  | { type: "gaveUp" }
   | { type: "patch"; changed: DocumentRow[]; removed: number[] };
 
 const isLong = ({ whole, max }: ListRequest, count: number) => !whole && count > max;
@@ -166,7 +171,9 @@ function reducer(state: State, action: Action): State {
         ...state,
         phase: action.phase,
         asked: action.request,
-        error: null,
+        quiet: action.quiet ?? false,
+        // One that may fail in silence leaves it there until it knows better.
+        error: action.quiet ? state.error : null,
         changes: INITIAL.changes,
       };
     case "page": {
@@ -204,6 +211,8 @@ function reducer(state: State, action: Action): State {
         error: action.error,
         startOver: state.phase !== "appending" || isGone(action.error),
       };
+    case "gaveUp":
+      return { ...state, phase: "idle" };
     case "patch": {
       const changes = new Map(state.changes);
       for (const row of action.changed) changes.set(row.id, row);
@@ -219,7 +228,15 @@ export function toRow(detail: DocumentDetail): DocumentRow {
   return row;
 }
 
-type Shown = Pick<State, "rows" | "total" | "phase" | "error" | "capped" | "long" | "hasMore">;
+type Shown = Pick<State, "rows" | "total" | "phase" | "error" | "capped" | "long" | "hasMore" | "quiet">;
+
+export interface RefreshOptions {
+  /**
+   * Nobody asked for it, so nobody is told when it fails, and what is on screen stays as it is. Without
+   * a list to keep, or in place of a load that is not quiet, it is one like any other.
+   */
+  quiet?: boolean;
+}
 
 export interface DocumentsLoader extends Shown {
   /** `rows` still belong to other filters than the current ones. */
@@ -231,7 +248,7 @@ export interface DocumentsLoader extends Shown {
   /** Go on after an error, where it stopped. */
   retry: () => void;
   /** Load everything again without taking the rows off the screen. */
-  refresh: () => void;
+  refresh: (options?: RefreshOptions) => void;
   /** These documents changed: fetch just them, or everything when they are many. */
   refreshRows: (ids: readonly number[]) => void;
   /** These documents are gone: take them off without asking the server. */
@@ -272,12 +289,12 @@ export function useDocuments(
     latest.current = { state, request, belongs };
   });
   // A run in flight, known at once: `state` says so only after the next render.
-  const running = useRef(false);
+  const running = useRef<false | "loud" | "quiet">(false);
 
   const load = useCallback(
     (firstPage: number, request: ListRequest) =>
       void run(async ({ signal, isCurrent }) => {
-        running.current = true;
+        running.current = "loud";
         dispatch({ type: "start", phase: firstPage === 1 ? "loading" : "appending", request });
         try {
           let long = firstPage > 1 && latest.current.state.long;
@@ -301,19 +318,21 @@ export function useDocuments(
     [run],
   );
 
-  const refresh = useCallback(() => {
+  const refresh = useCallback((options: RefreshOptions = {}) => {
     const { state, request } = latest.current;
     const { long: wasLong, phase, error, nextPage } = state;
-    // Nothing complete to keep on screen: this is an ordinary load.
-    if (!serves(state, request) || (!wasLong && (phase === "appending" || error))) {
+    // It takes the place of what runs now. Somebody may be waiting for that, and has to hear of a failure.
+    const quiet = options.quiet === true && running.current !== "loud";
+    // Nothing complete to keep on screen: this is an ordinary load. A quiet one keeps what is there.
+    if (!serves(state, request) || (!wasLong && (phase === "appending" || (error && !quiet)))) {
       load(1, request);
       return;
     }
     // As many as there are now, or the place on screen might be gone.
     const pages = Math.max(nextPage - 1, 1);
     void run(async ({ signal, isCurrent }) => {
-      running.current = true;
-      dispatch({ type: "start", phase: "refreshing", request });
+      running.current = quiet ? "quiet" : "loud";
+      dispatch({ type: "start", phase: "refreshing", request, quiet });
       try {
         let rows: DocumentRow[] = [];
         let long = false;
@@ -331,7 +350,9 @@ export function useDocuments(
           }
         }
       } catch (err) {
-        if (isCurrent() && !isAbortError(err)) dispatch({ type: "failed", error: err as Error });
+        if (isCurrent() && !isAbortError(err)) {
+          dispatch(quiet ? { type: "gaveUp" } : { type: "failed", error: err as Error });
+        }
       } finally {
         if (isCurrent()) running.current = false;
       }
@@ -434,7 +455,7 @@ export function useDocuments(
     [],
   );
 
-  const { rows, total, phase, error, capped, long, hasMore, loaded } = state;
+  const { rows, total, phase, error, capped, long, hasMore, quiet, loaded } = state;
   return {
     rows,
     total,
@@ -443,6 +464,7 @@ export function useDocuments(
     capped,
     long,
     hasMore,
+    quiet,
     stale: loaded !== null && loaded.params !== params,
     resultKey: loaded?.params ?? null,
     loadMore,

@@ -11,6 +11,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
+import { REMOVE_FROM_INBOX_ICON } from "@/features/document-detail/removeFromInboxIcon";
 import { messagesAbove } from "@/hooks/messagesAbove";
 import { useAuth } from "@/hooks/useAuth";
 import { useReferenceName } from "@/hooks/useReferenceData";
@@ -99,7 +100,7 @@ export default function BulkBar({
     ...(inInbox.length > 0
       ? [{
           name: INBOX,
-          icon: "check" as const,
+          icon: REMOVE_FROM_INBOX_ICON,
           label: t("bulk.inbox"),
           description: t("bulk.inboxLabel"),
           loading: bulk.running === INBOX,

@@ -157,6 +157,8 @@ async function request<T>(
     response = await fetch(`${BASE}${path}`, {
       method,
       credentials: "same-origin",
+      // The gateway says so too, but its header may not survive what stands in front of it.
+      cache: "no-store",
       // The gateway never redirects. A sign-on in front does, to another origin,
       // where following it could only fail like a dead connection.
       redirect: "manual",

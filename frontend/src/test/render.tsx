@@ -46,6 +46,7 @@ export function makeReferenceData(
     loading: false,
     error: null,
     refresh: vi.fn(async () => null),
+    refreshIfStale: vi.fn(),
     statusOf: (kind, id) =>
       byId[kind].has(id) ? "known" : overrides.loading ? "pending" : "missing",
     lookUp: vi.fn(),

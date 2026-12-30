@@ -52,6 +52,15 @@ class DocumentPage(BaseModel):
     results: list[DocumentRow]
 
 
+class DocumentCounts(BaseModel):
+    """How many documents each item has, by its id. In JSON the ids are strings, as all keys are."""
+
+    tags: dict[int, int]
+    correspondents: dict[int, int]
+    document_types: dict[int, int]
+    storage_paths: dict[int, int]
+
+
 class UploadAccepted(BaseModel):
     task_id: UUID
 

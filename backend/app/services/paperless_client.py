@@ -19,7 +19,7 @@ import httpx
 
 from app.config import Settings
 from app.core.errors import ApiError, not_found, paperless_error
-from app.schemas.documents import DocumentDetail, DocumentPage, Task
+from app.schemas.documents import DocumentCounts, DocumentDetail, DocumentPage, Task
 from app.schemas.metadata import Correspondent, DocumentType, StoragePath, Tag
 from app.schemas.saved_views import SavedView, ViewFilters
 from app.services import mappers
@@ -191,6 +191,17 @@ class PaperlessClient:
             ),
             body,
         )
+
+    async def count_documents(self) -> DocumentCounts:
+        """Documents per tag, correspondent, document type and storage path, over all of them.
+
+        Not from `document_count` of those lists: it counts every row, old versions of a document
+        included, which the documents list never shows. The "selection data" beside that list counts
+        what the list has. It is about all matches, so the page may be as small as it gets.
+        """
+        params = {"page_size": 1, "fields": "id", "include_selection_data": "true"}
+        body = _json(await self._request("GET", "/api/documents/", params=params))
+        return _mapped(lambda raw: mappers.document_counts(raw["selection_data"]), body)
 
     async def get_document(self, document_id: int) -> DocumentDetail:
         response = await self._request("GET", f"/api/documents/{document_id:d}/")

@@ -59,6 +59,8 @@ describe("bulk actions", () => {
       const button = bar.getByRole("button", { name: NAME });
       expect(button).toHaveTextContent("Out of inbox");
       expect(button).toHaveClass("MuiButton-colorSuccess");
+      expect(button.querySelector('[data-icon="outbox"]')).toBeInTheDocument();
+      expect(button.querySelector('[data-icon="check"]')).not.toBeInTheDocument();
       await user.click(button);
       expect(await screen.findByText("1 document is now out of the inbox")).toBeInTheDocument();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -202,8 +204,11 @@ describe("bulk actions", () => {
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
       await user.click(await screen.findByText("Water bill"));
       const bar = within(await screen.findByRole("toolbar", { name: "1 selected" }));
-      expect(bar.getByRole("button", { name: NAME })).toHaveTextContent("Out of inbox");
-      await user.click(bar.getByRole("button", { name: NAME }));
+      const button = bar.getByRole("button", { name: NAME });
+      expect(button).toHaveTextContent("Out of inbox");
+      expect(button.querySelector('[data-icon="outbox"]')).toBeInTheDocument();
+      expect(button.querySelector('[data-icon="check"]')).not.toBeInTheDocument();
+      await user.click(button);
       expect(await screen.findByText("1 document is now out of the inbox")).toBeInTheDocument();
       await waitFor(() => expect(screen.queryByRole("toolbar")).not.toBeInTheDocument());
     });

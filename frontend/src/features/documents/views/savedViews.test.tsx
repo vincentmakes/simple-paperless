@@ -6,6 +6,7 @@ import { UploadProvider } from "@/features/upload/UploadProvider";
 import { appEvents } from "@/lib/appEvents";
 import { ALL_PERMISSIONS, makeBootstrap, makeSavedView } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
+import { returnAfter } from "@/test/returnToApp";
 import { renderWithProviders } from "@/test/render";
 import type { Permission, SavedView, SavedViewInput } from "@/types";
 import DocumentsPage from "../DocumentsPage";
@@ -130,6 +131,30 @@ describe("the list", () => {
     const list = await screen.findByRole("list", { name: "Saved views" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     expect(within(list).getByRole("button", { name: "Taxes" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("has what was saved elsewhere when the user comes back to the app", async () => {
+    const page = setup();
+    await openTab(page);
+    const list = await screen.findByRole("list", { name: "Saved views" });
+    stored = [HOME, TAXES, makeSavedView(12, "From the phone")];
+    returnAfter(31_000);
+    vi.restoreAllMocks();
+    expect(await within(list).findByRole("button", { name: "From the phone" })).toBeInTheDocument();
+  });
+
+  it("stays without a word when it cannot be loaded on a return", async () => {
+    const page = setup();
+    await openTab(page);
+    const list = await screen.findByRole("list", { name: "Saved views" });
+    get.mockClear().mockRejectedValue(new ApiError(0, "network_error", "x"));
+    returnAfter(31_000);
+    vi.restoreAllMocks();
+    await act(async () => {});
+    expect(get).toHaveBeenCalledWith("/saved-views", expect.anything());
+    expect(list).toBeInTheDocument();
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("explains itself while it is empty, and offers to save the first", async () => {

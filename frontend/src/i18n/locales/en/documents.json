@@ -11,7 +11,8 @@
     "asn": "ASN",
     "pages": "Pages",
     "modified": "Modified",
-    "fileName": "File name"
+    "fileName": "File name",
+    "removeFromInbox": "Remove from inbox"
   },
   "axes": {
     "tags": "Tags",

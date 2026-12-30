@@ -148,3 +148,41 @@ def test_tag_parent(extra, parent):
     tag = mappers.tag({"id": 1, "name": "x", **extra}).model_dump()
     assert tag["parent"] == parent
     assert "children" not in tag
+
+
+def test_document_counts_leave_out_what_cannot_be_read():
+    raw = {
+        "selected_tags": [
+            {"id": 1, "document_count": 3, "new": "field"},
+            {"id": 2, "document_count": 0},
+            {"id": 3},
+            {"id": 4, "document_count": None},
+            {"id": "5", "document_count": 1},
+            {"id": 6, "document_count": True},
+            {"id": 7, "document_count": -1},
+            {"document_count": 1},
+            None,
+            8,
+        ],
+        "selected_correspondents": [],
+        "selected_document_types": [{"id": 9, "document_count": 1}],
+        "selected_storage_paths": [],
+        "selected_custom_fields": [{"id": 1, "document_count": 1}],
+    }
+    assert mappers.document_counts(raw).model_dump() == {
+        "tags": {1: 3, 2: 0},
+        "correspondents": {},
+        "document_types": {9: 1},
+        "storage_paths": {},
+    }
+
+
+@pytest.mark.parametrize("entries", [None, 3, "abc", {"1": 3}, {}])
+def test_document_counts_that_are_no_list_are_an_error(entries):
+    raw = {
+        f"selected_{kind}": []
+        for kind in ("tags", "correspondents", "document_types", "storage_paths")
+    }
+    assert mappers.document_counts(raw).tags == {}
+    with pytest.raises(TypeError):
+        mappers.document_counts({**raw, "selected_tags": entries})

@@ -16,6 +16,8 @@ import { UploadProvider, useUpload } from "@/features/upload/UploadProvider";
 import ReferenceDataProvider from "@/hooks/ReferenceDataProvider";
 import { useAuth } from "@/hooks/useAuth";
 import { useNotify } from "@/hooks/useNotify";
+import { useOnReturn } from "@/hooks/useOnReturn";
+import { useReferenceData } from "@/hooks/useReferenceData";
 import { useThemeMode } from "@/hooks/useThemeMode";
 import { useIsCompact, useIsPhone } from "@/hooks/useViewport";
 import { iconSize, layout, radius } from "@/theme";
@@ -73,8 +75,11 @@ function Shell() {
   const isPhone = useIsPhone();
   // On a phone an open document covers the bars: keep focus out of them too.
   const covered = useMatch("/documents/:id") !== null && isPhone;
+  // The list of documents does this itself, with the documents, also below an open one.
+  const onDocuments = useMatch("/documents/*") !== null;
   return (
     <Box sx={{ display: "flex", flexDirection: "column", height: "100dvh", overflow: "hidden" }}>
+      {!onDocuments && <RefreshOnReturn />}
       <SkipLink />
       <Box inert={covered} sx={{ flexShrink: 0 }}>
         {isPhone ? <PhoneTopBar /> : <TopBar />}
@@ -104,6 +109,13 @@ function Shell() {
       )}
     </Box>
   );
+}
+
+/** A component and not a hook, because it is not on every page. */
+function RefreshOnReturn() {
+  const { refresh } = useReferenceData();
+  useOnReturn(() => void refresh());
+  return null;
 }
 
 function SkipLink() {

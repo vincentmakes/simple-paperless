@@ -641,6 +641,219 @@ test.describe("with a mouse", () => {
   });
 });
 
+test.describe("the button in a list of the inbox", () => {
+  const NAME = { name: "Remove from inbox" };
+  const titled = (name: string) => [1, 2, 3].map((n) => ({ title: `${name} ${n}`, created: `2020-07-0${n}` }));
+  /** The part of the row at the right edge; the rest of it is another element. */
+  const pinned = (page: Page, id: number) => page.locator(`.ag-pinned-right-cols-container [row-id="${id}"]`);
+  const buttonOf = (page: Page, id: number) => pinned(page, id).getByRole("button", NAME);
+  /** The documents as they are listed, from the top. The server puts a new one in the inbox by itself. */
+  const openInbox = async (page: Page, name: string) => {
+    await page.goto(`/documents?inbox=true&query=${encodeURIComponent(name)}`);
+    await expect(page.getByRole("button", NAME)).toHaveCount(3);
+    return page
+      .locator(".ag-pinned-right-cols-container [role=row]")
+      .evaluateAll((rows) =>
+        rows
+          .sort((a, b) => Number(a.getAttribute("row-index")) - Number(b.getAttribute("row-index")))
+          .map((row) => Number(row.getAttribute("row-id"))),
+      );
+  };
+
+  test("takes a document out with a click, and Undo puts it back", async ({ page }) => {
+    const name = unique("Click away");
+    await withOwnDocuments(page, titled(name), async () => {
+      const [first, second, third] = await openInbox(page, name);
+      await buttonOf(page, second).click();
+      await expect(page.getByRole("alert")).toContainText("Removed from the inbox");
+      await expect(page.locator(`[row-id="${second}"]`)).toHaveCount(0);
+      await expect(buttonOf(page, first)).toBeVisible();
+      await expect(buttonOf(page, third)).toBeVisible();
+      expect(new URL(page.url()).pathname).toBe("/documents");
+      // At a cell, not at the next button: a stray Enter or Space must not take that one out too.
+      expect(await page.evaluate(() => document.activeElement?.classList.contains("ag-cell"))).toBe(true);
+      await page.getByRole("button", { name: "Undo" }).click();
+      await expect(page.getByText("Change undone")).toBeVisible();
+      await expect(buttonOf(page, second)).toBeVisible();
+
+      // Without the filter there is no such column.
+      await page.goto(`/documents?query=${encodeURIComponent(name)}`);
+      await expect(page.locator(".ag-center-cols-container [role=row]")).toHaveCount(3);
+      await expect(page.getByRole("button", NAME)).toHaveCount(0);
+    });
+  });
+
+  test("goes through the inbox with Enter", async ({ page }) => {
+    const name = unique("Press on");
+    await withOwnDocuments(page, titled(name), async () => {
+      const [first, second, third] = await openInbox(page, name);
+      // From the cell, as with the arrow keys, Tab leads to the button.
+      await pinned(page, second).getByRole("gridcell").focus();
+      await page.keyboard.press("Tab");
+      await expect(buttonOf(page, second)).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(buttonOf(page, third)).toBeFocused();
+      await expect(page.locator(`[row-id="${second}"]`)).toHaveCount(0);
+      await page.keyboard.press("Enter");
+      // Nothing is below it any more.
+      await expect(buttonOf(page, first)).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("No documents match")).toBeVisible();
+      expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
+    });
+  });
+
+  test("goes on past the header of the next group", async ({ page }) => {
+    const name = unique("Over the header");
+    await withOwnDocuments(page, titled(name), async (ids) => {
+      const { results: tags } = await (await page.request.get("/api/v1/tags")).json();
+      const idOf = (tag: string) => tags.find((other: { name: string }) => other.name === tag).id;
+      const answer = await page.request.patch(`/api/v1/documents/${ids[2]}`, {
+        headers: { ...HEADERS, Origin: new URL(page.url()).origin },
+        data: { tags: [idOf("Inbox"), idOf("Contract")] },
+      });
+      expect(answer.ok()).toBe(true);
+      await openInbox(page, name);
+      await page.getByRole("button", { name: "Group by" }).click();
+      await page.getByRole("menuitemradio", { name: "Tags" }).click();
+      // Newest first, so the last of the first group is the oldest. The newest is in the second one too.
+      await page.getByRole("columnheader", { name: "Created" }).click();
+      const inGroup = (tag: string, id: number) => page.locator(`[row-id="/${idOf(tag)}:${id}"]`).getByRole("button", NAME);
+      await expect(page.locator('.ag-pinned-right-cols-container [row-index="3"]')).toHaveAttribute(
+        "row-id",
+        `/${idOf("Inbox")}:${ids[0]}`,
+      );
+      await inGroup("Inbox", ids[0]).focus();
+      await page.keyboard.press("Enter");
+      await expect(inGroup("Inbox", ids[0])).toHaveCount(0);
+      await expect(inGroup("Contract", ids[2])).toBeFocused();
+    });
+  });
+
+  /**
+   * What the lists of Paperless-ngx count and the documents list does not: old versions. The test
+   * has a tag of its own below Inbox, which leaves with it: how many documents are in the inbox
+   * changes while other tests upload and delete, so an exact number is compared for that tag only.
+   */
+  test("agrees with the counts beside the filters, which leave out old versions", async ({ page, request }) => {
+    const name = unique("Counted");
+    await withOwnDocuments(page, titled(name), async (ids) => {
+      const headers = { ...HEADERS, Origin: new URL(page.url()).origin };
+      const get = async (path: string) => (await page.request.get(`/api/v1${path}`)).json();
+      const inTheList = async (id: number): Promise<number> =>
+        (await get("/tags")).results.find((tag: { id: number }) => tag.id === id).document_count;
+      const { results: tags } = await get("/tags");
+      const inbox: number = tags.find((tag: { is_inbox_tag: boolean }) => tag.is_inbox_tag).id;
+      const made = await page.request.post("/api/v1/tags", {
+        headers,
+        data: { name, color: "#3f7d3a", parent: inbox },
+      });
+      expect(made.status()).toBe(201);
+      const { id: own } = await made.json();
+      try {
+        for (const id of ids) {
+          const data = { tags: [inbox, own] };
+          expect((await page.request.patch(`/api/v1/documents/${id}`, { headers, data })).ok()).toBe(true);
+        }
+        // They have the tags of their documents, and go with them.
+        for (const id of [ids[0], ids[0], ids[1]]) {
+          const version = await request.post(`http://localhost:8113/__fake__/documents/${id}/versions`);
+          expect(version.status()).toBe(201);
+        }
+        expect(await inTheList(own)).toBe(6);
+
+        const [, second] = await openInbox(page, name);
+        // Asked again until no other test came between.
+        await expect(async () => {
+          await page.getByRole("button", { name: "Refresh" }).click();
+          const { count: listed } = await get("/documents?inbox=true&page_size=1");
+          const options = { timeout: 1000 };
+          const inboxSwitch = page.locator("label").filter({ hasText: "Only documents in the inbox" });
+          await expect(inboxSwitch).toHaveText(`Only documents in the inbox${listed}`, options);
+          await expect(page.getByRole("checkbox", { name: `Inbox, ${listed} documents`, exact: true })).toBeVisible(options);
+        }).toPass();
+
+        await page.getByRole("textbox", { name: "Find a tag" }).fill(name);
+        const counted = (documents: string) =>
+          page.getByRole("complementary").getByRole("checkbox", { name: new RegExp(`${name}, ${documents}$`) });
+        await expect(counted("3 documents")).toBeVisible();
+        await buttonOf(page, second).click();
+        await expect(page.locator(`[row-id="${second}"]`)).toHaveCount(0);
+        await expect(counted("2 documents")).toBeVisible();
+      } finally {
+        await page.request.delete(`/api/v1/tags/${own}`, { headers });
+      }
+    });
+  });
+
+  test("stays at the right edge, and a row is one row in both of its parts", async ({ page }) => {
+    const name = unique("Two parts");
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await withOwnDocuments(page, titled(name), async () => {
+      const [first, second] = await openInbox(page, name);
+      const frame = (await page.locator(".ag-root").boundingBox())!;
+      const right = frame.x + frame.width;
+      const expectAtTheEdge = async () => {
+        const box = (await pinned(page, first).boundingBox())!;
+        expect(Math.round(box.x + box.width)).toBe(Math.round(right));
+      };
+      await expectAtTheEdge();
+      // The others are wider than the grid, and scroll below it.
+      const scrolled = await page.locator(".ag-body-horizontal-scroll-viewport").evaluate((node) => {
+        node.scrollLeft = 200;
+        return node.scrollLeft;
+      });
+      expect(scrolled).toBeGreaterThan(0);
+      await expectAtTheEdge();
+      const divider = () =>
+        pinned(page, first).getByRole("gridcell").evaluate((cell) => getComputedStyle(cell).borderLeftWidth);
+      expect(await divider()).toBe("1px");
+      await page.locator(".ag-body-horizontal-scroll-viewport").evaluate((node) => (node.scrollLeft = 0));
+
+      // The mark of the row in the preview.
+      const centre = page.locator(`.ag-center-cols-container [row-id="${second}"]`);
+      const colour = (row: Locator) => row.evaluate((node) => getComputedStyle(node).backgroundColor);
+      const plain = await colour(centre);
+      await centre.getByRole("button", { name: "Preview" }).click();
+      await expect.poll(() => colour(centre)).not.toBe(plain);
+      expect(await colour(pinned(page, second))).toBe(await colour(centre));
+      await page.keyboard.press("Escape");
+      await expect.poll(() => colour(pinned(page, second))).toBe(plain);
+
+      // Headers of groups, and the bars over them, go across the column.
+      await page.getByRole("button", { name: "Group by" }).click();
+      await page.getByRole("menuitemradio", { name: "Tags" }).click();
+      const header = page.locator(".ag-full-width-row").first();
+      await expect(header).toBeVisible();
+      for (const part of [header, page.locator(".sp-group-range").first()]) {
+        const box = (await part.boundingBox())!;
+        expect([Math.round(box.x), Math.round(box.width)]).toEqual([Math.round(frame.x), Math.round(frame.width)]);
+      }
+      await expect(page.getByRole("button", NAME)).toHaveCount(3);
+
+      // With room for all, the title takes what the pinned column leaves, and nothing scrolls sideways.
+      await page.setViewportSize({ width: 1280, height: 700 });
+      await page.getByRole("tab", { name: "Columns" }).click();
+      for (const column of ["Created", "Added", "ASN"]) await page.getByRole("checkbox", { name: column, exact: true }).click();
+      await expect
+        .poll(() =>
+          page.locator(".ag-center-cols-viewport").evaluate((viewport) => {
+            const { right } = viewport.getBoundingClientRect();
+            const cells = [...viewport.querySelectorAll(".ag-cell")];
+            const end = Math.max(...cells.map((cell) => cell.getBoundingClientRect().right));
+            return [viewport.scrollWidth - viewport.clientWidth, Math.round(right - end)];
+          }),
+        )
+        .toEqual([0, 0]);
+      const edges = await page.evaluate(() => {
+        const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+        return [box(".ag-center-cols-viewport").right, box(".ag-pinned-right-cols-container").left].map(Math.round);
+      });
+      expect(edges[0]).toBe(edges[1]);
+    });
+  });
+});
+
 test("offers nothing to change to someone who may only look", async ({ page }) => {
   await openList(page, { user: "reader" });
   await expect(page.getByRole("button", { name: "Upload" })).toHaveCount(0);

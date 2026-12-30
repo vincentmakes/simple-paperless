@@ -4,6 +4,7 @@ import {
   clearSection,
   countFilters,
   filterParams,
+  filtersOnInbox,
   fromViewFilters,
   matchesFilters,
   NO_FILTERS,
@@ -158,5 +159,23 @@ describe("saved views", () => {
     ["", null],
   ])("reads the view from the address: %s", (search, expected) => {
     expect(parseViewId(new URLSearchParams(search))).toBe(expected);
+  });
+});
+
+describe("whether the list is of documents in the inbox", () => {
+  const INBOX = [1, 8];
+  it.each([
+    ["the switch", "inbox=true", true],
+    ["an inbox tag among those of which a document has any", "tags_any=3,8", true],
+    ["an inbox tag among those a document has all of", "tags_all=1,3", true],
+    ["other tags", "tags_any=3&tags_all=4", false],
+    ["an inbox tag that a document must not have", "tags_none=1", false],
+    ["nothing", "", false],
+  ])("%s", (_, search, expected) => {
+    expect(filtersOnInbox(parse(search), INBOX)).toBe(expected);
+  });
+
+  it("is not without inbox tags to go by", () => {
+    expect(filtersOnInbox(parse("inbox=true&tags_any=1"), [])).toBe(false);
   });
 });

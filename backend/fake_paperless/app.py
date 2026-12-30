@@ -107,6 +107,24 @@ def create_app(store: Store | None = None) -> FastAPI:
         app.state.store.bulk_async = mode == "async"
         return {"bulk": mode}
 
+    @app.post("/__fake__/documents/{document_id}/versions", status_code=201)
+    async def add_version(document_id: int, request: Request) -> dict[str, int]:
+        """Give a document an old version, which goes when the document is deleted.
+
+        It has what the document has, or what the JSON body says: `tags`, `correspondent`,
+        `document_type`, `storage_path`.
+        """
+        store: Store = app.state.store
+        try:
+            values = await request.json() if await request.body() else {}
+        except ValueError:
+            raise HTTPException(400) from None
+        if not _is_version(values):
+            raise HTTPException(400)
+        document = _find(store, document_id)
+        _check_references(store, values)
+        return {"id": store.add_version(document, values).id}
+
     _add_session_routes(app)
     _add_document_routes(app)
     _add_task_routes(app)
@@ -114,6 +132,16 @@ def create_app(store: Store | None = None) -> FastAPI:
         _add_collection_routes(app, collection)
     _add_saved_view_routes(app)
     return app
+
+
+def _is_version(values: Any) -> bool:
+    """Whether a JSON body says what an old version has: a list of tags, and an id or nothing for
+    the others."""
+    if not isinstance(values, dict) or values.keys() - {"tags", *REFERENCES.values()}:
+        return False
+    tags = values.get("tags", [])
+    others = (value for name, value in values.items() if name != "tags" and value is not None)
+    return isinstance(tags, list) and all(type(number) is int for number in (*tags, *others))
 
 
 class _BrokenConnection(Response):
@@ -329,6 +357,9 @@ def _add_document_routes(app: FastAPI) -> None:
         if "query" in params:
             for rank, row in enumerate(results):
                 row["__search_hit__"] = {"score": 1.0, "highlights": "", "rank": rank}
+        if params.get("include_selection_data", "").lower() == "true":
+            # Over all matches, whatever the page holds.
+            envelope["selection_data"] = store.selection_data(documents)
         return {**envelope, "results": results}
 
     @app.post("/api/documents/post_document/")
@@ -412,7 +443,7 @@ def _add_document_routes(app: FastAPI) -> None:
     @app.delete("/api/documents/{document_id}/", status_code=204)
     async def delete_document(document_id: int, store: StoreDep, user: UserDep) -> None:
         _require(user, "delete_document")
-        del store.documents[_find(store, document_id).id]
+        store.delete_document(_find(store, document_id).id)
 
     @app.get("/api/documents/{document_id}/thumb/")
     async def thumb(document_id: int, request: Request, store: StoreDep, user: UserDep) -> Response:
@@ -455,7 +486,7 @@ def _check_bulk_edit(store: Store, method: str, parameters: dict) -> None:
 
 def _bulk_edit_one(store: Store, document: Document, method: str, parameters: dict) -> None:
     if method == "delete":
-        del store.documents[document.id]
+        store.delete_document(document.id)
         return
     if method == "modify_tags":
         document.tags = sorted(
