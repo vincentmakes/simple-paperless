@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SavedView } from "@/types";
 import { DEFAULT_SORT, type SortChoice } from "./prefs";
 import { orderOfView } from "./views/viewOrder";
@@ -37,8 +37,15 @@ export function useListOrder(
     const chosen = inView?.id === view.id && (inView.sort !== null || searching);
     sort = chosen ? inView.sort : orderOfView(view, searching);
   }
+  // The same object for the same order, or every render would make new columns, from which the grid
+  // takes its order: a click on a header at that moment would be undone.
+  const { column, direction } = sort ?? {};
+  const stable = useMemo(
+    () => (column && direction ? { column, direction } : null),
+    [column, direction],
+  );
   return {
-    sort,
+    sort: stable,
     setSort: (next) => {
       if (view) setInView({ id: view.id, sort: next });
       else if (searching) setInSearch(next);

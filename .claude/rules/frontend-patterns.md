@@ -282,7 +282,9 @@ action. A `persistent` one stays until it is answered, and lets others pass.
   - **These reads are in the queue of the document (`work()`), not in a request hook.** A hook would abort the one a change
     is waiting for as soon as the panel moves on, and could overlap with a PATCH. One request at a time per document gives
     the order that `isCurrent()` gives elsewhere.
-  - News that the list does not have goes to it with a `documentsChanged` of the panel's own.
+  - News that the list does not have goes to it with a `documentsChanged` of the panel's own. **Not while the list is still
+    asking for a change that was announced with the document's id** (`isCatchingUp`, 10 s at most): told again, it would look like one more change.
+    The row's "Remove from inbox" would lose its message and Undo, and the panel would stay open on a document that has left the list.
   - What someone changes between the last read and the PATCH is lost all the same, as in the web interface of
     Paperless-ngx. Its API has no conditional write; do not try to close this.
 - **One field per request, one request after the other for a document.** Each is built from the last confirmed state
@@ -323,6 +325,8 @@ whose queue belongs to the one document in the preview. The cells reach it throu
   took away: from the document just read to the answer. If it has left the inbox elsewhere, nothing is sent and the list is told.
 - **Undo is built on the answer**: its tags and exactly those that went. It is offered for a few seconds, and is taken back when a
   `documentsChanged` for that document comes from anywhere else, such as an edit in the preview: it would undo that as well.
+  Elsewhere is every event that the hook did not send itself. The event does not say what changed, so whoever only reads the
+  document must not announce this very change again: see `isCatchingUp` in "Quick edits in the preview".
 - **Message and Undo are for the document that was clicked last, not for the answer that comes last** (`clicks`). An earlier one still
   tells the list, and says if it failed or is still in the inbox. A click that came to nothing does not count.
 - One change at a time per document (`pending`); several documents may be on their way at once. A second press on the same button is
@@ -330,7 +334,7 @@ whose queue belongs to the one document in the preview. The cells reach it throu
 - A failure names the document (`useNotSaved`, shared with the preview), and after a 404 it counts as deleted.
 - `sessionSignal` is asked before each request, message and event.
 
-Enforced by `useRemoveFromInbox.test.tsx`.
+Enforced by `useRemoveFromInbox.test.tsx`, and with an open preview by `DocumentsPage.inboxColumn.test.tsx`.
 
 ## Documents and the list below
 

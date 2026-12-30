@@ -175,6 +175,19 @@ export interface BulkEditAccepted {
 /** The filters of a view, under the names of `DocumentQuery`. Only what is set is there. */
 export type ViewFilters = Omit<DocumentQuery, "page" | "page_size" | "ordering" | "storage_paths_none">;
 
+/**
+ * How the list looks with a saved view, kept in this user's settings in Paperless-ngx. The gateway
+ * does not know the names of columns and groupings: they have to be checked before use.
+ */
+export interface ViewDisplay {
+  /** `null`: not grouped. */
+  group_by: string | null;
+  storage_path_folders: boolean;
+  nested_tags: boolean;
+  column_order: string[];
+  hidden_columns: string[];
+}
+
 /** Kept in Paperless-ngx, and the same in its own web interface. */
 export interface SavedView {
   id: number;
@@ -187,6 +200,8 @@ export interface SavedView {
   /** `null`: nobody's, or not known. */
   owner: number | null;
   user_can_change: boolean;
+  /** What can be read of it. Only the list has it, and only for a view with a stored one. */
+  display?: Partial<ViewDisplay>;
 }
 
 export interface SavedViewInput {

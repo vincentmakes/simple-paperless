@@ -78,3 +78,34 @@ it("believes a list that was requested after the change", async () => {
   await act(async () => requests.at(-1)!.answer(B));
   expect(names()).toEqual(["B"]);
 });
+
+describe("the look of a view", () => {
+  const [OLD, NEW] = [{ group_by: "year" }, { group_by: "tags" }];
+  const look = (result: { current: ReturnType<typeof useSavedViews> }) => result.current.views?.[0].display;
+
+  it("is kept when an answer that does not name it is shown", async () => {
+    const { result, names } = await mount({ ...A, display: OLD });
+    act(() => appEvents.emit("savedViewsChanged", { saved: { ...A, name: "A2" } }));
+    expect(names()).toEqual(["A2"]);
+    expect(look(result)).toEqual(OLD);
+  });
+
+  it("is the newest that was stored, not the one the list came with", async () => {
+    const { result, names } = await mount({ ...A, display: OLD });
+    // A look was stored while a rename was under way, and nothing is loaded again meanwhile.
+    act(() => {
+      appEvents.emit("savedViewsChanged", { saved: { ...A, display: NEW } });
+      appEvents.emit("savedViewsChanged", { saved: { ...A, name: "A2" } });
+    });
+    expect(names()).toEqual(["A2"]);
+    expect(look(result)).toEqual(NEW);
+  });
+
+  it("is the one of the list after that was loaded again", async () => {
+    const { result } = await mount(A);
+    act(() => appEvents.emit("savedViewsChanged", { saved: { ...A, display: OLD } }));
+    await act(async () => requests.at(-1)!.answer({ ...A, display: NEW }));
+    act(() => appEvents.emit("savedViewsChanged", { saved: { ...A, name: "A2" } }));
+    expect(look(result)).toEqual(NEW);
+  });
+});

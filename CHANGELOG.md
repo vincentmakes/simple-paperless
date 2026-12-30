@@ -4,6 +4,17 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.13.0] - 2026-12-30
+
+### Added
+
+- A saved view keeps its grouping and columns on every device you sign in on, once you save or update it there.
+
+### Fixed
+
+- With a saved view open, a click on a column header is no longer sometimes undone at once.
+- *Remove from inbox* in a row no longer sometimes loses its message and *Undo* when the preview of that document has just been opened.
+
 ## [0.12.0] - 2026-12-29
 
 ### Added

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, openList, test, unique } from "./fixtures";
+import { expect, listReady, openList, signIn, test, unique } from "./fixtures";
 
 const list = (page: Page) => page.getByRole("list", { name: "Saved views" });
 const row = (page: Page, name: string) => list(page).getByRole("button", { name: new RegExp(`^${name}`) });
@@ -69,6 +69,56 @@ test("saves the list as a view, changes, renames and deletes it", async ({ page 
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
     await expect(row(page, name)).toHaveCount(0);
     await expect(page).toHaveURL(/\?document_types=1$/);
+  } finally {
+    await cleanUp(page, name);
+  }
+});
+
+/**
+ * As a user of its own: all looks of a user are in one object, which is read and written back as a
+ * whole, and the other tests here save views as `demo` at the same time.
+ */
+const openListWithCode = async (page: Page, search = "") => {
+  await signIn(page, "mfa");
+  await page.getByLabel("One-time code").fill("123456");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await listReady(page);
+  if (search) {
+    await page.goto(`/documents?${search}`);
+    await listReady(page);
+  }
+};
+
+test("shows a view as it was saved on another device", async ({ page, browser }) => {
+  const name = unique("E2E look");
+  /** The headers of groups, which are the only rows that can be collapsed. */
+  const groups = (on: Page) => on.locator(".ag-full-width-row").getByRole("button", { name: /^Collapse / });
+  await openListWithCode(page, "document_types=1&created_from=2026-01-01");
+  try {
+    await page.getByRole("button", { name: /^Group by/ }).click();
+    await page.getByRole("menuitemradio", { name: "Storage path" }).click();
+    await expect(groups(page).first()).toBeVisible();
+    await openTab(page, "Views");
+    await page.getByRole("button", { name: "Save current view" }).click();
+    await page.getByRole("textbox", { name: "Name" }).fill(name);
+    const stored = page.waitForResponse((response) => /\/saved-views\/\d+\/display$/.test(response.url()));
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    expect((await stored).status()).toBe(200);
+
+    // Nothing of the first browser: no cookie, no preferences.
+    const other = await browser.newContext();
+    try {
+      const device = await other.newPage();
+      await openListWithCode(device);
+      await expect(device.getByRole("button", { name: /^Group by/ })).toBeVisible();
+      await expect(groups(device)).toHaveCount(0);
+      await openTab(device, "Views");
+      await row(device, name).click();
+      await expect(device).toHaveURL(/\?document_types=1&created_from=2026-01-01&view=\d+$/);
+      await expect(groups(device).first()).toBeVisible();
+    } finally {
+      await other.close();
+    }
   } finally {
     await cleanUp(page, name);
   }

@@ -7,7 +7,7 @@ from fastapi import APIRouter
 
 from app.core.dependencies import PaperlessDep, PathId
 from app.schemas.metadata import ItemList
-from app.schemas.saved_views import SavedView, SavedViewCreate, SavedViewPatch
+from app.schemas.saved_views import SavedView, SavedViewCreate, SavedViewPatch, ViewDisplay
 from app.services.paperless_client import SAVED_VIEWS
 
 router = APIRouter(prefix="/saved-views", tags=["saved-views"])
@@ -17,7 +17,7 @@ router = APIRouter(prefix="/saved-views", tags=["saved-views"])
 @router.get("", response_model_exclude_unset=True)
 async def list_saved_views(paperless: PaperlessDep) -> ItemList[SavedView]:
     """The user's own views and, on servers that share views, those shared with the user."""
-    return ItemList(results=await paperless.list_items(SAVED_VIEWS))
+    return ItemList(results=await paperless.list_saved_views())
 
 
 @router.post("", status_code=201, response_model_exclude_unset=True)
@@ -33,6 +33,15 @@ async def update_saved_view(
     return await paperless.update_saved_view(
         item_id, name=body.name, filters=body.filters, ordering=body.ordering
     )
+
+
+@router.put("/{item_id}/display")
+async def store_view_display(
+    item_id: PathId, body: ViewDisplay, paperless: PaperlessDep
+) -> ViewDisplay:
+    """How the list looks with this view, for this user on every device. A view shared with others
+    has a look of its own for each of them."""
+    return await paperless.store_view_display(item_id, body)
 
 
 @router.delete("/{item_id}", status_code=204)

@@ -1,7 +1,8 @@
 /**
- * How this browser shows a saved view: what Paperless-ngx has no place for that
- * this app could use. Kept per user of the browser and id of the view.
+ * How a saved view looks: what a view of Paperless-ngx has no field for. It is kept in the user's
+ * settings there, through the gateway, and in this browser for when it is not there.
  */
+import type { ViewDisplay as SentDisplay } from "@/types";
 import { AXIS_KEYS, isRecord, validatePrefs, type DocumentPrefs } from "../prefs";
 
 export type ViewDisplay = Pick<
@@ -9,6 +10,7 @@ export type ViewDisplay = Pick<
   "groupBy" | "storagePathFolders" | "nestedTags" | "columnOrder" | "hiddenColumns"
 >;
 
+/** Those of this browser, per user of it and by the id of the view. */
 export interface ViewDisplays {
   /** What a stored entry lacks stays as it is when the view is opened. */
   byView: Record<string, Partial<ViewDisplay>>;
@@ -36,6 +38,30 @@ function validateDisplay(raw: Record<string, unknown>): Partial<ViewDisplay> {
     ...(columnOrder && { columnOrder }),
     ...(hiddenColumns && { hiddenColumns }),
   };
+}
+
+export const toServer = (display: ViewDisplay): SentDisplay => ({
+  group_by: display.groupBy,
+  storage_path_folders: display.storagePathFolders,
+  nested_tags: display.nestedTags,
+  column_order: display.columnOrder,
+  hidden_columns: display.hiddenColumns,
+});
+
+/**
+ * Undefined when there is nothing in it to use. Checked like what this browser stored: it may have
+ * been written by another version of the app.
+ */
+export function fromServer(sent: Partial<SentDisplay> | undefined): Partial<ViewDisplay> | undefined {
+  if (!isRecord(sent)) return undefined;
+  const display = validateDisplay({
+    groupBy: sent.group_by,
+    storagePathFolders: sent.storage_path_folders,
+    nestedTags: sent.nested_tags,
+    columnOrder: sent.column_order,
+    hiddenColumns: sent.hidden_columns,
+  });
+  return Object.keys(display).length > 0 ? display : undefined;
 }
 
 export function validateDisplays(raw: Record<string, unknown>): Partial<ViewDisplays> {

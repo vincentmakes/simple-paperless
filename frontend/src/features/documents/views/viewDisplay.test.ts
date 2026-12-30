@@ -1,5 +1,5 @@
 import { COLUMN_IDS, DEFAULT_PREFS } from "../prefs";
-import { displayOf, keepExisting, validateDisplays } from "./viewDisplay";
+import { displayOf, fromServer, keepExisting, toServer, validateDisplays } from "./viewDisplay";
 
 const DISPLAY = displayOf({ ...DEFAULT_PREFS, groupBy: "tags", storagePathFolders: false });
 const validate = (byView: unknown) => validateDisplays({ byView }).byView;
@@ -58,4 +58,32 @@ it("remembers whether tags were nested, and leaves it as it is for a view from b
     4: { groupBy: "tags" },
     5: { groupBy: "tags" },
   });
+});
+
+it("comes back from the server as it was sent", () => {
+  expect(toServer(DISPLAY)).toEqual({
+    group_by: "tags",
+    storage_path_folders: false,
+    nested_tags: true,
+    column_order: [...COLUMN_IDS],
+    hidden_columns: DEFAULT_PREFS.hiddenColumns,
+  });
+  for (const display of [DISPLAY, { ...DISPLAY, groupBy: null, hiddenColumns: [] }]) {
+    expect(fromServer(JSON.parse(JSON.stringify(toServer(display))))).toEqual(display);
+  }
+});
+
+it("cuts what comes from the server down to what it knows, like what was stored here", () => {
+  expect(fromServer({ group_by: "owner", nested_tags: false, hidden_columns: ["added", "owner", "title"] })).toEqual({
+    nestedTags: false,
+    hiddenColumns: ["added"],
+  });
+  // Saved by an older version: the columns that came later have their place, and are hidden if they usually are.
+  const older = fromServer({ column_order: ["created", "title"], hidden_columns: [] })!;
+  expect([...older.columnOrder!].sort()).toEqual([...COLUMN_IDS].sort());
+  expect(older.hiddenColumns).toEqual(DEFAULT_PREFS.hiddenColumns);
+});
+
+it.each([undefined, {}, { group_by: "owner" }])("has no look in %j", (sent) => {
+  expect(fromServer(sent)).toBeUndefined();
 });

@@ -457,6 +457,54 @@ describe("the document as the server has it", () => {
     expect(ids()).toEqual([1]);
   });
 
+  /** A change elsewhere is announced while the panel is on its way to the document. */
+  const announcedBeforeSettling = async (payload: { ids?: number[] }) => {
+    const view = await setup(LETTER);
+    view.show(BILL);
+    elsewhere(1, { tags: [3, PAID] });
+    act(() => appEvents.emit("documentsChanged", payload));
+    expect(ids()).toEqual([2]);
+    await view.wasRead(2);
+    expect(view.edit().document.tags).toEqual([3, PAID]);
+    return view;
+  };
+
+  it("leaves a change that was announced to the list, which is still asking for it", async () => {
+    const view = await announcedBeforeSettling({ ids: [1] });
+    expect(changed.mock.calls).toEqual([[{ ids: [1] }]]);
+    expect(onSaved).not.toHaveBeenCalled();
+    // Once the list has it, what comes after that is news again.
+    view.show({ ...BILL, tags: [3, PAID] });
+    view.show(LETTER);
+    await view.wasRead(3);
+    elsewhere(1, { tags: [3] });
+    view.show({ ...BILL, tags: [3, PAID] });
+    await view.wasRead(4);
+    expect(changed).toHaveBeenCalledTimes(2);
+    expect(onSaved).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 1, tags: [3] }));
+  });
+
+  it.each([
+    ["leaves it to the list right after the announcement", 0, 1],
+    ["tells the list when that was a while ago", 60_000, 2],
+  ])("%s, for a document that is opened only then", async (_, later, events) => {
+    const view = await setup(LETTER);
+    elsewhere(1, { tags: [3, PAID] });
+    act(() => appEvents.emit("documentsChanged", { ids: [1] }));
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(now + later);
+    onTestFinished(() => void vi.mocked(Date.now).mockRestore());
+    view.show(BILL);
+    await view.wasRead(2);
+    expect(view.edit().document.tags).toEqual([3, PAID]);
+    expect(changed).toHaveBeenCalledTimes(events);
+  });
+
+  it("tells the list its news after a change that may not have been about the document", async () => {
+    await announcedBeforeSettling({});
+    expect(changed.mock.calls).toEqual([[{}], [{ ids: [1] }]]);
+  });
+
   it("reports a document that is gone", async () => {
     holdReads = true;
     await setup();

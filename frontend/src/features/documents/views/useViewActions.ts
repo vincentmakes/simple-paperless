@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "@/api/client";
-import { useBootstrap } from "@/hooks/useAuth";
-import { usePrefs } from "@/hooks/usePrefs";
 import { appEvents } from "@/lib/appEvents";
 import type { SavedView, SavedViewInput } from "@/types";
 import {
@@ -16,7 +14,8 @@ import type { DocumentPrefs } from "../prefs";
 import type { ListOrder } from "../useListOrder";
 import type { useDocumentFilters } from "../useDocumentFilters";
 import type { SavedViewList } from "./useSavedViews";
-import { displayOf, keepExisting, NO_DISPLAYS, validateDisplays } from "./viewDisplay";
+import { useViewDisplays } from "./useViewDisplays";
+import { displayOf } from "./viewDisplay";
 import { fromOrdering, orderOfView, sameSort, toOrdering } from "./viewOrder";
 
 /** What Paperless-ngx starts with; also stored for an order that cannot be. */
@@ -39,7 +38,10 @@ export interface ViewActions {
   apply: (view: SavedView) => void;
   /** Go on without the view, with these filters or the ones there are. */
   leave: (filters?: DocumentFilters) => void;
-  /** These reject with the gateway's error. */
+  /**
+   * These reject with the gateway's error. They are done when the view is; its look goes to
+   * Paperless-ngx after that, and nobody has to wait for it.
+   */
   create: (name: string) => Promise<void>;
   update: () => Promise<void>;
   rename: (view: SavedView, name: string) => Promise<void>;
@@ -79,21 +81,12 @@ export function useViewActions({
 }: Options): ViewActions {
   const { t } = useTranslation("documents");
   const { filters, viewId, goTo } = address;
-  // Per user: the views that one does not see are not gone for the others.
-  const { user } = useBootstrap();
-  const [displays, setDisplays] = usePrefs(
-    `documentViews.${user.id}`,
-    NO_DISPLAYS,
-    validateDisplays,
-  );
   const [updating, setUpdating] = useState(false);
 
   const { views } = list;
+  const { displayFor, keepOnly, inTurn, store } = useViewDisplays(views);
   useEffect(() => {
-    if (!views) return;
-    const ids = views.map(({ id }) => id);
-    if (keepExisting(displays, ids) === displays) return;
-    setDisplays((current) => keepExisting(current, ids, displays));
+    if (views) keepOnly(views.map(({ id }) => id));
     // Only a change of the views can tell that one is gone, not a change of the entries.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [views]);
@@ -118,8 +111,6 @@ export function useViewActions({
     order.resetViewSort();
     goTo(fromViewFilters(view.filters), view.id, { replace });
   };
-  const remember = (view: SavedView) =>
-    setDisplays(({ byView }) => ({ byView: { ...byView, [view.id]: displayOf(prefs) } }));
 
   // Saving takes a moment, in which the user can go on filtering, or leave the page.
   const here = `${viewId}?${filterParams(filters)}`;
@@ -131,9 +122,10 @@ export function useViewActions({
     };
   }, [here]);
   const finish = (saved: SavedView) => {
-    remember(saved);
-    appEvents.emit("savedViewsChanged", { saved });
+    // It tells the list, so that the view is there when it is opened.
+    const stored = store(saved, displayOf(prefs));
     if (latest.current === here) open(saved, true);
+    return stored;
   };
 
   return {
@@ -145,7 +137,7 @@ export function useViewActions({
     updating,
     apply: (view) => {
       open(view, view.id === viewId && !changed);
-      const display = displays.byView[view.id];
+      const display = displayFor(view);
       if (display) onPrefsChange(display);
     },
     leave: (next = filters) => {
@@ -158,7 +150,7 @@ export function useViewActions({
         filters: toViewFilters(filters),
         ordering: toOrdering(sort) ?? DEFAULT_ORDERING,
       };
-      finish(await send(api.post<SavedView>("/saved-views", body)));
+      await inTurn(() => send(api.post<SavedView>("/saved-views", body)), finish);
     },
     update: async () => {
       if (!active || updating) return;
@@ -170,17 +162,17 @@ export function useViewActions({
       };
       setUpdating(true);
       try {
-        finish(await send(api.patch<SavedView>(`/saved-views/${active.id}`, body)));
+        await inTurn(() => send(api.patch<SavedView>(`/saved-views/${active.id}`, body)), finish);
       } finally {
         setUpdating(false);
       }
     },
     rename: async (view, name) => {
-      const saved = await send(api.patch<SavedView>(`/saved-views/${view.id}`, { name }));
+      const saved = await inTurn(() => send(api.patch<SavedView>(`/saved-views/${view.id}`, { name })));
       appEvents.emit("savedViewsChanged", { saved });
     },
     remove: async (view) => {
-      await send(api.delete(`/saved-views/${view.id}`));
+      await inTurn(() => send(api.delete(`/saved-views/${view.id}`)));
       appEvents.emit("savedViewsChanged", { deleted: view.id });
     },
     explain: (err) => {

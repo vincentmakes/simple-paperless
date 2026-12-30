@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ComponentType, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type ComponentType, type MouseEvent, type ReactNode } from "react";
 import type { DocumentRow } from "@/types";
 
 /**
@@ -91,7 +91,8 @@ const atTheEnd = (count: number) => ({
 export function GridStub(props: StubProps): ReactNode {
   useStubApi(props);
   const { rowData, columnDefs, rowSelection, fullWidthCellRenderer: Header } = props;
-  useEffect(() => {
+  // Together with the rows: a test that has found one would otherwise read the columns of the page before.
+  useLayoutEffect(() => {
     grid.columns = columnDefs;
   }, [columnDefs]);
   const columns = columnDefs.filter((c) => !c.hide);

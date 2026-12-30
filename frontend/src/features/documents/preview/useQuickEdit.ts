@@ -77,6 +77,22 @@ function storedOf({ row, stored }: Pick<Entry, "row" | "stored">): DocumentRow {
 const differ = (a: DocumentRow, b: DocumentRow) =>
   a.user_can_change !== b.user_can_change || Object.keys(changedFields(a, toValues(b))).length > 0;
 
+/** How long the list may take to fetch a change that it was told about. */
+const CATCHING_UP_MS = 10_000;
+
+/** A change elsewhere that named the document: the list has heard of it as well, and asks by itself. */
+interface Announced {
+  at: number;
+  /** The row at that moment, if the panel had shown the document before. */
+  row?: DocumentRow;
+}
+
+/** Whether the list may still have the row from before the change. */
+const isCatchingUp = (row: DocumentRow, announced: Announced | undefined) =>
+  announced !== undefined &&
+  Date.now() - announced.at < CATCHING_UP_MS &&
+  (!announced.row || (row.modified === announced.row.modified && !differ(row, announced.row)));
+
 const shownOf = (entry: Entry) =>
   entry.waiting.reduce((document, change) => change.apply(document), storedOf(entry));
 
@@ -118,6 +134,7 @@ export function useQuickEdit(
   const { sessionSignal } = useAuth();
   // Those of rows shown before stay: their requests may still be running.
   const [entries] = useState(() => new Map<number, Entry>());
+  const announced = useRef(new Map<number, Announced>());
   const [, render] = useReducer((n: number) => n + 1, 0);
   const [errors, setErrors] = useState<{ id?: number; fields: Errors }>({ fields: {} });
   const lastChange = useRef<Change | null>(null);
@@ -222,7 +239,10 @@ export function useQuickEdit(
         return false;
       }
       render();
-      if (tellList && !entry.unread && differ(entry.row, entry.stored)) {
+      // Announced a second time, the change of somebody else would look like one more: whoever made
+      // it would take back their Undo, and the panel would keep a document that they took off the list.
+      const listKnows = isCatchingUp(entry.row, announced.current.get(of));
+      if (tellList && !entry.unread && !listKnows && differ(entry.row, entry.stored)) {
         latest.current.onSaved(entry.stored);
         emit({ ids: [of] });
       }
@@ -341,6 +361,8 @@ export function useQuickEdit(
 
   useAppEvent("documentsChanged", ({ ids, deleted }) => {
     if (emitting.current || deleted) return;
+    // Without ids it may not be about a document at all, so none counts as announced.
+    for (const of of ids ?? []) announced.current.set(of, { at: Date.now(), row: entries.get(of)?.row });
     for (const [of, entry] of entries) {
       if (ids && !ids.includes(of)) continue;
       if (settled && of === id) readAgain(entry);
