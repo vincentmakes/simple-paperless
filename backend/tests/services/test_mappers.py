@@ -53,6 +53,20 @@ def test_fields_an_older_server_does_not_send():
     assert row.user_can_change is True
 
 
+@pytest.mark.parametrize(
+    ("versions", "expected"),
+    [
+        ([{"id": 9, "is_root": False}, {"id": 7}, {"id": 5, "is_root": True}], 9),
+        ([{"id": 5, "is_root": True}], 5),
+        (None, None), ([], None), ({}, None), (["9"], None), ([{}], None), ([{"id": "9"}], None),
+        ([{"id": True}], None),
+    ],
+)  # fmt: skip
+def test_the_file_is_that_of_the_newest_version(versions, expected):
+    assert mappers.document_row({**DOCUMENT, "versions": versions}).file_version == expected
+    assert mappers.document_row(DOCUMENT).file_version is None
+
+
 def test_note_author_is_a_name_or_nothing():
     note = {"id": 1, "note": "Hi", "created": "2026-03-04T10:00:00Z"}
     users = [{"id": 3, "username": "alex", "first_name": "", "last_name": ""}, None, 3]

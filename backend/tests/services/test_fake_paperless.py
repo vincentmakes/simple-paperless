@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import io
 import re
 import time
 
 import httpx
 import pytest
+from PIL import Image
 
 from fake_paperless.app import UpstreamError, _check_template, create_app
+from fake_paperless.files import original_file, turn_pdf
 from fake_paperless.seed import TAG_PARENTS, seed_documents
 from fake_paperless.store import USERS, Store
 
@@ -350,6 +353,9 @@ async def test_old_versions_are_counted_by_the_lists_and_shown_nowhere(fake):
     version = created.json()["id"]
 
     after, more = await state()
+    # Only the document itself names it.
+    [listed, *others] = after["results"][0].pop("versions")
+    assert (listed["id"], others) == (version, documents["results"][0].pop("versions"))
     assert after == documents
     changed = {key for key in counts if more[key] != counts[key]}
     assert changed == {
@@ -365,6 +371,94 @@ async def test_old_versions_are_counted_by_the_lists_and_shown_nowhere(fake):
     assert all(
         left["tags", tag] == counts["tags", tag] - (tag in document["tags"]) for tag in (1, 2)
     )
+
+
+async def _post_rotate(client, name="demo", **body):
+    return await client.post("/api/documents/rotate/", json=body, headers=_headers(name))
+
+
+async def test_rotate_makes_a_new_version_of_a_pdf(fake):
+    clock = [0.0]
+    store = Store(clock=lambda: clock[0], task_seconds=1)
+    client, headers = fake(create_app(store)), _headers("demo")
+
+    async def turn(*documents: int, degrees: int = 90) -> list[dict]:
+        """The tasks that are new afterwards, all of them finished."""
+        known = {*store.tasks}
+        answer = await _post_rotate(client, documents=[*documents], degrees=degrees)
+        assert answer.status_code == 200 and answer.json()["result"] == "OK"
+        for _ in range(2):
+            clock[0] += 2
+            tasks = (await client.get("/api/tasks/", headers=headers)).json()
+        assert tasks[len(known)]["task_id"] == answer.json()["task_id"]
+        return tasks[len(known) :]
+
+    async def image(number: int) -> Image.Image:
+        thumb = await client.get(f"/api/documents/{number}/thumb/", headers=headers)
+        return Image.open(io.BytesIO(thumb.content))
+
+    count, upright = len(store.documents), await image(1)
+    [operation, consumed] = await turn(1)
+    assert (operation["task_name"], operation["status"]) == ("bulk_update", "SUCCESS")
+    assert (consumed["task_name"], consumed["task_file_name"]) == ("consume_file", "1_rotated.pdf")
+    [version] = store.versions[1]
+    assert consumed["related_document"] == str(version.id)
+    assert (version.tags, version.correspondent, len(store.documents)) == ([], None, count)
+    # Clockwise: the coloured edge at the top is now on the right.
+    turned = await image(1)
+    assert turned.size == upright.size[::-1]
+    side, top = turned.getpixel((turned.width - 5, 30)), upright.getpixel((30, 5))
+    assert all(abs(a - b) < 12 for a, b in zip(side, top, strict=True))
+
+    # Each time on top of how the pages stand.
+    await turn(1, degrees=270)
+    assert (await image(1)).size == upright.size
+    assert len(store.versions[1]) == 2
+
+    # Not a PDF, also with an archived one beside it: passed over, and still a success.
+    photos = [d for d in store.documents.values() if d.mime_type == "image/jpeg"]
+    scan = next(d for d in photos if d.archived_scan)
+    [operation] = await turn(photos[0].id, scan.id)
+    assert operation["status"] == "SUCCESS" and scan.id not in store.versions
+
+    store.documents[2].upload = b"%PDF-1.4 damaged"
+    [operation] = await turn(2)
+    assert operation["status"] == "FAILURE"
+    assert operation["result"].startswith("Rotation failed for document(s): [2]")
+
+
+async def test_what_rotate_refuses(fake):
+    app = create_app(Store())
+    client = fake(app)
+    for body in (
+        {"degrees": 90}, {"documents": [1]}, {"documents": [1], "degrees": 45},
+        {"documents": [1], "degrees": "x"}, {"documents": [999999], "degrees": 90},
+        {"documents": [1, 1], "degrees": 90},
+    ):  # fmt: skip
+        assert (await _post_rotate(client, **body)).status_code == 400
+    for name, owner, status in (
+        ("reader", 2, 403), ("demo", 2, 403), ("demo", 1, 200), ("demo", None, 200), ("mfa", 1, 200)
+    ):  # fmt: skip
+        app.state.store.documents[1].owner = owner
+        answer = await _post_rotate(client, name, documents=[1], degrees=-90)
+        assert answer.status_code == status
+        assert status == 200 or answer.text == "Insufficient permissions"
+
+
+def test_a_turned_pdf_can_be_turned_again():
+    store = Store()
+    data = original_file(store.documents[1])
+    once = turn_pdf(data, 90)
+    twice = turn_pdf(once, 180)
+    assert once.startswith(data) and twice.startswith(once)
+    assert b"/Rotate 270" in twice[len(once) :]
+    # The index says where the new objects are.
+    start = int(re.findall(rb"startxref\s+(\d+)", twice)[-1])
+    assert twice[start:].startswith(b"xref\n")
+    [(number, offset)] = re.findall(rb"\n(\d+) 1\n(\d{10}) 00000 n", twice[start:])[:1]
+    assert twice[int(offset) :].startswith(number + b" 0 obj")
+    with pytest.raises(ValueError):
+        turn_pdf(b"%PDF-", 90)
 
 
 async def test_an_old_version_has_what_the_document_has_unless_told_otherwise(fake):

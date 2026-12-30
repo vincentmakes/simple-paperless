@@ -1,17 +1,26 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import StreamingResponse
 
 from app.core.dependencies import PaperlessDep, PathId, SessionDep
 from app.core.session import Session
+from app.schemas.common import Id
 from app.services.file_proxy import Disposition, ProxiedFileResponse, conditional_headers
 from app.services.file_slots import FileSlots
 from app.services.paperless_client import FileVariant, PaperlessClient
 
 router = APIRouter(prefix="/documents/{document_id}", tags=["files"])
 
-# A thumbnail practically never changes; the file behind a preview can be re-processed.
+# The `file_version` of the document, for the browser's cache alone: with a new file the address is
+# another one, so that the stored file is not shown again. Which file comes does not depend on it,
+# and it does not go upstream. Declared, so that anything but an id is refused.
+FileVersion = Annotated[Id | None, Query()]
+
+# A new file has an address of its own (`v`). What is left is a file that Paperless-ngx processes
+# again, which replaces the archived PDF of the same version: hence the short time for a preview.
 _THUMB_MAX_AGE = 24 * 60 * 60
 _FILE_MAX_AGE = 5 * 60
 
@@ -50,7 +59,11 @@ async def _file(
 
 @router.get("/thumb", response_class=StreamingResponse)
 async def thumb(
-    document_id: PathId, request: Request, session: SessionDep, paperless: PaperlessDep
+    document_id: PathId,
+    request: Request,
+    session: SessionDep,
+    paperless: PaperlessDep,
+    v: FileVersion = None,
 ) -> ProxiedFileResponse:
     return await _file(
         request,
@@ -66,7 +79,11 @@ async def thumb(
 
 @router.get("/preview", response_class=StreamingResponse)
 async def preview(
-    document_id: PathId, request: Request, session: SessionDep, paperless: PaperlessDep
+    document_id: PathId,
+    request: Request,
+    session: SessionDep,
+    paperless: PaperlessDep,
+    v: FileVersion = None,
 ) -> ProxiedFileResponse:
     return await _file(
         request,
@@ -87,6 +104,7 @@ async def download(
     session: SessionDep,
     paperless: PaperlessDep,
     original: bool = False,
+    v: FileVersion = None,
 ) -> ProxiedFileResponse:
     return await _file(
         request,

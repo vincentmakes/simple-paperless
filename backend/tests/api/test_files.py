@@ -127,6 +127,19 @@ async def test_range(client):
     assert beyond.headers["content-range"] == f"bytes */{len(whole)}"
 
 
+@pytest.mark.parametrize("variant", ["thumb", "preview", "download"])
+async def test_the_version_in_the_address_is_for_the_browser_alone(client, upstream, variant):
+    url = f"/api/v1/documents/1/{variant}"
+    response = await client.get(url, params={"v": 7})
+    assert response.status_code == 200
+    assert dict(upstream.last.url.params) == {}
+    assert response.content == (await client.get(url)).content
+    sent = len(upstream.requests)
+    for value in ("", "0", "x", "7,8", "99999999999"):
+        assert_error(await client.get(url, params={"v": value}), 422, "invalid_request")
+    assert len(upstream.requests) == sent
+
+
 async def test_revalidation(client):
     url = "/api/v1/documents/1/thumb"
     etag = (await client.get(url)).headers["etag"]

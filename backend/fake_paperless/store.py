@@ -12,6 +12,7 @@ from pathlib import PurePath
 from typing import Any
 
 from fake_paperless import seed
+from fake_paperless.files import original_file, turn_pdf
 from fake_paperless.seed import Document, SavedView
 from fake_paperless.tag_tree import TagTree
 
@@ -99,11 +100,13 @@ class ConsumeTask:
     status: str = "PENDING"
     result: str | None = None
     document_id: int | None = None
+    # A turned file: the document it is a new version of, and by how much its pages were turned.
+    turns: tuple[int, int] | None = None
 
 
 @dataclass
 class BulkEditTask:
-    """A queued bulk edit. ``apply`` makes the change."""
+    """A queued bulk edit. ``apply`` makes the change; a ``RuntimeError`` is its failure."""
 
     id: int
     task_id: str
@@ -111,6 +114,7 @@ class BulkEditTask:
     started_at: float
     created_at: dt.datetime
     status: str = "PENDING"
+    result: str | None = None
 
 
 # The version whose rules it follows.
@@ -130,9 +134,9 @@ class Store:
     version: str = SERVER_VERSION
     items: dict[str, dict[int, Item]] = field(default_factory=dict)
     documents: dict[int, Document] = field(default_factory=dict)
-    # Old versions, by the id of their document. The real server has them in one table with the
-    # documents (`root_document`) and leaves them out almost everywhere; apart, nothing here can
-    # show one by mistake.
+    # The versions beside each document, by its id, oldest first. The real server has them in one
+    # table with the documents (`root_document`) and leaves them out almost everywhere; apart,
+    # nothing here can show one by mistake.
     versions: dict[int, list[Document]] = field(default_factory=dict)
     saved_views: dict[int, SavedView] = field(default_factory=dict)
     # By user id: whatever the clients of that user have stored.
@@ -232,6 +236,39 @@ class Store:
         self.versions.setdefault(document.id, []).append(version)
         return version
 
+    def rotate(self, document_ids: list[int], degrees: int) -> None:
+        """`bulk_edit.rotate`: it only queues the turned files, to be stored as new versions of
+        their documents by tasks of their own. What is not a PDF is passed over without a word."""
+        failed = []
+        for number in document_ids:
+            document = self.documents.get(number)
+            if document is None or document.mime_type != "application/pdf":
+                continue
+            try:
+                turned = turn_pdf(original_file(document), degrees)
+            except ValueError:
+                failed.append(number)
+                continue
+            task_id = self.enqueue(f"{number}_rotated.pdf", turned, {})
+            self.tasks[task_id].turns = (number, degrees)
+        if failed:
+            raise RuntimeError(
+                f"Rotation failed for document(s): {failed}. Check logs for details."
+            )
+
+    def _store_turned(self, document_id: int, degrees: int) -> Document | None:
+        """`ConsumerPlugin._create_version_from_root`: a new version, which has the title and the
+        dates of its document and none of its tags and the like. The document stays what it is,
+        with the file of its newest version."""
+        document = self.documents.get(document_id)
+        if document is None:
+            return None
+        nothing = dict.fromkeys(REFERENCES.values())
+        version = self.add_version(document, {**nothing, "tags": []})
+        document.turned = (document.turned + degrees) % 360
+        document.modified = version.added = version.modified = self.now()
+        return version
+
     def delete_document(self, document_id: int) -> None:
         """Its old versions go with it."""
         del self.documents[document_id]
@@ -286,20 +323,33 @@ class Store:
         client that shows new values without having waited for the task is so found out every
         time, and not only when it is fast.
         """
-        for task in self.tasks.values():
+        # A list, because a task may queue another one.
+        for task in [*self.tasks.values()]:
             if task.status in ("SUCCESS", "FAILURE"):
                 continue
             elapsed = self.clock() - task.started_at
             is_bulk_edit = isinstance(task, BulkEditTask)
             if elapsed >= self.task_seconds and is_bulk_edit and reading:
-                task.apply()
-                task.status = "SUCCESS"
+                try:
+                    task.apply()
+                    task.status = "SUCCESS"
+                except RuntimeError as exc:
+                    task.status, task.result = "FAILURE", str(exc)
             elif elapsed >= self.task_seconds and not is_bulk_edit:
                 self._finish(task)
             elif elapsed >= self.task_seconds * 0.3:
                 task.status = "STARTED"
 
     def _finish(self, task: ConsumeTask) -> None:
+        if task.turns:
+            version = self._store_turned(*task.turns)
+            if version is None:
+                task.status = "FAILURE"
+                task.result = f"{task.file_name}: Document matching query does not exist."
+                return
+            task.status, task.document_id = "SUCCESS", version.id
+            task.result = f"Success. New document id {version.id} created"
+            return
         if "fail" in task.file_name.lower():
             task.status = "FAILURE"
             task.result = f"{task.file_name}: Error occurred while consuming the document."

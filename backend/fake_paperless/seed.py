@@ -160,6 +160,8 @@ class Document:
     notes: list[dict] = field(default_factory=list)
     # The bytes of a real upload; seeded documents are drawn on demand instead.
     upload: bytes | None = None
+    # How far the pages of a PDF have been turned since, clockwise.
+    turned: int = 0
 
 
 @dataclass

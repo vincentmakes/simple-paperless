@@ -42,9 +42,20 @@ def _row_fields(raw: Raw) -> dict[str, Any]:
         "archived_file_name": raw.get("archived_file_name"),
         "page_count": raw.get("page_count"),
         "mime_type": raw.get("mime_type"),
+        "file_version": _file_version(raw.get("versions")),
+        "owner": raw.get("owner"),
         # Absent on servers that do not compute it; Paperless-ngx still decides on every write.
         "user_can_change": raw.get("user_can_change", True),
     }
+
+
+def _file_version(versions: Any) -> int | None:
+    """The newest version, whose file the server sends. They come newest first, and the document
+    itself is one of them. Not worth an error when it cannot be read: the file is shown anyway.
+    """
+    newest = versions[0] if isinstance(versions, list) and versions else None
+    number = newest.get("id") if isinstance(newest, Mapping) else None
+    return number if type(number) is int else None
 
 
 def document_row(raw: Raw) -> DocumentRow:
@@ -55,7 +66,6 @@ def document_detail(raw: Raw) -> DocumentDetail:
     return DocumentDetail(
         **_row_fields(raw),
         content=raw.get("content") or "",
-        owner=raw.get("owner"),
         notes=[_note(note) for note in raw.get("notes") or []],
     )
 

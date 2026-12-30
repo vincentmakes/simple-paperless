@@ -234,7 +234,21 @@ def _add_session_routes(app: FastAPI) -> None:
 # ── Documents ────────────────────────────────────────────────────────────────
 
 
-def _document_json(document: Document, user: User) -> dict[str, Any]:
+def _versions_json(store: Store, document: Document) -> list[dict[str, Any]]:
+    """Newest first, the document itself last."""
+    return [
+        {
+            "id": version.id,
+            "added": version.added.isoformat(),
+            "version_label": None,
+            "checksum": hashlib.sha256(f"{version.id}".encode()).hexdigest(),
+            "is_root": version is document,
+        }
+        for version in [*reversed(store.versions.get(document.id, [])), document]
+    ]
+
+
+def _document_json(store: Store, document: Document, user: User) -> dict[str, Any]:
     return {
         "id": document.id,
         "correspondent": document.correspondent,
@@ -257,6 +271,7 @@ def _document_json(document: Document, user: User) -> dict[str, Any]:
         "notes": document.notes,
         "page_count": document.page_count,
         "mime_type": document.mime_type,
+        "versions": _versions_json(store, document),
     }
 
 
@@ -372,7 +387,7 @@ def _add_document_routes(app: FastAPI) -> None:
         documents = _filter_documents(store, params)
         documents = _sort_documents(store, documents, params.get("ordering", "-created"))
         rows, envelope = _page(request, documents)
-        results = [_document_json(document, user) for document in rows]
+        results = [_document_json(store, document, user) for document in rows]
         if fields := params.get("fields"):
             wanted = set(fields.split(","))
             results = [{k: v for k, v in row.items() if k in wanted} for row in results]
@@ -425,10 +440,38 @@ def _add_document_routes(app: FastAPI) -> None:
         apply()
         return {"result": "OK"}
 
+    @app.post("/api/documents/rotate/")
+    async def rotate(request: Request, store: StoreDep, user: UserDep) -> dict[str, str]:
+        """`RotateDocumentsView`: always queued. The input is checked before the permission."""
+        body = await request.json()
+        documents, degrees = body.get("documents"), body.get("degrees")
+        errors: dict[str, list[str]] = {}
+        if "degrees" not in body:
+            errors["degrees"] = ["This field is required."]
+        elif type(degrees) is not int:
+            errors["degrees"] = ["A valid integer is required."]
+        elif degrees % 90:
+            errors["degrees"] = ["degrees must be a multiple of 90"]
+        if errors:
+            raise UpstreamError(400, errors)
+        if documents is None:
+            message = "documents is required unless all is true."
+            raise UpstreamError(400, {"non_field_errors": [message]})
+        known = [store.documents[number] for number in {*documents} & store.documents.keys()]
+        if len(known) != len(documents):
+            message = "Some documents in documents don't exist or were specified twice."
+            raise UpstreamError(400, {"non_field_errors": [message]})
+        # Stricter than for other changes: also with the right to change it, only the owner.
+        _require(user, "change_document")
+        if not all(user.is_superuser or doc.owner in (None, user.id) for doc in known):
+            raise UpstreamError(403, "Insufficient permissions")
+        task_id = store.enqueue_bulk_edit(lambda: store.rotate(documents, degrees))
+        return {"result": "OK", "task_id": task_id}
+
     @app.get("/api/documents/{document_id}/")
     async def get_document(document_id: int, store: StoreDep, user: UserDep) -> dict[str, Any]:
         _require(user, "view_document")
-        return _document_json(_find(store, document_id), user)
+        return _document_json(store, _find(store, document_id), user)
 
     @app.patch("/api/documents/{document_id}/")
     async def update_document(
@@ -460,7 +503,7 @@ def _add_document_routes(app: FastAPI) -> None:
         for name, value in changes.items():
             setattr(document, name, value)
         document.modified = store.now()
-        return _document_json(document, user)
+        return _document_json(store, document, user)
 
     @app.delete("/api/documents/{document_id}/", status_code=204)
     async def delete_document(document_id: int, store: StoreDep, user: UserDep) -> None:
@@ -570,7 +613,7 @@ def _task_json(task: ConsumeTask | BulkEditTask) -> dict[str, Any]:
         "date_done": task.created_at.isoformat() if done else None,
         "type": "manual_task",
         "status": task.status,
-        "result": None if bulk_edit else task.result,
+        "result": task.result,
         "acknowledged": False,
         "related_document": str(document_id) if document_id else None,
     }

@@ -16,6 +16,7 @@ from app.schemas.documents import (
     DocumentPage,
     DocumentPatch,
     ModifyTags,
+    RotateDocument,
     SetCorrespondent,
     SetDocumentType,
 )
@@ -127,6 +128,15 @@ async def update_document(
 ) -> DocumentDetail:
     changes = body.model_dump(mode="json", exclude_unset=True)
     return await paperless.update_document(document_id, changes)
+
+
+@router.post("/{document_id}/rotate")
+async def rotate_document(
+    document_id: PathId, body: RotateDocument, paperless: PaperlessDep
+) -> BulkEditAccepted:
+    """Turn the pages of a PDF, for everybody. When the task has ended, Paperless-ngx is still
+    making the new version of the document: it is there once ``file_version`` has changed."""
+    return BulkEditAccepted(task_id=await paperless.rotate_document(document_id, body.degrees))
 
 
 @router.delete("/{document_id}", status_code=204)
