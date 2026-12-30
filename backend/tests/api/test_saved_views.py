@@ -8,10 +8,12 @@ import httpx
 import pytest
 
 from fake_paperless.seed import SavedView
+from fake_paperless.store import USERS
 from tests.conftest import assert_error, sign_in
 
 URL = "/api/v1/saved-views"
 UPSTREAM = "/api/saved_views/"
+SETTINGS = "/api/ui_settings/"
 CUSTOM = '["Notice period", "exists", true]'
 
 
@@ -46,9 +48,11 @@ DEMO = [
 
 async def test_list(client, upstream):
     assert (await client.get(URL)).json() == {"results": DEMO}
-    assert sent(upstream) == [("GET", UPSTREAM)]
+    # Side by side, so in any order.
+    assert sorted(sent(upstream)) == [("GET", UPSTREAM), ("GET", SETTINGS)]
+    views = next(request for request in upstream.requests if request.url.path == UPSTREAM)
     # Never `full_perms`: older servers then leave out `user_can_change`.
-    assert set(upstream.last.url.params) == {"page", "page_size"}
+    assert set(views.url.params) == {"page", "page_size"}
 
 
 async def test_list_as_a_reader(reader):
@@ -57,6 +61,8 @@ async def test_list_as_a_reader(reader):
 
 async def test_the_whole_list_in_the_order_of_the_server(client, upstream):
     def page(request):
+        if request.url.path != UPSTREAM:
+            return None
         number = int(request.url.params["page"])
         view = {"id": number, "name": "ba"[number - 1], "filter_rules": [], "sort_field": "score"}
         more = "http://unreachable.invalid/" if number == 1 else None
@@ -295,3 +301,247 @@ async def test_every_seeded_view_opens_a_list_with_documents(gateway, name):
         )
         counts[view["id"]] = response.json()["count"]
     assert counts == ({1: 8, 2: 34, 3: 101, 4: 52, 5: 8} if name == "demo" else {3: 101})
+
+
+# ── How a view looks ─────────────────────────────────────────────────────────
+
+DISPLAY = {
+    "group_by": "storage_path", "storage_path_folders": True, "nested_tags": False,
+    "column_order": ["title", "file_type"], "hidden_columns": ["added"],
+}  # fmt: skip
+# What other clients have stored: none of it is ours, whatever it looks like.
+FOREIGN = {
+    "theme": {"color": "#17541f", "dark_mode": {"enabled": False, "use_system": None}},
+    "saved_views": {"warn_on_unsaved_change": True, "dashboard_views_sort_order": [4, 1]},
+    "views": {"3": "not ours"},
+    "empty": {}, "none": None, "zero": 0, "ratio": 1.5, "text": "Ünïcode ✓",
+}  # fmt: skip
+
+
+def answer_settings(upstream, *args, **kwargs) -> None:
+    """Answer for the settings in the fake's place, and leave the views to it."""
+    upstream.override = lambda request: (
+        httpx.Response(*args, **kwargs) if request.url.path == SETTINGS else None
+    )
+
+
+async def displays(client) -> dict[int, object]:
+    """Of each listed view what it says about its look, if it does."""
+    response = await client.get(URL)
+    assert response.status_code == 200
+    return {v["id"]: v["display"] for v in response.json()["results"] if "display" in v}
+
+
+async def test_the_list_has_the_stored_looks(client, store):
+    ungrouped = {**DISPLAY, "group_by": None, "hidden_columns": []}
+    views = {"1": DISPLAY, "2": ungrouped, "99": DISPLAY}
+    store.ui_settings[1] = {**FOREIGN, "simple_paperless": {"views": views}}
+    assert await displays(client) == {1: DISPLAY, 2: ungrouped}
+
+
+async def test_a_look_is_listed_without_what_cannot_be_read(client, store):
+    views = {
+        "1": {**DISPLAY, "group_by": 7, "column_order": ["title", 3, "x y"], "later": "x"},
+        "2": {"group_by": "x" * 33, "nested_tags": "yes"},
+        "3": "grouped",
+    }
+    store.ui_settings[1] = {"simple_paperless": {"views": views}}
+    expected = {**DISPLAY, "column_order": ["title"]}
+    del expected["group_by"]
+    assert await displays(client) == {1: expected}
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"status_code": 403, "text": "Insufficient permissions"},
+        {"status_code": 500, "text": "<h1>Server Error</h1>"},
+        {"status_code": 200, "text": "<html>"},
+        {"status_code": 200, "json": []},
+        {"status_code": 200, "json": {"settings": None}},
+        {"status_code": 200, "json": {"settings": [1]}},
+        {"status_code": 200, "json": {"settings": {"simple_paperless": [1]}}},
+        {"status_code": 200, "json": {"settings": {"simple_paperless": {"views": "x"}}}},
+    ],
+)
+async def test_the_list_does_not_need_the_settings(client, upstream, answer):
+    answer_settings(upstream, **answer)
+    assert (await client.get(URL)).json() == {"results": DEMO}
+
+
+async def test_the_list_without_an_answer_about_the_settings(client, upstream):
+    def fail(request):
+        if request.url.path == SETTINGS:
+            raise httpx.ReadTimeout("simulated", request=request)
+
+    upstream.override = fail
+    assert (await client.get(URL)).json() == {"results": DEMO}
+
+
+async def test_storing_a_look_changes_nothing_else_in_the_settings(client, upstream, store):
+    old = {"group_by": "tags", "from_a_later_version": [1]}
+    ours = {"views": {"1": old, "4": old, "99": old, "x": old}, "other": {"a": 1}}
+    store.ui_settings[1] = {**FOREIGN, "simple_paperless": ours, "last": True}
+    response = await client.put(f"{URL}/4/display", json=DISPLAY)
+    assert (response.status_code, response.json()) == (200, DISPLAY)
+
+    assert sent(upstream) == [("GET", UPSTREAM), ("GET", SETTINGS), ("POST", SETTINGS)]
+    assert body_of(upstream.last) == {
+        "settings": {
+            **FOREIGN,
+            # Of the views, "99" and "x" are not there (any more).
+            "simple_paperless": {"views": {"1": old, "4": DISPLAY}, "other": {"a": 1}},
+            "last": True,
+            # What the server says itself comes back to it, as from its own web interface.
+            "version": "3.6.3",
+            "app_title": None,
+        }
+    }
+    assert not upstream.last.url.query
+    tokens = {request.headers["authorization"] for request in upstream.requests}
+    assert tokens == {f"Token {USERS[0].token}"}
+    assert (await displays(client))[4] == DISPLAY
+
+
+async def test_the_first_look_of_a_user(client, upstream, store):
+    response = await client.put(f"{URL}/1/display", json={**DISPLAY, "group_by": None})
+    assert response.json() == {**DISPLAY, "group_by": None}
+    assert body_of(upstream.last)["settings"] == {
+        "version": "3.6.3",
+        "app_title": None,
+        "simple_paperless": {"views": {"1": {**DISPLAY, "group_by": None}}},
+    }
+    # Another one is added to it.
+    await client.put(f"{URL}/2/display", json=DISPLAY)
+    assert set(store.ui_settings[1]["simple_paperless"]["views"]) == {"1", "2"}
+
+
+@pytest.mark.parametrize(
+    ("ours", "kept"),
+    [(None, {}), ("x", {}), ([1], {}), ({"views": [1], "other": 1}, {"other": 1})],
+)
+async def test_a_part_of_ours_that_is_no_object_is_replaced(client, upstream, store, ours, kept):
+    store.ui_settings[1] = {**FOREIGN, "simple_paperless": ours}
+    assert (await client.put(f"{URL}/1/display", json=DISPLAY)).status_code == 200
+    settings = body_of(upstream.last)["settings"]
+    assert settings.pop("simple_paperless") == {**kept, "views": {"1": DISPLAY}}
+    assert settings == {**FOREIGN, "version": "3.6.3", "app_title": None}
+
+
+@pytest.mark.parametrize(
+    ("answer", "status", "code"),
+    [
+        ({"status_code": 200, "json": {"user": {}}}, 502, "paperless_error"),
+        ({"status_code": 200, "json": {"settings": None}}, 502, "paperless_error"),
+        ({"status_code": 200, "json": {"settings": []}}, 502, "paperless_error"),
+        ({"status_code": 200, "json": {"settings": "{}"}}, 502, "paperless_error"),
+        ({"status_code": 200, "json": [{"settings": {}}]}, 502, "paperless_error"),
+        ({"status_code": 200, "text": "<html>"}, 502, "paperless_error"),
+        ({"status_code": 200, "text": ""}, 502, "paperless_error"),
+        ({"status_code": 302, "headers": {"Location": "/login"}}, 502, "paperless_error"),
+        ({"status_code": 403, "text": "No"}, 403, "permission_denied"),
+        # Not `not_found`: that would say that the view is gone.
+        ({"status_code": 404, "text": "nginx"}, 502, "paperless_error"),
+        ({"status_code": 500, "text": "x"}, 502, "paperless_error"),
+    ],
+)
+async def test_nothing_is_written_when_the_settings_cannot_be_read(
+    client, upstream, store, answer, status, code
+):
+    store.ui_settings[1] = dict(FOREIGN)
+    answer_settings(upstream, **answer)
+    assert_error(await client.put(f"{URL}/1/display", json=DISPLAY), status, code)
+    assert sent(upstream) == [("GET", UPSTREAM), ("GET", SETTINGS)]
+    assert store.ui_settings[1] == FOREIGN
+
+
+async def test_nothing_is_written_when_the_settings_do_not_arrive(client, upstream):
+    def fail(request):
+        if request.url.path == SETTINGS:
+            raise httpx.ReadTimeout("simulated", request=request)
+
+    upstream.override = fail
+    response = await client.put(f"{URL}/1/display", json=DISPLAY)
+    assert_error(response, 502, "paperless_unreachable")
+    assert {request.method for request in upstream.requests} == {"GET"}
+
+
+async def test_a_look_for_a_view_that_is_not_there(client, upstream, store):
+    # Somebody else's, which `demo` may not see, and one that never was.
+    store.saved_views[9] = SavedView(9, "Private", [], owner=2)
+    for number in (9, 999):
+        upstream.requests.clear()
+        response = await client.put(f"{URL}/{number}/display", json=DISPLAY)
+        assert_error(response, 404, "not_found")
+        assert sent(upstream) == [("GET", UPSTREAM)]
+
+
+async def test_a_look_when_the_views_cannot_be_listed(client, upstream):
+    upstream.respond(500, text="x")
+    response = await client.put(f"{URL}/1/display", json=DISPLAY)
+    assert_error(response, 502, "paperless_error")
+    assert sent(upstream) == [("GET", UPSTREAM)]
+
+
+async def test_an_account_that_may_not_store_settings(reader, store):
+    detail = assert_error(
+        await reader.put(f"{URL}/3/display", json=DISPLAY), 403, "permission_denied"
+    )
+    # The sentence about viewing them is for the sign-in.
+    assert "UI settings" not in detail["message"]
+    assert store.ui_settings == {}
+
+
+async def test_a_shared_view_has_a_look_for_each_user(client, reader, store):
+    """The owner's is not shown to those who the view is shared with."""
+    await client.put(f"{URL}/3/display", json=DISPLAY)
+    assert await displays(client) == {3: DISPLAY}
+    assert await displays(reader) == {}
+
+
+async def test_the_other_routes_leave_the_settings_alone(client, upstream):
+    created = await client.post(URL, json={"name": "x", "filters": {}})
+    changed = await client.patch(f"{URL}/1", json={"name": "y", "filters": {}})
+    assert "display" not in created.json() and "display" not in changed.json()
+    await client.delete(f"{URL}/1")
+    assert SETTINGS not in {request.url.path for request in upstream.requests}
+
+
+@pytest.mark.parametrize("missing", DISPLAY)
+async def test_a_look_has_to_be_complete(client, upstream, missing):
+    body = {name: value for name, value in DISPLAY.items() if name != missing}
+    assert_error(await client.put(f"{URL}/1/display", json=body), 422, "invalid_request")
+    assert upstream.requests == []
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"widths": {"title": 100}}, {"group_by": ""}, {"group_by": "Tags"}, {"group_by": "tags\n"},
+        {"group_by": "1tag"}, {"group_by": "x" * 33}, {"group_by": ["tags"]},
+        {"storage_path_folders": None}, {"storage_path_folders": "true"}, {"nested_tags": 1},
+        {"column_order": None}, {"column_order": "title"}, {"column_order": ["a b"]},
+        {"column_order": ["title", "title"]}, {"column_order": [f"c{i}" for i in range(41)]},
+        {"hidden_columns": [None]}, {"hidden_columns": [{"id": "title"}]},
+    ],
+)  # fmt: skip
+async def test_a_look_that_is_refused(client, upstream, bad):
+    response = await client.put(f"{URL}/1/display", json={**DISPLAY, **bad})
+    assert_error(response, 422, "invalid_request")
+    assert upstream.requests == []
+
+
+async def test_a_refused_look_is_not_repeated_nor_logged(client, upstream, store, caplog):
+    caplog.set_level("DEBUG")
+    store.ui_settings[1] = {"theme": "secret-theme"}
+    refused = await client.put(f"{URL}/1/display", json={**DISPLAY, "group_by": "Secret-axis"})
+    assert "Secret-axis" not in refused.text
+    await client.put(f"{URL}/1/display", json={**DISPLAY, "group_by": "secret_axis"})
+    answer_settings(upstream, 200, json={"settings": ["secret-theme"]})
+    await client.put(f"{URL}/1/display", json={**DISPLAY, "group_by": "secret_axis"})
+    assert "secret" not in caplog.text.lower()
+
+
+async def test_the_longest_look(client):
+    body = {**DISPLAY, "group_by": "x" * 32, "column_order": [f"c{i}" for i in range(40)]}
+    assert (await client.put(f"{URL}/1/display", json=body)).json() == body

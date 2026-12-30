@@ -6,6 +6,7 @@ ids and allow-listed parameters, never a path or a URL.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from collections.abc import Callable, Mapping
@@ -21,9 +22,10 @@ from app.config import Settings
 from app.core.errors import ApiError, not_found, paperless_error
 from app.schemas.documents import DocumentCounts, DocumentDetail, DocumentPage, Task
 from app.schemas.metadata import Correspondent, DocumentType, StoragePath, Tag
-from app.schemas.saved_views import SavedView, ViewFilters
+from app.schemas.saved_views import SavedView, ViewDisplay, ViewFilters
 from app.services import mappers
 from app.services.upstream_errors import error_from, json_body
+from app.services.view_displays import read_display, with_display
 from app.services.view_rules import (
     DEFAULT_ORDERING,
     check_filters,
@@ -154,10 +156,8 @@ class PaperlessClient:
 
     async def ui_settings(self) -> UiSettings:
         try:
-            response = await self._request("GET", "/api/ui_settings/")
+            response = await self._request_ui_settings("GET")
         except ApiError as exc:
-            if exc.code == "not_found":
-                raise paperless_error("No Paperless-ngx server answers at PAPERLESS_URL.") from None
             if exc.code == "permission_denied":
                 # Paperless-ngx's own web client cannot start without this permission either.
                 raise ApiError(
@@ -172,6 +172,24 @@ class PaperlessClient:
         version = (body.get("settings") or {}).get("version") or response.headers.get("x-version")
         _check_version(version)
         return UiSettings(body["user"], body.get("permissions") or [], version)
+
+    async def _request_ui_settings(self, method: str, **kwargs: Any) -> httpx.Response:
+        """Every server has this address, so a 404 is not about anything the user asked for."""
+        try:
+            return await self._request(method, "/api/ui_settings/", **kwargs)
+        except ApiError as exc:
+            if exc.code == "not_found":
+                raise paperless_error("No Paperless-ngx server answers at PAPERLESS_URL.") from None
+            raise
+
+    async def _stored_settings(self) -> dict[str, Any]:
+        """The user's own settings, of all clients. Raises unless they were read as an object: what
+        is built from this is written back, and in place of an error it would erase them."""
+        body = _json(await self._request_ui_settings("GET"))
+        stored = body.get("settings") if isinstance(body, dict) else None
+        if not isinstance(stored, dict):
+            raise paperless_error("Paperless-ngx sent settings the gateway cannot read.")
+        return stored
 
     # ── Documents ────────────────────────────────────────────────────────────
 
@@ -325,6 +343,41 @@ class PaperlessClient:
 
     async def delete_item(self, collection: Collection[Any], item_id: int) -> None:
         await self._request("DELETE", f"/api/{collection.path}/{item_id:d}/")
+
+    async def list_saved_views(self) -> list[SavedView]:
+        """The views, each with the look this user gave it. Without the looks if those cannot be
+        read: they are no reason to have no views."""
+        reading = asyncio.create_task(self._settings_if_readable())
+        try:
+            views = await self.list_items(SAVED_VIEWS)
+            stored = await reading
+        finally:
+            reading.cancel()
+        for view in views:
+            if display := read_display(stored, view.id):
+                view.display = display
+        return views
+
+    async def _settings_if_readable(self) -> dict[str, Any]:
+        """For reading only. Never write what is built from this: see ``_stored_settings``."""
+        try:
+            return await self._stored_settings()
+        except ApiError:
+            return {}
+
+    async def store_view_display(self, view_id: int, display: ViewDisplay) -> ViewDisplay:
+        """Keep how a view looks in the user's settings.
+
+        Paperless-ngx has no way to change one setting: it replaces them all with what is sent. So
+        they are read immediately before, and go back with nothing changed but our own key. If they
+        cannot be read, nothing is written.
+        """
+        ids = [view.id for view in await self.list_items(SAVED_VIEWS)]
+        if view_id not in ids:
+            raise not_found()
+        settings = with_display(await self._stored_settings(), view_id, display, ids)
+        await self._request_ui_settings("POST", json={"settings": settings})
+        return display
 
     async def create_saved_view(
         self, name: str, filters: ViewFilters, ordering: str | None

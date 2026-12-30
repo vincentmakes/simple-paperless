@@ -395,3 +395,25 @@ async def test_an_old_version_that_cannot_be_read_is_refused(fake, body):
     answer = await fake(app).post("/__fake__/documents/1/versions", content=content)
     assert answer.status_code == 400
     assert app.state.store.versions == {}
+
+
+async def test_stored_settings_replace_the_ones_before(fake):
+    client, url = fake(), "/api/ui_settings/"
+
+    async def store(name: str, body: dict) -> int:
+        return (await client.post(url, json=body, headers=_headers(name))).status_code
+
+    async def settings(name: str) -> dict:
+        return (await client.get(url, headers=_headers(name))).json()["settings"]
+
+    own = {"version": "3.6.3", "app_title": None}
+    assert await store("demo", {"settings": {"a": {"b": 1}, "version": "9"}}) == 200
+    assert await settings("demo") == {"a": {"b": 1}, **own}
+    assert await store("demo", {"settings": {"c": 2}}) == 200
+    # Not merged: whoever leaves something out deletes it.
+    assert await settings("demo") == {"c": 2, **own}
+    for refused in ({}, {"settings": None}, {"settings": [1]}):
+        assert await store("demo", refused) == 400
+    assert await settings("mfa") == own
+    assert await store("reader", {"settings": {"a": 1}}) == 403
+    assert await settings("reader") == own

@@ -19,6 +19,10 @@ _MODELS = ("document", "tag", "correspondent", "documenttype", "storagepath", "s
 _VIEW = [f"view_{model}" for model in _MODELS]
 _WRITE = [f"{action}_{model}" for model in _MODELS for action in ("add", "change", "delete")]
 
+# `view_uisettings` and `view_note` show that the gateway filters the list. `add_uisettings` is what
+# the fake asks for before it stores settings, see `store_ui_settings` in `app.py`.
+_OTHERS = ("view_uisettings", "add_uisettings", "view_note")
+
 
 # Which attribute of a document refers to an item of the collection.
 REFERENCES = {
@@ -52,8 +56,7 @@ class User:
 
 
 USERS = (
-    # `view_uisettings` and `view_note` show that the gateway filters the list.
-    User(1, "demo", "demo", (*_VIEW, *_WRITE, "view_uisettings", "view_note"), "Dana", "Winter"),
+    User(1, "demo", "demo", (*_VIEW, *_WRITE, *_OTHERS), "Dana", "Winter"),
     User(2, "reader", "reader", (*_VIEW, "view_uisettings")),
     User(3, "mfa", "mfa", (), "Robin", "Winter", is_superuser=True, code="123456"),
 )
@@ -132,6 +135,8 @@ class Store:
     # show one by mistake.
     versions: dict[int, list[Document]] = field(default_factory=dict)
     saved_views: dict[int, SavedView] = field(default_factory=dict)
+    # By user id: whatever the clients of that user have stored.
+    ui_settings: dict[int, dict[str, Any]] = field(default_factory=dict)
     tasks: dict[str, ConsumeTask | BulkEditTask] = field(default_factory=dict)
     name_conflicts: int = 0
     _last_ids: dict[str, int] = field(default_factory=dict)

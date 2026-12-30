@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, Field, StrictBool, StringConstraints
 
 from app.schemas.common import (
     MAX_ID_LIST_LENGTH,
@@ -54,6 +54,44 @@ class ViewFilters(RequestModel):
     inbox: bool = None  # type: ignore[assignment]
 
 
+# Names of columns and groupings. The gateway bounds their form and does not know them: the client
+# checks what it reads, and a new column needs no change here.
+IDENTIFIER = r"[a-z][a-z0-9_]{0,31}"
+MAX_IDENTIFIERS = 40
+
+
+def _no_repetition(names: list[str]) -> list[str]:
+    if len(set(names)) != len(names):
+        raise ValueError("an entry is there twice")
+    return names
+
+
+Identifier = Annotated[str, Field(pattern=f"^{IDENTIFIER}$")]
+Identifiers = Annotated[
+    list[Identifier], Field(max_length=MAX_IDENTIFIERS), AfterValidator(_no_repetition)
+]
+
+
+class ViewDisplay(RequestModel):
+    """How the list looks while a view is open, for one user. Everything has to be said."""
+
+    group_by: Identifier | None = Field(description="Null: not grouped.")
+    storage_path_folders: StrictBool
+    nested_tags: StrictBool
+    column_order: Identifiers
+    hidden_columns: Identifiers
+
+
+class StoredDisplay(BaseModel):
+    """What can be read of a stored display. A part that cannot is not in the answer."""
+
+    group_by: str | None = None
+    storage_path_folders: bool = None  # type: ignore[assignment]
+    nested_tags: bool = None  # type: ignore[assignment]
+    column_order: list[str] = None  # type: ignore[assignment]
+    hidden_columns: list[str] = None  # type: ignore[assignment]
+
+
 class SavedView(BaseModel):
     id: int
     name: str
@@ -62,6 +100,8 @@ class SavedView(BaseModel):
     unsupported: int = Field(description="Rules of the view that have no counterpart here.")
     owner: int | None
     user_can_change: bool
+    # Not in the answer when there is none, and never `null`. Only the list has it.
+    display: StoredDisplay = None  # type: ignore[assignment]
 
 
 class SavedViewCreate(RequestModel):

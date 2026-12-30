@@ -204,9 +204,31 @@ def _add_session_routes(app: FastAPI) -> None:
             info |= {"first_name": user.first_name, "last_name": user.last_name}
         return {
             "user": info,
-            "settings": {"version": store.version, "app_title": None},
+            # What the server says itself goes over what was stored.
+            "settings": {
+                **store.ui_settings.get(user.id, {}),
+                "version": store.version,
+                "app_title": None,
+            },
             "permissions": list(user.permissions),
         }
+
+    @app.post("/api/ui_settings/")
+    async def store_ui_settings(
+        request: Request, store: StoreDep, user: UserDep
+    ) -> dict[str, bool]:
+        """Replaces everything the user has stored; the real server does not merge either."""
+        # The name of the permission is not confirmed: it is the usual one for a POST. The gateway
+        # does not depend on it, only on the 403.
+        _require(user, "add_uisettings")
+        settings = (await request.json()).get("settings")
+        if settings is None:
+            raise UpstreamError(400, {"settings": ["This field may not be null."]})
+        if not isinstance(settings, dict):
+            message = f'Expected a dictionary of items but got type "{type(settings).__name__}".'
+            raise UpstreamError(400, {"settings": [message]})
+        store.ui_settings[user.id] = settings
+        return {"success": True}
 
 
 # ── Documents ────────────────────────────────────────────────────────────────
