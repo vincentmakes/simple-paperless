@@ -81,18 +81,31 @@ Reference data and uploads are mounted inside, for signed-in users only.
   `useReferenceName()`, which also has a text for an id it does not know. Never fetch these lists
   in a component. It skips lists the user may not view.
 - **`document_count` of these lists is not what the server's lists say.** Those numbers include old versions of documents,
-  so the provider writes the ones of `/documents/counts` over them, here and nowhere else. An item that is not named there
-  has 0. If the counts cannot be loaded, the last known ones stay, or else the server's own, and nobody is told. Names do not
-  wait for them (`ReferenceDataProvider.test.tsx`).
+  so the provider writes the ones of `/documents/counts` over them, here and nowhere else. The server names
+  every item, so one that is not named is newer than the counts, and keeps the number of its list until the next ones. If the
+  counts cannot be loaded or have another shape, the last known ones stay, or else the server's own, and nobody is told
+  (`ReferenceDataProvider.test.tsx`).
+- **The first lists wait for the first counts, for 2 s at most** (`MAX_WAIT_FOR_COUNTS_MS`, from when the lists are there), or an
+  empty inbox would say 5 for a moment at every start. Until then nothing is handed out and all is `loading`, as during any
+  first load. Later loads never wait, nor does a user without `view_document` ("on the first load" in
+  `ReferenceDataProvider.test.tsx`).
+- **What has not changed stays the same object**: counts that say the same change no array, no `byId` and no tag tree, and a
+  reload of one list leaves the others alone (`documentCounts.ts`, `ReferenceDataProvider.test.tsx`). The counts are loaded
+  after every edit, and a new array makes the trees, the groups and all that shows a name again.
 - **Who loads the counts again, and when.** Each of these is one place; do not call `refresh()` for the counts in a page.
   - `documentsChanged`: the provider, which is mounted on every page, 300 ms after the last event of a burst, and the
     counts alone.
-  - `referenceDataChanged`, `refresh()` and an id that is looked for: with the list or lists.
+  - `referenceDataChanged` and `refresh()`: with the list or lists.
+  - An id that is looked for: after its list, and only if that has an item now that the counts do not name. For one that
+    stays hidden, as storage paths often do, the server would go through all documents for nothing.
   - Other filters in the document list: `refreshIfStale()`, which does nothing for half a minute after the last full load.
   - **On return to the app: `useOnReturn`**, at most every 30 s. `DocumentsPage` does what its Refresh button does, also
     below an open document. On every other page `AppLayout` calls `refresh()`. It has no listener under `/documents`, so
     nothing is loaded twice (`useOnReturn.test.ts`, `AppLayout.test.tsx`, `DocumentsPage.test.tsx`). A return emits no
     `documentsChanged`: nobody knows of a change, and an open form is not to be touched.
+    **It is quiet**: nobody asked for it, and a phone that wakes up may not have its network yet. The documents are loaded with
+    `refresh({ quiet: true })`, after whose failure rows, texts and errors are what they were before it (`useDocuments.test.ts`,
+    `DocumentsPage.test.tsx`, `savedViews.test.tsx`, `AppLayout.test.tsx`). Without a connection, nothing is asked for.
 - **An id that no list knows may be newer than the list**: the app stays open for days. Whoever loads
   documents passes them to `useLookUpDocuments()` (other ids: `useLookUp()`), and the provider loads the
   list again, once per id, so that a hidden one causes no loop. Until then `statusOf()` is `pending`, and the name

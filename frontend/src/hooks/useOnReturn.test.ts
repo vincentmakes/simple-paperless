@@ -69,3 +69,14 @@ it("runs the newest callback, and nothing after the unmount", () => {
   showPage(true);
   expect(newest).toHaveBeenCalledTimes(1);
 });
+
+it("does not run without a connection, and does not take that for a run", () => {
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  mount();
+  vi.advanceTimersByTime(30_000);
+  leaveAndComeBack();
+  expect(onReturn).not.toHaveBeenCalled();
+  online.mockReturnValue(true);
+  leaveAndComeBack();
+  expect(onReturn).toHaveBeenCalledTimes(1);
+});

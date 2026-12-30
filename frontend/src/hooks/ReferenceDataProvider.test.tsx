@@ -5,7 +5,8 @@ import { appEvents } from "@/lib/appEvents";
 import { makeBootstrap, makeCorrespondent, makeDocumentType, makeStoragePath, makeTag } from "@/test/fixtures";
 import { makeAuth } from "@/test/render";
 import type { DocumentCounts, Permission } from "@/types";
-import ReferenceDataProvider from "./ReferenceDataProvider";
+import { tagTree } from "@/lib/tagTree";
+import ReferenceDataProvider, { MAX_WAIT_FOR_COUNTS_MS } from "./ReferenceDataProvider";
 import { AuthContext, type AuthValue } from "./useAuth";
 import { useLookUpDocuments, useReferenceData, useReferenceName } from "./useReferenceData";
 
@@ -36,7 +37,8 @@ beforeEach(() => {
   get.mockImplementation(async (path) => {
     const answer = answers[path];
     if (answer instanceof Error) throw answer;
-    return path === COUNTS ? answer : { results: answer };
+    // New objects each time, as from a server.
+    return structuredClone(path === COUNTS ? answer : { results: answer });
   });
 });
 
@@ -204,8 +206,8 @@ describe("how many documents an item has", () => {
     const { result } = mount();
     await waitFor(() => expect(result.current.data.documentTypes[0]?.document_count).toBe(32));
     const { tags, correspondents, storagePaths, byId } = result.current.data;
-    // One that is not named has none, and one that no list knows is left alone.
-    expect(tags.map(({ id, document_count }) => [id, document_count])).toEqual([[1, 0], [2, 0]]);
+    // One that is not named is newer than the counts, and one that no list knows is left alone.
+    expect(tags.map(({ id, document_count }) => [id, document_count])).toEqual([[1, 0], [2, 4]]);
     expect(byId.tags.get(1)?.document_count).toBe(0);
     expect([correspondents[0].document_count, storagePaths[0].document_count]).toEqual([31, 33]);
   });
@@ -239,11 +241,207 @@ describe("how many documents an item has", () => {
     expect(asked(COUNTS)).toBe(0);
   });
 
-  it("does not wait for the counts to show the names", async () => {
-    get.mockImplementation(async (path) => (path === COUNTS ? new Promise(() => {}) : { results: answers[path] }));
+  it.each([
+    [null], [[]], ["x"], [{}], [{ results: [] }],
+    [{ ...counts(), tags: null }], [{ ...counts(), tags: [3] }], [{ ...counts(), storage_paths: 5 }],
+  ])("stays as it was when the answer is %j", async (odd) => {
+    const { result } = mount();
+    await waitFor(() => expect(tagCount(result.current.data)).toBe(30));
+    answers[COUNTS] = odd;
+    await act(() => result.current.data.refresh());
+    expect(asked(COUNTS)).toBe(2);
+    expect(tagCount(result.current.data)).toBe(30);
+    expect(result.current.data.error).toBeNull();
+  });
+
+  it.each([[{}], [{ results: [] }], [{ ...counts(), tags: null }]])(
+    "is what the lists say when the first answer is %j",
+    async (odd) => {
+      answers["/tags"] = [makeTag(1, "Inbox", { document_count: 5 })];
+      answers[COUNTS] = odd;
+      const { result } = mount();
+      await waitFor(() => expect(result.current.data.loading).toBe(false));
+      expect(tagCount(result.current.data)).toBe(5);
+    },
+  );
+
+  it.each([[null], ["7"], [-1], [1.5], [true]])("is not taken from a number that is %j", async (odd) => {
+    answers["/tags"] = [makeTag(1, "Inbox", { document_count: 5 })];
+    answers[COUNTS] = { ...counts(), tags: { 1: odd } };
     const { result } = mount();
     await waitFor(() => expect(result.current.data.loading).toBe(false));
-    expect(result.current.nameOf("tags", 1)).toBe("Invoice");
+    expect(result.current.data.correspondents[0].document_count).toBe(31);
+    expect(tagCount(result.current.data)).toBe(5);
+  });
+
+  it("changes nothing when it is the same as before, and only its own item otherwise", async () => {
+    answers["/tags"] = [makeTag(1, "Invoice"), makeTag(2, "Paid")];
+    answers[COUNTS] = counts({ 1: 30, 2: 20 });
+    const { result } = mount();
+    await waitFor(() => expect(result.current.data.loading).toBe(false));
+    const before = result.current.data;
+    vi.useFakeTimers();
+    const change = async () => {
+      act(() => appEvents.emit("documentsChanged", {}));
+      await act(() => vi.advanceTimersByTimeAsync(300));
+    };
+    try {
+      await change();
+      expect(asked(COUNTS)).toBe(2);
+      expect(result.current.data).toBe(before);
+      // One that no list has changes nothing either.
+      answers[COUNTS] = counts({ 1: 30, 2: 20, 99: 1 });
+      await change();
+      expect(result.current.data).toBe(before);
+
+      answers[COUNTS] = counts({ 1: 30, 2: 19 });
+      await change();
+    } finally {
+      vi.useRealTimers();
+    }
+    const { tags, correspondents, documentTypes, storagePaths, byId } = result.current.data;
+    expect(tags.map((tag) => tag.document_count)).toEqual([30, 19]);
+    expect(tags[0]).toBe(before.tags[0]);
+    expect(tagTree(tags)).not.toBe(tagTree(before.tags));
+    expect(correspondents).toBe(before.correspondents);
+    expect(documentTypes).toBe(before.documentTypes);
+    expect(storagePaths).toBe(before.storagePaths);
+    expect(byId.correspondents).toBe(before.byId.correspondents);
+  });
+
+  it("leaves the other lists alone when one is loaded again", async () => {
+    const { result } = mount();
+    await waitFor(() => expect(result.current.data.loading).toBe(false));
+    const before = result.current.data;
+    answers["/tags"] = [makeTag(1, "Renamed")];
+    await act(() => result.current.data.refresh("tags"));
+    const after = result.current.data;
+    expect(after.tags[0]).toMatchObject({ name: "Renamed", document_count: 30 });
+    for (const kind of ["correspondents", "documentTypes", "storagePaths"] as const) {
+      expect(after[kind]).toBe(before[kind]);
+      expect(after.byId[kind]).toBe(before.byId[kind]);
+    }
+  });
+
+  describe("on the first load", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+    /** The numbers of the tag Inbox in all that was rendered, `null` for a render without it. */
+    function start(after: { lists?: number; counts?: number }, permissions?: Permission[], session?: AbortSignal) {
+      answers["/tags"] = [makeTag(1, "Inbox", { document_count: 5 })];
+      const answer = get.getMockImplementation()!;
+      get.mockImplementation(async (path, options) => {
+        const wait = path === COUNTS ? after.counts : after.lists;
+        if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+        return answer(path, options);
+      });
+      const auth = makeAuth({
+        ...(permissions && { bootstrap: makeBootstrap({ permissions }) }),
+        ...(session && { sessionSignal: session }),
+      });
+      const shown: (number | null)[] = [];
+      const view = renderHook(
+        () => {
+          const data = useReferenceData();
+          const count = tagCount(data) ?? null;
+          if (shown.at(-1) !== count) shown.push(count);
+          return { data, nameOf: useReferenceName() };
+        },
+        {
+          wrapper: ({ children }: { children: ReactNode }) => (
+            <AuthContext.Provider value={auth}>
+              <ReferenceDataProvider>{children}</ReferenceDataProvider>
+            </AuthContext.Provider>
+          ),
+        },
+      );
+      return { ...view, shown };
+    }
+
+    it("is there with the lists when it comes before them", async () => {
+      answers[COUNTS] = counts({ 1: 0 });
+      const { result, shown } = start({ lists: 500 });
+      await pass(499);
+      expect(result.current.data).toMatchObject({ loading: true, tags: [] });
+      await pass(1);
+      expect(result.current.data.loading).toBe(false);
+      expect(shown).toEqual([null, 0]);
+    });
+
+    it("is waited for, which looks like any other load", async () => {
+      answers[COUNTS] = counts({ 1: 0 });
+      const { result, shown } = start({ counts: 1999 });
+      await pass(1998);
+      expect(result.current.data).toMatchObject({ loading: true, tags: [], storagePaths: [], error: null });
+      expect(result.current.data.statusOf("storagePaths", 11)).toBe("pending");
+      expect(result.current.nameOf("storagePaths", 11)).toBe("Loading…");
+      expect(result.current.nameOf("storagePaths", 99)).toBe("Loading…");
+      await pass(1);
+      expect(result.current.data.loading).toBe(false);
+      expect(result.current.nameOf("storagePaths", 11)).toBe("Finance/Bank");
+      expect(shown).toEqual([null, 0]);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("is not waited for longer than two seconds after the lists", async () => {
+      answers[COUNTS] = counts({ 1: 0 });
+      const { result, shown } = start({ lists: 1000, counts: 5000 });
+      await pass(1000);
+      await pass(MAX_WAIT_FOR_COUNTS_MS - 1);
+      expect(shown).toEqual([null]);
+      expect(result.current.data.loading).toBe(true);
+      await pass(1);
+      expect(shown).toEqual([null, 5]);
+      expect(result.current.data.loading).toBe(false);
+      await pass(2000);
+      expect(shown).toEqual([null, 5, 0]);
+    });
+
+    it("is not waited for when it has failed", async () => {
+      answers[COUNTS] = new ApiError(502, "paperless_error", "x");
+      const { result, shown } = start({ counts: 100 });
+      await pass(99);
+      expect(shown).toEqual([null]);
+      await pass(1);
+      expect(shown).toEqual([null, 5]);
+      expect(result.current.data).toMatchObject({ loading: false, error: null });
+    });
+
+    it("is not waited for by someone who may not see documents", async () => {
+      const { shown } = start({}, ["view_tag"]);
+      await pass(0);
+      expect(shown).toEqual([null, 5]);
+    });
+
+    it("is waited for only once", async () => {
+      const { result, shown } = start({});
+      await pass(0);
+      expect(shown).toEqual([null, 30]);
+      get.mockImplementation(async (path) => (path === COUNTS ? new Promise(() => {}) : { results: answers[path] }));
+      answers["/tags"] = [makeTag(1, "Renamed")];
+      await act(() => result.current.data.refresh());
+      expect(result.current.data.loading).toBe(false);
+      expect(result.current.nameOf("tags", 1)).toBe("Renamed");
+      expect(shown).toEqual([null, 30]);
+    });
+
+    it("leaves no timer behind, neither unmounted nor after the session", async () => {
+      const never = 60_000;
+      const { unmount } = start({ counts: never });
+      await pass(0);
+      const waiting = vi.getTimerCount();
+      unmount();
+      expect(vi.getTimerCount()).toBe(waiting - 1);
+
+      const session = new AbortController();
+      const { shown } = start({ counts: never }, undefined, session.signal);
+      await pass(0);
+      session.abort();
+      await pass(MAX_WAIT_FOR_COUNTS_MS);
+      expect(shown).toEqual([null]);
+    });
   });
 
   it("takes the newest answer, also when an older one comes last", async () => {
@@ -252,7 +450,7 @@ describe("how many documents an item has", () => {
       path === COUNTS ? new Promise((resolve) => pending.push(resolve)) : { results: answers[path] },
     );
     const { result } = mount();
-    await waitFor(() => expect(result.current.data.loading).toBe(false));
+    await waitFor(() => expect(pending).toHaveLength(1));
     await act(() => result.current.data.refresh());
     expect(pending).toHaveLength(2);
     await act(async () => pending[1](counts({ 1: 2 })));
@@ -269,6 +467,49 @@ describe("how many documents an item has", () => {
     act(() => result.current.data.lookUp({ tags: [9] }));
     await waitFor(() => expect(result.current.data.byId.tags.get(9)?.document_count).toBe(1));
     expect([asked(COUNTS), asked("/tags"), asked("/correspondents")]).toEqual([2, 2, 1]);
+  });
+
+  it("is not loaded again for an id that stays hidden", async () => {
+    const { result } = mount();
+    await waitFor(() => expect(result.current.data.loading).toBe(false));
+    vi.useFakeTimers();
+    try {
+      act(() => result.current.data.lookUp({ storagePaths: [99] }));
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+    } finally {
+      vi.useRealTimers();
+    }
+    expect([asked("/storage-paths"), asked(COUNTS)]).toEqual([2, 1]);
+    expect(result.current.nameOf("storagePaths", 99)).toBe("Not visible to you");
+  });
+
+  it("is loaded once for new items of two lists, and its first request is left to end", async () => {
+    vi.useFakeTimers();
+    try {
+      const signals: AbortSignal[] = [];
+      const answer = get.getMockImplementation()!;
+      get.mockImplementation(async (path, options) => {
+        if (path === COUNTS && signals.push(options!.signal!) === 1) {
+          await new Promise((resolve) => setTimeout(resolve, 4000));
+        }
+        return answer(path, options);
+      });
+      const { result } = mount();
+      await act(() => vi.advanceTimersByTimeAsync(MAX_WAIT_FOR_COUNTS_MS));
+      answers["/tags"] = [makeTag(1, "Invoice"), makeTag(8, "New")];
+      act(() => result.current.data.lookUp({ tags: [8] }));
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      expect(signals.map(({ aborted }) => aborted)).toEqual([false]);
+      expect(tagCount(result.current.data)).toBe(30);
+
+      answers["/tags"] = [makeTag(1, "Invoice"), makeTag(9, "Newer")];
+      answers["/storage-paths"] = [makeStoragePath(12, "Newer")];
+      act(() => result.current.data.lookUp({ tags: [9], storagePaths: [12] }));
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(signals).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   describe("as time goes by", () => {

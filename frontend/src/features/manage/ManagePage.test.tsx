@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { api, ApiError } from "@/api/client";
 import ReferenceDataProvider from "@/hooks/ReferenceDataProvider";
 import { appEvents } from "@/lib/appEvents";
-import { ALL_PERMISSIONS, makeCorrespondent, makeStoragePath, makeTag, NESTED_TAGS, NO_COUNTS, READ_ONLY } from "@/test/fixtures";
+import { ALL_PERMISSIONS, makeCorrespondent, makeStoragePath, makeTag, NESTED_TAGS, READ_ONLY } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
 import { renderRoutes, type RenderOptions } from "@/test/render";
 import { pullDown } from "@/test/touch";
@@ -268,9 +268,7 @@ describe("storage paths", () => {
   it("shows the template as the server stored it", async () => {
     const stored = makeStoragePath(11, "Finance/Bank", { path: "{{ title }}" });
     const lists: Record<string, unknown[]> = { "/storage-paths": storagePaths };
-    vi.mocked(api.get).mockImplementation(async (path) =>
-      path === "/documents/counts" ? NO_COUNTS : { results: lists[path] ?? [] },
-    );
+    vi.mocked(api.get).mockImplementation(async (path) => ({ results: lists[path] ?? [] }));
     vi.mocked(api.patch).mockImplementation(async () => {
       lists["/storage-paths"] = [stored];
       return stored;

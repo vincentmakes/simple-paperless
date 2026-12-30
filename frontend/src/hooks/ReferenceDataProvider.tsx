@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, isAbortError } from "@/api/client";
 import type {
-  DocumentCounts,
   ListResponse,
   ReferenceItems,
   ReferenceKind,
   ReferenceLists,
+  ReferenceMaps,
 } from "@/types";
+import { keepUnchanged, readCounts, withCounts, type Counts } from "./documentCounts";
 import { useAppEvent } from "./useAppEvent";
 import { useAuth } from "./useAuth";
 import { useLatestRequest, type LatestRequest } from "./useLatestRequest";
@@ -21,34 +22,30 @@ import {
 
 const KINDS: readonly ReferenceKind[] = ["tags", "correspondents", "documentTypes", "storagePaths"];
 
-const COUNTS_KEY = {
-  tags: "tags",
-  correspondents: "correspondents",
-  documentTypes: "document_types",
-  storagePaths: "storage_paths",
-} as const satisfies Record<ReferenceKind, keyof DocumentCounts>;
-
 /** Changes that follow each other at once, as in clicking through the inbox, are one question. */
 const COUNTS_DELAY_MS = 300;
 const STALE_AFTER_MS = 30_000;
+/** So long the first lists wait for the counts. In a large archive these can take longer. */
+export const MAX_WAIT_FOR_COUNTS_MS = 2000;
+
+const NO_LISTS: ReferenceLists = { tags: [], correspondents: [], documentTypes: [], storagePaths: [] };
 
 type Errors = Partial<Record<ReferenceKind, Error>>;
 type Ids = Partial<Record<ReferenceKind, ReadonlySet<number>>>;
 
-const indexById = <T extends { id: number }>(items: T[]): ReadonlyMap<number, T> =>
-  new Map(items.map((item) => [item.id, item]));
+/** One list as it is shown. Each by itself: news of one is no reason to do anything about the others. */
+function useCounted<T extends ReferenceItems[ReferenceKind]>(
+  list: T[],
+  counts: ReadonlyMap<number, number> | undefined,
+): { items: T[]; byId: ReadonlyMap<number, T> } {
+  const items = useMemo(() => withCounts(list, counts), [list, counts]);
+  return useMemo(() => ({ items, byId: new Map(items.map((item) => [item.id, item])) }), [items]);
+}
 
-/** The lists with these counts in place of the server's own. An item they do not name has no documents. */
-function withCounts(lists: ReferenceLists, counts: DocumentCounts | null): ReferenceLists {
-  if (!counts) return lists;
-  const counted = <K extends ReferenceKind>(kind: K): ReferenceItems[K][] =>
-    lists[kind].map((item) => ({ ...item, document_count: counts[COUNTS_KEY[kind]][item.id] ?? 0 }));
-  return {
-    tags: counted("tags"),
-    correspondents: counted("correspondents"),
-    documentTypes: counted("documentTypes"),
-    storagePaths: counted("storagePaths"),
-  };
+/** What one load of a list came to: the items, an error, or neither when a newer load replaced it. */
+interface Loaded {
+  items: ReferenceItems[ReferenceKind][] | null;
+  error: Error | null;
 }
 
 /** The lists are loaded independently: a newer request replaces the one for the same list only. */
@@ -69,20 +66,44 @@ function useRequestPerKind(): Record<ReferenceKind, LatestRequest> {
  *
  * How many documents each of them has comes with a request of its own, and is loaded again after every
  * change to documents: the `document_count` of the lists includes old versions of documents, which the
- * list of documents never shows. It is what is shown only as long as there is nothing better.
+ * list of documents never shows. It is what is shown only as long as there is nothing better. For the
+ * same reason the first lists are held back until the counts are there, or for `MAX_WAIT_FOR_COUNTS_MS`:
+ * an empty inbox would say 5 for a moment at every start.
  */
 export default function ReferenceDataProvider({ children }: { children: ReactNode }) {
   const { can, sessionSignal } = useAuth();
-  const [listed, setListed] = useState<ReferenceLists>({
-    tags: [],
-    correspondents: [],
-    documentTypes: [],
-    storagePaths: [],
-  });
-  const [counts, setCounts] = useState<DocumentCounts | null>(null);
-  const lists = useMemo(() => withCounts(listed, counts), [listed, counts]);
+  const [listed, setListed] = useState(NO_LISTS);
+  const [counts, setCounts] = useState<Counts | null>(null);
+  /** The same counts, for what runs between two renders. */
+  const latestCounts = useRef<Counts | null>(null);
+  /** The first lists wait for the first counts. Never true again after that. */
+  const [held, setHeld] = useState(() => can("view_document"));
+  const shown = held ? NO_LISTS : listed;
+  const tags = useCounted(shown.tags, counts?.tags);
+  const correspondents = useCounted(shown.correspondents, counts?.correspondents);
+  const documentTypes = useCounted(shown.documentTypes, counts?.documentTypes);
+  const storagePaths = useCounted(shown.storagePaths, counts?.storagePaths);
+  const lists = useMemo<ReferenceLists>(
+    () => ({
+      tags: tags.items,
+      correspondents: correspondents.items,
+      documentTypes: documentTypes.items,
+      storagePaths: storagePaths.items,
+    }),
+    [tags, correspondents, documentTypes, storagePaths],
+  );
+  const byId = useMemo<ReferenceMaps>(
+    () => ({
+      tags: tags.byId,
+      correspondents: correspondents.byId,
+      documentTypes: documentTypes.byId,
+      storagePaths: storagePaths.byId,
+    }),
+    [tags, correspondents, documentTypes, storagePaths],
+  );
   const [errors, setErrors] = useState<Errors>({});
-  const [loading, setLoading] = useState(true);
+  const [listsLoading, setListsLoading] = useState(true);
+  const loading = listsLoading || held;
   /** Ids a list is being loaded again for. */
   const [pending, setPending] = useState<Ids>({});
   /** Ids a list was loaded again for. Never a second time: a hidden one stays hidden. */
@@ -100,10 +121,10 @@ export default function ReferenceDataProvider({ children }: { children: ReactNod
   );
 
   const loadKind = useCallback(
-    async (kind: ReferenceKind) => {
+    async (kind: ReferenceKind): Promise<Loaded> => {
+      const loaded: Loaded = { items: null, error: null };
       // A list the user may not see stays empty; asking would only be refused.
-      if (!mayView(kind)) return null;
-      let error: Error | undefined;
+      if (!mayView(kind)) return loaded;
       await requests[kind].run(async ({ signal, isCurrent }) => {
         try {
           const { results } = await api.get<ListResponse<ReferenceItems[ReferenceKind]>>(
@@ -111,17 +132,18 @@ export default function ReferenceDataProvider({ children }: { children: ReactNod
             { signal },
           );
           if (!isCurrent()) return;
+          loaded.items = results;
           setListed((current) => ({ ...current, [kind]: results }));
         } catch (err) {
           if (!isCurrent() || isAbortError(err)) return;
-          error = err as Error;
+          loaded.error = err as Error;
         }
-        setErrors((current) => ({ ...current, [kind]: error }));
+        setErrors((current) => ({ ...current, [kind]: loaded.error ?? undefined }));
         // An id noticed later has started a newer request: this one answers for all.
         setPending((current) => (current[kind] ? { ...current, [kind]: undefined } : current));
       });
       // Of a run that a newer one replaced, nothing is known: that one answers.
-      return error ?? null;
+      return loaded;
     },
     [mayView, requests],
   );
@@ -134,30 +156,45 @@ export default function ReferenceDataProvider({ children }: { children: ReactNod
     if (!can("view_document")) return;
     await runCounts(async ({ signal, isCurrent }) => {
       try {
-        const loaded = await api.get<DocumentCounts>("/documents/counts", { signal });
-        if (isCurrent()) setCounts(loaded);
+        const answer = readCounts(await api.get<unknown>("/documents/counts", { signal }));
+        if (!isCurrent()) return;
+        latestCounts.current = keepUnchanged(latestCounts.current, answer);
+        setCounts(latestCounts.current);
       } catch {
         // Not worth a message: the numbers there are stay, and the next change or visit asks again.
       }
+      if (isCurrent()) setHeld(false);
     });
   }, [can, runCounts]);
   useEffect(() => () => window.clearTimeout(countsTimer.current), []);
-  const loadCountsSoon = () => {
+  const loadCountsSoon = useCallback(() => {
     window.clearTimeout(countsTimer.current);
     countsTimer.current = window.setTimeout(() => {
       if (!sessionSignal.aborted) void loadCounts();
     }, COUNTS_DELAY_MS);
-  };
+  }, [loadCounts, sessionSignal]);
+
+  const waiting = held && !listsLoading;
+  useEffect(() => {
+    if (!waiting || sessionSignal.aborted) return;
+    const timer = window.setTimeout(() => setHeld(false), MAX_WAIT_FOR_COUNTS_MS);
+    const stop = () => window.clearTimeout(timer);
+    sessionSignal.addEventListener("abort", stop);
+    return () => {
+      stop();
+      sessionSignal.removeEventListener("abort", stop);
+    };
+  }, [waiting, sessionSignal]);
 
   /** When all of it was asked for last. */
   const refreshedAt = useRef(0);
   const refresh = useCallback(
     async (kind?: ReferenceKind) => {
       if (!kind) refreshedAt.current = Date.now();
-      // Not waited for: names are needed first, and these may take longer in a large archive.
+      // Whoever asked is not kept waiting for these: they may take longer in a large archive.
       void loadCounts();
-      const failures = await Promise.all((kind ? [kind] : KINDS).map(loadKind));
-      return failures.find(Boolean) ?? null;
+      const loads = await Promise.all((kind ? [kind] : KINDS).map(loadKind));
+      return loads.find(({ error }) => error)?.error ?? null;
     },
     [loadKind, loadCounts],
   );
@@ -168,7 +205,7 @@ export default function ReferenceDataProvider({ children }: { children: ReactNod
   useEffect(() => {
     let mounted = true;
     void refresh().then(() => {
-      if (mounted) setLoading(false);
+      if (mounted) setListsLoading(false);
     });
     return () => {
       mounted = false;
@@ -178,21 +215,21 @@ export default function ReferenceDataProvider({ children }: { children: ReactNod
   useAppEvent("referenceDataChanged", ({ kind }) => void refresh(kind));
   useAppEvent("documentsChanged", loadCountsSoon);
 
-  const byId = useMemo(
-    () => ({
-      tags: indexById(lists.tags),
-      correspondents: indexById(lists.correspondents),
-      documentTypes: indexById(lists.documentTypes),
-      storagePaths: indexById(lists.storagePaths),
-    }),
-    [lists],
+  const lookUpAgain = useCallback(
+    async (kind: ReferenceKind) => {
+      const { items } = await loadKind(kind);
+      // For an item from after the counts. An id that stays hidden is none: the server would go through
+      // all documents for nothing. Without any counts, those on their way are not to be sent for again.
+      const known = latestCounts.current?.[kind];
+      if (known && items?.some(({ id }) => !known.has(id))) loadCountsSoon();
+    },
+    [loadKind, loadCountsSoon],
   );
 
   const lookUp = useCallback(
     (ids: ReferenceIds) => {
       // What is unknown now may be in the lists that are on their way.
       if (loading) return;
-      let asked = false;
       for (const kind of KINDS) {
         if (!mayView(kind)) continue;
         const fresh = [...(ids[kind] ?? [])].filter(
@@ -204,13 +241,10 @@ export default function ReferenceDataProvider({ children }: { children: ReactNod
           ...current,
           [kind]: new Set([...(current[kind] ?? []), ...fresh]),
         }));
-        void loadKind(kind);
-        asked = true;
+        void lookUpAgain(kind);
       }
-      // Counts from before the item was there do not name it, and it would seem to have no documents.
-      if (asked) void loadCounts();
     },
-    [loading, mayView, byId, loadKind, loadCounts],
+    [loading, mayView, byId, lookUpAgain],
   );
 
   const statusOf = useCallback(

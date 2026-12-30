@@ -143,6 +143,20 @@ describe("the list", () => {
     expect(await within(list).findByRole("button", { name: "From the phone" })).toBeInTheDocument();
   });
 
+  it("stays without a word when it cannot be loaded on a return", async () => {
+    const page = setup();
+    await openTab(page);
+    const list = await screen.findByRole("list", { name: "Saved views" });
+    get.mockClear().mockRejectedValue(new ApiError(0, "network_error", "x"));
+    returnAfter(31_000);
+    vi.restoreAllMocks();
+    await act(async () => {});
+    expect(get).toHaveBeenCalledWith("/saved-views", expect.anything());
+    expect(list).toBeInTheDocument();
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("explains itself while it is empty, and offers to save the first", async () => {
     stored = [];
     const page = setup();

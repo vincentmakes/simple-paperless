@@ -63,7 +63,7 @@ import Toolbar from "./Toolbar";
 import { useColumnLabels } from "./useColumnText";
 import { useDocumentFilters } from "./useDocumentFilters";
 import { useDocumentNavigation } from "./useDocumentNavigation";
-import { useDocuments } from "./useDocuments";
+import { useDocuments, type RefreshOptions } from "./useDocuments";
 import { canGroupBy, useGroupAxes } from "./useGroupAxes";
 import { useInboxColumnFocus } from "./useInboxColumnFocus";
 import { useListOrder } from "./useListOrder";
@@ -159,13 +159,14 @@ export default function DocumentsPage() {
     countedFor.current = params;
     refreshIfStale();
   }, [params, refreshIfStale]);
-  const refreshAll = () => {
-    documents.refresh();
+  const refreshAll = (options?: RefreshOptions) => {
+    documents.refresh(options);
     savedViews.refetch();
     void refreshReferenceData();
   };
   // Also below an open document, whose form does not depend on the list. `AppLayout` does it for the other pages.
-  useOnReturn(refreshAll);
+  // Quiet, because a phone that wakes up may not have its network yet, and the list is as good as before.
+  useOnReturn(() => refreshAll({ quiet: true }));
 
   // ── Preview ────────────────────────────────────────────────────────────
   // The row itself stays as well: a reload may be without it for a moment.
@@ -415,7 +416,7 @@ export default function DocumentsPage() {
     serverSorted: long,
     relevance: !searching ? null : shownSort ? "available" : "active",
     onSortByRelevance: order.sortByRelevance,
-    onRefresh: refreshAll,
+    onRefresh: () => refreshAll(),
     countText,
   };
   const filterPanel = {
@@ -494,7 +495,7 @@ export default function DocumentsPage() {
       );
     }
     if (error) return <ErrorState error={error} onRetry={documents.retry} />;
-    if (phase !== "idle") return <GridSkeleton phone={isPhone} />;
+    if (phase !== "idle" && !documents.quiet) return <GridSkeleton phone={isPhone} />;
     if (filterCount > 0 || searching) {
       return (
         <EmptyState
