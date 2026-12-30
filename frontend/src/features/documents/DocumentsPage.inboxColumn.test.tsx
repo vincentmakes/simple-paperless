@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { api, ApiError } from "@/api/client";
 import { get, panel, resetGateway, setup } from "@/test/documentsPage";
 import { grid } from "@/test/documentsPageStubs";
@@ -103,6 +103,38 @@ it("takes the document out of the list, without opening it, and closes its previ
   expect(api.patch).toHaveBeenCalledExactlyOnceWith("/documents/1", { remove_inbox_tags: true });
   await waitFor(() => expect(panel()).not.toBeInTheDocument());
   expect(router.state.location.pathname).toBe("/documents");
+});
+
+it("keeps the message and Undo when the preview reads the document before the list does", async () => {
+  // Only the list can give its requests up, so only they have a signal.
+  const answer = get.getMockImplementation()!;
+  let listAsked = false;
+  let answerList!: () => void;
+  const held = new Promise<void>((resolve) => (answerList = resolve));
+  let previewRead = false;
+  get.mockImplementation(async (path, options) => {
+    const document = await answer(path, options);
+    if (path !== "/documents/1") return document;
+    if (options?.signal) {
+      listAsked = true;
+      await held;
+    } else previewRead ||= listAsked;
+    return document;
+  });
+  setup({ route: "/documents?inbox=true" });
+  await screen.findByText("Water bill");
+  const row = rowOf("Water bill");
+  const [eye, remove] = ["Preview", NAME].map((name) => row.getByRole("button", { name }));
+  // Without the pauses of a user: the row is changed before the panel has settled on its document.
+  act(() => eye.click());
+  await act(async () => remove.click());
+  expect(await screen.findByText("Removed from the inbox")).toBeInTheDocument();
+  await waitFor(() => expect(previewRead).toBe(true));
+  await act(async () => answerList());
+  await waitFor(() => expect(screen.getAllByTestId("row")).toHaveLength(2));
+  expect(screen.getByText("Removed from the inbox")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+  await waitFor(() => expect(panel()).not.toBeInTheDocument());
 });
 
 it("takes the button off a row that stays in the list for another tag", async () => {

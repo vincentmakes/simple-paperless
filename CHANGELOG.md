@@ -13,6 +13,7 @@ All notable changes to Simple Paperless are listed here. The format follows
 ### Fixed
 
 - With a saved view open, a click on a column header is no longer sometimes undone at once.
+- *Remove from inbox* in a row no longer sometimes loses its message and *Undo* when the preview of that document has just been opened.
 
 ## [0.12.0] - 2026-12-29
 
