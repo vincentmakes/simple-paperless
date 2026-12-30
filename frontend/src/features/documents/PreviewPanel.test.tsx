@@ -418,6 +418,8 @@ describe("Remove from inbox", () => {
     expect(done()).toHaveStyle({ backgroundColor: main, color: contrastText, borderRadius: "999px" });
     const padding = (element: HTMLElement) => getComputedStyle(element).padding;
     expect(padding(done()!)).toBe(padding(button("Next document")));
+    expect(done()!.querySelector('[data-icon="outbox"]')).toBeInTheDocument();
+    expect(done()!.querySelector('[data-icon="check"]')).not.toBeInTheDocument();
   });
 
   it("keeps the focus in the panel at the last document too", async () => {

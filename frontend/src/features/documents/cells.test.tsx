@@ -115,7 +115,7 @@ it("moves a title in by one step more than the header of its folder", () => {
   expect([0, 1, 2, 3, 4].map(indentOf)).toEqual([null, "20px", "60px", "100px", "100px"]);
 });
 
-describe("the check in a list of the inbox", () => {
+describe("the button in a list of the inbox", () => {
   const INBOX = 1;
   const removeFromInbox = vi.fn();
   const onButtonGone = vi.fn();
@@ -136,6 +136,13 @@ describe("the check in a list of the inbox", () => {
   it("has its name in the header too", () => {
     renderWithProviders(<InboxHeader {...({ displayName: "Remove from inbox" } as IHeaderParams<DocumentRow>)} />);
     expect(screen.getByRole("img", NAME)).toBeInTheDocument();
+  });
+
+  it("shows the tray with an arrow out, not a tick, which would mean selected", () => {
+    show();
+    const button = screen.getByRole("button", NAME);
+    expect(button.querySelector('[data-icon="outbox"]')).toBeInTheDocument();
+    expect(button.querySelector('[data-icon="check"]')).not.toBeInTheDocument();
   });
 
   it("is a button with a name, and not a toggle: that would mark its row as the one in the preview", async () => {

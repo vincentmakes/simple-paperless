@@ -10,6 +10,7 @@ import { memberIndent } from "@/components/grid/treeIndent";
 import TruncatedText from "@/components/grid/TruncatedText";
 import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
 import TagChips from "@/components/TagChips";
+import { REMOVE_FROM_INBOX_ICON } from "@/features/document-detail/removeFromInboxIcon";
 import { useInboxTagIds } from "@/hooks/useTagTree";
 import { fileTypeIcon } from "@/lib/fileType";
 import { iconSize } from "@/theme";
@@ -161,7 +162,7 @@ function RemoveFromInboxButton({ data }: { data: GroupedRow<DocumentRow> }) {
         {busy ? (
           <CircularProgress color="inherit" size={iconSize.md} />
         ) : (
-          <MaterialSymbol icon="check" size={iconSize.md} />
+          <MaterialSymbol icon={REMOVE_FROM_INBOX_ICON} size={iconSize.md} />
         )}
       </IconButton>
     </Tooltip>

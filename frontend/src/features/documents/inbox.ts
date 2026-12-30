@@ -1,7 +1,7 @@
 import { isInInbox } from "@/lib/tagTree";
 import type { DocumentRow } from "@/types";
 
-/** The column with the check, which is there while the list is filtered on the inbox. */
+/** The column with "Remove from inbox", which is there while the list is filtered on the inbox. */
 export const INBOX_COLUMN = "inbox_action";
 
 /**

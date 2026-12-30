@@ -84,7 +84,7 @@ function List() {
   );
 }
 
-const check = (id: number) =>
+const buttonOf = (id: number) =>
   document.querySelector<HTMLElement>(`[row-id="${id}"] [col-id="${INBOX_COLUMN}"] button`)!;
 const leave = (...ids: number[]) => act(async () => setRows((rows) => rows.filter(({ id }) => !ids.includes(id))));
 
@@ -97,18 +97,18 @@ async function setup({ later = [] as number[] } = {}) {
       <List />
     </Providers>,
   );
-  await waitFor(() => expect(check(4)).toBeInTheDocument());
+  await waitFor(() => expect(buttonOf(4)).toBeInTheDocument());
   return userEvent.setup();
 }
 
 it("lets Enter go through the inbox, down and then up", async () => {
   const user = await setup();
-  act(() => check(2).focus());
+  act(() => buttonOf(2).focus());
   for (const [id, next] of [[2, 3], [3, 4], [4, 1]]) {
     await user.keyboard("{Enter}");
     expect(pressed).toHaveBeenLastCalledWith(id);
     await leave(id);
-    await waitFor(() => expect(check(next)).toHaveFocus());
+    await waitFor(() => expect(buttonOf(next)).toHaveFocus());
   }
   await user.keyboard("{Enter}");
   await leave(1);
@@ -120,44 +120,44 @@ it("does not let the grid take the focus to the cell it knew of last", async () 
   const user = await setup();
   act(() => grid.setFocusedCell(0, "title"));
   // As a screen reader does, without the grid's knowledge.
-  act(() => check(2).focus());
+  act(() => buttonOf(2).focus());
   await user.keyboard("{Enter}");
-  expect(check(2)).toHaveFocus();
+  expect(buttonOf(2)).toHaveFocus();
   await leave(2);
-  await waitFor(() => expect(check(3)).toHaveFocus());
+  await waitFor(() => expect(buttonOf(3)).toHaveFocus());
 });
 
 it("goes on past the header of a group, which the grid takes for the next place", async () => {
   const user = await setup();
   const header = { ...makeRow(9), __group: {} as GroupInfo };
   await act(async () => setRows(([first, second, ...rest]) => [first, second, header, ...rest]));
-  act(() => check(2).focus());
+  act(() => buttonOf(2).focus());
   await user.keyboard("{Enter}");
   await leave(2);
-  await waitFor(() => expect(check(3)).toHaveFocus());
+  await waitFor(() => expect(buttonOf(3)).toHaveFocus());
 });
 
-it("goes on when the row stays and only its check goes, past rows without one", async () => {
+it("goes on when the row stays and only its button goes, past rows without one", async () => {
   const user = await setup();
   await act(async () => setRows((rows) => rows.map((row) => (row.id === 3 ? { ...row, tags: [] } : row))));
-  act(() => check(2).focus());
+  act(() => buttonOf(2).focus());
   await user.keyboard("{Enter}");
   await act(async () => setRows((rows) => rows.map((row) => (row.id === 2 ? { ...row, tags: [] } : row))));
-  await waitFor(() => expect(check(4)).toHaveFocus());
+  await waitFor(() => expect(buttonOf(4)).toHaveFocus());
 });
 
 it("takes the first of the list when the rows beside it went too", async () => {
   const user = await setup();
-  act(() => check(3).focus());
+  act(() => buttonOf(3).focus());
   await user.keyboard("{Enter}");
   await leave(2, 3, 4);
-  await waitFor(() => expect(check(1)).toHaveFocus());
+  await waitFor(() => expect(buttonOf(1)).toHaveFocus());
 });
 
 describe("after a click with the mouse", () => {
   it.each(["{Enter}", " "])("does not let a stray %j take out the next document", async (key) => {
     const user = await setup();
-    await user.click(check(2));
+    await user.click(buttonOf(2));
     await leave(2);
     // At a cell, where these keys open or select what one can see.
     expect(document.activeElement).toHaveClass("ag-cell");
@@ -165,22 +165,22 @@ describe("after a click with the mouse", () => {
     expect(pressed.mock.calls).toEqual([[2]]);
   });
 
-  it("stays at the row when only its check goes", async () => {
+  it("stays at the row when only its button goes", async () => {
     const user = await setup();
-    await user.click(check(2));
+    await user.click(buttonOf(2));
     await act(async () => setRows((rows) => rows.map((row) => (row.id === 2 ? { ...row, tags: [] } : row))));
     expect(document.activeElement).toBe(document.querySelector(`[row-id="2"] [col-id="${INBOX_COLUMN}"]`));
   });
 
   it("goes to the list when nothing is left", async () => {
     const user = await setup();
-    await user.click(check(2));
+    await user.click(buttonOf(2));
     await leave(1, 2, 3, 4);
     expect(screen.getByTestId("list")).toHaveFocus();
   });
 });
 
-describe("when the next check is not rendered yet", () => {
+describe("when the next button is not rendered yet", () => {
   let frames: Map<number, FrameRequestCallback>;
   const nextFrame = () =>
     act(async () => {
@@ -189,10 +189,10 @@ describe("when the next check is not rendered yet", () => {
       callbacks.forEach((callback) => callback(performance.now()));
     });
 
-  /** Enter in row 2, which has left. The check of row 3 comes after that. */
+  /** Enter in row 2, which has left. The button of row 3 comes after that. */
   async function pressAndLeave() {
     const user = await setup({ later: [3] });
-    act(() => check(2).focus());
+    act(() => buttonOf(2).focus());
     await user.keyboard("{Enter}");
     frames = new Map();
     let last = 0;
@@ -203,7 +203,7 @@ describe("when the next check is not rendered yet", () => {
     vi.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => void frames.delete(id));
     onTestFinished(() => void vi.restoreAllMocks());
     await leave(2);
-    expect(check(3)).toBeNull();
+    expect(buttonOf(3)).toBeNull();
   }
 
   it("takes it some frames later", async () => {
@@ -211,9 +211,9 @@ describe("when the next check is not rendered yet", () => {
     await nextFrame();
     await nextFrame();
     act(() => renderLate());
-    expect(check(3)).not.toHaveFocus();
+    expect(buttonOf(3)).not.toHaveFocus();
     await nextFrame();
-    expect(check(3)).toHaveFocus();
+    expect(buttonOf(3)).toHaveFocus();
   });
 
   it("does not, if the user has moved the focus by then", async () => {
@@ -240,7 +240,7 @@ describe("when the next check is not rendered yet", () => {
 
 it("leaves the focus where the user has put it meanwhile", async () => {
   const user = await setup();
-  await user.click(check(2));
+  await user.click(buttonOf(2));
   await user.click(screen.getByLabelText("elsewhere"));
   await leave(2);
   expect(screen.getByLabelText("elsewhere")).toHaveFocus();
@@ -248,10 +248,10 @@ it("leaves the focus where the user has put it meanwhile", async () => {
 
 it("does nothing for a row that leaves later, after its change has failed", async () => {
   const user = await setup();
-  await user.click(check(2));
+  await user.click(buttonOf(2));
   act(() => {
     forget(2);
-    check(2).blur();
+    buttonOf(2).blur();
   });
   await leave(2);
   expect(document.body).toHaveFocus();

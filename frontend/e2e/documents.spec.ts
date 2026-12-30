@@ -641,12 +641,12 @@ test.describe("with a mouse", () => {
   });
 });
 
-test.describe("the check in a list of the inbox", () => {
+test.describe("the button in a list of the inbox", () => {
   const NAME = { name: "Remove from inbox" };
   const titled = (name: string) => [1, 2, 3].map((n) => ({ title: `${name} ${n}`, created: `2020-07-0${n}` }));
   /** The part of the row at the right edge; the rest of it is another element. */
   const pinned = (page: Page, id: number) => page.locator(`.ag-pinned-right-cols-container [row-id="${id}"]`);
-  const check = (page: Page, id: number) => pinned(page, id).getByRole("button", NAME);
+  const buttonOf = (page: Page, id: number) => pinned(page, id).getByRole("button", NAME);
   /** The documents as they are listed, from the top. The server puts a new one in the inbox by itself. */
   const openInbox = async (page: Page, name: string) => {
     await page.goto(`/documents?inbox=true&query=${encodeURIComponent(name)}`);
@@ -664,17 +664,17 @@ test.describe("the check in a list of the inbox", () => {
     const name = unique("Click away");
     await withOwnDocuments(page, titled(name), async () => {
       const [first, second, third] = await openInbox(page, name);
-      await check(page, second).click();
+      await buttonOf(page, second).click();
       await expect(page.getByRole("alert")).toContainText("Removed from the inbox");
       await expect(page.locator(`[row-id="${second}"]`)).toHaveCount(0);
-      await expect(check(page, first)).toBeVisible();
-      await expect(check(page, third)).toBeVisible();
+      await expect(buttonOf(page, first)).toBeVisible();
+      await expect(buttonOf(page, third)).toBeVisible();
       expect(new URL(page.url()).pathname).toBe("/documents");
-      // At a cell, not at the next check: a stray Enter or Space must not take that one out too.
+      // At a cell, not at the next button: a stray Enter or Space must not take that one out too.
       expect(await page.evaluate(() => document.activeElement?.classList.contains("ag-cell"))).toBe(true);
       await page.getByRole("button", { name: "Undo" }).click();
       await expect(page.getByText("Change undone")).toBeVisible();
-      await expect(check(page, second)).toBeVisible();
+      await expect(buttonOf(page, second)).toBeVisible();
 
       // Without the filter there is no such column.
       await page.goto(`/documents?query=${encodeURIComponent(name)}`);
@@ -690,13 +690,13 @@ test.describe("the check in a list of the inbox", () => {
       // From the cell, as with the arrow keys, Tab leads to the button.
       await pinned(page, second).getByRole("gridcell").focus();
       await page.keyboard.press("Tab");
-      await expect(check(page, second)).toBeFocused();
+      await expect(buttonOf(page, second)).toBeFocused();
       await page.keyboard.press("Enter");
-      await expect(check(page, third)).toBeFocused();
+      await expect(buttonOf(page, third)).toBeFocused();
       await expect(page.locator(`[row-id="${second}"]`)).toHaveCount(0);
       await page.keyboard.press("Enter");
       // Nothing is below it any more.
-      await expect(check(page, first)).toBeFocused();
+      await expect(buttonOf(page, first)).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page.getByText("No documents match")).toBeVisible();
       expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);

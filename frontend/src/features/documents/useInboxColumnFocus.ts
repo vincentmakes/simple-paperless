@@ -24,11 +24,11 @@ interface Press {
 }
 
 /**
- * Where the focus goes when the check that was pressed leaves with its row. The browser would drop it
- * on the page. After a key it goes to the check in the row that takes its place, so that Enter works
- * through the inbox. After a click it stays with the cells of the grid: on the next check it would have
+ * Where the focus goes when the button that was pressed leaves with its row. The browser would drop it
+ * on the page. After a key it goes to the button in the row that takes its place, so that Enter works
+ * through the inbox. After a click it stays with the cells of the grid: on the next button it would have
  * no ring, and a stray Enter or Space would take out a document that nobody has looked at.
- * `hasButton` says which rows have a check, `list` is what takes the focus when none is left.
+ * `hasButton` says which rows have a button, `list` is what takes the focus when none is left.
  */
 export function useInboxColumnFocus(
   api: GridApi | null,
@@ -95,7 +95,7 @@ export function useInboxColumnFocus(
       return;
     }
     if (!press.byKeyboard) {
-      // The row itself, if only its check has gone. Without scrolling: whoever has used the mouse may be
+      // The row itself, if only its button has gone. Without scrolling: whoever has used the mouse may be
       // doing that by now. A row that is out of sight has no cell to focus.
       const own = isDisplayed(grid, press.row) ? grid.getRowNode(press.row.rowId)?.rowIndex : null;
       grid.setFocusedCell(own ?? node.rowIndex, INBOX_COLUMN);
@@ -110,7 +110,7 @@ export function useInboxColumnFocus(
       button.focus({ preventScroll: true });
       return;
     }
-    // A row that was out of sight has its check a few frames later. Until then an Enter must not open
+    // A row that was out of sight has its button a few frames later. Until then an Enter must not open
     // the document, so the list has the focus if no cell has it.
     if (document.activeElement === document.body) list.current?.focus({ preventScroll: true });
     const before = document.activeElement;

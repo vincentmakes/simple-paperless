@@ -8,7 +8,7 @@ All notable changes to Simple Paperless are listed here. The format follows
 
 ### Added
 
-- In a list filtered on the inbox, each row has a green check at its right edge that takes the document out of the inbox, with *Undo*.
+- In a list filtered on the inbox, each row has a green button at its right edge that takes the document out of the inbox, with *Undo*.
 
 ## [0.11.1] - 2026-12-29
 

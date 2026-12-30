@@ -16,7 +16,7 @@ vi.mock("ag-grid-react", async () => ({ AgGridReact: (await import("@/test/docum
 
 const [INBOX, HOME] = [1, 3];
 const NAME = "Remove from inbox";
-const checks = () => screen.queryAllByRole("button", { name: NAME });
+const buttons = () => screen.queryAllByRole("button", { name: NAME });
 const hasColumn = () => grid.columns.some(({ colId }) => colId === INBOX_COLUMN);
 const rowOf = (title: string) => within(screen.getByText(title).closest<HTMLElement>("[data-testid=row]")!);
 
@@ -47,7 +47,7 @@ it("comes and goes with the filter on the inbox", async () => {
   const { user } = setup();
   await screen.findByText("Water bill");
   expect(hasColumn()).toBe(false);
-  expect(checks()).toHaveLength(0);
+  expect(buttons()).toHaveLength(0);
   // The switch of the section.
   const inboxOnly = screen.getByLabelText(/^Only documents in the inbox/);
   await user.click(inboxOnly);
@@ -59,10 +59,10 @@ it("comes and goes with the filter on the inbox", async () => {
   await waitFor(() => expect(hasColumn()).toBe(true));
 });
 
-it("has a check only for what is in the inbox and may be changed", async () => {
+it("has a button only for what is in the inbox and may be changed", async () => {
   setup({ route: "/documents?tags_any=1,3" });
   await screen.findByText("Rent");
-  expect(checks()).toHaveLength(2);
+  expect(buttons()).toHaveLength(2);
   expect(rowOf("Water bill").getByRole("button", { name: NAME })).toBeInTheDocument();
   expect(rowOf("Old scan").queryByRole("button", { name: NAME })).not.toBeInTheDocument();
   expect(rowOf("Rent").queryByRole("button", { name: NAME })).not.toBeInTheDocument();
@@ -88,7 +88,7 @@ it("is not one of the columns to choose from, and not on a phone", async () => {
   setup({ route: "/documents?inbox=true" });
   await screen.findByText("Water bill");
   expect(hasColumn()).toBe(false);
-  expect(checks()).toHaveLength(0);
+  expect(buttons()).toHaveLength(0);
 });
 
 it("takes the document out of the list, without opening it, and closes its preview", async () => {
@@ -105,15 +105,15 @@ it("takes the document out of the list, without opening it, and closes its previ
   expect(router.state.location.pathname).toBe("/documents");
 });
 
-it("takes the check off a row that stays in the list for another tag", async () => {
+it("takes the button off a row that stays in the list for another tag", async () => {
   const { user } = setup({ route: "/documents?tags_any=1,3" });
   await screen.findByText("Water bill");
   await user.click(rowOf("Water bill").getByRole("button", { name: NAME }));
   await waitFor(() => expect(rowOf("Water bill").queryByRole("button", { name: NAME })).not.toBeInTheDocument());
-  expect(checks()).toHaveLength(1);
+  expect(buttons()).toHaveLength(1);
 });
 
-it("keeps the row and its check when the change is refused", async () => {
+it("keeps the row and its button when the change is refused", async () => {
   vi.mocked(api.patch).mockRejectedValueOnce(new ApiError(403, "permission_denied", "No"));
   const { user } = setup({ route: "/documents?inbox=true" });
   await screen.findByText("Water bill");

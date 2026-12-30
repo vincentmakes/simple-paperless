@@ -10,7 +10,7 @@ export interface RowActions {
   onButtonGone: (row: GroupedRow<DocumentRow>) => void;
 }
 
-/** Connects the check in each row of an inbox list, which renders inside the grid, to the page. */
+/** Connects "Remove from inbox" in each row of an inbox list, which renders inside the grid, to the page. */
 export const RowActionsContext = createContext<RowActions>({
   removeFromInbox: () => {},
   pending: new Set(),

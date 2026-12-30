@@ -120,7 +120,7 @@ export function useRemoveFromInbox(): RemoveFromInbox {
           // The button is still there while its message fades out.
           if (offered.current !== change) return;
           offered.current = null;
-          // The check may have been pressed again before the row left the list.
+          // The button may have been pressed again before the row left the list.
           while (running.current.has(id)) await running.current.get(id);
           if (sessionSignal.aborted) return;
           await run(saved, async () => {

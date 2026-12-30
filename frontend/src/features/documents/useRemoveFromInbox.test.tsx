@@ -190,7 +190,7 @@ describe("with several on their way", () => {
   });
 });
 
-it("lets Undo wait for a second press on the same check, whose row has not left yet", async () => {
+it("lets Undo wait for a second press on the same button, whose row has not left yet", async () => {
   const { hook, remove, user } = setup();
   await remove(BILL);
   let answer!: (row: DocumentRow) => void;

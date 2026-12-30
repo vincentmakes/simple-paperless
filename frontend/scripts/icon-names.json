@@ -5,7 +5,7 @@
   "draft", "edit", "error", "filter_alt", "filter_alt_off", "fit_width", "folder", "folder_open",
   "hourglass_empty", "image", "inbox", "install_desktop", "ios_share", "keyboard_arrow_down",
   "keyboard_arrow_up", "label_off", "light_mode", "logout", "more_vert", "notes", "open_in_new",
-  "pending", "person", "photo_camera", "picture_as_pdf", "refresh", "remove", "schedule",
+  "outbox", "pending", "person", "photo_camera", "picture_as_pdf", "refresh", "remove", "schedule",
   "search", "search_off", "sell", "sell-fill", "settings", "settings-fill", "sort", "tune",
   "undo", "unfold_less", "unfold_more", "upload", "view_column", "visibility", "visibility_off",
   "workspaces", "zoom_in", "zoom_out"

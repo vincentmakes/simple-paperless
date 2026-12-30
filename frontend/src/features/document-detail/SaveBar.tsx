@@ -4,6 +4,7 @@ import Typography from "@mui/material/Typography";
 import { useTranslation } from "react-i18next";
 import MaterialSymbol from "@/components/MaterialSymbol";
 import { iconSize, radius } from "@/theme";
+import { REMOVE_FROM_INBOX_ICON } from "./removeFromInboxIcon";
 import type { DocumentForm } from "./useDocumentForm";
 
 interface Props {
@@ -63,7 +64,7 @@ export default function SaveBar({ form, onDone }: Props) {
             sx={{ borderRadius: `${radius.pill}px`, whiteSpace: "nowrap" }}
             onClick={onDone}
             loading={saving}
-            startIcon={<MaterialSymbol icon="check" size={iconSize.sm} />}
+            startIcon={<MaterialSymbol icon={REMOVE_FROM_INBOX_ICON} size={iconSize.sm} />}
           >
             {t("actions.done")}
           </Button>

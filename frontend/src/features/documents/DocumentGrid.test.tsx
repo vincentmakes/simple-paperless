@@ -259,7 +259,7 @@ describe("widths", () => {
     expect(column("title")).toMatchObject({ width: 2000, flex: null });
   });
 
-  it("are the user's for the columns of documents only, not for the one with the check", () => {
+  it("are the user's for the columns of documents only, not for the one of the inbox", () => {
     renderWithProviders(<Page inboxColumn />, { reference: REFERENCE });
     act(() => grid.onGridReady({ api }));
     expect(grid.columnDefs.at(-1)!.colId).toBe(INBOX_COLUMN);
