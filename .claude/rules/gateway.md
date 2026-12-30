@@ -199,8 +199,13 @@ dashboard and the sidebar of somebody who only saved a view:
   the names and does not know them, so that a new column needs no change here (`test_a_look_that_is_refused`).
 - **Reading is lenient, and the list never fails for it**: a part that is not valid is left out
   (`test_the_list_does_not_need_the_settings`, `test_view_displays.py`).
-- A 403 is passed on as it is. Which permission the server wants is not confirmed; do not check one by name. The sentence
-  about viewing UI settings is for the sign-in (`test_an_account_that_may_not_store_settings`).
+- **Entries above the highest id that was listed stay.** The views are listed before the settings are read, and another
+  device may save a view and its look in between; ids only grow. Do not swap the two: a view deleted
+  in between would keep its entry, and the id has to be checked before anything else
+  (`test_a_look_that_another_device_stores_meanwhile_stays`, `test_which_other_looks_stay`).
+- A 403 is passed on as it is. The server wants `add_uisettings`, also for a change (`perms_map["POST"]` in its
+  `documents/permissions.py`); do not check that name here. The sentence about viewing UI settings is for the sign-in
+  (`test_an_account_that_may_not_store_settings`).
 - **Two writes at the same time lose one of them**, since there is no lock upstream. The client sends one after the other;
   two devices, or a tab of Paperless-ngx that writes back what it loaded earlier, can still meet.
 - Never log the settings (`test_a_refused_look_is_not_repeated_nor_logged`).

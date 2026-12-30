@@ -43,10 +43,20 @@ def read_display(settings: Mapping[str, Any], view_id: int) -> StoredDisplay | N
 def with_display(
     settings: Mapping[str, Any], view_id: int, display: ViewDisplay, existing: Iterable[int]
 ) -> dict[str, Any]:
-    """The complete settings with this display in them, and without those of views that are gone."""
+    """The complete settings with this display in them, and without those of views that are gone.
+
+    ``existing`` was read before the settings, so an id above all of these may be a view that
+    another device has saved in between: ids only grow. Its entry stays. Without any view to
+    compare with, that is every entry whose key is an id.
+    """
     ours = _object(settings.get(SETTINGS_KEY))
-    ids = {str(number) for number in existing}
-    kept = {key: entry for key, entry in _object(ours.get(_VIEWS)).items() if key in ids}
+    ids = set(existing)
+    newest = max(ids, default=0)
+    kept = {
+        key: entry
+        for key, entry in _object(ours.get(_VIEWS)).items()
+        if re.fullmatch(r"[1-9][0-9]{0,9}", key) and (int(key) in ids or int(key) > newest)
+    }
     views = {**kept, str(view_id): display.model_dump()}
     return {**settings, SETTINGS_KEY: {**ours, _VIEWS: views}}
 

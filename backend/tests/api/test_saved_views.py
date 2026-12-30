@@ -380,7 +380,8 @@ async def test_the_list_without_an_answer_about_the_settings(client, upstream):
 
 async def test_storing_a_look_changes_nothing_else_in_the_settings(client, upstream, store):
     old = {"group_by": "tags", "from_a_later_version": [1]}
-    ours = {"views": {"1": old, "4": old, "99": old, "x": old}, "other": {"a": 1}}
+    ours = {"views": {"1": old, "2": old, "4": old, "x": old}, "other": {"a": 1}}
+    del store.saved_views[2]
     store.ui_settings[1] = {**FOREIGN, "simple_paperless": ours, "last": True}
     response = await client.put(f"{URL}/4/display", json=DISPLAY)
     assert (response.status_code, response.json()) == (200, DISPLAY)
@@ -389,7 +390,7 @@ async def test_storing_a_look_changes_nothing_else_in_the_settings(client, upstr
     assert body_of(upstream.last) == {
         "settings": {
             **FOREIGN,
-            # Of the views, "99" and "x" are not there (any more).
+            # Of the views, "2" is not there any more, and "x" never was.
             "simple_paperless": {"views": {"1": old, "4": DISPLAY}, "other": {"a": 1}},
             "last": True,
             # What the server says itself comes back to it, as from its own web interface.
@@ -401,6 +402,20 @@ async def test_storing_a_look_changes_nothing_else_in_the_settings(client, upstr
     tokens = {request.headers["authorization"] for request in upstream.requests}
     assert tokens == {f"Token {USERS[0].token}"}
     assert (await displays(client))[4] == DISPLAY
+
+
+async def test_a_look_that_another_device_stores_meanwhile_stays(client, upstream, store):
+    """View 12 and its look appear after the views were listed, before the settings are read."""
+
+    def meanwhile(request):
+        if (request.method, request.url.path) == ("GET", SETTINGS):
+            store.saved_views[12] = SavedView(12, "From the phone", [])
+            store.ui_settings[1] = {"simple_paperless": {"views": {"12": DISPLAY}}}
+
+    upstream.override = meanwhile
+    assert (await client.put(f"{URL}/4/display", json=DISPLAY)).status_code == 200
+    upstream.override = None
+    assert await displays(client) == {4: DISPLAY, 12: DISPLAY}
 
 
 async def test_the_first_look_of_a_user(client, upstream, store):

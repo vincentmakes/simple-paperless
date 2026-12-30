@@ -62,3 +62,19 @@ def test_what_was_read_is_not_changed():
     assert settings == before
     views = {"3": {"x": 1}, "7": DISPLAY}
     assert result == {"theme": {"a": [1]}, "simple_paperless": {"views": views}}
+
+
+@pytest.mark.parametrize(
+    ("existing", "kept"),
+    [
+        # Below the newest view an unknown id is one that is gone, above it one that is newer.
+        ([3, 7], {"3", "7", "8", "12"}),
+        ([7, 12], {"7", "12"}),
+        ([], {"2", "3", "7", "8", "12"}),
+    ],
+)
+def test_which_other_looks_stay(existing, kept):
+    keys = ("2", "3", "8", "12", "x", "-9", "09", "9.5", "", "٩", "9" * 11)
+    settings = {"simple_paperless": {"views": dict.fromkeys(keys, {})}}
+    result = with_display(settings, 7, ViewDisplay(**DISPLAY), existing)
+    assert set(result["simple_paperless"]["views"]) == kept

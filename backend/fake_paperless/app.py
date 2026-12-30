@@ -218,10 +218,10 @@ def _add_session_routes(app: FastAPI) -> None:
         request: Request, store: StoreDep, user: UserDep
     ) -> dict[str, bool]:
         """Replaces everything the user has stored; the real server does not merge either."""
-        # The name of the permission is not confirmed: it is the usual one for a POST. The gateway
-        # does not depend on it, only on the 403.
+        # The gateway does not know this name, only the 403.
         _require(user, "add_uisettings")
         settings = (await request.json()).get("settings")
+        # Stricter than the real server, which stores null and then fails on every GET.
         if settings is None:
             raise UpstreamError(400, {"settings": ["This field may not be null."]})
         if not isinstance(settings, dict):
