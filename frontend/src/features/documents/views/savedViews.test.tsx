@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import { api, ApiError } from "@/api/client";
 import { UploadProvider } from "@/features/upload/UploadProvider";
@@ -7,10 +7,12 @@ import { appEvents } from "@/lib/appEvents";
 import { ALL_PERMISSIONS, makeBootstrap, makeSavedView } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
 import { returnAfter } from "@/test/returnToApp";
-import { renderWithProviders } from "@/test/render";
-import type { Permission, SavedView, SavedViewInput } from "@/types";
+import { renderWithProviders, type RenderOptions } from "@/test/render";
+import type { Permission, SavedView, SavedViewInput, ViewDisplay } from "@/types";
 import DocumentsPage from "../DocumentsPage";
+import { DEFAULT_PREFS } from "../prefs";
 import { makePage, makeRow, REFERENCE } from "../testRows";
+import ViewDisplaysProvider from "./ViewDisplaysProvider";
 
 vi.mock("@/api/client", async (original) => (await import("@/test/apiMock")).mockClient(original));
 vi.mock("ag-grid-react", () => ({ AgGridReact: GridStub }));
@@ -48,6 +50,7 @@ function GridStub({ rowData, columnDefs, onSortChanged }: StubProps): ReactNode 
 const get = vi.mocked(api.get);
 const post = vi.mocked(api.post);
 const patch = vi.mocked(api.patch);
+const put = vi.mocked(api.put);
 const del = vi.mocked(api.delete);
 
 const TAXES = makeSavedView(3, "Taxes", { filters: { tags_any: [2], query: "tax" }, ordering: "title" });
@@ -72,7 +75,14 @@ beforeEach(() => {
   patch.mockReset().mockImplementation(async (path, body) => {
     const id = Number(String(path).split("/").at(-1));
     stored = stored.map((view) => (view.id === id ? { ...view, ...(body as Partial<SavedView>) } : view));
-    return stored.find((view) => view.id === id);
+    const { display: _, ...answer } = stored.find((view) => view.id === id)!;
+    return answer;
+  });
+  // The gateway: the look comes with the list from then on, and not with the other answers.
+  put.mockReset().mockImplementation(async (path, body) => {
+    const id = Number(String(path).split("/").at(-2));
+    stored = stored.map((view) => (view.id === id ? { ...view, display: body as ViewDisplay } : view));
+    return body;
   });
   del.mockReset().mockImplementation(async (path) => {
     stored = stored.filter((view) => !String(path).endsWith(`/${view.id}`));
@@ -85,15 +95,29 @@ beforeEach(() => {
  */
 const Address = () => <output data-testid="address">{useLocation().search}</output>;
 
-const setup = (search = "", without: Permission[] = [], userId = 3) => {
+/** The page can be left, and what is mounted for the whole session stays. */
+function Pages() {
+  const [left, setLeft] = useState(false);
+  return (
+    <>
+      <button onClick={() => setLeft(!left)}>Another page</button>
+      {!left && <DocumentsPage />}
+    </>
+  );
+}
+
+const setup = (search = "", without: Permission[] = [], userId = 3, auth: RenderOptions["auth"] = {}) => {
   const view = renderWithProviders(
     <UploadProvider>
-      <DocumentsPage />
-      <Address />
+      <ViewDisplaysProvider>
+        <Pages />
+        <Address />
+      </ViewDisplaysProvider>
     </UploadProvider>,
     {
       route: `/documents${search}`,
       reference: REFERENCE,
+      auth,
       bootstrap: {
         user: { ...makeBootstrap().user, id: userId },
         permissions: ALL_PERMISSIONS.filter((p) => !without.includes(p)),
@@ -512,13 +536,13 @@ describe("permissions", () => {
   });
 });
 
-describe("grouping and columns", () => {
-  const groupBy = async ({ user }: Setup, axis: string) => {
-    await user.click(screen.getByRole("button", { name: /^Group by/ }));
-    await user.click(await screen.findByRole("menuitemradio", { name: axis }));
-    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
-  };
+const groupBy = async ({ user }: Setup, axis: string) => {
+  await user.click(screen.getByRole("button", { name: /^Group by/ }));
+  await user.click(await screen.findByRole("menuitemradio", { name: axis }));
+  await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+};
 
+describe("grouping and columns", () => {
   it("come back with the view they were saved with, and stay for the others", async () => {
     const page = setup("?tags_any=3&view=7");
     await screen.findByRole("button", { name: "Leave view Home" });
@@ -618,6 +642,243 @@ describe("grouping and columns", () => {
     await page.user.click(await viewButton("Home"));
     await page.user.click(await viewButton("New"));
     await waitFor(async () => expect(await grid()).toHaveAttribute("data-groups", "2"));
+  });
+});
+
+describe("the look in Paperless-ngx", () => {
+  const KEY = "simplepaperless.documentViews.3";
+  const NOT_STORED = /^The view was saved, but its grouping and columns could not be stored/;
+  const here = () => JSON.parse(localStorage.getItem(KEY) ?? '{"byView":{}}').byView;
+  const LOOK: ViewDisplay = {
+    group_by: "tags",
+    storage_path_folders: true,
+    nested_tags: true,
+    column_order: [...DEFAULT_PREFS.columnOrder],
+    hidden_columns: [...DEFAULT_PREFS.hiddenColumns],
+  };
+  const openHome = async (page: Setup) => {
+    await screen.findByRole("button", { name: "Leave view Home" });
+    await openTab(page);
+  };
+  const update = (page: Setup) => menuItem(page, "Home", "Update to current list");
+  const saveAs = async (page: Setup, name: string) => {
+    await page.user.click(await screen.findByRole("button", { name: "Save current view" }));
+    await page.user.type(await screen.findByRole("textbox", { name: "Name" }), `${name}{Enter}`);
+  };
+  /** Let the next call of a mock wait. Gives what lets it go on. */
+  const hold = (mock: typeof put | typeof patch) => {
+    const answer = mock.getMockImplementation()!;
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    mock.mockImplementationOnce(async (...request) => {
+      await released;
+      return answer(...request);
+    });
+    return () => act(async () => release());
+  };
+  const order = (mock: typeof put | typeof patch | typeof post, call = 0) => mock.mock.invocationCallOrder[call];
+
+  it("is sent with Update, once the view has answered, and then leaves the browser", async () => {
+    const page = setup("?tags_any=3&view=7");
+    await openHome(page);
+    await groupBy(page, "Tags");
+    const answerView = hold(patch);
+    const answerLook = hold(put);
+    await update(page);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    expect(put).not.toHaveBeenCalled();
+    await answerView();
+    // The view is saved, whatever is still on its way.
+    expect(await screen.findByText("View updated")).toBeInTheDocument();
+    expect(put.mock.calls).toEqual([["/saved-views/7/display", LOOK]]);
+    expect(here()).toHaveProperty("7.groupBy", "tags");
+    await answerLook();
+    await waitFor(() => expect(here()).toEqual({}));
+    // And is back from the server.
+    await groupBy(page, "None");
+    await page.user.click(await viewButton("Home"));
+    await waitFor(async () => expect(await grid()).toHaveAttribute("data-groups", "2"));
+    expect(screen.queryByText(NOT_STORED)).not.toBeInTheDocument();
+  });
+
+  it("is sent with a new view, which is open before that is done", async () => {
+    const page = setup("?tags_any=3");
+    await openTab(page);
+    await groupBy(page, "Tags");
+    const answerLook = hold(put);
+    await saveAs(page, "New");
+    await dialogGone();
+    expect(page.search()).toBe("?tags_any=3&view=9");
+    expect(put.mock.calls).toEqual([["/saved-views/9/display", LOOK]]);
+    // It can be used meanwhile, with its look.
+    await groupBy(page, "None");
+    await page.user.click(await viewButton("New"));
+    await waitFor(async () => expect(await grid()).toHaveAttribute("data-groups", "2"));
+    await answerLook();
+    await waitFor(() => expect(here()).toEqual({}));
+    expect(await viewButton("New")).toHaveAttribute("aria-current", "true");
+  });
+
+  it("comes before what this browser remembers, and is checked like that", async () => {
+    localStorage.setItem(KEY, JSON.stringify({ byView: { 7: { groupBy: "year" }, 3: { groupBy: "tags" } } }));
+    stored = [
+      { ...HOME, display: { group_by: "tags", column_order: ["title", "from_the_future"], hidden_columns: ["tags"] } },
+      // Nothing in it that this version knows.
+      { ...TAXES, display: { group_by: "from_the_future" } },
+    ];
+    const page = setup();
+    await openTab(page);
+    await page.user.click(await viewButton("Home"));
+    await waitFor(async () => expect(await grid()).toHaveAttribute("data-groups", "2"));
+    expect(screen.queryByRole("button", { name: "Sort by Tags" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sort by Created" })).toBeInTheDocument();
+    await groupBy(page, "None");
+    await page.user.click(await viewButton("Taxes"));
+    await waitFor(async () => expect(await grid()).toHaveAttribute("data-groups", "2"));
+    // Nothing is uploaded by itself.
+    expect(put).not.toHaveBeenCalled();
+    expect(here()).toEqual({ 7: { groupBy: "year" }, 3: { groupBy: "tags" } });
+  });
+
+  it("is the new one while that is on its way and the list still has the one before", async () => {
+    stored = [{ ...HOME, display: { ...LOOK, group_by: null } }];
+    const page = setup("?tags_any=3&view=7");
+    await openHome(page);
+    await groupBy(page, "Tags");
+    const answerLook = hold(put);
+    await update(page);
+    await screen.findByText("View updated");
+    await waitFor(() => expect(get.mock.calls.filter(([path]) => path === "/saved-views")).toHaveLength(2));
+    await groupBy(page, "None");
+    await page.user.click(await viewButton("Home"));
+    await waitFor(async () => expect(await grid()).toHaveAttribute("data-groups", "2"));
+    await answerLook();
+    await waitFor(() => expect(here()).toEqual({}));
+  });
+
+  it("stays in this browser when it cannot be stored, and that is said", async () => {
+    put.mockRejectedValueOnce(new ApiError(502, "paperless_unreachable", "x"));
+    const page = setup("?tags_any=3&view=7");
+    await openHome(page);
+    await groupBy(page, "Tags");
+    await update(page);
+    expect(await screen.findByText(NOT_STORED)).toBeInTheDocument();
+    expect(here()).toHaveProperty("7.groupBy", "tags");
+    await groupBy(page, "None");
+    await page.user.click(await viewButton("Home"));
+    await waitFor(async () => expect(await grid()).toHaveAttribute("data-groups", "2"));
+    // The next Update tries again.
+    await update(page);
+    await waitFor(() => expect(here()).toEqual({}));
+    expect(put).toHaveBeenCalledTimes(2);
+  });
+
+  it("stays in this browser without a word for an account that may not store settings", async () => {
+    put.mockRejectedValue(new ApiError(403, "permission_denied", "x"));
+    const page = setup("?tags_any=3&view=7");
+    await openHome(page);
+    await groupBy(page, "Tags");
+    await update(page);
+    await screen.findByText("View updated");
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    // Nor is it asked again.
+    await saveAs(page, "New");
+    await dialogGone();
+    await waitFor(() => expect(page.search()).toContain("view=9"));
+    await act(async () => {});
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(Object.keys(here())).toEqual(["7", "9"]);
+    await groupBy(page, "None");
+    await page.user.click(await viewButton("Home"));
+    await waitFor(async () => expect(await grid()).toHaveAttribute("data-groups", "2"));
+    expect(screen.queryByText(NOT_STORED)).not.toBeInTheDocument();
+  });
+
+  it("is stored also when the page is left, and a refusal is remembered there", async () => {
+    const page = setup("?tags_any=3&view=7");
+    await openHome(page);
+    await groupBy(page, "Tags");
+    const answerView = hold(patch);
+    await update(page);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    put.mockRejectedValue(new ApiError(403, "permission_denied", "x"));
+    await page.user.click(screen.getByRole("button", { name: "Another page" }));
+    expect(screen.queryByTestId("grid")).not.toBeInTheDocument();
+    await answerView();
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    expect(here()).toHaveProperty("7.groupBy", "tags");
+
+    await page.user.click(screen.getByRole("button", { name: "Another page" }));
+    await openHome(page);
+    await update(page);
+    await screen.findByText("View updated");
+    await act(async () => {});
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not sent beside another change: each waits for the one before, with its look", async () => {
+    const page = setup("?tags_any=3");
+    await openTab(page);
+    const answerLook = hold(put);
+    await saveAs(page, "New");
+    await dialogGone();
+    await groupBy(page, "Tags");
+    await menuItem(page, "New", "Update to current list");
+    await act(async () => {});
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(patch).not.toHaveBeenCalled();
+    await answerLook();
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(2));
+    expect(put.mock.calls.map(([, look]) => (look as ViewDisplay).group_by)).toEqual([null, "tags"]);
+    expect([order(post), order(put), order(patch), order(put, 1)]).toEqual(
+      [order(post), order(put), order(patch), order(put, 1)].sort((a, b) => a - b),
+    );
+    await waitFor(() => expect(here()).toEqual({}));
+  });
+
+  it("is not sent when a view is renamed, and is still known then", async () => {
+    stored = [{ ...HOME, display: LOOK }];
+    const page = setup();
+    await openTab(page);
+    await viewButton("Home");
+    // The list cannot be loaded again: what is known has to do.
+    const answer = get.getMockImplementation()!;
+    get.mockImplementation(async (path, options) => {
+      if (path === "/saved-views") throw new ApiError(502, "paperless_unreachable", "x");
+      return answer(path, options);
+    });
+    await menuItem(page, "Home", "Rename");
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    await page.user.clear(name);
+    await page.user.type(name, "House{Enter}");
+    await dialogGone();
+    await page.user.click(await viewButton("House"));
+    await waitFor(async () => expect(await grid()).toHaveAttribute("data-groups", "2"));
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("is not sent, nor anything that waits, once the session has ended", async () => {
+    const session = new AbortController();
+    const page = setup("?tags_any=3&view=7", [], 3, { sessionSignal: session.signal });
+    await openHome(page);
+    await groupBy(page, "Tags");
+    const answerView = hold(patch);
+    await update(page);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    await menuItem(page, "Home", "Delete");
+    await page.user.click(await screen.findByRole("button", { name: "Delete" }));
+    const emitted = vi.fn();
+    const off = appEvents.on("savedViewsChanged", emitted);
+    session.abort();
+    await answerView();
+    await act(async () => {});
+    off();
+    expect(put).not.toHaveBeenCalled();
+    expect(del).not.toHaveBeenCalled();
+    expect(emitted).not.toHaveBeenCalled();
+    expect(screen.queryByText("View updated")).not.toBeInTheDocument();
+    // The view was saved, and this is still that user's.
+    expect(here()).toHaveProperty("7.groupBy", "tags");
   });
 });
 

@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { api } from "@/api/client";
 import DocumentsPage from "@/features/documents/DocumentsPage";
 import { makePage, makeRow, REFERENCE } from "@/features/documents/testRows";
+import ViewDisplaysProvider from "@/features/documents/views/ViewDisplaysProvider";
 import { UploadProvider } from "@/features/upload/UploadProvider";
 import { ALL_PERMISSIONS } from "./fixtures";
 import { renderWithProviders, type RenderOptions } from "./render";
@@ -39,7 +40,9 @@ export function resetGateway() {
 export const setup = ({ bootstrap, ...options }: RenderOptions = {}) =>
   renderWithProviders(
     <UploadProvider>
-      <DocumentsPage />
+      <ViewDisplaysProvider>
+        <DocumentsPage />
+      </ViewDisplaysProvider>
     </UploadProvider>,
     {
       route: "/documents",

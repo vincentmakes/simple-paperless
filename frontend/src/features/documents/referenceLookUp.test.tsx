@@ -8,6 +8,7 @@ import { renderWithProviders } from "@/test/render";
 import type { DocumentRow, StoragePath } from "@/types";
 import DocumentsPage from "./DocumentsPage";
 import { makePage, makeRow } from "./testRows";
+import ViewDisplaysProvider from "./views/ViewDisplaysProvider";
 
 vi.mock("@/api/client", async (original) => (await import("@/test/apiMock")).mockClient(original));
 /** Only the names of the groups matter here. */
@@ -39,7 +40,9 @@ const setup = () =>
   renderWithProviders(
     <ReferenceDataProvider>
       <UploadProvider>
-        <DocumentsPage />
+        <ViewDisplaysProvider>
+          <DocumentsPage />
+        </ViewDisplaysProvider>
       </UploadProvider>
     </ReferenceDataProvider>,
     { route: "/documents" },

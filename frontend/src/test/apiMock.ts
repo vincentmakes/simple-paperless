@@ -9,6 +9,6 @@ import { vi } from "vitest";
 export async function mockClient(original: () => Promise<unknown>) {
   return {
     ...((await original()) as object),
-    api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn(), upload: vi.fn() },
+    api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn(), upload: vi.fn() },
   };
 }

@@ -22,11 +22,13 @@ describe("requests", () => {
     await api.get("/tags");
     await api.post("/tags", { name: "a" });
     await api.patch("/tags/1", { name: "b" });
+    await api.put("/saved-views/1/display", {});
     await api.delete("/tags/1");
     expect(fetchMock.mock.calls.map(([url, init]) => [init?.method, url])).toEqual([
       ["GET", "/api/v1/tags"],
       ["POST", "/api/v1/tags"],
       ["PATCH", "/api/v1/tags/1"],
+      ["PUT", "/api/v1/saved-views/1/display"],
       ["DELETE", "/api/v1/tags/1"],
     ]);
     for (const [, init] of fetchMock.mock.calls) {
