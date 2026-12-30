@@ -23,6 +23,7 @@
   <a href="https://github.com/vincentmakes/simple-paperless/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/vincentmakes/simple-paperless/actions/workflows/ci.yml/badge.svg?branch=main" height="20" alt="CI status of the main branch"></a>
   <a href="https://github.com/vincentmakes/simple-paperless/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/vincentmakes/simple-paperless/coverage/backend.json" height="20" alt="Test coverage of the backend"></a>
   <a href="https://github.com/vincentmakes/simple-paperless/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/vincentmakes/simple-paperless/coverage/frontend.json" height="20" alt="Test coverage of the frontend"></a>
+  <a href="https://github.com/vincentmakes/simple-paperless/pkgs/container/simple-paperless"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fghcr-badge.elias.eu.org%2Fapi%2Fvincentmakes%2Fsimple-paperless%2Fsimple-paperless&amp;query=%24.downloadCount&amp;label=ghcr%20pulls&amp;color=0f766e&amp;cacheSeconds=3600" height="20" alt="Pulls of the image from the GitHub Container Registry"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-0f766e" height="20" alt="Licence: MIT"></a>
 </p>
 
