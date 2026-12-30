@@ -4,7 +4,7 @@ import Paper from "@mui/material/Paper";
 import Popper from "@mui/material/Popper";
 import Skeleton from "@mui/material/Skeleton";
 import { useMemo, useState } from "react";
-import { fileUrl } from "@/api/client";
+import { documentFileUrl, type FileOwner } from "@/lib/documentFileUrl";
 
 const WIDTH = 220;
 const HEIGHT = Math.round(WIDTH * Math.SQRT2);
@@ -17,7 +17,7 @@ export interface ThumbnailPlace {
 }
 
 /** The first page of a document, next to what is pointed at. */
-export default function ThumbnailPreview({ id, place: { rect, below } }: { id: number; place: ThumbnailPlace }) {
+export default function ThumbnailPreview({ document, place: { rect, below } }: { document: FileOwner; place: ThumbnailPlace }) {
   const [loaded, setLoaded] = useState(false);
   const anchor = useMemo(() => ({ getBoundingClientRect: () => rect }), [rect]);
   return (
@@ -43,7 +43,7 @@ export default function ThumbnailPreview({ id, place: { rect, below } }: { id: n
               {!loaded && <Skeleton variant="rectangular" width="100%" height="100%" />}
               <Box
                 component="img"
-                src={fileUrl(`/documents/${id}/thumb`)}
+                src={documentFileUrl(document, "thumb")}
                 alt=""
                 onLoad={() => setLoaded(true)}
                 sx={{

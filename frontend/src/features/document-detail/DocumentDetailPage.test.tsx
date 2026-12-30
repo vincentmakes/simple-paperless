@@ -1,15 +1,23 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { api, ApiError } from "@/api/client";
+import type { FilePreviewProps } from "@/components/filePreview/FilePreview";
 import { appEvents } from "@/lib/appEvents";
 import { ALL_PERMISSIONS, makeCorrespondent, makeDocumentType, makeStoragePath, makeTag, READ_ONLY } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
+import { RotateContext, type Rotate } from "@/features/documents/rotateContext";
 import { renderRoutes, type RenderOptions } from "@/test/render";
 import type { DocumentDetail } from "@/types";
 import DocumentDetailPage from "./DocumentDetailPage";
 
 vi.mock("@/api/client", async (original) => (await import("@/test/apiMock")).mockClient(original));
 vi.mock("@/components/filePreview/FilePreview", () => ({
-  default: ({ kind, url }: { kind: string; url: string }) => <div>{`preview ${kind} ${url}`}</div>,
+  default: ({ kind, url, rotation }: FilePreviewProps) => (
+    <div>
+      {`preview ${kind} ${url}`}
+      {rotation && <button onClick={() => rotation.onRotate(90)}>rotate</button>}
+    </div>
+  ),
 }));
 
 const bill: DocumentDetail = {
@@ -26,6 +34,7 @@ const bill: DocumentDetail = {
   original_file_name: "scan_0041.pdf",
   page_count: 2,
   mime_type: "application/pdf",
+  file_version: null,
   user_can_change: true,
   content: "Dear customer",
   archived_file_name: "bill.pdf",
@@ -502,4 +511,105 @@ describe("Remove from inbox", () => {
       expect(await done()).toBeVisible();
     }
   });
+});
+
+describe("Analyse again", () => {
+  const [INVOICE, INBOX, AI, SPECIAL] = [1, 5, 8, 9];
+  const reference = {
+    tags: [
+      makeTag(AI, "ai-process", { parent: SPECIAL }),
+      makeTag(INBOX, "Inbox", { is_inbox_tag: true }),
+      makeTag(INVOICE, "Invoice"),
+      makeTag(SPECIAL, "Special"),
+    ],
+  };
+  const start = (document: Partial<DocumentDetail> = {}, options: RenderOptions = {}) => {
+    vi.mocked(api.get).mockResolvedValue({ ...bill, ...document });
+    return open({ reference, bootstrap: { rescan_tag: "ai-process" }, ...options });
+  };
+  const NAME = "Analyse again";
+  const WAITING = "Waiting for analysis";
+  const absent = async () => {
+    await screen.findByRole("heading", { name: "Electricity bill" });
+    expect(screen.queryByRole("button", { name: NAME })).not.toBeInTheDocument();
+  };
+
+  it("sends the stored tags and this one, and leaves the document open", async () => {
+    vi.mocked(api.patch).mockResolvedValue({
+      ...bill, tags: [INVOICE, SPECIAL, AI], modified: "2026-04-01T00:00:00Z",
+    });
+    const { user, router } = start();
+    await user.click(await screen.findByRole("button", { name: NAME }));
+    expect(vi.mocked(api.patch).mock.calls).toEqual([
+      ["/documents/41", { tags: [INVOICE, SPECIAL, AI] }],
+    ]);
+    expect(await screen.findByText("Marked to be analysed again")).toBeVisible();
+    expect(screen.getByText(WAITING)).toBeVisible();
+    expect(screen.queryByRole("button", { name: NAME })).not.toBeInTheDocument();
+    expect(onChanged).toHaveBeenCalledWith({ ids: [41] });
+    expect(router.state.location.pathname).toBe("/documents/41");
+  });
+
+  it("stands beside Remove from inbox, outlined, and gives way to unsaved changes", async () => {
+    const { user } = start({ tags: [INVOICE, INBOX] });
+    expect(await screen.findByRole("button", { name: NAME })).toHaveClass("MuiButton-outlined");
+    expect(screen.getByRole("button", { name: "Remove from inbox" })).toHaveClass("MuiButton-contained");
+    await user.type(await titleField(), "x");
+    expect(screen.queryByRole("button", { name: NAME })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeVisible();
+  });
+
+  it("only says so while the document waits", async () => {
+    start({ tags: [AI, SPECIAL] });
+    expect(await screen.findByText(WAITING)).toBeVisible();
+    expect(screen.queryByRole("button", { name: NAME })).not.toBeInTheDocument();
+    expect(screen.queryByText("In the inbox")).not.toBeInTheDocument();
+  });
+
+  it.each<[string, Partial<DocumentDetail>, RenderOptions]>([
+    ["no tag is set", {}, { bootstrap: {} }],
+    ["there is no such tag", {}, { bootstrap: { rescan_tag: "other" } }],
+    ["the user may only look at the document", { user_can_change: false }, {}],
+    ["the user may change nothing", {}, { bootstrap: { rescan_tag: "ai-process", permissions: READ_ONLY } }],
+  ])("is not there if %s", async (_, document, options) => {
+    start(document, options);
+    await absent();
+    expect(screen.queryByText(WAITING)).not.toBeInTheDocument();
+  });
+
+  it("says why it failed, and stays", async () => {
+    vi.mocked(api.patch).mockRejectedValue(new ApiError(502, "paperless_unreachable", "x"));
+    const { user } = start();
+    await user.click(await screen.findByRole("button", { name: NAME }));
+    expect(await screen.findByText("The Paperless-ngx server is not answering.")).toBeVisible();
+    expect(screen.getByRole("button", { name: NAME })).toBeEnabled();
+  });
+});
+
+it("shows the turned file, and keeps what is typed", async () => {
+  const before = { ...bill, file_version: 41 };
+  vi.mocked(api.get).mockResolvedValue(before);
+  const rotate = vi.fn();
+  let finish!: () => void;
+  function Host() {
+    const [turned, setTurned] = useState<Rotate["turned"]>(new Map());
+    finish = () =>
+      setTurned(new Map([[41, { ...before, file_version: 90, modified: "2026-05-01T00:00:00Z" }]]));
+    return (
+      <RotateContext.Provider value={{ rotate, pending: new Set(), turned }}>
+        <DocumentDetailPage />
+      </RotateContext.Provider>
+    );
+  }
+  const { user } = renderRoutes([{ path: "/documents/:id", element: <Host /> }], {
+    route: "/documents/41",
+  });
+  await user.type(await titleField(), " 2");
+  expect(screen.getByText("preview pdf /api/v1/documents/41/preview?v=41")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "rotate" }));
+  expect(rotate).toHaveBeenCalledWith(before, 90);
+  act(finish);
+  expect(await screen.findByText("preview pdf /api/v1/documents/41/preview?v=90")).toBeVisible();
+  expect(await titleField()).toHaveValue("Electricity bill 2");
+  expect(screen.getByText("Unsaved changes")).toBeVisible();
 });

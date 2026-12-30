@@ -2,7 +2,7 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import Skeleton from "@mui/material/Skeleton";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
 import { ApiError } from "@/api/client";
@@ -10,6 +10,7 @@ import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
 import PreviewSkeleton from "@/components/filePreview/PreviewSkeleton";
 import MaterialSymbol from "@/components/MaterialSymbol";
+import { RotateContext } from "@/features/documents/rotateContext";
 import { useDocumentNavigation } from "@/features/documents/useDocumentNavigation";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { usePageTitle } from "@/hooks/usePageTitle";
@@ -27,7 +28,9 @@ export default function DocumentDetailPage() {
   });
   /** The server's answer to the last save, newer than what was loaded. */
   const [saved, setSaved] = useState<DocumentDetail | null>(null);
-  const current = [data, saved].filter((d) => d && d.id === Number(id)) as DocumentDetail[];
+  /** And that with the turned file. It comes in this way as loading again would drop what is typed. */
+  const turned = useContext(RotateContext)?.turned.get(Number(id));
+  const current = [data, turned, saved].filter((d) => d && d.id === Number(id)) as DocumentDetail[];
   // The address changes a moment before the data does.
   const document = current.sort((a, b) => a.modified.localeCompare(b.modified)).at(-1);
 

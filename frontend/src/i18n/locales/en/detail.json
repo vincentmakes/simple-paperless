@@ -24,7 +24,9 @@
     "discard": "Discard",
     "unsaved": "Unsaved changes",
     "inInbox": "In the inbox",
-    "done": "Remove from inbox"
+    "done": "Remove from inbox",
+    "analyse": "Analyse again",
+    "waiting": "Waiting for analysis"
   },
   "form": {
     "title": "Title",
@@ -45,7 +47,8 @@
   "done": {
     "removed": "Removed from the inbox",
     "removedWithBelow": "Removed from the inbox, and with it: {{names}}",
-    "stillThere": "“{{title}}” is still in the inbox, because of a tag it has."
+    "stillThere": "“{{title}}” is still in the inbox, because of a tag it has.",
+    "analysisAsked": "Marked to be analysed again"
   },
   "facts": {
     "heading": "File",
@@ -89,11 +92,14 @@
     "loading": "Loading preview…",
     "toolbar": "Preview controls",
     "pageOf": "Page {{page}} of {{count}}",
+    "pageOfShort": "{{page}} / {{count}}",
     "pageLabel": "Page {{page}}",
     "pageFailed": "Page {{page}} could not be shown.",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "fitWidth": "Fit to width",
+    "rotateLeft": "Rotate left",
+    "rotateRight": "Rotate right",
     "percent": "{{percent}}%",
     "errorTitle": "The preview could not be loaded",
     "password": "This PDF is protected with a password. Download it to open it.",

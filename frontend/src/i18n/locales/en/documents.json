@@ -57,6 +57,7 @@
     "previous": "Previous document",
     "next": "Next document",
     "done": "Remove from inbox",
+    "analyse": "Analyse again",
     "open": "Open",
     "close": "Close preview",
     "showDetails": "Show details",
@@ -75,10 +76,17 @@
     "tagAdded": "Tag “{{name}}” added",
     "tagAddedWithAbove_one": "Tag “{{name}}” added, with {{count}} tag above it",
     "tagAddedWithAbove_other": "Tag “{{name}}” added, with {{count}} tags above it",
+    "analysisAsked": "Marked to be analysed again",
     "tagRemoved": "Tag “{{name}}” removed",
     "tagRemovedWithBelow_one": "Tag “{{name}}” removed, with {{count}} tag below it",
     "tagRemovedWithBelow_other": "Tag “{{name}}” removed, with {{count}} tags below it",
     "notSaved": "“{{title}}” was not changed. {{reason}}"
+  },
+  "rotate": {
+    "done": "Document rotated",
+    "failed": "“{{title}}” could not be rotated.",
+    "failedBecause": "“{{title}}” could not be rotated. {{message}}",
+    "unconfirmed": "“{{title}}” is not rotated yet. Paperless-ngx may still be working on it."
   },
   "search": {
     "label": "Search documents",

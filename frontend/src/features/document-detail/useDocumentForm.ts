@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { api, ApiError } from "@/api/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useNotify } from "@/hooks/useNotify";
+import { useTagTree } from "@/hooks/useTagTree";
 import { appEvents } from "@/lib/appEvents";
 import type { DocumentDetail, DocumentPatch } from "@/types";
 import {
@@ -22,7 +23,7 @@ export interface DocumentForm {
   values: DocumentValues;
   errors: Errors;
   dirty: boolean;
-  /** A change is on its way: the edits, or the document's way out of the inbox. */
+  /** A change is on its way: the edits, the way out of the inbox, or the tag for the AI tool. */
   saving: boolean;
   set: <K extends DocumentField>(field: K, value: DocumentValues[K]) => void;
   /** Send the changes, if there are any. */
@@ -32,6 +33,11 @@ export interface DocumentForm {
    * to the stored document; `null` when nothing was changed, which has been said by then.
    */
   finish: () => Promise<DocumentDetail | null>;
+  /**
+   * Give the document this tag, on which an AI tool analyses it again. Only without unsaved changes,
+   * like `finish`.
+   */
+  analyseAgain: (tag: number) => Promise<void>;
   discard: () => void;
 }
 
@@ -44,6 +50,7 @@ export function useDocumentForm(
   const notify = useNotify();
   const { sessionSignal } = useAuth();
   const doneText = useDoneText();
+  const tree = useTagTree();
   /** Only what the user touched; everything else follows the document. */
   const [edits, setEdits] = useState<Partial<DocumentValues>>({});
   const [errors, setErrors] = useState<Errors>({});
@@ -106,5 +113,12 @@ export function useDocumentForm(
     });
   };
 
-  return { values, errors, dirty, saving, set, save, finish, discard };
+  const analyseAgain = async (tag: number) => {
+    if (saving || dirty) return;
+    // With the tags above it, which Paperless-ngx adds as well.
+    const tags = tree.change(document.tags, { add: [tag] });
+    await send({ tags }, () => notify.success(t("done.analysisAsked")));
+  };
+
+  return { values, errors, dirty, saving, set, save, finish, analyseAgain, discard };
 }

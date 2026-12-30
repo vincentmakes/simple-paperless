@@ -139,7 +139,7 @@ export default function DocumentGrid(props: DocumentGridProps) {
       onCellMouseOver: ({ column, data, event }: CellMouseOverEvent<DocumentRow>) => {
         if (column.getColId() !== "title" || !data || !(event instanceof MouseEvent)) return;
         // The grid reports a little late, maybe after a click that came next.
-        if (event.timeStamp > clickedAt.current && hasThumbnails(latest.current.shownId)) show(data.id, placeFor(event));
+        if (event.timeStamp > clickedAt.current && hasThumbnails(latest.current.shownId)) show(data, placeFor(event));
       },
       onCellMouseOut: hide,
       onBodyScroll: hide,

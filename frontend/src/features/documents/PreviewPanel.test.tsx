@@ -436,3 +436,48 @@ describe("Remove from inbox", () => {
     expect(done()).not.toBeInTheDocument();
   });
 });
+
+describe("Analyse again", () => {
+  const on: RenderOptions = { bootstrap: { rescan_tag: "Bank" } };
+  const analyse = () => within(panel()).queryByRole("button", { name: "Analyse again" });
+  const WAITING = "Waiting for analysis";
+
+  it("gives the document the tag, and says that it waits in place of the button", async () => {
+    const { user } = await setup({}, on);
+    expect(analyse()).toBeInTheDocument();
+    await user.click(analyse()!);
+    expect(sent()).toEqual([["/documents/1", { tags: [3, 1, 2] }]]);
+    expect(await screen.findByText("Marked to be analysed again")).toBeInTheDocument();
+    expect(within(panel()).getByText(WAITING)).toBeInTheDocument();
+    expect(analyse()).not.toBeInTheDocument();
+    expect(button("Next document")).toHaveFocus();
+    // Undo brings the button back.
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(analyse()).toBeInTheDocument());
+    expect(sent().at(-1)).toEqual(["/documents/1", { tags: [3, 1] }]);
+    expect(within(panel()).queryByText(WAITING)).not.toBeInTheDocument();
+  });
+
+  it.each<[string, RenderOptions]>([
+    ["no tag is set", {}],
+    ["there is no such tag", { bootstrap: { rescan_tag: "ai-process" } }],
+    ["the user may change nothing", { bootstrap: { rescan_tag: "Bank", permissions: READ_ONLY } }],
+  ])("is not there if %s", async (_, options) => {
+    await setup({}, options);
+    expect(analyse()).not.toBeInTheDocument();
+    expect(within(panel()).queryByText(WAITING)).not.toBeInTheDocument();
+  });
+
+  it("is not there for a document that the user may only look at", async () => {
+    const { setRow, wasRead } = await setup({}, on);
+    act(() => setRow(makeRow(2, { user_can_change: false })));
+    await wasRead(2);
+    expect(analyse()).not.toBeInTheDocument();
+  });
+});
+
+it("shows the file of the version that the document has", async () => {
+  const { setRow } = await setup();
+  act(() => setRow({ ...BILL, file_version: 8, modified: "2026-02-01T10:00:00Z" }));
+  expect(await screen.findByText(/documents\/1\/preview\?v=8/)).toBeInTheDocument();
+});

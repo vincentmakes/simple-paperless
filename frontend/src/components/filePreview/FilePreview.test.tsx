@@ -1,7 +1,9 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { useState, type ReactElement } from "react";
 import { ApiError } from "@/api/client";
+import { setViewportWidth } from "@/test/matchMedia";
 import { renderWithProviders } from "@/test/render";
-import FilePreview from "./FilePreview";
+import FilePreview, { type FilePreviewProps } from "./FilePreview";
 import { openPdf, releaseCanvas, type PdfFile } from "./pdfjs";
 import { UnreadableFileError } from "./unreadableFile";
 
@@ -124,4 +126,89 @@ it("recovers from an image that did not load", async () => {
   expect(await screen.findByText("The preview could not be loaded")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Try again" }));
   expect(screen.getByTestId("preview-probe")).toBeInTheDocument();
+});
+
+describe("turning the file", () => {
+  const onRotate = vi.fn();
+  const file = (props: Partial<FilePreviewProps> = {}) => (
+    <FilePreview
+      kind="pdf"
+      url="/p?v=1"
+      downloadUrl="/d"
+      title="Bill"
+      rotation={{ busy: false, onRotate }}
+      {...props}
+    />
+  );
+  const button = (name: string) => screen.getByRole("button", { name });
+  /** `rerender` would take the router's page away with it. */
+  function mount(first: ReactElement) {
+    let show!: (ui: ReactElement) => void;
+    function Host() {
+      const [ui, set] = useState(first);
+      show = set;
+      return ui;
+    }
+    return { ...renderWithProviders(<Host />), show: (ui: ReactElement) => act(() => show(ui)) };
+  }
+
+  it("is offered only where it is possible", async () => {
+    answer(Promise.resolve(pdf(1)));
+    renderWithProviders(file({ rotation: undefined }));
+    expect(await screen.findByRole("button", { name: "Zoom in" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Rotate/ })).not.toBeInTheDocument();
+  });
+
+  it("goes a quarter to either side", async () => {
+    answer(Promise.resolve(pdf(1)));
+    const { user } = renderWithProviders(file());
+    await user.click(await screen.findByRole("button", { name: "Rotate left" }));
+    await user.click(button("Rotate right"));
+    expect(onRotate.mock.calls).toEqual([[270], [90]]);
+  });
+
+  it("is busy without losing the focus, and gives it to the toolbar of the turned file", async () => {
+    answer(Promise.resolve(pdf(1)));
+    const { user, show } = mount(file());
+    await user.click(await screen.findByRole("button", { name: "Rotate right" }));
+    show(file({ rotation: { busy: true, onRotate } }));
+    for (const name of ["Rotate left", "Rotate right"]) {
+      expect(button(name)).toHaveAttribute("aria-busy", "true");
+      expect(button(name)).toBeEnabled();
+    }
+    expect(button("Rotate right")).toHaveFocus();
+    await user.click(button("Rotate right"));
+    expect(onRotate).toHaveBeenCalledTimes(1);
+
+    answer(Promise.resolve(pdf(1)));
+    show(file({ url: "/p?v=2" }));
+    await waitFor(() => expect(openPdf).toHaveBeenLastCalledWith("/p?v=2"));
+    expect(await screen.findByRole("button", { name: "Rotate right" })).toHaveFocus();
+  });
+
+  it("does not take the focus from where the user has gone", async () => {
+    const both = (url: string) => (
+      <>
+        <input aria-label="elsewhere" />
+        {file({ url })}
+      </>
+    );
+    answer(Promise.resolve(pdf(1)));
+    const { user, show } = mount(both("/p?v=1"));
+    await user.click(await screen.findByRole("button", { name: "Rotate left" }));
+    await user.click(screen.getByLabelText("elsewhere"));
+    answer(Promise.resolve(pdf(1)));
+    show(both("/p?v=2"));
+    await waitFor(() => expect(openPdf).toHaveBeenLastCalledWith("/p?v=2"));
+    expect(await screen.findByRole("button", { name: "Rotate left" })).toBeInTheDocument();
+    expect(screen.getByLabelText("elsewhere")).toHaveFocus();
+  });
+
+  it("makes room for its buttons on a phone", async () => {
+    setViewportWidth(390);
+    answer(Promise.resolve(pdf(12)));
+    renderWithProviders(file());
+    expect(await screen.findByText("1 / 12")).toBeInTheDocument();
+    expect(screen.queryByTestId("preview-zoom")).not.toBeInTheDocument();
+  });
 });

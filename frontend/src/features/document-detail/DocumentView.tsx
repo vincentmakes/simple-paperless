@@ -5,18 +5,20 @@ import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { api, fileUrl } from "@/api/client";
+import { api } from "@/api/client";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import FilePreview from "@/components/filePreview/FilePreview";
 import { previewKind } from "@/components/filePreview/previewKind";
 import { NextDocumentContext } from "@/features/documents/nextDocumentContext";
+import { useRotation } from "@/features/documents/rotateContext";
 import { useDocumentNavigation } from "@/features/documents/useDocumentNavigation";
 import { useAuth } from "@/hooks/useAuth";
 import { useNotify } from "@/hooks/useNotify";
 import { useLookUpDocuments } from "@/hooks/useReferenceData";
-import { useInboxTagIds } from "@/hooks/useTagTree";
+import { useInboxTagIds, useRescanTagId } from "@/hooks/useTagTree";
 import { useIsPhone } from "@/hooks/useViewport";
 import { appEvents } from "@/lib/appEvents";
+import { documentFileUrl } from "@/lib/documentFileUrl";
 import { isInInbox } from "@/lib/tagTree";
 import type { DocumentDetail } from "@/types";
 import DetailsPanel from "./DetailsPanel";
@@ -77,7 +79,21 @@ export default function DocumentView({ document, onSaved }: Props) {
     if (next === null) closeDocument();
     else openDocument(next);
   };
-  const saveBar = <SaveBar form={form} onDone={canFinish ? () => void finish() : undefined} />;
+
+  const rescanTagId = useRescanTagId();
+  const analysis = () => {
+    if (rescanTagId === null || !canChange) return undefined;
+    if (document.tags.includes(rescanTagId)) return "waiting";
+    return () => void form.analyseAgain(rescanTagId);
+  };
+  const saveBar = (
+    <SaveBar
+      form={form}
+      onDone={canFinish ? () => void finish() : undefined}
+      analysis={analysis()}
+    />
+  );
+  const rotation = useRotation(document);
 
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -111,9 +127,10 @@ export default function DocumentView({ document, onSaved }: Props) {
   const preview = (
     <FilePreview
       kind={previewKind(document)}
-      url={fileUrl(`/documents/${document.id}/preview`)}
-      downloadUrl={fileUrl(`/documents/${document.id}/download`)}
+      url={documentFileUrl(document, "preview")}
+      downloadUrl={documentFileUrl(document, "download")}
       title={document.title}
+      rotation={rotation}
     />
   );
   const tabs = (
