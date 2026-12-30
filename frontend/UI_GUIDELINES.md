@@ -111,7 +111,7 @@ The MUI unit is 8 px. `spacing` has aliases for `sx` spacing props.
 | `radius.chip` | 6 | Chips, tags, group labels |
 | `radius.control` | 8 | Buttons, icon buttons, fields, menus |
 | `radius.surface` | 12 | Cards, dialogs, the grid's frame, floating panels |
-| `radius.pill` | 999 | Preview controls, active item in the bottom navigation, *Remove from inbox* |
+| `radius.pill` | 999 | Preview controls, active item in the bottom navigation, *Remove from inbox*, *Analyse again* |
 
 These are pixels, while a number in `sx` is multiplied by the theme's radius. Write
 ``borderRadius: `${radius.surface}px` ``.
@@ -270,7 +270,7 @@ Settings is limited to 760 px, Manage to 960 px. The document list uses the full
 | Kind | Use |
 | --- | --- |
 | `contained` | The one main action of a view or dialog |
-| `outlined` | An important action beside it, such as Download |
+| `outlined` | An important action beside it, such as Download; *Analyse again* as a pill beside *Remove from inbox* |
 | `text` | Cancel, and actions in a row of several |
 | `IconButton` | Frequent, well-known actions; always with an `aria-label` and a tooltip |
 | `contained`, `color="error"` | The confirming button of a destructive dialog, never the button that opens it |
@@ -288,6 +288,11 @@ action of an edit and keeps the document where it is. The two never stand side b
 colour. The icon is `outbox` everywhere, in the bulk bar too (5.6): the tray of `inbox` with an arrow out of it. It is not a `check`: a
 tick already means selected, saved and OK, so on a button without words it would not say what happens. A second green button would take that meaning away. Tests: "has a bar for each state" in `DocumentDetailPage.test.tsx`, "is the
 round green one" in `PreviewPanel.test.tsx`.
+
+**Analyse again** (`wand_stars`) sets the tag of `RESCAN_TAG` for an AI tool. It stands before *Remove from inbox* and is never filled:
+it approves nothing and leads nowhere. On the document page it is an outlined pill with its words, in the preview panel a round button
+with an outline. While the document has the tag, there is a quiet `hourglass_empty` with "Waiting for analysis" instead, which is no
+control. It is in these two places only, not in the list and not in the bulk bar.
 
 ### 4.5 Dialogs
 
@@ -513,13 +518,15 @@ icons only, up to 830 px while *Out of inbox* is among them (`bulk/barWidths.ts`
 - It lies over the end of the app bar, so Upload, the theme switch and the user menu are out of reach of the mouse
   until it closes. Dialogs, menus, tooltips and messages are above it, and so is the panel with the uploads.
 - A left border and the shadow of a modal drawer lift it. The border does the work in the dark theme.
-- Header: title on up to two lines; Remove from inbox, Previous, Next, Open, Close; below them the details. The row gives all of it
+- Header: title on up to two lines; Analyse again, Remove from inbox, Previous, Next, Open, Close; below them the details. The row gives all of it
   at once; what the server says a moment later takes its place, since the list may be hours old.
   Previous and Next follow the order on screen and are disabled at its ends.
 - **Remove from inbox** is a round green `outbox` button (4.4), as large as the others, for a document that is in the inbox and
   may be changed. Its tooltip and accessible name are the words of the button on the document page.
   The panel stays on the document, with *Undo* in the message, and the focus goes to Next. The button is the first of the
   row, so that the others do not move when it goes.
+- **Analyse again** (4.4) is before it, if `RESCAN_TAG` is set, with *Undo* in the message. "Waiting for analysis" stands below the title, as
+  the row of buttons has no room for words.
 - **Details, to be edited in place**: tags as chips, each with its own × and a dashed "Add tag" after the last, then
   correspondent, type, storage path and date as small fields, two in a row. The title has a pencil; a click, Enter or
   F2 turns it into a field. Everything that can be changed looks like it, without pointing at it first.
@@ -565,6 +572,9 @@ icons only, up to 830 px while *Out of inbox* is among them (`bulk/barWidths.ts`
   | In the inbox, nothing changed | "In the inbox" | **Remove from inbox** |
   | Not in the inbox, nothing changed | — | No bar |
 
+  With `RESCAN_TAG`, *Analyse again* or "Waiting for analysis" (4.4) is before *Remove from inbox* while nothing is changed, and the bar is
+  there without the inbox too. Both buttons fit beside each other at 390 px; in a narrower place they wrap.
+
   The button in bold is the `contained` one. There is one at a time: an edit is saved first, and then
   *Remove from inbox* is back. That one (`outbox`, a green pill, see 4.4) takes the document out of the inbox and opens the next
   one that is in the inbox and may be changed: the next below it in the list, else the first from the top, else the list. A document that is still in the inbox afterwards, because of a tag it has, stays open with a message. *Save*
@@ -574,6 +584,9 @@ icons only, up to 830 px while *Out of inbox* is among them (`bulk/barWidths.ts`
 - Without the permission to change, the same details are shown as text, not as disabled fields.
 - Preview: the page fits the width at first, up to 1100 px. The zoom goes from 25 % to 500 %, by
   button, Ctrl + wheel or pinch. The controls float in a pill at the bottom.
+- *Rotate left* and *Rotate right* end that pill for a PDF that the user may turn. Both have a spinner in place of the icon while
+  Paperless-ngx is at work, and the old page stays until the turned one is there. On a phone the pill then says "1 / 12" and leaves out
+  the percentage, or it would be wider than the screen.
 - A file that cannot be shown gets an explanation and a Download button in place of the preview.
 
 ### 6.2 Upload

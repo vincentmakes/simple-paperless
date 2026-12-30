@@ -4,6 +4,13 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.14.0] - 2026-12-30
+
+### Added
+
+- The preview of a PDF, in the quick preview and on the document's page, has buttons that rotate the document to the left or right, in Paperless-ngx too.
+- With `RESCAN_TAG` set to a tag that your AI tool such as Paperless-AI reacts to, the quick preview and the document's page have a button *Analyse again* that gives the document this tag.
+
 ## [0.13.0] - 2026-12-30
 
 ### Added

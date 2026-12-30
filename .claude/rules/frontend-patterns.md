@@ -151,7 +151,22 @@ Every bulk edit goes through `useBulkEdit`. It answers with a `task_id`.
 - **The bar's widths depend on whether that action is there** (`bulk/barWidths.ts`). They are counted from its texts, so a
   longer label or another action needs new ones.
 
-Enforced by `useBulkEdit.test.tsx` and `barWidths.test.ts` in `frontend/src/features/documents/bulk/`, and `frontend/src/lib/followTask.test.ts`.
+### Rotating one document
+
+`useRotate` (`frontend/src/features/documents/`) turns a PDF. `DocumentsLayout` has the only one, for the preview and
+the document over it (`RotateContext`), so a turn that began in one is seen to run in the other.
+
+- **The end of the task is not the end**: it only queues the task that stores the file, whose id is not known. After it the document
+  is read until `file_version` differs from the one read just before the request. The row's own may be old, and an earlier turn would
+  be taken for this one. The wait has an end, and then the message says that nothing is confirmed.
+- **Who may turn what is asked with `useRotation`**, and nowhere else: PDFs alone, and only for the owner or a superuser,
+  unlike other changes. Where Paperless-ngx would do nothing, there is no button.
+- A press while the same document is being turned is ignored. The buttons stay enabled and show that they are busy, or the focus
+  would be lost.
+- **The page of the document gets the turned one from the context**, as loading it again would drop what is typed there
+  (`DocumentDetailPage.test.tsx`).
+
+Enforced by `useRotate.test.tsx`, and in a browser by `frontend/e2e/documents.spec.ts`. The rest is enforced by `useBulkEdit.test.tsx` and `barWidths.test.ts` in `frontend/src/features/documents/bulk/`, and `frontend/src/lib/followTask.test.ts`.
 
 ## Folders of storage paths
 
@@ -263,6 +278,9 @@ action. A `persistent` one stays until it is answered, and lets others pass.
 - **It goes on only from a document that has left the inbox.** If the answer says that it is still there, for example because
   a workflow has put a tag back, it stays open with the message, since the cause is on that page
   (`DocumentDetailPage.test.tsx`).
+- **"Analyse again" follows the same rule**, and leaves the document open. It sends the stored tags and the one of `RESCAN_TAG`, through
+  the tag tree (`analyseAgain`). Which tag that is, is asked with `useRescanTagId()` (`frontend/src/hooks/useTagTree.ts`); with `null`
+  nothing of it is on screen. Nobody waits for the AI tool: the app cannot know when it is done (`DocumentDetailPage.test.tsx`).
 - Whoever has left the document while the request was on its way is not taken to the next one.
 
 ## Quick edits in the preview
@@ -308,6 +326,8 @@ action. A `persistent` one stays until it is answered, and lets others pass.
   and what Undo puts back come from the answer, not from what was expected: inbox tags and those below them that are gone.
   A tag that someone else has removed meanwhile is not put back. The panel stays on the document, since Undo
   belongs to it.
+- **"Analyse again" adds one tag through the same queue**, as "Add tag" does, with words of its own. Undo takes away what it added and
+  nothing else, and sends nothing if the AI tool has removed the tag by then.
 - The queue stops with `sessionSignal`: what is still waiting would be sent as the next user.
 - `EntityPicker` gets `emptyIsNone={false}` where a change is saved at once: emptying the text is the start of typing
   another name. The date is saved when it is picked, or when typing ends.
@@ -434,6 +454,10 @@ Enforced by `frontend/src/features/upload/UploadProvider.test.tsx`.
 - The file is loaded in ranges of 256 KB as pages come into view. Pages far from the view are
   freed; phones run out of canvas memory quickly.
 - Pages are drawn to a canvas only. There is no text layer; the extracted text is in the Text tab.
+- **Addresses of a document's files come from `documentFileUrl()`** (`frontend/src/lib/`), which puts `file_version` into them. An address
+  made by hand shows the old page for up to a day after the document was turned (`documentFileUrl.test.ts`).
+- **The folder knows nothing of documents.** What turns the file comes in as `rotation`; the turned file is another `url`, and
+  so a new preview with a new toolbar. The focus of the button that was pressed goes along (`FilePreview.test.tsx`).
 - TIFF has no preview, since most browsers cannot show it. It is offered as a download.
 
 ## Installable app

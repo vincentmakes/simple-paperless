@@ -128,6 +128,8 @@ open it. "Open in Paperless-ngx" leads nowhere here, because there is no real se
 - **Editing of many documents** at once
 - **Remove from inbox** with one button, which then opens the next document in the inbox, see
   [below](#working-through-the-inbox)
+- **Rotating a PDF** in the preview, which turns it in Paperless-ngx too
+- **Analyse again** with one button, for an AI tool such as Paperless-AI, see [below](#analyse-again-with-an-ai-tool)
 - **Full page** for a document, with a preview of PDFs and images and the extracted text
 - **Upload** by button, drag and drop, or phone camera
 - **Management** of tags, correspondents, document types and storage paths, with nested tags and folders as a tree
@@ -287,7 +289,28 @@ The most common settings of `.env`. The complete list is in
 | `SESSION_MAX_AGE_DAYS` | `30` | Days until you have to sign in again |
 | `MAX_UPLOAD_MB` | `100` | Largest file for upload |
 | `MAX_DOCUMENTS` | `10000` | Up to this many documents, the list is loaded whole; a longer one loads while you scroll |
+| `RESCAN_TAG` | none | Tag for the button *Analyse again*, see [below](#analyse-again-with-an-ai-tool) |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Address of your reverse proxy |
+
+### Analyse again with an AI tool
+
+Tools such as [Paperless-AI](https://github.com/clusterzx/paperless-ai) can analyse a document when it gets a certain tag.
+Create that tag in Paperless-ngx and set `RESCAN_TAG` to its name. The quick preview and the page of a document
+then have a button **Analyse again**, which gives the document this tag. That is all this app does: it does not talk
+to the AI tool, and shows *Waiting for analysis* for as long as the document has the tag.
+
+The AI tool has to react to the tag, and the tag has to be removed afterwards, or the button does not come back. For
+Paperless-AI there are two ways:
+
+- **It processes only documents with this tag**: `PROCESS_PREDEFINED_DOCUMENTS=yes`, `TAGS=<the tag>` and
+  `REMOVE_TRIGGER_TAGS=yes` in its settings. New documents then need the tag too, for example from a workflow in
+  Paperless-ngx.
+- **A workflow in Paperless-ngx calls it**: triggered by this tag, the workflow calls the webhook of Paperless-AI,
+  `POST /api/webhook/document`, with the address of the document as `url`, `force` set to true and the API key of
+  Paperless-AI in the header `x-api-key`, and removes the tag.
+
+These are its settings as its documentation describes them. They may differ in your version: see the documentation of your
+AI tool.
 
 ## Reverse proxy
 
