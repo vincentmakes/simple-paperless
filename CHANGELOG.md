@@ -11,6 +11,10 @@ All notable changes to Simple Paperless are listed here. The format follows
 - The preview of a PDF, in the quick preview and on the document's page, has buttons that rotate the document to the left or right, in Paperless-ngx too.
 - With `RESCAN_TAG` set to a tag that your AI tool such as Paperless-AI reacts to, the quick preview and the document's page have a button *Analyse again* that gives the document this tag.
 
+### Fixed
+
+- The message about a new version no longer returns after every *Reload* when something in front of the server delivers changing copies of the app.
+
 ## [0.13.0] - 2026-12-30
 
 ### Added

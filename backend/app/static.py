@@ -25,9 +25,14 @@ for _type, _extension in (
 
 _IMMUTABLE = "public, max-age=31536000, immutable"
 _REVALIDATE = "no-cache"
+_NO_COPY = "no-store"
 _SHORT = "public, max-age=3600"
 # These keep their name across releases, so a cached copy would pin users to an old version.
-_ENTRY_POINTS = frozenset({"index.html", "sw.js", "manifest.webmanifest"})
+_ENTRY_POINTS = frozenset({"index.html", "manifest.webmanifest"})
+# A browser takes every change of the service worker for a new version. A cache in front that hands
+# out an old copy now and then makes the client announce one without end, so none may keep a copy.
+# Not for the page: `no-store` would cost it the browser's back/forward cache.
+_SERVICE_WORKER = "sw.js"
 
 
 def _find_file(root: Path, path: str) -> Path | None:
@@ -44,6 +49,8 @@ def _find_file(root: Path, path: str) -> Path | None:
 def _cache_control(path: str) -> str:
     if path.startswith("assets/"):
         return _IMMUTABLE
+    if path == _SERVICE_WORKER:
+        return _NO_COPY
     return _REVALIDATE if path in _ENTRY_POINTS else _SHORT
 
 

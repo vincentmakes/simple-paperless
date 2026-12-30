@@ -20,6 +20,12 @@ export interface PaperlessServer {
   version: string | null;
 }
 
+/** `/health`, which needs no session. */
+export interface Health {
+  status: string;
+  version: string;
+}
+
 export interface Bootstrap {
   version: string;
   user: SessionUser;

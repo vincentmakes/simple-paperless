@@ -322,7 +322,8 @@ of a file for 60 seconds is disconnected. These numbers are not configurable.
 | Thumbnail | `private`, 24 hours; `Vary: Cookie` |
 | Preview, download | `private`, 5 minutes; `Vary: Cookie` |
 | Everything else under `/api` | `no-store` |
-| `index.html`, `sw.js`, `manifest.webmanifest` | `no-cache` |
+| `index.html`, `manifest.webmanifest` | `no-cache` |
+| `sw.js` | `no-store` |
 | `/assets/*` | 1 year, `immutable` (names carry a hash or version) |
 | Other static files | 1 hour |
 
@@ -504,6 +505,7 @@ parameters: `query`, `tags_all`, `tags_any`, `tags_none`, `untagged`, `correspon
 gateway's `storage_paths_none` has no control in the client, so the address does not take it. Grouping,
 sorting and columns are not in the address; they are preferences, stored in the browser under
 `simplepaperless.documents`, as are the tab of the sidebar and whether the details in the preview are folded.
+`simplepaperless.update` holds the version that was running when *Reload* was last pressed in the message about a new one.
 
 `view` holds the id of the open saved view, after the filters: `?tags_any=2&view=3`. It never goes to the gateway.
 The filters beside it are what the list shows; the view is what they are compared with. An id that is not in the list

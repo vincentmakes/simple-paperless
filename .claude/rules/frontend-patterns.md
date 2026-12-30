@@ -493,12 +493,20 @@ production builds only; tests use `frontend/src/test/pwaRegister.ts` in its plac
 - **A new version waits for the user.** `frontend/src/pwa/UpdateNotice.tsx` offers a reload and never
   reloads by itself: someone may be in the middle of an edit. It looks for a version when the app is
   shown again, at most once an hour.
+- **After a Reload, the server decides whether there is more to offer.** The browser announces a version whenever `sw.js`
+  differs from the one it has. If a cache or proxy in front delivers changing copies of it, that is after every
+  reload, for ever. Pressing Reload therefore stores the running version (`usePrefs`, key `update`). When the version that is running
+  now is the stored one, `/health` is asked, and nothing is offered while the server runs the same. A request that fails, or an
+  answer without a version, offers as before. The waiting worker is never activated silently: it may be the old copy.
+  The price is that a rebuild with an unchanged `VERSION` is not announced in that browser after a Reload; it takes over when all
+  tabs are closed.
 - `frontend/src/pwa/install.ts` keeps the browser's install offer for the button in Settings. iOS has no
   such offer, so Settings explains the two steps there. Where neither applies, the section is absent.
 - The app icons, `docs/logo.svg` and `docs/logo-dark.svg` are made by `npm run gen:app-icons`. `frontend/src/components/LogoMark.test.tsx`
   fails when the shapes in `logo.ts` have changed and the tab icon has not.
-- `index.html`, `sw.js` and the manifest are served with `no-cache` by `backend/app/static.py`. A cached
-  `sw.js` would keep an old version alive.
+- `backend/app/static.py` serves `index.html` and the manifest with `no-cache`, and `sw.js` with `no-store`: no cache in front may
+  keep a copy, because an old one keeps an old version alive or, in turns with the new one, causes the loop above.
+  The page is not `no-store`, which would cost it the back/forward cache.
 
 Enforced by `frontend/src/pwa/pwa.test.tsx`, `backend/tests/api/test_static.py` and, against a real service
 worker, `frontend/e2e/pwa.spec.ts`.

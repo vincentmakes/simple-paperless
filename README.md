@@ -343,6 +343,10 @@ and get around the limit. For the same reason, do not name an address from which
 reached directly. The app needs a host name of its own; it cannot run under a path such as
 `/simple-paperless/`.
 
+**A cache in front**, in the proxy or at a CDN, must not keep `/sw.js`, the file by which browsers notice a new
+version. The app sends it with `Cache-Control: no-store`. If you have a rule that overrides the headers of the
+app, exempt this file from it, and purge a copy that was stored earlier once.
+
 **A sign-on in front** (an authenticating proxy) protects the app only if it is the only way in: set
 `BIND_ADDRESS` as above, or close the port with a firewall that also covers the ports Docker publishes. It
 needs no other setting. When it expires while the app is open,
