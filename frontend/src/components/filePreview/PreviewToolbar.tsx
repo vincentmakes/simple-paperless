@@ -14,8 +14,8 @@ import { iconSize, radius } from "@/theme";
 export type QuarterTurn = 270 | 90;
 
 export interface FileRotation {
-  /** The file is being turned. A press does nothing then. */
-  busy: boolean;
+  /** Which way the file is being turned, or `null`. A press does nothing meanwhile. */
+  busy: QuarterTurn | null;
   /** Resolves to whether there is a turned file now. */
   onRotate: (degrees: QuarterTurn) => Promise<boolean>;
 }
@@ -150,11 +150,11 @@ function RotateButtons({ busy, onRotate, pressed }: ToolbarRotation) {
         ref={ref}
         size="small"
         aria-label={label}
-        aria-busy={busy}
+        aria-busy={busy === degrees}
         // A press does nothing meanwhile, and a screen reader says so.
-        aria-disabled={busy}
+        aria-disabled={busy !== null}
         onClick={() => {
-          if (busy) return;
+          if (busy !== null) return;
           pressed.current = degrees;
           void onRotate(degrees).then((turned) => {
             // No other toolbar comes, and one that comes later for another reason leaves the focus alone.
@@ -163,7 +163,7 @@ function RotateButtons({ busy, onRotate, pressed }: ToolbarRotation) {
         }}
         sx={{ borderRadius: `${radius.pill}px` }}
       >
-        {busy ? (
+        {busy === degrees ? (
           <CircularProgress color="inherit" size={iconSize.md} />
         ) : (
           <MaterialSymbol icon={icon} size={iconSize.md} />

@@ -1040,16 +1040,19 @@ test.describe("on a phone", () => {
       await expect(toolbar).toBeVisible();
       await expect(toolbar.getByRole("button")).toHaveCount(5);
       await expectInView([toolbar, analyse, done]);
-      // One row on a phone: the text, and both buttons beside it.
-      for (const width of [360, 390]) {
+      // One row, also in the column beside the file: the text, and both buttons beside it.
+      for (const width of [1280, 800, 360, 390]) {
         await page.setViewportSize({ width, height: 844 });
+        await expect(async () => {
+          const middles = [opened.getByText("In the inbox"), analyse, done].map(async (part) => {
+            const box = (await part.boundingBox({ timeout: 1_000 }))!;
+            return box.y + box.height / 2;
+          });
+          const [text, ...buttons] = await Promise.all(middles);
+          for (const middle of buttons) expect(Math.abs(middle - text)).toBeLessThan(2);
+        }).toPass();
+        if (width > 600) continue;
         for (const button of [analyse, done]) expect(await touchSize(button)).toBeGreaterThanOrEqual(44);
-        const middles = [opened.getByText("In the inbox"), analyse, done].map(async (part) => {
-          const box = (await part.boundingBox())!;
-          return box.y + box.height / 2;
-        });
-        const [text, ...buttons] = await Promise.all(middles);
-        for (const middle of buttons) expect(Math.abs(middle - text)).toBeLessThan(2);
       }
 
       await analyse.tap();

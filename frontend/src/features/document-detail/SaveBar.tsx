@@ -4,10 +4,8 @@ import Typography from "@mui/material/Typography";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import MaterialSymbol from "@/components/MaterialSymbol";
-import { useIsPhone } from "@/hooks/useViewport";
 import { iconSize, radius } from "@/theme";
 import AnalyseAgainButton from "./AnalyseAgainButton";
-import { ANALYSE_AGAIN_ICON } from "./analyseAgainIcon";
 import { REMOVE_FROM_INBOX_ICON } from "./removeFromInboxIcon";
 import type { DocumentForm } from "./useDocumentForm";
 import WaitingForAnalysis from "./WaitingForAnalysis";
@@ -23,7 +21,8 @@ interface Props {
 /**
  * Save and Discard while something is changed; otherwise "Remove from inbox", if the document is in it. Never
  * both: two filled buttons that finish an edit, side by side, were hard to tell apart. "Analyse again"
- * finishes nothing, so it is outlined and may stand beside the latter.
+ * finishes nothing, so it is outlined and may stand beside the latter. It is an icon: the column with the
+ * details has no room for both in words, no more than a phone has.
  */
 export default function SaveBar({ form, onDone, analysis }: Props) {
   const { t } = useTranslation("detail");
@@ -35,18 +34,8 @@ export default function SaveBar({ form, onDone, analysis }: Props) {
     // Refused. Another analysis that begins later is not what was pressed for here.
     if (!saving) asked.current = false;
   }, [saving]);
-  const isPhone = useIsPhone();
   const waiting = analysis === "waiting";
   if (!dirty && !onDone && !analysis) return null;
-  const analyse = {
-    onClick: () => {
-      asked.current = true;
-      setPressed("analysis");
-      if (typeof analysis === "function") analysis();
-    },
-    disabled: saving,
-    loading: saving && pressed === "analysis",
-  };
   return (
     <Box
       sx={{
@@ -86,20 +75,17 @@ export default function SaveBar({ form, onDone, analysis }: Props) {
         ) : (
           <>
             {waiting && <WaitingForAnalysis asked={asked} />}
-            {typeof analysis === "function" &&
-              // In words, it would not fit on one line with the rest.
-              (isPhone ? (
-                <AnalyseAgainButton {...analyse} />
-              ) : (
-                <Button
-                  {...analyse}
-                  variant="outlined"
-                  sx={{ borderRadius: `${radius.pill}px`, whiteSpace: "nowrap" }}
-                  startIcon={<MaterialSymbol icon={ANALYSE_AGAIN_ICON} size={iconSize.sm} />}
-                >
-                  {t("actions.analyse")}
-                </Button>
-              ))}
+            {typeof analysis === "function" && (
+              <AnalyseAgainButton
+                onClick={() => {
+                  asked.current = true;
+                  setPressed("analysis");
+                  analysis();
+                }}
+                disabled={saving}
+                loading={saving && pressed === "analysis"}
+              />
+            )}
             {onDone && (
               <Button
                 variant="contained"

@@ -15,7 +15,7 @@ vi.mock("@/api/client", async (original) => (await import("@/test/apiMock")).moc
 vi.mock("@/components/filePreview/FilePreview", () => ({
   default: ({ rotation }: Parameters<typeof FilePreview>[0]) =>
     rotation ? (
-      <button aria-busy={rotation.busy} onClick={() => void rotation.onRotate(90).then(settled)}>
+      <button aria-busy={rotation.busy === 90} onClick={() => void rotation.onRotate(90).then(settled)}>
         rotate
       </button>
     ) : (

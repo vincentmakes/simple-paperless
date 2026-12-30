@@ -270,7 +270,7 @@ Settings is limited to 760 px, Manage to 960 px. The document list uses the full
 | Kind | Use |
 | --- | --- |
 | `contained` | The one main action of a view or dialog |
-| `outlined` | An important action beside it, such as Download; *Analyse again* as a pill beside *Remove from inbox* |
+| `outlined` | An important action beside it, such as Download |
 | `text` | Cancel, and actions in a row of several |
 | `IconButton` | Frequent, well-known actions; always with an `aria-label` and a tooltip |
 | `contained`, `color="error"` | The confirming button of a destructive dialog, never the button that opens it |
@@ -290,8 +290,8 @@ tick already means selected, saved and OK, so on a button without words it would
 round green one" in `PreviewPanel.test.tsx`.
 
 **Analyse again** (`wand_stars`) sets the tag of `RESCAN_TAG` for an AI tool. It stands before *Remove from inbox* and is never filled:
-it approves nothing and leads nowhere. On the document page it is an outlined pill with its words; in the preview panel, and on the document page of a phone, where the
-words have no room, a round button with an outline (`AnalyseAgainButton`), its words as tooltip and accessible name. While the document has the tag, there is a quiet `hourglass_empty` with "Waiting for analysis" instead, which is no
+it approves nothing and leads nowhere. It is a round button with an outline (`AnalyseAgainButton`) in the preview panel and on the document page alike,
+with its words as tooltip and accessible name: there is no room for them beside *Remove from inbox*. While the document has the tag, there is a quiet `hourglass_empty` with "Waiting for analysis" instead, which is no
 control. It takes the focus of the button that was pressed, with the usual ring, so that one more Enter does nothing. It is in these two places only, not in the list and not in the bulk bar.
 
 ### 4.5 Dialogs
@@ -573,8 +573,8 @@ icons only, up to 830 px while *Out of inbox* is among them (`bulk/barWidths.ts`
   | Not in the inbox, nothing changed | — | No bar |
 
   With `RESCAN_TAG`, *Analyse again* or "Waiting for analysis" (4.4) is before *Remove from inbox* while nothing is changed, and the bar is
-  there without the inbox too. On a phone it is the round button without words, so that the bar is one row, also at 360 px. "Waiting for
-  analysis" needs its words, and there the text of the bar goes above.
+  there without the inbox too. It is the round button without words, so that the bar is one row, also at 360 px and in the column beside the file. "Waiting for
+  analysis" needs its words, so the text of the bar may go above.
 
   The button in bold is the `contained` one. There is one at a time: an edit is saved first, and then
   *Remove from inbox* is back. That one (`outbox`, a green pill, see 4.4) takes the document out of the inbox and opens the next
@@ -585,8 +585,8 @@ icons only, up to 830 px while *Out of inbox* is among them (`bulk/barWidths.ts`
 - Without the permission to change, the same details are shown as text, not as disabled fields.
 - Preview: the page fits the width at first, up to 1100 px. The zoom goes from 25 % to 500 %, by
   button, Ctrl + wheel or pinch. The controls float in a pill at the bottom.
-- *Rotate left* and *Rotate right* end that pill for a PDF that the user may turn. Both have a spinner in place of the icon while
-  Paperless-ngx is at work and are `aria-disabled`, and the old page stays until the turned one is there. On a phone the pill then says "1 / 12" and leaves out
+- *Rotate left* and *Rotate right* end that pill for a PDF that the user may turn. While Paperless-ngx is at work, the one that was
+  pressed has a spinner in place of its icon, both are `aria-disabled`, and the old page stays until the turned one is there. On a phone the pill then says "1 / 12" and leaves out
   the percentage, or it would be wider than the screen.
 - A file that cannot be shown gets an explanation and a Download button in place of the preview.
 

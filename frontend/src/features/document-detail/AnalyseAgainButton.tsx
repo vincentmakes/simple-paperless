@@ -4,7 +4,6 @@ import Tooltip from "@mui/material/Tooltip";
 import { useTranslation } from "react-i18next";
 import MaterialSymbol from "@/components/MaterialSymbol";
 import { iconSize, radius } from "@/theme";
-import { ANALYSE_AGAIN_ICON } from "./analyseAgainIcon";
 
 interface Props {
   onClick: () => void;
@@ -12,7 +11,10 @@ interface Props {
   loading?: boolean;
 }
 
-/** Without its words, where they have no room. Outlined, so that it does not compete with the filled one beside it. */
+/**
+ * Without its words, for which there is no room. Outlined, so that it does not compete with the filled
+ * one beside it. The icon is not a scanner: nobody has to put the paper in once more.
+ */
 export default function AnalyseAgainButton({ onClick, disabled = false, loading = false }: Props) {
   const { t } = useTranslation("detail");
   const label = t("actions.analyse");
@@ -34,7 +36,7 @@ export default function AnalyseAgainButton({ onClick, disabled = false, loading 
           {loading ? (
             <CircularProgress color="inherit" size={iconSize.md} />
           ) : (
-            <MaterialSymbol icon={ANALYSE_AGAIN_ICON} size={iconSize.md} />
+            <MaterialSymbol icon="wand_stars" size={iconSize.md} />
           )}
         </IconButton>
       </span>

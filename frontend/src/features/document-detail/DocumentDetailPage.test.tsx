@@ -593,8 +593,8 @@ describe("Analyse again", () => {
     expect(screen.queryByText(WAITING)).not.toBeInTheDocument();
   });
 
-  it("is an icon with its name on a phone, and gives its focus to what comes in its place", async () => {
-    setViewportWidth(390);
+  it.each([390, 1280])("is an icon with its name, and gives its focus to what comes in its place (%i px)", async (width) => {
+    setViewportWidth(width);
     vi.mocked(api.patch).mockResolvedValue({ ...bill, tags: [INVOICE, INBOX, SPECIAL, AI] });
     const { user } = start({ tags: [INVOICE, INBOX] });
     const button = await screen.findByRole("button", { name: NAME });
@@ -605,9 +605,9 @@ describe("Analyse again", () => {
     expect((await screen.findByText(WAITING)).parentElement).toHaveFocus();
   });
 
-  it("stands beside Remove from inbox, outlined, and gives way to unsaved changes", async () => {
+  it("stands beside Remove from inbox, not filled, and gives way to unsaved changes", async () => {
     const { user } = start({ tags: [INVOICE, INBOX] });
-    expect(await screen.findByRole("button", { name: NAME })).toHaveClass("MuiButton-outlined");
+    expect(await screen.findByRole("button", { name: NAME })).not.toHaveClass("MuiButton-contained");
     expect(screen.getByRole("button", { name: "Remove from inbox" })).toHaveClass("MuiButton-contained");
     await user.type(await titleField(), "x");
     expect(screen.queryByRole("button", { name: NAME })).not.toBeInTheDocument();
@@ -740,7 +740,7 @@ it("shows the turned file and links to it, and keeps what is typed", async () =>
       {
         path: "/documents/:id",
         element: (
-          <RotateContext.Provider value={{ rotate, pending: new Set() }}>
+          <RotateContext.Provider value={{ rotate, pending: new Map() }}>
             <DocumentDetailPage />
           </RotateContext.Provider>
         ),

@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState, type ReactElement } from "react";
 import { ApiError } from "@/api/client";
 import { setViewportWidth } from "@/test/matchMedia";
@@ -136,7 +136,7 @@ describe("turning the file", () => {
       url="/p?v=1"
       downloadUrl="/d"
       title="Bill"
-      rotation={{ busy: false, onRotate }}
+      rotation={{ busy: null, onRotate }}
       {...props}
     />
   );
@@ -171,15 +171,18 @@ describe("turning the file", () => {
     answer(Promise.resolve(pdf(1)));
     const { user, show } = mount(file());
     await user.click(await screen.findByRole("button", { name: "Rotate right" }));
-    show(file({ rotation: { busy: true, onRotate } }));
-    for (const name of ["Rotate left", "Rotate right"]) {
-      expect(button(name)).toHaveAttribute("aria-busy", "true");
+    show(file({ rotation: { busy: 90, onRotate } }));
+    // Only the one that was pressed turns.
+    for (const [name, turns] of [["Rotate left", false], ["Rotate right", true]] as const) {
+      expect(button(name)).toHaveAttribute("aria-busy", String(turns));
+      expect(within(button(name)).queryByRole("progressbar") !== null).toBe(turns);
       // Said to be out of use, but not disabled: that would drop the focus.
       expect(button(name)).toHaveAttribute("aria-disabled", "true");
       expect(button(name)).toBeEnabled();
     }
     expect(button("Rotate right")).toHaveFocus();
     await user.click(button("Rotate right"));
+    fireEvent.click(button("Rotate left"));
     expect(onRotate).toHaveBeenCalledTimes(1);
 
     answer(Promise.resolve(pdf(1)));

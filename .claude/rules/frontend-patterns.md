@@ -166,8 +166,8 @@ Every bulk edit goes through `useBulkEdit`. It answers with a `task_id`.
   and every 10 s later. After that the message says that the turned page shows after a refresh, once it is stored.
 - **Who may turn what is asked with `useRotation`**, and nowhere else: PDFs alone, and only for the owner, for anyone who may change
   it if it has no owner, or for a superuser. Other changes are not that strict. Where Paperless-ngx would do nothing, there is no button.
-- A press while the same document is being turned is ignored. The buttons stay focusable, or the focus would be lost, and are
-  `aria-busy` and `aria-disabled` meanwhile.
+- A press while the same document is being turned is ignored. The buttons stay focusable, or the focus would be lost. Both are
+  `aria-disabled` meanwhile, and the one for the direction in `pending` is `aria-busy` with a spinner.
 - **Pages hear of the turned file through `documentsChanged`**, as of any other change; see "Forms" for the one with a form.
 
 Enforced by `useRotate.test.tsx`, and in a browser by `frontend/e2e/documents.spec.ts`. The rest is enforced by `useBulkEdit.test.tsx` and `barWidths.test.ts` in `frontend/src/features/documents/bulk/`, and `frontend/src/lib/followTask.test.ts`.

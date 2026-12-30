@@ -37,8 +37,8 @@ export function useRotate(): Rotate {
   const notSaved = useNotSaved();
   const { sessionSignal: signal } = useAuth();
   // This knows at once, the state only after the next render.
-  const running = useRef(new Set<number>());
-  const [pending, setPending] = useState<ReadonlySet<number>>(() => new Set());
+  const running = useRef(new Map<number, QuarterTurn>());
+  const [pending, setPending] = useState<Rotate["pending"]>(() => new Map());
 
   const turn = useCallback(
     async ({ id, title }: DocumentRow, degrees: QuarterTurn): Promise<boolean> => {
@@ -74,8 +74,8 @@ export function useRotate(): Rotate {
     async (document, degrees) => {
       const { id, title } = document;
       if (running.current.has(id) || signal.aborted) return false;
-      running.current.add(id);
-      setPending(new Set(running.current));
+      running.current.set(id, degrees);
+      setPending(new Map(running.current));
       try {
         return await turn(document, degrees);
       } catch (err) {
@@ -85,7 +85,7 @@ export function useRotate(): Rotate {
         return false;
       } finally {
         running.current.delete(id);
-        setPending(new Set(running.current));
+        setPending(new Map(running.current));
       }
     },
     [notSaved, signal, turn],

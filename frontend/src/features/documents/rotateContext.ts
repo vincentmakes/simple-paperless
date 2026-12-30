@@ -9,8 +9,8 @@ export interface Rotate {
    * Does nothing for a document that is being turned already.
    */
   rotate: (document: DocumentRow, degrees: QuarterTurn) => Promise<boolean>;
-  /** The documents that are being turned. */
-  pending: ReadonlySet<number>;
+  /** The documents that are being turned, and which way. */
+  pending: ReadonlyMap<number, QuarterTurn>;
 }
 
 /** See `RotateProvider`. Without one, nothing can be turned. */
@@ -35,7 +35,7 @@ export function useRotation(document: DocumentRow): FileRotation | undefined {
     (user.is_superuser || owner === null || owner === user.id);
   if (!rotate || !offered) return undefined;
   return {
-    busy: rotate.pending.has(document.id),
+    busy: rotate.pending.get(document.id) ?? null,
     onRotate: (degrees) => rotate.rotate(document, degrees),
   };
 }
