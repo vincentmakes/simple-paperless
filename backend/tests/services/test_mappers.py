@@ -175,3 +175,14 @@ def test_document_counts_leave_out_what_cannot_be_read():
         "document_types": {9: 1},
         "storage_paths": {},
     }
+
+
+@pytest.mark.parametrize("entries", [None, 3, "abc", {"1": 3}, {}])
+def test_document_counts_that_are_no_list_are_an_error(entries):
+    raw = {
+        f"selected_{kind}": []
+        for kind in ("tags", "correspondents", "document_types", "storage_paths")
+    }
+    assert mappers.document_counts(raw).tags == {}
+    with pytest.raises(TypeError):
+        mappers.document_counts({**raw, "selected_tags": entries})

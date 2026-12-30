@@ -115,8 +115,11 @@ def create_app(store: Store | None = None) -> FastAPI:
         `document_type`, `storage_path`.
         """
         store: Store = app.state.store
-        values = await request.json() if await request.body() else {}
-        if values.keys() - {"tags", *REFERENCES.values()}:
+        try:
+            values = await request.json() if await request.body() else {}
+        except ValueError:
+            raise HTTPException(400) from None
+        if not _is_version(values):
             raise HTTPException(400)
         document = _find(store, document_id)
         _check_references(store, values)
@@ -129,6 +132,16 @@ def create_app(store: Store | None = None) -> FastAPI:
         _add_collection_routes(app, collection)
     _add_saved_view_routes(app)
     return app
+
+
+def _is_version(values: Any) -> bool:
+    """Whether a JSON body says what an old version has: a list of tags, and an id or nothing for
+    the others."""
+    if not isinstance(values, dict) or values.keys() - {"tags", *REFERENCES.values()}:
+        return False
+    tags = values.get("tags", [])
+    others = (value for name, value in values.items() if name != "tags" and value is not None)
+    return isinstance(tags, list) and all(type(number) is int for number in (*tags, *others))
 
 
 class _BrokenConnection(Response):

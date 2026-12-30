@@ -63,8 +63,8 @@ def document_detail(raw: Raw) -> DocumentDetail:
 def document_counts(raw: Raw) -> DocumentCounts:
     """From the selection data of the documents list.
 
-    A kind that is missing fails on purpose: without its counts, every item of it would look
-    unused. A single entry that cannot be read is left out.
+    A kind that is missing or is no list fails on purpose: without its counts, every item of it
+    would look unused. A single entry that cannot be read is left out.
     """
     return DocumentCounts(
         tags=_counts(raw["selected_tags"]),
@@ -74,7 +74,10 @@ def document_counts(raw: Raw) -> DocumentCounts:
     )
 
 
-def _counts(entries: list[Any]) -> dict[int, int]:
+def _counts(entries: Any) -> dict[int, int]:
+    # A mapping or a text can be iterated as well, and would come out as no counts at all.
+    if not isinstance(entries, list):
+        raise TypeError("the counts of a kind are not a list")
     pairs = [
         (entry.get("id"), entry.get("document_count"))
         for entry in entries

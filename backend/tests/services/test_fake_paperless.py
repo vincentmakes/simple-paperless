@@ -379,3 +379,19 @@ async def test_an_old_version_has_what_the_document_has_unless_told_otherwise(fa
     for values in ({"title": "x"}, {"tags": [999]}):
         answer = await client.post("/__fake__/documents/1/versions", json=values)
         assert answer.status_code == 400
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "[]", "5", "null", '"tags"', "{", "\udcff", '{"tags": null}', '{"tags": 5}',
+        '{"tags": "12"}', '{"tags": [[1]]}', '{"tags": [true]}', '{"correspondent": [1]}',
+        '{"storage_path": "1"}',
+    ],
+)  # fmt: skip
+async def test_an_old_version_that_cannot_be_read_is_refused(fake, body):
+    app = create_app(Store())
+    content = body.encode("utf-8", "surrogateescape")
+    answer = await fake(app).post("/__fake__/documents/1/versions", content=content)
+    assert answer.status_code == 400
+    assert app.state.store.versions == {}

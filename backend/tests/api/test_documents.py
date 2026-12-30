@@ -214,6 +214,8 @@ async def test_counts_refused_by_paperless(client, upstream):
         # Without its counts, every tag would look unused.
         {"selection_data": {"selected_correspondents": [], "selected_document_types": [],
                             "selected_storage_paths": []}},
+        {"selection_data": {"selected_tags": {"1": 3}, "selected_correspondents": [],
+                            "selected_document_types": [], "selected_storage_paths": []}},
     ],
 )  # fmt: skip
 async def test_counts_from_a_server_that_does_not_send_them(client, upstream, body):

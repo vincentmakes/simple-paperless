@@ -106,8 +106,8 @@ Enforced by `test_csrf_header_is_required`, `test_origin_check` and
 - `count_documents` asks for one row with `include_selection_data=true` and no filter: the selection data is about
   all matches, not about the page (`test_what_the_counts_ask_upstream`). Not `POST /api/documents/selection_data/`: with
   the ids it is given, it leaves no version out.
-- **A kind that is missing in the answer is an error, not a list of zeros**: every item would look unused. A single
-  entry that cannot be read is left out (`test_counts_from_a_server_that_does_not_send_them`, `test_mappers.py`).
+- **A kind that is missing in the answer, or is no list, is an error, not a list of zeros**: every item would look
+  unused. A single entry that cannot be read is left out (`test_counts_from_a_server_that_does_not_send_them`, `test_mappers.py`).
 - The route is declared before `/{document_id}`, which would take its name for an id.
 
 ### The version of the server
