@@ -238,6 +238,20 @@ original; when `archived_file_name` is set, the preview is the archived PDF what
 `storage_path` is `null` or an id. **It can be the id of a storage path that `GET /storage-paths` does not
 list**: Paperless-ngx names it on the document even if the user may not see the storage path itself.
 
+`GET /documents/counts` → 200, how many documents of the whole archive have each tag, correspondent, document
+type and storage path. No parameters; any that are sent go nowhere.
+
+```json
+{ "tags": { "1": 0, "5": 42 }, "correspondents": { "7": 18 },
+  "document_types": { "2": 77 }, "storage_paths": { "4": 60 } }
+```
+
+The keys are ids, as strings because JSON has no other keys. Every item of the server is there, 0 included, also one
+the user may not see; only documents that the user may see are counted. **These numbers can be lower than `document_count`
+in the lists of these items**: Paperless-ngx counts old versions of documents there, which `GET /documents` never
+shows. They come from the `selection_data` of its documents list (3.5 and later), and an answer without that is a
+502 `paperless_error`. The client shows them in place of `document_count`.
+
 `GET /documents/{id}` → the row above plus
 `{ "content": "extracted text…", "owner": 3 | null,
 "notes": [ { "id": 1, "note": "…", "created": "…", "user": "alex" | null } ] }`.
@@ -323,6 +337,8 @@ StoragePath   { "id": 4, "name": "Home/Utilities", "path": "home/{{ created_year
 
 `POST` (201) and `PATCH /{id}` (200) take `{ "name" }` — plus `"color"` (`#rrggbb`) and
 `"is_inbox_tag"` and `"parent"` (an id or `null`) for a tag — and return the object. `DELETE /{id}` → 204.
+
+`document_count` is the number of Paperless-ngx, which includes old versions of documents; see `GET /documents/counts`.
 
 `last_correspondence` is the date of the newest document of that correspondent.
 
@@ -583,6 +599,11 @@ Start the fake with `FAKE_TROUBLE=<mode>`, or switch it while it runs with
 `curl -X POST http://localhost:8010/__fake__/bulk/async` (`sync` to go back, which is the default). The
 change is made only when the task is read as finished, 1.5 seconds later or after that. A client that does
 not wait for the task keeps getting the old values.
+
+**An old version of a document**, which the lists of tags and the like count and nothing shows:
+`curl -X POST http://localhost:8010/__fake__/documents/41/versions`. It has the tags, correspondent, document type
+and storage path of the document, or those in a JSON body, such as `{"tags": [1]}`, and goes when the document
+is deleted.
 
 **A server that is too old**: start the fake with `FAKE_VERSION=3.4.2`. It says so and is otherwise the same.
 

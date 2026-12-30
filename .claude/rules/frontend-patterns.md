@@ -47,6 +47,10 @@ paths:
 - **The client reports it once**, and again only after the gateway has answered in between. A task that is followed asks
   every few seconds; without this, "Not now" would not last (`client.test.ts`).
 
+- **`api` sends `cache: "no-store"`.** The gateway's answers say so too, but a proxy may drop the header, and what
+  a browser stored would come back as the state of the server (`client.test.ts`). Images and files are not fetched through
+  `api` and have a short cache on purpose.
+
 Enforced by `frontend/src/hooks/requests.test.ts` for the hooks. That a component uses them is a
 convention.
 
@@ -76,6 +80,19 @@ Reference data and uploads are mounted inside, for signed-in users only.
   at sign-in and again by events and by the list's Refresh. Documents carry ids only: resolve them with
   `useReferenceName()`, which also has a text for an id it does not know. Never fetch these lists
   in a component. It skips lists the user may not view.
+- **`document_count` of these lists is not what the server's lists say.** Those numbers include old versions of documents,
+  so the provider writes the ones of `/documents/counts` over them, here and nowhere else. An item that is not named there
+  has 0. If the counts cannot be loaded, the last known ones stay, or else the server's own, and nobody is told. Names do not
+  wait for them (`ReferenceDataProvider.test.tsx`).
+- **Who loads the counts again, and when.** Each of these is one place; do not call `refresh()` for the counts in a page.
+  - `documentsChanged`: the provider, which is mounted on every page, 300 ms after the last event of a burst, and the
+    counts alone.
+  - `referenceDataChanged`, `refresh()` and an id that is looked for: with the list or lists.
+  - Other filters in the document list: `refreshIfStale()`, which does nothing for half a minute after the last full load.
+  - **On return to the app: `useOnReturn`**, at most every 30 s. `DocumentsPage` does what its Refresh button does, also
+    below an open document. On every other page `AppLayout` calls `refresh()`. It has no listener under `/documents`, so
+    nothing is loaded twice (`useOnReturn.test.ts`, `AppLayout.test.tsx`, `DocumentsPage.test.tsx`). A return emits no
+    `documentsChanged`: nobody knows of a change, and an open form is not to be touched.
 - **An id that no list knows may be newer than the list**: the app stays open for days. Whoever loads
   documents passes them to `useLookUpDocuments()` (other ids: `useLookUp()`), and the provider loads the
   list again, once per id, so that a hidden one causes no loop. Until then `statusOf()` is `pending`, and the name

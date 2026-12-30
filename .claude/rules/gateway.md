@@ -97,6 +97,19 @@ Enforced by `test_csrf_header_is_required`, `test_origin_check` and
   (`test_every_parameter_is_translated_and_nothing_else_is_forwarded`). A new filter is a new typed
   parameter plus its line in that test.
 
+### Counts
+
+- **How many documents an item has comes from `GET /documents/counts`, never from `document_count` of its list.**
+  Paperless-ngx counts every row there, old versions of documents included (`root_document` is set), and an empty inbox
+  said 5. The documents list, its filters and its selection data are about root documents only
+  (`test_counts_leave_out_old_versions`).
+- `count_documents` asks for one row with `include_selection_data=true` and no filter: the selection data is about
+  all matches, not about the page (`test_what_the_counts_ask_upstream`). Not `POST /api/documents/selection_data/`: with
+  the ids it is given, it leaves no version out.
+- **A kind that is missing in the answer is an error, not a list of zeros**: every item would look unused. A single
+  entry that cannot be read is left out (`test_counts_from_a_server_that_does_not_send_them`, `test_mappers.py`).
+- The route is declared before `/{document_id}`, which would take its name for an id.
+
 ### The version of the server
 
 **Paperless-ngx 3.5 is the oldest that works** (`MIN_SERVER_VERSION`, in `ui_settings()` because sign-in and
@@ -305,6 +318,10 @@ button "Try the demo" in `README.md`). It is not in the image.
   ```
 
   `/__fake__/bulk/async` (or `FAKE_BULK_ASYNC=1`) queues bulk edits as Paperless-ngx 3.5 does.
+
+  `/__fake__/documents/{id}/versions` gives a document an old version. Versions are kept apart from the documents
+  (`Store.versions`): `document_count` of the lists includes them, and nothing else does
+  (`test_old_versions_are_counted_by_the_lists_and_shown_nowhere`).
 
   `FAKE_VERSION=3.4.2` makes it report a version that is too old.
 
