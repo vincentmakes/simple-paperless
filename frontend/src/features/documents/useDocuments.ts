@@ -3,6 +3,7 @@ import { api, isAbortError } from "@/api/client";
 import { useLatestRequest } from "@/hooks/useLatestRequest";
 import { isGone } from "@/lib/isGone";
 import type { DocumentDetail, DocumentOrdering, DocumentPage, DocumentRow } from "@/types";
+import { requestParams } from "./filters";
 import { movesRow } from "./views/viewOrder";
 
 export const PAGE_SIZE = 500;
@@ -24,10 +25,15 @@ export interface LoadOptions {
   ordering: DocumentOrdering | null;
   /** The list has to be loaded at once, as grouping needs it. It ends at `max` then. */
   whole: boolean;
+  /**
+   * Ask for nothing yet: what the list is of is still being found out. Only before the first load,
+   * which begins as soon as this is over.
+   */
+  hold?: boolean;
 }
 
 /** Everything that decides which rows come, and in which order. */
-interface ListRequest extends LoadOptions {
+interface ListRequest extends Omit<LoadOptions, "hold"> {
   params: string;
 }
 
@@ -257,7 +263,7 @@ export interface DocumentsLoader extends Shown {
 function fetchPage(request: ListRequest, page: number, signal: AbortSignal) {
   const { params, ordering } = request;
   const query = [
-    ...(params ? [params] : []),
+    ...(params ? [requestParams(params)] : []),
     ...(ordering ? [`ordering=${ordering}`] : []),
     `page=${page}`,
     `page_size=${pageSize(request)}`,
@@ -276,16 +282,16 @@ export function useDocuments(
   options: LoadOptions,
   belongs: (row: DocumentRow) => boolean | null,
 ): DocumentsLoader {
-  const { max, whole } = options;
+  const { max, whole, hold = false } = options;
   // A list loaded whole is sorted in the browser.
   const ordering = whole ? null : options.ordering;
   const request: ListRequest = { params, max, ordering, whole };
   const [state, dispatch] = useReducer(reducer, INITIAL);
   const { run } = useLatestRequest();
-  const latest = useRef({ state, request, belongs });
+  const latest = useRef({ state, request, belongs, hold });
   // Before the effects of the grid, which asks for more as soon as it has new rows.
   useLayoutEffect(() => {
-    latest.current = { state, request, belongs };
+    latest.current = { state, request, belongs, hold };
   });
   // A run in flight, known at once: `state` says so only after the next render.
   const running = useRef<false | "loud" | "quiet">(false);
@@ -318,7 +324,9 @@ export function useDocuments(
   );
 
   const refresh = useCallback((options: RefreshOptions = {}) => {
-    const { state, request } = latest.current;
+    const { state, request, hold } = latest.current;
+    // Whatever changed meanwhile, the first load comes after it.
+    if (hold) return;
     const { long: wasLong, phase, error, nextPage } = state;
     // It takes the place of what runs now. Somebody may be waiting for that, and has to hear of a failure.
     const quiet = options.quiet === true && running.current !== "loud";
@@ -361,8 +369,8 @@ export function useDocuments(
   // Also when an answer to an older request turns out to be a long list: its order is the old one.
   const served = serves(state, request);
   useEffect(() => {
-    if (!served) load(1, { params, max, ordering, whole });
-  }, [served, params, max, ordering, whole, load]);
+    if (!served && !hold) load(1, { params, max, ordering, whole });
+  }, [served, hold, params, max, ordering, whole, load]);
 
   const loadMore = useCallback(() => {
     const { state, request } = latest.current;
@@ -392,6 +400,7 @@ export function useDocuments(
 
   const refreshRows = useCallback(
     (ids: readonly number[]) => {
+      if (latest.current.hold) return;
       if (ids.length > MAX_SINGLE_FETCHES) {
         refresh();
         return;

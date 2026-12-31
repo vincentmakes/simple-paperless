@@ -1,4 +1,5 @@
-"""The look of a view inside the user's settings: read leniently, written without a side effect."""
+"""The look of a view and the default view inside the user's settings: read leniently, written
+without a side effect."""
 
 from __future__ import annotations
 
@@ -7,7 +8,7 @@ import copy
 import pytest
 
 from app.schemas.saved_views import ViewDisplay
-from app.services.view_displays import read_display, with_display
+from app.services.view_displays import read_default, read_display, with_default, with_display
 
 DISPLAY = {
     "group_by": "tags", "storage_path_folders": False, "nested_tags": True,
@@ -78,3 +79,59 @@ def test_which_other_looks_stay(existing, kept):
     settings = {"simple_paperless": {"views": dict.fromkeys(keys, {})}}
     result = with_display(settings, 7, ViewDisplay(**DISPLAY), existing)
     assert set(result["simple_paperless"]["views"]) == kept
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (7, 7), (1, 1), (2**31 - 1, 2**31 - 1),
+        (True, None), (False, None), (None, None), ("7", None), (7.0, None), ([7], None),
+        ({"id": 7}, None), (0, None), (-7, None), (2**31, None),
+    ],
+)  # fmt: skip
+def test_a_default_that_is_not_valid_is_none(value, expected):
+    assert read_default({"simple_paperless": {"default_view": value}}) == expected
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [{}, {"default_view": 7}, {"simple_paperless": {}}, *(
+        {"simple_paperless": ours} for ours in (None, 7, "x", [7])
+    )],
+)  # fmt: skip
+def test_settings_without_a_default(settings):
+    assert read_default(settings) is None
+
+
+@pytest.mark.parametrize("before", [{}, {"default_view": 3}, {"default_view": "x"}])
+@pytest.mark.parametrize(("view_id", "after"), [(7, {"default_view": 7}), (None, {})])
+def test_a_default_changes_nothing_else(before, view_id, after):
+    # Not even what cannot be read, or is of a view that is gone: that is for `with_display`.
+    others = {"views": {"3": {"x": 1}, "x": 2}, "other": [1]}
+    settings = {"default_view": "theirs", "simple_paperless": {**others, **before}, "last": None}
+    copied = copy.deepcopy(settings)
+    result = with_default(settings, view_id)
+    assert settings == copied
+    assert result == {**settings, "simple_paperless": {**others, **after}}
+
+
+@pytest.mark.parametrize("ours", [None, 7, "x", [7]])
+def test_a_default_replaces_what_is_no_object(ours):
+    result = with_default({"theme": 1, "simple_paperless": ours}, 7)
+    assert result == {"theme": 1, "simple_paperless": {"default_view": 7}}
+
+
+@pytest.mark.parametrize(
+    ("default", "existing", "stays"),
+    [
+        (3, [3, 7], True), (7, [3, 7], True), (5, [3, 7], False),
+        # Newer than the list of views.
+        (8, [3, 7], True), (5, [], True),
+        ("x", [3, 7], False), (True, [1, 7], False),
+    ],
+)  # fmt: skip
+def test_a_look_drops_a_default_that_is_gone(default, existing, stays):
+    settings = {"simple_paperless": {"default_view": default, "other": 1}}
+    result = with_display(settings, 7, ViewDisplay(**DISPLAY), existing)
+    kept = {"default_view": default} if stays else {}
+    assert result["simple_paperless"] == {"other": 1, "views": {"7": DISPLAY}, **kept}

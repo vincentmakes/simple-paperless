@@ -364,15 +364,16 @@ filters, because most of them are. The order is changed in the grid, by dragging
 
 **Views** starts with "Save current view". Below it, one row per view (40 px, on phones 48 px):
 
-- Bookmark, name on up to two lines, and in a second line what is special: "Shared" (somebody else's), "Partly shown".
-  A click opens it, and the menu at the end has what the user may do. Without anything to do there is no menu.
+- Bookmark, name on up to two lines, and in a second line what is special: "Opens at start", "Shared" (somebody else's),
+  "Partly shown". A click opens it, and the menu at the end has what the user may do. "Open at start" or "Do not open at
+  start" is in it for everyone.
 - The open view has a filled bookmark, bold text and a tint of the primary colour. What is to be said about it stands
   under its name, not in a dialog: that the list differs, with Update and Reset, and why it is only partly shown,
   with a link to Paperless-ngx.
 
 **Filters** starts with a line with the number of active filters and "Clear all".
 
-Sections in order: Inbox, Tags, Correspondent, Document type, Storage path, Created, Added. Each can be collapsed,
+Sections in order: Inbox, Recently added, Tags, Correspondent, Document type, Storage path, Created, Added. Each can be collapsed,
 and has a button to clear it while it is active.
 
 - A list shows the first 8 entries and everything that is ticked, then "Show all". Longer lists have
@@ -394,6 +395,10 @@ and has a button to clear it while it is active.
   a ticked tag opens by itself.
 - Tags have three modes: any of, all of, none of. Changing the mode keeps the ticked tags.
 - Dates have a From and To field and quick ranges: this month, last 3 months, this year, last year.
+- **Recently added** has three periods: 1 day, 7 days, 30 days. A period and a date under Added take each other's place, so
+  that there is one limit at a time.
+- Quick ranges and periods are the same chip (`ChoiceChip.tsx`): 26 px high, on phones 44 px, and filled in the primary colour
+  while it is active. A second tap on it clears it.
 - A filter applies at once. There is no Apply button.
 - Sections the user may not see are left out.
 

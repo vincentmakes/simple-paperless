@@ -102,6 +102,14 @@ class SavedView(BaseModel):
     user_can_change: bool
     # Not in the answer when there is none, and never `null`. Only the list has it.
     display: StoredDisplay = None  # type: ignore[assignment]
+    # The same: `true` for the view that this user opens the app with, and else not there.
+    is_default: bool = None  # type: ignore[assignment]
+
+
+class DefaultView(RequestModel):
+    """The view that opens when the app starts, for one user."""
+
+    view: Id | None = Field(description="Null: none, the app opens with all documents.")
 
 
 class SavedViewCreate(RequestModel):

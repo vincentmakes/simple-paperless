@@ -1,3 +1,4 @@
+import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
@@ -11,6 +12,7 @@ import { useReferenceData } from "@/hooks/useReferenceData";
 import { inboxFirst } from "@/lib/tagTree";
 import { iconSize } from "@/theme";
 import type { Tag } from "@/types";
+import { RECENT_DAYS } from "../dateRanges";
 import {
   activeTagMode,
   clearSection,
@@ -20,6 +22,7 @@ import {
   type FilterSection as SectionName,
   type TagMode,
 } from "../filters";
+import ChoiceChip from "./ChoiceChip";
 import DateRangeFields from "./DateRangeFields";
 import FilterSection from "./FilterSection";
 import OptionList from "./OptionList";
@@ -138,6 +141,30 @@ export default function FilterPanel({
             onChange={(inbox) => patch({ inbox })}
           />,
         )}
+      {section(
+        "recent",
+        "history",
+        t("filters.recent"),
+        <Box
+          role="group"
+          aria-label={t("filters.recentChoices")}
+          sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}
+        >
+          {RECENT_DAYS.map((days) => {
+            const active = filters.added_days === days;
+            return (
+              <ChoiceChip
+                key={days}
+                label={t("filters.recentDays", { count: days })}
+                active={active}
+                onClick={() =>
+                  patch(active ? { added_days: null } : { added_days: days, added_from: null, added_to: null })
+                }
+              />
+            );
+          })}
+        </Box>,
+      )}
       {can("view_tag") &&
         section(
           "tags",
@@ -245,7 +272,10 @@ export default function FilterPanel({
           label={t("filters.added")}
           from={filters.added_from}
           to={filters.added_to}
-          onChange={(added_from, added_to) => patch({ added_from, added_to })}
+          onChange={(added_from, added_to) =>
+            // Emptying a field that was never a date sets none, and leaves the period alone.
+            patch({ added_from, added_to, ...((added_from || added_to) && { added_days: null }) })
+          }
         />,
       )}
     </>

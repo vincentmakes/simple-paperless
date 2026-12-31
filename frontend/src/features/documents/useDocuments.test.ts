@@ -47,6 +47,7 @@ interface Props {
   params?: string;
   ordering?: DocumentOrdering | null;
   whole?: boolean;
+  hold?: boolean;
 }
 
 function setup(
@@ -55,8 +56,8 @@ function setup(
   initialProps: Props = {},
 ) {
   return renderHook(
-    ({ params = "query=a", ordering = null, whole = false }: Props) =>
-      useDocuments(params, { max, ordering, whole }, belongs),
+    ({ params = "query=a", ordering = null, whole = false, hold }: Props) =>
+      useDocuments(params, { max, ordering, whole, hold }, belongs),
     { initialProps },
   );
 }
@@ -81,6 +82,74 @@ it("shows the first page at once and appends the others", async () => {
   expect(result.current.phase).toBe("idle");
   expect(idsOf(result.current.rows)).toEqual([1, 2, 3]);
   expect(result.current.capped).toBe(false);
+});
+
+describe("a list that is held", () => {
+  it("asks for nothing, whatever happens, and looks as before the first load", async () => {
+    const { result, rerender } = setup(undefined, undefined, { params: "", hold: true });
+    const before = { rows: [], total: null, phase: "loading", error: null, stale: false, resultKey: null };
+    act(() => {
+      result.current.refresh();
+      result.current.refresh({ quiet: true });
+      result.current.refreshRows([1]);
+      result.current.refreshRows(range(1, MAX_SINGLE_FETCHES + 1).map(({ id }) => id));
+      result.current.removeRows([2]);
+      result.current.loadMore();
+      result.current.retry();
+    });
+    rerender({ params: "", ordering: "title", whole: true, hold: true });
+    await act(async () => {});
+    expect(calls).toEqual([]);
+    expect(result.current).toMatchObject(before);
+  });
+
+  it("asks once for what it is of by then", async () => {
+    const { result, rerender } = setup(undefined, undefined, { params: "", hold: true });
+    rerender({ params: "query=b", ordering: "title" });
+    expect(calls.map(({ path }) => path)).toEqual(["/documents?query=b&ordering=title&page=1&page_size=500"]);
+    await answer(0, makePage(range(1, 2)));
+    expect(result.current).toMatchObject({ phase: "idle", total: 2, resultKey: "query=b" });
+    act(() => result.current.refresh());
+    expect(calls).toHaveLength(2);
+  });
+});
+
+describe("a period", () => {
+  // Only the clock: the hook goes on by itself.
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date(2026, 4, 12, 23, 50), toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("is asked for by its first day, seen from the day of the request", async () => {
+    const { result, rerender } = setup(undefined, undefined, { params: "tags_any=2&added_days=7" });
+    expect(calls[0].path).toBe("/documents?tags_any=2&added_from=2026-05-05&page=1&page_size=500");
+    await answer(0, makePage(range(1, 2)));
+    const { resultKey } = result.current;
+    expect(result.current).toMatchObject({ phase: "idle", stale: false });
+
+    // The next day it is still the same list, and only a refresh asks again.
+    vi.setSystemTime(new Date(2026, 4, 13, 0, 10));
+    rerender({ params: "tags_any=2&added_days=7" });
+    expect(calls).toHaveLength(1);
+    act(() => result.current.refresh());
+    expect(calls[1].path).toContain("added_from=2026-05-06");
+    await answer(1, makePage(range(1, 2)));
+    expect(result.current).toMatchObject({ stale: false, resultKey });
+    expect(calls.map(({ path }) => path).join()).not.toContain("added_days");
+  });
+
+  it("is another list than the same day as a date", async () => {
+    const { result, rerender } = setup(undefined, undefined, { params: "added_days=7" });
+    await answer(0, makePage(range(1, 2)));
+    const { resultKey } = result.current;
+    rerender({ params: "added_from=2026-05-05" });
+    expect(result.current.stale).toBe(true);
+    await answer(1, makePage(range(1, 2)));
+    expect(result.current.resultKey).not.toBe(resultKey);
+  });
 });
 
 it("stops at the cap of a list that has to be whole, and says so", async () => {

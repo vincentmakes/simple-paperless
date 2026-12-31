@@ -120,6 +120,10 @@ router. Reference data and uploads are mounted inside, for signed-in users only.
   list again, once per id, so that a hidden one causes no loop. Until then `statusOf()` is `pending`, and the name
   reads "Loading…" or stays empty in a cell. A list that failed to load is `failed`: nothing is called hidden then
   (`ReferenceDataProvider.test.tsx`).
+- **`AppStartContext` (`frontend/src/hooks/appStart.ts`) says whether the app is still starting**, for the view that opens then.
+  The documents page goes when another page is opened, so it cannot know; in a module, the next user would have no start. `AppLayout`
+  holds it, and its file imports nothing from the documents, because the layout is in the first bundle (`AppLayout.test.tsx`,
+  "opens for the next user" in `DocumentsPage.defaultView.test.tsx`).
 - **A new app-wide provider needs a reason**: state that several distant parts share. Otherwise use
   props or a hook.
 
@@ -582,7 +586,7 @@ another file named, the tests are in `LoginPage.test.tsx`.
 
 - **A test file runs on one core from its first test to its last**, and CI deals whole files out to its shards. One
   that takes much longer than the others is what everybody waits for, so split it before it gets there. The tests of
-  the documents page are five files for this reason, `DocumentsPage*.test.tsx`. They share
+  the documents page are seven files for this reason, `DocumentsPage*.test.tsx`. They share
   `frontend/src/test/documentsPage.tsx` (the rows, the gateway, `setup`) and `documentsPageStubs.tsx` (the grid as a
   plain list); a mock counts for the file it is written in, so each of them has the three `vi.mock` lines.
 - `renderWithProviders` takes a session and reference data; `makeAuth` and `makeReferenceData` build

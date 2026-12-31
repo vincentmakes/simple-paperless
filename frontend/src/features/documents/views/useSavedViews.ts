@@ -70,7 +70,10 @@ export function useSavedViews(): SavedViewList {
       ...listed.flatMap((view) => {
         const change = pending.get(view.id);
         if (!change) return [view];
-        return change.view ? [withLookOf(change.view, view)] : [];
+        // Whether it is the default is not in the answers either, and no change of a view changes it.
+        return change.view
+          ? [{ ...withLookOf(change.view, view), is_default: view.is_default }]
+          : [];
       }),
       ...added,
     ];

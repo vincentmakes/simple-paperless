@@ -15,7 +15,8 @@ Paperless-ngx  (PAPERLESS_URL, fixed in server configuration; REST API version 9
 ## Deliberately not here
 
 - *No database.* The session is in a cookie, view preferences in the browser, everything else in
-  Paperless-ngx, the grouping and columns of a saved view included (in the user's settings there).
+  Paperless-ngx, the grouping and columns of a saved view and the choice of the one
+  to start with included (in the user's settings there).
 - *No service account.* Every upstream call is made with the token of the signed-in user, so
   Paperless-ngx decides what they may see and do.
 - *No generic proxy.* Each endpoint below is a typed route; unknown parameters go nowhere.
@@ -248,12 +249,17 @@ browser on its way back from the IdP, not for the client. The results are in [Si
                   "view_savedview", "add_savedview", "change_savedview", "delete_savedview"],
   "paperless": { "url": "https://paperless.example.com", "host": "paperless.example.com", "version": "3.6.3" },
   "limits": { "max_upload_mb": 100, "max_documents": 10000 },
-  "rescan_tag": "ai-process"
+  "rescan_tag": "ai-process",
+  "default_view": 3
 }
 ```
 
 `rescan_tag` is `RESCAN_TAG`, empty when it is not set. The client looks for a tag of this name, first as it is written and
 then in any case, and offers nothing if this user sees none.
+
+`default_view` is the id of the saved view that this user opens the app with, `null` when there is none. It is not
+checked against the views, which would take one more request: it may be of a view that is gone, and the client then
+shows all documents. See [Saved views](#saved-views).
 
 `permissions` is filtered to the four actions on `document`, `tag`, `correspondent`, `documenttype`,
 `storagepath` and `savedview`; a superuser gets all twenty-four. `paperless.version` is `null` when unknown.
@@ -477,13 +483,14 @@ Views are kept in Paperless-ngx and are the same ones its own web interface show
 | `POST /saved-views` | `{ "name", "filters", "ordering"? }` | 201 `SavedView`; private to the user |
 | `PATCH /saved-views/{id}` | any of `name`, `filters`, `ordering` | 200 `SavedView` |
 | `PUT /saved-views/{id}/display` | `ViewDisplay` | 200 `ViewDisplay` |
+| `PUT /saved-views/default` | `{ "view": 3 }`, or `null` for none | 200, the same |
 | `DELETE /saved-views/{id}` | | 204 |
 
 ```json
 SavedView { "id": 2, "name": "Invoices this year",
             "filters": { "document_types": [1], "created_from": "2026-01-01" },
             "ordering": "-created" | null, "unsupported": 0, "owner": 1 | null, "user_can_change": true,
-            "display": ViewDisplay }
+            "display": ViewDisplay, "is_default": true }
 ViewDisplay { "group_by": "storage_path" | null, "storage_path_folders": true, "nested_tags": false,
               "column_order": ["file_type", "title"], "hidden_columns": ["added"] }
 ```
@@ -507,7 +514,8 @@ view of Paperless-ngx has no field for that, so it is kept in the settings of th
 under a key of this app:
 
 ```json
-"simple_paperless": { "views": { "2": { "group_by": "storage_path", "storage_path_folders": true, "…": "…" } } }
+"simple_paperless": { "views": { "2": { "group_by": "storage_path", "storage_path_folders": true, "…": "…" } },
+                      "default_view": 3 }
 ```
 
 - It belongs to the user, not to the view: a view that is shared looks different for each of them.
@@ -521,6 +529,17 @@ under a key of this app:
   are gone taken out. If the settings cannot be read, nothing is written: 502 `paperless_error`.
   An entry with an id above all listed ones stays: another device may just have saved that view.
 - An account without the permission `add_uisettings` in Paperless-ngx gets a 403 `permission_denied`.
+
+**The default view** (`default_view` above) is the one that opens when the app starts. There is at most one, and it
+belongs to the user as well: each user of a shared view chooses for themselves, and it is the same on every device.
+
+- Only `GET /saved-views` and the bootstrap return it. In the list the view has `"is_default": true`; for every other
+  view, and in the answers to `POST` and `PATCH`, the field is **absent, never `false` or `null`**.
+- Only `PUT /saved-views/default` sets it, in the same way and with the same errors as a look: 404 `not_found` for a view
+  that is not in the list, and nothing is written if the settings cannot be read. `view` is required; `null` takes the
+  entry out, without asking for the views.
+- One that is no valid id counts as none. One whose view is gone marks nothing in the list. The next `PUT` of a look
+  takes either out, and the next default replaces it.
 
 A taken name is a 400 `validation_error` with `fields.name`, on servers from 3.0 on; before, two views can
 have the same name. Two errors come from the gateway itself, before anything is saved:
@@ -576,6 +595,11 @@ sorting and columns are not in the address; they are preferences, stored in the 
 `simplepaperless.documents`, as are the tab of the sidebar and whether the details in the preview are folded.
 `simplepaperless.update` holds the version that was running when *Reload* was last pressed in the message about a new one.
 
+`added_days` is the one filter that is no parameter of the gateway: `1`, `7` or `30`, for "added in the last so many
+days". It never goes to the gateway. With every request for a page the client puts `added_from` in its place, that many
+days before today by the browser's date, so the address means the same tomorrow. Beside it, `added_from` and
+`added_to` are ignored. A saved view cannot hold it, and saving one is refused by the client while it is set.
+
 `view` holds the id of the open saved view, after the filters: `?tags_any=2&view=3`. It never goes to the gateway.
 The filters beside it are what the list shows; the view is what they are compared with. An id that is not in the list
 of views is taken out of the address, and the filters stay.
@@ -590,7 +614,12 @@ Views. The parts are in `frontend/src/features/documents/views/`.
 | Name, search, filters, order | Paperless-ngx, through `/saved-views` |
 | Grouping, folders, nested tags, visible columns and their order | The user's settings in Paperless-ngx, through `/saved-views/{id}/display`; also this browser, `simplepaperless.documentViews.<user id>`, by the id of the view |
 | Which view is open | The address |
+| Which view opens when the app starts | The user's settings in Paperless-ngx, through `/saved-views/default` |
 | An order chosen while a view is open | Nowhere; it ends with the view, or is saved by Update |
+
+The default view opens once per session of the page: the first time the document list is shown, at `/documents` without
+filters, view or document. Only a user with a `default_view` in the bootstrap waits for `GET /saved-views` before the first
+request for documents. If the view is not in that list, or the list cannot be loaded, all documents are shown.
 
 - Saving and updating a view writes its entry in the browser and then sends it. When that fails, or takes longer than
   15 seconds, a message says so. An account that may not store its settings sees one only for a view with an older look on

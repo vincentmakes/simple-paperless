@@ -72,3 +72,5 @@ class Bootstrap(BaseModel):
     limits: Limits
     # The tag that asks an AI tool to analyse a document again, by name; empty when there is none.
     rescan_tag: str
+    # The saved view to open the app with, by id. It may be gone; the list of views tells.
+    default_view: int | None

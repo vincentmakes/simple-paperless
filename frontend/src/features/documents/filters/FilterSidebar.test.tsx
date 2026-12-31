@@ -98,6 +98,51 @@ it("passes a typed date on once it is one", async () => {
   expect(last()).toMatchObject({ added_from: "2026-01-05" });
 });
 
+describe("recently added", () => {
+  const sections = () =>
+    screen
+      .getAllByRole("button")
+      .filter((button) => button.hasAttribute("aria-expanded") && button.closest("section"))
+      .map((button) => button.textContent);
+  const period = (name: string) =>
+    within(screen.getByRole("group", { name: "Added in the last" })).getByRole("button", { name });
+
+  it("comes right after the inbox", () => {
+    setup();
+    expect(sections().slice(0, 3)).toEqual(["Inbox", "Recently added", "Tags"]);
+  });
+
+  it("does not depend on a permission, as the inbox does", () => {
+    setup({}, { bootstrap: { permissions: ["view_document"] } });
+    expect(sections()[0]).toBe("Recently added");
+    expect(period("7 days")).toBeInTheDocument();
+  });
+
+  it("sets a period in place of a range, and clears it with a second tap", async () => {
+    const { user } = setup({ added_from: "2026-01-01", added_to: "2026-02-01" });
+    await user.click(period("7 days"));
+    expect(last()).toEqual({ ...NO_FILTERS, added_days: 7 });
+    expect(period("7 days")).toHaveAttribute("aria-pressed", "true");
+    await user.click(period("1 day"));
+    expect(last()).toEqual({ ...NO_FILTERS, added_days: 1 });
+    expect(period("7 days")).toHaveAttribute("aria-pressed", "false");
+    await user.click(period("1 day"));
+    expect(last()).toEqual(NO_FILTERS);
+  });
+
+  it("gives way to a date under Added, but not to a field that is emptied", async () => {
+    const { user } = setup({ added_days: 30 });
+    await user.click(screen.getByRole("button", { name: "Added" }));
+    const from = await screen.findByLabelText("Added: From");
+    fireEvent.change(from, { target: { value: "0202-01-05" } });
+    fireEvent.change(from, { target: { value: "" } });
+    expect(last()).toEqual({ ...NO_FILTERS, added_days: 30 });
+    fireEvent.change(from, { target: { value: "2026-01-05" } });
+    expect(last()).toEqual({ ...NO_FILTERS, added_from: "2026-01-05" });
+    expect(period("30 days")).toHaveAttribute("aria-pressed", "false");
+  });
+});
+
 it("cuts a long list short, but not what is ticked, and searches all of it", async () => {
   const tags = Array.from({ length: 14 }, (_, i) => makeTag(i + 1, `Tag ${String(i + 1).padStart(2, "0")}`));
   const { user } = setup({ tags_any: [13] }, { reference: { tags } });

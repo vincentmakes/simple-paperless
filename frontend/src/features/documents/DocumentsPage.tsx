@@ -61,6 +61,7 @@ import {
 import { RowActionsContext, type RowActions } from "./rowActionsContext";
 import Toolbar from "./Toolbar";
 import { useColumnLabels } from "./useColumnText";
+import { useDefaultView } from "./useDefaultView";
 import { useDocumentFilters } from "./useDocumentFilters";
 import { useDocumentNavigation } from "./useDocumentNavigation";
 import { useDocuments, type RefreshOptions } from "./useDocuments";
@@ -124,6 +125,21 @@ export default function DocumentsPage() {
   const order = useListOrder(activeView, searching, prefs.sort, (sort) => setPrefs({ sort }));
   const { sort, setSort } = order;
 
+  // ── Views ──────────────────────────────────────────────────────────────
+  const viewActions = useViewActions({
+    list: savedViews,
+    address,
+    active: activeView,
+    order,
+    prefs,
+    onPrefsChange: setPrefs,
+  });
+  const hold = useDefaultView(
+    params === "" && viewId === null && openId === null,
+    savedViews,
+    viewActions.start,
+  );
+
   // ── Data ───────────────────────────────────────────────────────────────
   const inboxTagIds = useInboxTagIds();
   const belongs = (row: DocumentRow): boolean | null => {
@@ -138,6 +154,7 @@ export default function DocumentsPage() {
       max: limits.max_documents,
       ordering,
       whole: prefs.groupBy !== null && canGroupBy(prefs.groupBy, can),
+      hold,
     },
     belongs,
   );
@@ -206,16 +223,6 @@ export default function DocumentsPage() {
   const showsRows = rows.length > 0 && !(error && stale);
   const previewed = preview && !isPhone && (showsRows || keepsPreview) ? (listed ?? preview.row) : null;
   const previewedId = previewed?.id ?? null;
-
-  // ── Views ──────────────────────────────────────────────────────────────
-  const viewActions = useViewActions({
-    list: savedViews,
-    address,
-    active: activeView,
-    order,
-    prefs,
-    onPrefsChange: setPrefs,
-  });
 
   // ── Selection ──────────────────────────────────────────────────────────
   const canBulkEdit = can("change_document") || can("delete_document");

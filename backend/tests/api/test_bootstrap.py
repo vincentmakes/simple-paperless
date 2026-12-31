@@ -16,6 +16,7 @@ async def test_shape(client):
     }  # fmt: skip
     assert body["limits"] == {"max_upload_mb": 100, "max_documents": 10_000}
     assert body["rescan_tag"] == ""
+    assert body["default_view"] is None
 
 
 async def test_permissions_are_filtered(client, reader):
@@ -50,6 +51,33 @@ async def test_public_url_and_limits_come_from_the_configuration(gateway):
     assert body["paperless"]["host"] == "docs.example.com"
     assert body["limits"] == {"max_upload_mb": 7, "max_documents": 50}
     assert body["rescan_tag"] == "ai-process"
+
+
+async def test_the_default_view_of_the_user(client, reader, upstream, store):
+    store.ui_settings[1] = {"theme": {}, "simple_paperless": {"default_view": 3}}
+    upstream.requests.clear()
+    assert (await client.get("/api/v1/bootstrap")).json()["default_view"] == 3
+    # With the settings that are read anyway.
+    assert [request.url.path for request in upstream.requests] == ["/api/ui_settings/"]
+    assert (await reader.get("/api/v1/bootstrap")).json()["default_view"] is None
+
+
+@pytest.mark.parametrize("ours", [
+    None, [3], {}, *({"default_view": value} for value in ("3", True, 0, -3, 2**31, [3], None)),
+])  # fmt: skip
+async def test_a_default_view_that_cannot_be_read_is_none(client, store, ours):
+    store.ui_settings[1] = {"simple_paperless": ours}
+    response = await client.get("/api/v1/bootstrap")
+    assert (response.status_code, response.json()["default_view"]) == (200, None)
+
+
+@pytest.mark.parametrize("settings", [None, [], [1], "x", 3])
+async def test_settings_of_another_shape_are_no_reason_not_to_start(client, upstream, settings):
+    body = {"user": {"id": 1, "username": "x"}, "settings": settings, "permissions": []}
+    upstream.respond(200, json=body, headers={"X-Version": "3.6.3"})
+    response = await client.get("/api/v1/bootstrap")
+    assert (response.status_code, response.json()["default_view"]) == (200, None)
+    assert response.json()["paperless"]["version"] == "3.6.3"
 
 
 async def test_version_falls_back_to_the_header_then_to_null(client, upstream):

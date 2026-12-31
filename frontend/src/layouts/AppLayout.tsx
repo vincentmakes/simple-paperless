@@ -6,7 +6,7 @@ import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { alpha } from "@mui/material/styles";
-import { Suspense, useEffect, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation, useMatch } from "react-router";
 import LoadingState from "@/components/LoadingState";
@@ -14,6 +14,7 @@ import LogoMark from "@/components/LogoMark";
 import MaterialSymbol, { type IconName } from "@/components/MaterialSymbol";
 import RotateProvider from "@/features/documents/RotateProvider";
 import { UploadProvider, useUpload } from "@/features/upload/UploadProvider";
+import { AppStartContext, type AppStart } from "@/hooks/appStart";
 import ReferenceDataProvider from "@/hooks/ReferenceDataProvider";
 import { useAuth } from "@/hooks/useAuth";
 import { useNotify } from "@/hooks/useNotify";
@@ -63,14 +64,22 @@ export default function AppLayout() {
   // The messages are shown further up and would outlive it: they name documents, and offer to undo
   // a change. In a tab in the background they stay until someone looks at it.
   useEffect(() => () => latestNotify.current.clear(), []);
+  // It goes with the session: whoever signs in next has a start of their own.
+  const [starting, setStarting] = useState(true);
+  const start = useMemo<AppStart>(
+    () => ({ pending: starting, done: () => setStarting(false) }),
+    [starting],
+  );
   return (
-    <ReferenceDataProvider>
-      <UploadProvider>
-        <RotateProvider>
-          <Shell />
-        </RotateProvider>
-      </UploadProvider>
-    </ReferenceDataProvider>
+    <AppStartContext.Provider value={start}>
+      <ReferenceDataProvider>
+        <UploadProvider>
+          <RotateProvider>
+            <Shell />
+          </RotateProvider>
+        </UploadProvider>
+      </ReferenceDataProvider>
+    </AppStartContext.Provider>
   );
 }
 

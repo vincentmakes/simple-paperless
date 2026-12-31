@@ -58,6 +58,16 @@ it("shows a range as one chip", async () => {
   });
 });
 
+it.each([
+  [1, "Added in the last day"],
+  [7, "Added in the last 7 days"],
+] as const)("names a period of %s in words", async (added_days, label) => {
+  const { user } = setup({ inbox: true, added_days });
+  expect(screen.getByText(label)).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: `Remove filter ${label}` }));
+  expect(onChange).toHaveBeenCalledWith({ ...NO_FILTERS, inbox: true });
+});
+
 it("has a button for all of them", async () => {
   const { user } = setup({ query: "bill", inbox: true, no_document_type: true });
   await user.click(screen.getByRole("button", { name: "Clear all" }));

@@ -285,6 +285,18 @@ A new filter goes into `frontend/src/features/documents/filters.ts` (URL name, p
 `matchesFilters` rule), the filter panel and `frontend/src/features/documents/ActiveFilters.tsx`.
 The URL uses the gateway's parameter names.
 
+**`added_days` ("Recently added") is the one name that is ours.** It means another day tomorrow, so:
+
+- **`requestParams()` turns it into `added_from` when a page is requested**, in `fetchPage` and nowhere earlier: a list stays
+  open past midnight. It never reaches the gateway, which would not know it. `params`, with `added_days` in it, stays what
+  identifies the list, or a refresh the next day would be taken for other filters ("a period" in `useDocuments.test.ts`).
+- **One limit on "added" at a time.** In an address with both, the period wins (`filters.test.ts`); in the panel, each takes
+  the place of the other. Emptying a date field that never held a date sets none, and leaves the period alone
+  (`FilterSidebar.test.tsx`).
+- **It is never part of a view.** Paperless-ngx has no rule for it, and its own "within 1 week" is a full-text search, which would
+  turn the list into one by relevance. `toViewFilters` leaves it out, so `useViewActions` refuses to create or update before
+  anything is sent: saved without a word, the view would show all documents (`savedViews.test.tsx`).
+
 A folder of storage paths is never a filter of its own: `storage_paths` holds the ids below it.
 **What is ticked is what is seen**: in a search result a folder stands for the storage paths shown in it, for its
 ids, count and tick alike (`searchTree` in `frontend/src/lib/storagePathTree.ts`, `StoragePathFilter.test.tsx`).
@@ -328,6 +340,23 @@ by `OptionTree.tsx`; `StoragePathTree.tsx` and `TagTree.tsx` only say what a row
 - **All this is in `useViewDisplays`, a hook of the documents page**, which stays mounted below an open document, and not in
   a provider above the pages: that would bring the preferences and filters into the first bundle. Going to
   Manage therefore drops the queue and the refusal. What is on its way finishes without a message or an event.
+- **The default view is the one in the user's settings in Paperless-ngx** (`setDefault`, through `inTurn` like a look: it is in
+  the same object). It is the user's setting and no change of the view, so the menu offers it to everyone who sees the view, and
+  a refusal is said, with the permission that is missing (`savedViews.test.tsx`). Nothing is kept in the browser instead: it would differ from device to device.
+- **The mark comes from the list (`is_default`), the start from the bootstrap (`default_view`).** The bootstrap is loaded once and
+  is out of date after the first change. But it is there before the first request, so that only who has a default waits. The answers
+  to a change of a view do not name the default, so `useSavedViews` takes it from the list alone (`useSavedViews.test.tsx`).
+- **`useDefaultView` alone decides when it opens**: once per start, with `AppStartContext`, and only at the bare list. Always
+  would make the list of all documents unreachable.
+  - **Until then the documents are held** (`hold` in `useDocuments`): nothing is asked by any way, or the whole archive would flash up
+    first ("a list that is held" in `useDocuments.test.ts`).
+  - **The start is over when the view is in the address, not when it was opened.** The router takes a moment to get there, and a
+    list that is let go before would ask for all documents.
+  - A default that is gone, views that cannot be loaded and a user who may not see any end it as well, without a word.
+    Every new condition has to reach `done()`, or the list never loads.
+  - It replaces the history entry (`start`), or Back would lead to the bare list.
+
+  Enforced by `DocumentsPage.defaultView.test.tsx`.
 - The id of a view is only taken out of the address when the list has been loaded. A list that failed to load says
   nothing about what exists; the same goes for dropping stored entries.
 
@@ -344,6 +373,8 @@ Enforced by `savedViews.test.tsx` ("the look in Paperless-ngx" for where it is k
 | Sort chosen during a search | Component state | A search starts by relevance; it must not overwrite the usual sort |
 | Open saved view | URL (`view`) | A reload and Back keep it |
 | Grouping and columns of a saved view | The user's settings in Paperless-ngx; `usePrefs("documentViews")` as well, for when they are not there | They follow the user to other devices |
+| Which view opens at the start | The user's settings in Paperless-ngx | The same on every device; the browser keeps no copy |
+| Whether the start is over | State of `AppLayout` (`AppStartContext`) | Outlives the page, and ends with the session |
 | Sort chosen in a saved view | Component state | It must not overwrite the usual sort, nor the view before Update |
 | Selection | Selection store | Ends with the visit |
 
@@ -402,6 +433,7 @@ For every list:
   flickers.
 - After a change to a few documents (up to 20) only those are fetched, and `matchesFilters` decides
   whether they still belong. For more, or when only the server can tell, the list is refreshed.
+- **While `hold` is set nothing is asked**, and the list looks as before its first load. See the default view in "Saved views".
 - **A change outlives the refresh it falls into.** Pages may have been put together on the server
   before the change, so the reducer remembers in `changes` what was patched or removed since the run
   started, and applies it again to every result. A listed row that drops out starts the run over,

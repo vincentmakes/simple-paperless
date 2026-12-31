@@ -4,6 +4,7 @@ import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ApiError } from "@/api/client";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
@@ -55,6 +56,19 @@ export default function ViewsPanel({ list, actions, onApplied }: ViewsPanelProps
     } catch (err) {
       const reason = actions.explain(err);
       if (reason) notify.error(reason);
+      else notify.apiError(err);
+    }
+  };
+  const setDefault = async (view: SavedView | null) => {
+    try {
+      await actions.setDefault(view);
+      const message = view ? t("views.startSet", { name: view.name }) : t("views.startCleared");
+      // Only the last choice counts.
+      notify.success(message, { key: "defaultView" });
+    } catch (err) {
+      // The view is theirs to open: what they may not do is store a setting, which "no permission" would not tell.
+      const refused = err instanceof ApiError && err.code === "permission_denied";
+      if (refused) notify.error(t("views.startNotStored"), { key: "defaultView" });
       else notify.apiError(err);
     }
   };
@@ -163,6 +177,7 @@ export default function ViewsPanel({ list, actions, onApplied }: ViewsPanelProps
                 active={isActive}
                 shared={view.owner !== null && view.owner !== user.id}
                 onApply={() => apply(view)}
+                onToggleDefault={() => void setDefault(view.is_default ? null : view)}
                 onUpdate={isActive && editable ? () => void update() : undefined}
                 onRename={editable ? () => openNaming(view) : undefined}
                 onDelete={

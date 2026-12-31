@@ -4,6 +4,13 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.17.0] - 2026-12-31
+
+### Added
+
+- The filter *Recently added*, below *Inbox*, shows the documents added in the last day, 7 days or 30 days.
+- A saved view can open when the app starts: choose *Open at start* in its menu, and it does so on every device you sign in on.
+
 ## [0.16.0] - 2026-12-31
 
 ### Added

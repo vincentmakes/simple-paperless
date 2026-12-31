@@ -9,7 +9,7 @@ import { returnAfter } from "@/test/returnToApp";
 import { pullDown } from "@/test/touch";
 import { makePage, makeRow } from "./testRows";
 
-// The list itself. The rest of the page is in the files beside this one: bulk, folders, preview, previewEdits.
+// The list itself. The rest of the page is in the files beside this one, `DocumentsPage.*.test.tsx`.
 
 vi.mock("@/api/client", async (original) => (await import("@/test/apiMock")).mockClient(original));
 vi.mock("@/components/filePreview/FilePreview", async () => ({

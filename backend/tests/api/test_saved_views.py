@@ -443,23 +443,23 @@ async def test_a_part_of_ours_that_is_no_object_is_replaced(client, upstream, st
     assert settings == {**FOREIGN, "version": "3.6.3", "app_title": None}
 
 
-@pytest.mark.parametrize(
-    ("answer", "status", "code"),
-    [
-        ({"status_code": 200, "json": {"user": {}}}, 502, "paperless_error"),
-        ({"status_code": 200, "json": {"settings": None}}, 502, "paperless_error"),
-        ({"status_code": 200, "json": {"settings": []}}, 502, "paperless_error"),
-        ({"status_code": 200, "json": {"settings": "{}"}}, 502, "paperless_error"),
-        ({"status_code": 200, "json": [{"settings": {}}]}, 502, "paperless_error"),
-        ({"status_code": 200, "text": "<html>"}, 502, "paperless_error"),
-        ({"status_code": 200, "text": ""}, 502, "paperless_error"),
-        ({"status_code": 302, "headers": {"Location": "/login"}}, 502, "paperless_error"),
-        ({"status_code": 403, "text": "No"}, 403, "permission_denied"),
-        # Not `not_found`: that would say that the view is gone.
-        ({"status_code": 404, "text": "nginx"}, 502, "paperless_error"),
-        ({"status_code": 500, "text": "x"}, 502, "paperless_error"),
-    ],
-)
+UNREADABLE = [
+    ({"status_code": 200, "json": {"user": {}}}, 502, "paperless_error"),
+    ({"status_code": 200, "json": {"settings": None}}, 502, "paperless_error"),
+    ({"status_code": 200, "json": {"settings": []}}, 502, "paperless_error"),
+    ({"status_code": 200, "json": {"settings": "{}"}}, 502, "paperless_error"),
+    ({"status_code": 200, "json": [{"settings": {}}]}, 502, "paperless_error"),
+    ({"status_code": 200, "text": "<html>"}, 502, "paperless_error"),
+    ({"status_code": 200, "text": ""}, 502, "paperless_error"),
+    ({"status_code": 302, "headers": {"Location": "/login"}}, 502, "paperless_error"),
+    ({"status_code": 403, "text": "No"}, 403, "permission_denied"),
+    # Not `not_found`: that would say that the view is gone.
+    ({"status_code": 404, "text": "nginx"}, 502, "paperless_error"),
+    ({"status_code": 500, "text": "x"}, 502, "paperless_error"),
+]
+
+
+@pytest.mark.parametrize(("answer", "status", "code"), UNREADABLE)
 async def test_nothing_is_written_when_the_settings_cannot_be_read(
     client, upstream, store, answer, status, code
 ):
@@ -560,3 +560,119 @@ async def test_a_refused_look_is_not_repeated_nor_logged(client, upstream, store
 async def test_the_longest_look(client):
     body = {**DISPLAY, "group_by": "x" * 32, "column_order": [f"c{i}" for i in range(40)]}
     assert (await client.put(f"{URL}/1/display", json=body)).json() == body
+
+
+# ── The view to start with ───────────────────────────────────────────────────
+
+DEFAULT = f"{URL}/default"
+
+
+async def marks(client) -> dict[int, object]:
+    """Of each listed view what it says about being the default, if it does."""
+    response = await client.get(URL)
+    assert response.status_code == 200
+    return {v["id"]: v["is_default"] for v in response.json()["results"] if "is_default" in v}
+
+
+async def test_only_the_default_is_marked(client, store):
+    store.ui_settings[1] = {"simple_paperless": {"default_view": 3, "views": {"3": DISPLAY}}}
+    assert await marks(client) == {3: True}
+    assert await displays(client) == {3: DISPLAY}
+
+
+@pytest.mark.parametrize("stored", [99, "3", True, 0, None])
+async def test_a_default_that_marks_nothing(client, store, stored):
+    """The view is gone, or it is no id."""
+    store.ui_settings[1] = {"simple_paperless": {"default_view": stored}}
+    assert (await client.get(URL)).json() == {"results": DEMO}
+
+
+async def test_storing_a_default_changes_nothing_else_in_the_settings(client, upstream, store):
+    ours = {"views": {"1": DISPLAY, "99": DISPLAY}, "other": {"a": 1}}
+    store.ui_settings[1] = {**FOREIGN, "simple_paperless": ours, "last": True}
+    settings = {**FOREIGN, "last": True, "version": "3.6.3", "app_title": None}
+
+    # The first one, and another in its place.
+    for number in (3, 4):
+        upstream.requests.clear()
+        response = await client.put(DEFAULT, json={"view": number})
+        assert (response.status_code, response.json()) == (200, {"view": number})
+        assert sent(upstream) == [("GET", UPSTREAM), ("GET", SETTINGS), ("POST", SETTINGS)]
+        expected = {**settings, "simple_paperless": {**ours, "default_view": number}}
+        assert body_of(upstream.last) == {"settings": expected}
+        assert not upstream.last.url.query
+        tokens = {request.headers["authorization"] for request in upstream.requests}
+        assert tokens == {f"Token {USERS[0].token}"}
+        assert await marks(client) == {number: True}
+
+    upstream.requests.clear()
+    response = await client.put(DEFAULT, json={"view": None})
+    assert (response.status_code, response.json()) == (200, {"view": None})
+    assert sent(upstream) == [("GET", SETTINGS), ("POST", SETTINGS)]
+    assert body_of(upstream.last) == {"settings": {**settings, "simple_paperless": ours}}
+    assert await marks(client) == {}
+
+
+async def test_a_look_and_the_default_leave_each_other(client):
+    await client.put(DEFAULT, json={"view": 3})
+    await client.put(f"{URL}/1/display", json=DISPLAY)
+    assert (await marks(client), await displays(client)) == ({3: True}, {1: DISPLAY})
+    await client.put(DEFAULT, json={"view": 4})
+    assert (await marks(client), await displays(client)) == ({4: True}, {1: DISPLAY})
+
+
+async def test_a_look_takes_out_a_default_that_is_gone(client, upstream, store):
+    await client.put(DEFAULT, json={"view": 3})
+    del store.saved_views[3]
+    await client.put(f"{URL}/1/display", json=DISPLAY)
+    assert body_of(upstream.last)["settings"]["simple_paperless"] == {"views": {"1": DISPLAY}}
+
+
+async def test_a_default_that_is_not_there(client, upstream, store):
+    store.saved_views[9] = SavedView(9, "Private", [], owner=2)
+    for number in (9, 999):
+        upstream.requests.clear()
+        response = await client.put(DEFAULT, json={"view": number})
+        assert_error(response, 404, "not_found")
+        assert sent(upstream) == [("GET", UPSTREAM)]
+    assert store.ui_settings == {}
+
+
+@pytest.mark.parametrize("view", [1, None])
+@pytest.mark.parametrize(("answer", "status", "code"), UNREADABLE)
+async def test_no_default_is_written_when_the_settings_cannot_be_read(
+    client, upstream, store, answer, status, code, view
+):
+    store.ui_settings[1] = dict(FOREIGN)
+    answer_settings(upstream, **answer)
+    assert_error(await client.put(DEFAULT, json={"view": view}), status, code)
+    assert {request.method for request in upstream.requests} == {"GET"}
+    assert store.ui_settings[1] == FOREIGN
+
+
+async def test_an_account_that_may_not_store_a_default(reader, upstream, store):
+    """It can read the settings; the server refuses the change."""
+    for view in (3, None):
+        detail = assert_error(
+            await reader.put(DEFAULT, json={"view": view}), 403, "permission_denied"
+        )
+        assert sent(upstream)[-1] == ("POST", SETTINGS)
+        assert "UI settings" not in detail["message"]
+    assert store.ui_settings == {}
+
+
+async def test_a_shared_view_is_the_default_of_one_user(client, reader):
+    await client.put(DEFAULT, json={"view": 3})
+    assert (await marks(client), await marks(reader)) == ({3: True}, {})
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {}, {"view": "x"}, {"view": 0}, {"view": -1}, {"view": 2**31}, {"view": [1]},
+        {"view": 1, "views": {}}, {"default_view": 1}, None,
+    ],
+)  # fmt: skip
+async def test_a_default_that_is_refused(client, upstream, body):
+    assert_error(await client.put(DEFAULT, json=body), 422, "invalid_request")
+    assert upstream.requests == []
