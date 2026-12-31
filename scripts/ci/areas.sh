@@ -13,6 +13,7 @@
 #   e2e        End-to-end tests
 #   demo       Codespaces demo
 #   image      Docker image
+#   site       Website
 #
 # A path that no rule below knows concerns all of them: a new file may cost time, but it can never
 # hide a failure. For the same reason a rule is only ever narrowed on purpose. A test that reads a
@@ -21,7 +22,7 @@
 # scripts/ci/areas.test.sh holds the examples; CI runs it before it trusts an answer from here.
 set -euo pipefail
 
-all=(backend frontend unit e2e demo image)
+all=(backend frontend unit e2e demo image site)
 wanted=" "
 
 want() {
@@ -47,8 +48,15 @@ while IFS= read -r path || [[ -n "$path" ]]; do
 
     # The table of error codes: tests on both sides compare the code with it.
     dev/ARCHITECTURE.md) want backend unit ;;
-    # LogoMark.test.tsx compares the generated logos with the component.
-    docs/*.svg) want unit ;;
+    # LogoMark.test.tsx compares the generated logos with the component. The site shows them too.
+    docs/*.svg) want unit site ;;
+    # websiteTokens.test.ts compares the generated style sheet with the app's design tokens.
+    website/css/tokens.css) want unit site ;;
+
+    # The website and the documentation, with the changelog as a page of it. Nothing of frontend/
+    # is read when they are built: what they take from there is generated and committed.
+    # website/tools/check_site.py follows the links in README.md to these pages.
+    website/* | mkdocs.yml | docs/* | scripts/docs/* | README.md | CHANGELOG.md) want site ;;
 
     backend/tests/*) want backend ;;
     # The fake is never in the image.
@@ -70,8 +78,8 @@ while IFS= read -r path || [[ -n "$path" ]]; do
     # The demo job runs the dev container's commands and checks every script with shellcheck.
     .devcontainer/* | Makefile | scripts/*) want demo ;;
 
-    # Documentation, instructions for assistants, and what GitHub reads besides the workflow above.
-    *.md | docs/* | .claude/* | .github/* | .gitignore) ;;
+    # Other documents, instructions for assistants, and what GitHub reads besides the workflow above.
+    *.md | .claude/* | .github/* | .gitignore) ;;
 
     *) want "${all[@]}" ;;
   esac

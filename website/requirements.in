@@ -1,0 +1,7 @@
+# What website/build.sh needs beyond Python's own library. Pinned exactly, so
+# that a build on Cloudflare Pages today and in a year gives the same site.
+# "make lock" writes requirements.txt from it, with the packages these need and
+# the hash of every file.
+mkdocs==1.6.1
+mkdocs-material==9.8.3
+pillow==13.0.0

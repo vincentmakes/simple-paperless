@@ -1,0 +1,98 @@
+# Short enough for the bar on a phone, which cuts a longer name off.
+site_name: Simple Paperless Docs
+site_url: https://simple-paperless.verdet.me/docs/
+site_description: A clean, mobile-friendly web client that shows your existing Paperless-ngx archive in virtual folders.
+repo_url: https://github.com/vincentmakes/simple-paperless
+repo_name: simple-paperless
+# In the footer of every page. AUTHOR CREDIT: never remove
+copyright: Made by <a href="https://cv.verdet.me" target="_blank" rel="noopener">Vincent Verdet</a>
+docs_dir: docs
+
+theme:
+  name: material
+  logo: logo-mark.svg
+  favicon: favicon.svg
+  # Inter comes from docs/fonts (stylesheets/extra.css), not from Google.
+  font: false
+  # One theme, light, whatever the system is set to.
+  palette:
+    scheme: default
+    primary: custom
+    accent: custom
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+  icon:
+    repo: fontawesome/brands/github
+
+# Build hooks: llms.txt, a summary of the site for language models, written from
+# the navigation below at every build; a name for the theme's search box (a
+# dialog without a name otherwise); and no request to GitHub from the pages.
+hooks:
+  - scripts/docs/llms_txt.py
+  - scripts/docs/search_dialog_name.py
+  - scripts/docs/no_repo_facts.py
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  # The changelog is shown straight from the repository; a missing file fails the build.
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+extra_css:
+  - stylesheets/extra.css
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/vincentmakes/simple-paperless
+      name: Simple Paperless on GitHub
+
+nav:
+  - Home: index.md
+  - Getting Started:
+    - Try the Demo: getting-started/demo.md
+    - Requirements: getting-started/requirements.md
+    - Quick Start: getting-started/quick-start.md
+    - Unraid: getting-started/unraid.md
+  - User Guide:
+    - Storage Paths as Virtual Folders: user-guide/virtual-folders.md
+    - Nested Tags: user-guide/nested-tags.md
+    - Inbox: user-guide/inbox.md
+    - Saved Views: user-guide/saved-views.md
+  - Configuration:
+    - Settings: configuration/settings.md
+    - Single Sign-on: configuration/single-sign-on.md
+    - Analyse Again with an AI Tool: configuration/ai-tool.md
+    - Reverse Proxy: configuration/reverse-proxy.md
+    - Running without HTTPS: configuration/without-https.md
+  - Sign-in and Security:
+    - Sign-in and Data: trust/sign-in-and-data.md
+    - Security: trust/security.md
+  - Development:
+    - Development: development/development.md
+    - Documentation: development/documentation.md
+  - Release Notes: release-notes.md

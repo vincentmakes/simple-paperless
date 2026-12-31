@@ -6,7 +6,7 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-everything="backend frontend unit e2e demo image"
+everything="backend frontend unit e2e demo image site"
 failed=0
 
 # expect "<jobs in the order above, or none>" <path>...
@@ -24,11 +24,10 @@ expect() {
 }
 
 # Nothing to run for what only people read.
-expect none README.md
-expect none CHANGELOG.md CLAUDE.md .claude/rules/gateway.md
+expect none CLAUDE.md .claude/rules/gateway.md .claude/rules/website.md
 expect none .github/pull_request_template.md .github/SECURITY_PIPELINE.md .github/dependabot.yml
 expect none .github/workflows/code-scanning-report.yml .github/workflows/publish.yml
-expect none frontend/UI_GUIDELINES.md docs/screenshots/grid.png .gitignore
+expect none frontend/UI_GUIDELINES.md .gitignore
 
 # Everything for the workflow itself, for the version, and for a file nobody has heard of.
 expect "$everything" .github/workflows/ci.yml
@@ -59,7 +58,20 @@ expect "frontend unit e2e demo image" frontend/README.md
 
 # Files that a test of another area reads.
 expect "backend unit" dev/ARCHITECTURE.md
-expect "unit" docs/logo.svg docs/logo-dark.svg
+expect "unit site" docs/logo.svg docs/logo-dark.svg
+expect "unit site" website/css/tokens.css
+
+# The website and the documentation. The scripts of the build hooks are not the demo's.
+expect "site" website/index.html website/css/site.css website/build.sh website/requirements.txt
+expect "site" website/requirements.in website/tools/check_site.py website/tools/README.md website/assets/about/photo.jpeg
+expect "site" mkdocs.yml docs/index.md docs/configuration/settings.md docs/stylesheets/extra.css
+expect "site" docs/screenshots/grid.png docs/fonts/inter-latin-wght-normal.woff2
+expect "site" scripts/docs/llms_txt.py
+expect "site" README.md
+expect "site" CHANGELOG.md
+# Their build reads what the generator wrote, not the generator or the tokens.
+expect "frontend unit e2e demo image" frontend/src/theme/tokens.ts
+expect "frontend unit e2e demo image" frontend/scripts/gen-website.mjs frontend/scripts/website-tokens.ts
 
 # The image and the demo.
 expect "image" Dockerfile
@@ -69,11 +81,11 @@ expect "demo" Makefile scripts/demo.sh scripts/security/code-scanning-report.sh
 
 # Several areas at once add up, in whatever order they come.
 expect "backend frontend unit" frontend/src/lib/dates.test.ts backend/tests/conftest.py
-expect "backend demo image" Dockerfile Makefile backend/tests/conftest.py README.md
+expect "backend demo image site" Dockerfile Makefile backend/tests/conftest.py README.md
 
 # No change at all, and a last line without its line end.
 expect none ""
-actual="$(printf 'README.md\nDockerfile' | bash "$here/areas.sh" | grep -c '=true$' || true)"
+actual="$(printf 'CLAUDE.md\nDockerfile' | bash "$here/areas.sh" | grep -c '=true$' || true)"
 if [[ "$actual" != 1 ]]; then
   echo "FAIL: a last line without a line end was not read" >&2
   failed=1
@@ -81,8 +93,8 @@ fi
 
 # On main, and for a run by hand.
 actual="$(bash "$here/areas.sh" --all </dev/null | grep -c '=true$' || true)"
-if [[ "$actual" != 6 ]]; then
-  echo "FAIL: --all gives $actual jobs, not all six" >&2
+if [[ "$actual" != 7 ]]; then
+  echo "FAIL: --all gives $actual jobs, not all seven" >&2
   failed=1
 fi
 

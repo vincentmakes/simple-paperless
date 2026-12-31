@@ -1,0 +1,38 @@
+# Simple Paperless
+
+> A clean, mobile-friendly web client that shows an existing Paperless-ngx archive in virtual folders.
+
+Simple Paperless is a web client for an existing Paperless-ngx server (3.5 or later). A virtual folder is a view, not a place: it is made from what Paperless-ngx already knows about a document, which is its storage path, its tags, its correspondent, its type and its date. So one document can be in several of them at once. No folder is created on the server, and no file is moved or copied for this.
+
+- It runs beside Paperless-ngx, uses its accounts and permissions, and stores no documents of its own.
+- It is a Docker image, `ghcr.io/vincentmakes/simple-paperless`, for amd64 and arm64.
+- Open source under the MIT licence. An independent project, not affiliated with or endorsed by the Paperless-ngx project.
+- Made by Vincent Verdet (https://cv.verdet.me).
+
+## Website
+
+- [Simple Paperless](https://simple-paperless.verdet.me/): virtual folders, screenshots, how it works with a scanner and an AI tool, all features, installation, questions and answers
+
+## Documentation
+
+- [Documentation](https://simple-paperless.verdet.me/docs/): the first page
+- [Try the demo](https://simple-paperless.verdet.me/docs/getting-started/demo/): in GitHub Codespaces, with a simulated server and invented documents
+- [Requirements](https://simple-paperless.verdet.me/docs/getting-started/requirements/): what the app needs to run
+- [Quick start](https://simple-paperless.verdet.me/docs/getting-started/quick-start/): installation with Docker Compose, and updates
+- [Unraid](https://simple-paperless.verdet.me/docs/getting-started/unraid/): the template and its fields
+- [Storage paths as virtual folders](https://simple-paperless.verdet.me/docs/user-guide/virtual-folders/): made from the names of the storage paths
+- [Nested tags](https://simple-paperless.verdet.me/docs/user-guide/nested-tags/): tags inside their parents
+- [Inbox](https://simple-paperless.verdet.me/docs/user-guide/inbox/): from the scanner to the archive
+- [Saved views](https://simple-paperless.verdet.me/docs/user-guide/saved-views/): shared with Paperless-ngx
+- [Settings](https://simple-paperless.verdet.me/docs/configuration/settings/): the environment variables
+- [Single sign-on](https://simple-paperless.verdet.me/docs/configuration/single-sign-on/): through the OpenID Connect provider of Paperless-ngx
+- [AI tool](https://simple-paperless.verdet.me/docs/configuration/ai-tool/): the button *Analyse again*
+- [Reverse proxy](https://simple-paperless.verdet.me/docs/configuration/reverse-proxy/): HTTPS, headers, caches, a sign-on in front
+- [Running without https](https://simple-paperless.verdet.me/docs/configuration/without-https/): on a home network, and what it means
+- [Sign-in and data](https://simple-paperless.verdet.me/docs/trust/sign-in-and-data/): what is kept, and where
+- [Security](https://simple-paperless.verdet.me/docs/trust/security/): how the app protects the session and the server
+- [Release notes](https://simple-paperless.verdet.me/docs/release-notes/): what changed
+
+## Project
+
+- [Source code](https://github.com/vincentmakes/simple-paperless): the app, the documentation and this website, on GitHub

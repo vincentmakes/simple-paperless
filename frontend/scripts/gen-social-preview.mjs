@@ -1,9 +1,11 @@
 /**
  * Draws docs/social-preview.png, the picture GitHub and others show with a link
  * to the project: the logo, the name and the running app, in the theme's colours.
+ * Its two photographs of the app are kept as docs/screenshots/hero-desktop.png and
+ * hero-phone.png, for the website, which has the same picture as live elements.
  *
  * It photographs the demo, so start that first (`npm run build`, `make demo`), then
- * run `npm run gen:social-preview` and commit the result. `APP_URL` is where the
+ * run `npm run gen:social-preview` and commit the results. `APP_URL` is where the
  * demo runs, by default http://localhost:8989.
  * Needs Node 22.18 or later (it imports TypeScript) and Playwright's Chromium.
  */
@@ -20,7 +22,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const browser = await chromium.launch();
 
 /** The document list, as someone signed in to the demo sees it. */
-async function photograph({ prepare, ...options }) {
+async function photograph({ file, prepare, ...options }) {
   const context = await browser.newContext({ deviceScaleFactor: 2, locale: "en-US", ...options });
   const page = await context.newPage();
   await page.goto(APP_URL);
@@ -33,12 +35,13 @@ async function photograph({ prepare, ...options }) {
   // Thumbnails, and whatever still fades.
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(500);
-  const picture = await page.screenshot();
+  const picture = await page.screenshot({ path: path.join(root, "docs/screenshots", file) });
   await context.close();
   return `data:image/png;base64,${picture.toString("base64")}`;
 }
 
 const desktop = await photograph({
+  file: "hero-desktop.png",
   viewport: { width: 1180, height: 820 },
   prepare: async (page) => {
     await page.getByRole("button", { name: "Hide sidebar" }).click();
@@ -53,6 +56,7 @@ const desktop = await photograph({
   },
 });
 const phone = await photograph({
+  file: "hero-phone.png",
   viewport: { width: 390, height: 780 },
   isMobile: true,
   hasTouch: true,

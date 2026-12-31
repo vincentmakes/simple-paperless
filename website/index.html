@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simple Paperless | Your Paperless-ngx archive in virtual folders</title>
+  <meta name="description" content="A clean, mobile-friendly web client that shows your existing Paperless-ngx archive in virtual folders, with quick preview, editing, saved views and upload.">
+  <link rel="canonical" href="https://simple-paperless.verdet.me/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://simple-paperless.verdet.me/">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:site_name" content="Simple Paperless">
+  <meta property="og:title" content="Simple Paperless: your Paperless-ngx archive in virtual folders">
+  <meta property="og:description" content="A clean, mobile-friendly web client that shows your existing Paperless-ngx archive in virtual folders, with quick preview, editing, saved views and upload.">
+  <meta property="og:image" content="https://simple-paperless.verdet.me/assets/brand/og.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="The Simple Paperless logo beside the document list on a desktop and on a phone">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Simple Paperless: your Paperless-ngx archive in virtual folders">
+  <meta name="twitter:description" content="A clean, mobile-friendly web client that shows your existing Paperless-ngx archive in virtual folders, with quick preview, editing, saved views and upload.">
+  <meta name="twitter:image" content="https://simple-paperless.verdet.me/assets/brand/og.png">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="icon" href="favicon.ico" sizes="48x48">
+  <link rel="icon" href="assets/brand/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
+  <!-- What only works with JavaScript is styled under .js. Set before the first paint. -->
+  <script>document.documentElement.classList.add('js')</script>
+  <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/site.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "Simple Paperless",
+    "url": "https://simple-paperless.verdet.me/",
+    "inLanguage": "en"
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Simple Paperless",
+    "inLanguage": "en",
+    "description": "A clean, mobile-friendly web client that shows your existing Paperless-ngx archive in virtual folders, with quick preview, editing, saved views and upload.",
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Docker (amd64, arm64)",
+    "softwareRequirements": "Paperless-ngx 3.5 or later",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
+    "license": "https://opensource.org/licenses/MIT",
+    "url": "https://simple-paperless.verdet.me/",
+    "image": "https://simple-paperless.verdet.me/assets/brand/og.png",
+    "sameAs": ["https://github.com/vincentmakes/simple-paperless"],
+    "author": {
+      "@type": "Person",
+      "name": "Vincent Verdet",
+      "url": "https://cv.verdet.me",
+      "image": "https://simple-paperless.verdet.me/assets/about/vincent-verdet.jpeg",
+      "sameAs": [
+        "https://www.linkedin.com/in/vincent-verdet/",
+        "https://github.com/vincentmakes"
+      ]
+    }
+  }
+  </script>
+</head>
+<body>
+  <!-- Icons, used with <use href="#i-…">; written by the script from the names used on this page. -->
+  <svg width="0" height="0" class="sprite" aria-hidden="true" focusable="false">
+    <!-- icons: npm run gen:website -->
+    <symbol id="i-account_tree" viewBox="0 -960 960 960"><path fill="currentColor" d="M604-120v-125H450v-410h-93v130H80v-315h277v125h247v-125h276v315H604v-130h-94v350h94v-130h276v315H604ZM140-780v195-195Zm524 405v195-195Zm0-405v195-195Zm0 195h156v-195H664v195Zm0 405h156v-195H664v195ZM140-585h157v-195H140v195Z"/></symbol>
+    <symbol id="i-arrow_back" viewBox="0 -960 960 960"><path fill="currentColor" d="m274-450 248 248-42 42-320-320 320-320 42 42-248 248h526v60H274Z"/></symbol>
+    <symbol id="i-arrow_forward" viewBox="0 -960 960 960"><path fill="currentColor" d="M686-450H160v-60h526L438-758l42-42 320 320-320 320-42-42 248-248Z"/></symbol>
+    <symbol id="i-balance" viewBox="0 -960 960 960"><path fill="currentColor" d="M80-120v-60h370v-484q-26-9-46.5-29.5T374-740H215l125 302q-1 45-38.5 76.5T210-330q-54 0-91.5-31.5T80-438l125-302h-85v-60h254q12-35 41-57.5t65-22.5q36 0 65 22.5t41 57.5h254v60h-85l125 302q-1 45-38.5 76.5T750-330q-54 0-91.5-31.5T620-438l125-302H586q-9 26-29.5 46.5T510-664v484h370v60H80Zm595-320h150l-75-184-75 184Zm-540 0h150l-75-184-75 184Zm345-280q21 0 35.5-15t14.5-35q0-21-14.5-35.5T480-820q-20 0-35 14.5T430-770q0 20 15 35t35 15Z"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 -960 960 960"><path fill="currentColor" d="M200-120v-665q0-24 18-42t42-18h440q24 0 42 18t18 42v665L480-240 200-120Zm60-91 220-93 220 93v-574H260v574Zm0-574h440-440Z"/></symbol>
+    <symbol id="i-calendar_month" viewBox="0 -960 960 960"><path fill="currentColor" d="M180-80q-24 0-42-18t-18-42v-620q0-24 18-42t42-18h65v-60h65v60h340v-60h65v60h65q24 0 42 18t18 42v620q0 24-18 42t-42 18H180Zm0-60h600v-430H180v430Zm0-490h600v-130H180v130Zm0 0v-130 130Zm300 230q-17 0-28.5-11.5T440-440q0-17 11.5-28.5T480-480q17 0 28.5 11.5T520-440q0 17-11.5 28.5T480-400Zm-188.5-11.5Q280-423 280-440t11.5-28.5Q303-480 320-480t28.5 11.5Q360-457 360-440t-11.5 28.5Q337-400 320-400t-28.5-11.5ZM640-400q-17 0-28.5-11.5T600-440q0-17 11.5-28.5T640-480q17 0 28.5 11.5T680-440q0 17-11.5 28.5T640-400ZM480-240q-17 0-28.5-11.5T440-280q0-17 11.5-28.5T480-320q17 0 28.5 11.5T520-280q0 17-11.5 28.5T480-240Zm-188.5-11.5Q280-263 280-280t11.5-28.5Q303-320 320-320t28.5 11.5Q360-297 360-280t-11.5 28.5Q337-240 320-240t-28.5-11.5ZM640-240q-17 0-28.5-11.5T600-280q0-17 11.5-28.5T640-320q17 0 28.5 11.5T680-280q0 17-11.5 28.5T640-240Z"/></symbol>
+    <symbol id="i-calendar_today" viewBox="0 -960 960 960"><path fill="currentColor" d="M180-80q-24 0-42-18t-18-42v-620q0-24 18-42t42-18h65v-60h65v60h340v-60h65v60h65q24 0 42 18t18 42v620q0 24-18 42t-42 18H180Zm0-60h600v-430H180v430Zm0-490h600v-130H180v130Zm0 0v-130 130Z"/></symbol>
+    <symbol id="i-check" viewBox="0 -960 960 960"><path fill="currentColor" d="M378-246 154-470l43-43 181 181 384-384 43 43-427 427Z"/></symbol>
+    <symbol id="i-check_circle" viewBox="0 -960 960 960"><path fill="currentColor" d="m421-298 283-283-46-45-237 237-120-120-45 45 165 166Zm59 218q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-156t86-127Q252-817 325-848.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 82-31.5 155T763-197.5q-54 54.5-127 86T480-80Zm0-60q142 0 241-99.5T820-480q0-142-99-241t-241-99q-141 0-240.5 99T140-480q0 141 99.5 240.5T480-140Zm0-340Z"/></symbol>
+    <symbol id="i-checklist" viewBox="0 -960 960 960"><path fill="currentColor" d="M222-214 80-356l42-42 100 99 179-179 42 43-221 221Zm0-320L80-676l42-42 100 99 179-179 42 43-221 221Zm298 244v-60h360v60H520Zm0-320v-60h360v60H520Z"/></symbol>
+    <symbol id="i-close" viewBox="0 -960 960 960"><path fill="currentColor" d="m249-207-42-42 231-231-231-231 42-42 231 231 231-231 42 42-231 231 231 231-42 42-231-231-231 231Z"/></symbol>
+    <symbol id="i-contact_page" viewBox="0 -960 960 960"><path fill="currentColor" d="M480-400q33 0 56.5-23.5T560-480q0-33-23.5-56.5T480-560q-33 0-56.5 23.5T400-480q0 33 23.5 56.5T480-400ZM320-240h320v-23q0-24-13-44t-36-30q-26-11-53.5-17t-57.5-6q-30 0-57.5 6T369-337q-23 10-36 30t-13 44v23ZM740-80H220q-24 0-42-18t-18-42v-680q0-24 18-42t42-18h341l239 239v501q0 24-18 42t-42 18Zm0-60v-474L534-820H220v680h520Zm-520 0v-680 680Z"/></symbol>
+    <symbol id="i-content_copy" viewBox="0 -960 960 960"><path fill="currentColor" d="M300-200q-24 0-42-18t-18-42v-560q0-24 18-42t42-18h440q24 0 42 18t18 42v560q0 24-18 42t-42 18H300Zm0-60h440v-560H300v560ZM180-80q-24 0-42-18t-18-42v-620h60v620h500v60H180Zm120-180v-560 560Z"/></symbol>
+    <symbol id="i-cookie" viewBox="0 -960 960 960"><path fill="currentColor" d="M480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.5Q80-398 80-480q0-83 31.5-155.5T197-763q54-55 126-86.5T475.56-881q19.44 0 38.44 1.5 19 1.5 38 5.5-6 40 6.5 78.5t39 68q26.5 29.5 66.5 45t89 9.5q-7 63 22 109t104 53q1 9 1 18v17q0 81.38-31.5 153.34Q817-250.71 763-196.62t-127 85.36Q563-80 480.27-80Zm-60.15-478Q446-558 464-576.12q18-18.12 18-44T463.88-664q-18.12-18-44-18T376-663.88q-18 18.12-18 44T376.12-576q18.12 18 44 18Zm-80 200Q366-358 384-376.12q18-18.12 18-44T383.88-464q-18.12-18-44-18T296-463.88q-18 18.12-18 44T296.12-376q18.12 18 44 18ZM600-320q17 0 28.5-11.5T640-360q0-17-11.5-28.5T600-400q-17 0-28.5 11.5T560-360q0 17 11.5 28.5T600-320ZM480-140q142 0 236-93.5T821-464q-54-20-87.5-59.5T692-614q-81-11-136.5-70T492-821q-74-3-138.5 24t-112 74Q194-676 167-612.5T140-480q0 142 99 241t241 99Zm1-345Z"/></symbol>
+    <symbol id="i-dark_mode" viewBox="0 -960 960 960"><path fill="currentColor" d="M480-120q-150 0-255-105T120-480q0-150 105-255t255-105q8 0 17 .5t23 1.5q-36 32-56 79t-20 99q0 90 63 153t153 63q52 0 99-18.5t79-51.5q1 12 1.5 19.5t.5 14.5q0 150-105 255T480-120Zm0-60q109 0 190-67.5T771-406q-25 11-53.67 16.5Q688.67-384 660-384q-114.69 0-195.34-80.66Q384-545.31 384-660q0-24 5-51.5t18-62.5q-98 27-162.5 109.5T180-480q0 125 87.5 212.5T480-180Zm-4-297Z"/></symbol>
+    <symbol id="i-database_off" viewBox="0 -960 960 960"><path fill="currentColor" d="M447-446Zm94-84Zm-94 84Zm94-84Zm-94 84Zm94-84ZM813-58 68-803l43-43 745 745-43 43Zm-333-62q-151 0-255.5-46.5T120-280v-400q0-26 16.98-49.15T185-772l220 220q-66-7-124-23.5T180-618v155q54 32 133 50.5T478.62-394q20.38 0 40.38-1 20-1 40-3l53 53q-32 5-65.5 8t-67.5 3q-88 0-166-18t-133-50v126q11 35 106 65.5T480-180q66.32 0 133.16-15T725-232l46 46q-49 30-124.5 48T480-120Zm338-104-38-38v-140q-22 12-46.5 22.5T681-361l-49-49q42-9 79.5-22.5t68.5-30.31V-618q-57 32-131.5 50T494-548l-62-62q33 3 83-.5T615.5-624q50.5-10 94-27.5T773-694q-27-32-117.5-59T480-780q-48 0-96.5 8T292-750l-50-50q48-19 108.5-29.5T480-840q149 0 254.5 47T840-680v400q0 15.36-5.5 29.18T818-224Z"/></symbol>
+    <symbol id="i-deployed_code" viewBox="0 -960 960 960"><path fill="currentColor" d="M450-154v-309L180-619v309l270 156Zm60 0 270-156v-310L510-463.16V-154Zm-30-360 266-155-266-154-267 154 267 155ZM150-258q-14.25-8.43-22.12-22.21Q120-294 120-310v-340q0-16 7.88-29.79Q135.75-693.57 150-702l300-173q14.33-8 30.16-8 15.84 0 29.84 8l300 173q14.25 8.43 22.13 22.21Q840-666 840-650v340q0 16-7.87 29.79Q824.25-266.43 810-258L510-85q-14.33 8-30.16 8Q464-77 450-85L150-258Zm330-222Z"/></symbol>
+    <symbol id="i-description" viewBox="0 -960 960 960"><path fill="currentColor" d="M319-250h322v-60H319v60Zm0-170h322v-60H319v60ZM220-80q-24 0-42-18t-18-42v-680q0-24 18-42t42-18h361l219 219v521q0 24-18 42t-42 18H220Zm331-554v-186H220v680h520v-494H551ZM220-820v186-186 680-680Z"/></symbol>
+    <symbol id="i-devices" viewBox="0 -960 960 960"><path fill="currentColor" d="M501-540ZM80-160v-60h421v60H80Zm100-120q-24 0-42-18t-18-42v-400q0-24 18-42t42-18h600q24 0 42 18t18 42H180v400h321v60H180Zm640 60v-400H621v400h199Zm-214 60q-18 0-31.5-13.5T561-205v-430q0-18 13.5-31.5T606-680h229q18 0 31.5 13.5T880-635v430q0 18-13.5 31.5T835-160H606Zm115-360q12 0 21-9t9-21q0-12-9-21t-21.48-9Q709-580 700-571t-9 21.48q0 11.52 9 20.52t21 9Zm0 100Z"/></symbol>
+    <symbol id="i-dns" viewBox="0 -960 960 960"><path fill="currentColor" d="M286.88-717q-20.88 0-35.38 14.62-14.5 14.62-14.5 35.5 0 20.88 14.62 35.38 14.62 14.5 35.5 14.5 20.88 0 35.38-14.62 14.5-14.62 14.5-35.5 0-20.88-14.62-35.38-14.62-14.5-35.5-14.5Zm0 414q-20.88 0-35.38 14.62-14.5 14.62-14.5 35.5 0 20.88 14.62 35.38 14.62 14.5 35.5 14.5 20.88 0 35.38-14.62 14.5-14.62 14.5-35.5 0-20.88-14.62-35.38-14.62-14.5-35.5-14.5ZM154-839h651q16 0 25.5 9.5t9.5 25.81V-535q0 17.42-9.5 29.21T805-494H154q-15 0-24.5-11.79T120-535v-268.69q0-16.31 9.5-25.81T154-839Zm26 60v225h600v-225H180Zm-26 353h647q15 0 27 12.5t12 28.53V-121q0 20-12 30.5T801-80H159q-16 0-27.5-10.5T120-121v-263.97q0-16.03 9.5-28.53T154-426Zm26 60v226h600v-226H180Zm0-413v225-225Zm0 413v226-226Z"/></symbol>
+    <symbol id="i-dock_to_left" viewBox="0 -960 960 960"><path fill="currentColor" d="M180-120q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v600q0 24.75-17.62 42.37Q804.75-120 780-120H180Zm453-60h147v-600H633v600Zm-60 0v-600H180v600h393Zm60 0h147-147Z"/></symbol>
+    <symbol id="i-edit" viewBox="0 -960 960 960"><path fill="currentColor" d="M180-180h44l472-471-44-44-472 471v44Zm-60 60v-128l575-574q8-8 19-12.5t23-4.5q11 0 22 4.5t20 12.5l44 44q9 9 13 20t4 22q0 11-4.5 22.5T823-694L248-120H120Zm659-617-41-41 41 41Zm-105 64-22-22 44 44-22-22Z"/></symbol>
+    <symbol id="i-folder" viewBox="0 -960 960 960"><path fill="currentColor" d="M140-160q-24 0-42-18.5T80-220v-520q0-23 18-41.5t42-18.5h281l60 60h339q23 0 41.5 18.5T880-680v460q0 23-18.5 41.5T820-160H140Zm0-60h680v-460H456l-60-60H140v520Zm0 0v-520 520Z"/></symbol>
+    <symbol id="i-folder_open" viewBox="0 -960 960 960"><path fill="currentColor" d="M140-160q-23 0-41.5-18.5T80-220v-520q0-23 18.5-41.5T140-800h281l60 60h339q23 0 41.5 18.5T880-680H455l-60-60H140v520l102-400h698L833-206q-6 24-22 35t-41 11H140Zm63-60h572l84-340H287l-84 340Zm0 0 84-340-84 340Zm-63-460v-60 60Z"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></symbol>
+    <symbol id="i-help" viewBox="0 -960 960 960"><path fill="currentColor" d="M511-258q11-11 11-27t-11-27q-11-11-27-11t-27 11q-11 11-11 27t11 27q11 11 27 11t27-11Zm-62-135h59q0-26 6.5-47.5T555-490q31-26 44-51t13-55q0-53-34.5-85T486-713q-49 0-86.5 24.5T345-621l53 20q11-28 33-43.5t52-15.5q34 0 55 18.5t21 47.5q0 22-13 41.5T508-512q-30 26-44.5 51.5T449-393Zm31 313q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-156t86-127Q252-817 325-848.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 82-31.5 155T763-197.5q-54 54.5-127 86T480-80Zm0-60q142 0 241-99.5T820-480q0-142-99-241t-241-99q-141 0-240.5 99T140-480q0 141 99.5 240.5T480-140Zm0-340Z"/></symbol>
+    <symbol id="i-image" viewBox="0 -960 960 960"><path fill="currentColor" d="M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h600v-600H180v600Zm56-97h489L578-473 446-302l-93-127-117 152Zm-56 97v-600 600Z"/></symbol>
+    <symbol id="i-install_desktop" viewBox="0 -960 960 960"><path fill="currentColor" d="M330-120v-80H140q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h360v60H140v520h680v-140h60v140q0 24-18 42t-42 18H630v80H330Zm350-294L494-600l42-42 114 114v-312h60v312l114-114 42 42-186 186Z"/></symbol>
+    <symbol id="i-key" viewBox="0 -960 960 960"><path fill="currentColor" d="M232-432q-20-20-20-48t20-48q20-20 48-20t48 20q20 20 20 48t-20 48q-20 20-48 20t-48-20Zm48 192q-100 0-170-70T40-480q0-100 70-170t170-70q72 0 126 34t85 103h356l113 113-167 153-88-64-88 64-75-60h-51q-25 60-78.5 98.5T280-240Zm0-60q58 0 107-38.5t63-98.5h114l54 45 88-63 82 62 85-79-51-51H450q-12-56-60-96.5T280-660q-75 0-127.5 52.5T100-480q0 75 52.5 127.5T280-300Z"/></symbol>
+    <symbol id="i-keyboard_arrow_down" viewBox="0 -960 960 960"><path fill="currentColor" d="M480-344 240-584l43-43 197 197 197-197 43 43-240 240Z"/></symbol>
+    <symbol id="i-leaf" viewBox="15 20 31 27"><path fill="currentColor" d="M45.3 20.2q.4 0 .4.4C45.8 34 39.5 42 29.5 43.1c-4.3.5-6.8 1-8.4 3.9C20.7 39.5 26.5 31.3 37.7 27.1C28 29.2 20.7 35.5 19.1 43.1C15.5 33 21 20.7 45.3 20.2Z"/></symbol>
+    <symbol id="i-linkedin" viewBox="0 0 24 24"><path fill="currentColor" d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></symbol>
+    <symbol id="i-local_cafe" viewBox="0 -960 960 960"><path fill="currentColor" d="M160-120v-60h640v60H160Zm151-140q-63 0-107-43.5T160-410v-430h660q24.75 0 42.38 17.62Q880-804.75 880-780v160q0 24.75-17.62 42.37Q844.75-560 820-560h-96v150q0 63-44 106.5T573-260H311Zm0-60h261.98q36.02 0 63.52-27.5T664-410v-370H220v370q0 35 28 62.5t63 27.5Zm413-300h96v-160h-96v160ZM311-320h-91 444-353Z"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 150 48"><path fill="#ffffff" d="M16.2 42H7.5A5.5 5.5 0 0 1 2 36.5v-30A5.5 5.5 0 0 1 7.5 1H27.4a5 5 0 0 1 3.5 1.45l8.1 8.1a5 5 0 0 1 1.5 3.55v4.5l-3.6.4v-5.2h-7.7a1.8 1.8 0 0 1-1.8-1.8V4.6H7.6a2 2 0 0 0-2 2v29.8a2 2 0 0 0 2 2h7.9q.2 1.8.7 3.6Z"/><path fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="3.2" stroke-linecap="round" d="M10.9 11.9h11.8M10.9 17.8h19.5M10.9 23.7h8.6"/><path fill="#5fd0c2" d="M45.3 20.2q.4 0 .4.4C45.8 34 39.5 42 29.5 43.1c-4.3.5-6.8 1-8.4 3.9C20.7 39.5 26.5 31.3 37.7 27.1C28 29.2 20.7 35.5 19.1 43.1C15.5 33 21 20.7 45.3 20.2Z"/><g stroke-width="0.7" stroke-linejoin="round"><path fill="#ffffff" stroke="#ffffff" d="M57.55 20.91Q55.72 20.91 54.37 20.35Q53.01 19.8 52.26 18.69Q51.5 17.58 51.47 15.92H54.67Q54.73 16.65 55.09 17.14Q55.46 17.63 56.08 17.88Q56.7 18.13 57.51 18.13Q58.27 18.13 58.83 17.91Q59.39 17.7 59.69 17.31Q59.99 16.92 59.99 16.42Q59.99 15.96 59.72 15.64Q59.44 15.32 58.89 15.08Q58.35 14.85 57.53 14.66L55.94 14.28Q54.03 13.84 52.95 12.85Q51.86 11.86 51.86 10.2Q51.86 8.84 52.6 7.82Q53.33 6.8 54.62 6.23Q55.91 5.66 57.56 5.66Q59.25 5.66 60.5 6.23Q61.75 6.81 62.44 7.83Q63.14 8.86 63.16 10.21H59.95Q59.88 9.36 59.25 8.9Q58.63 8.43 57.54 8.43Q56.81 8.43 56.31 8.63Q55.8 8.83 55.55 9.18Q55.29 9.53 55.29 9.98Q55.29 10.47 55.58 10.81Q55.88 11.14 56.39 11.36Q56.91 11.57 57.55 11.72L58.86 12.03Q59.88 12.26 60.71 12.64Q61.54 13.01 62.13 13.55Q62.72 14.09 63.04 14.8Q63.36 15.52 63.36 16.43Q63.36 17.81 62.66 18.82Q61.97 19.82 60.67 20.36Q59.37 20.91 57.55 20.91ZM65.08 20.7V9.56H68.36V20.7ZM66.72 8.2Q66 8.2 65.49 7.73Q64.98 7.25 64.98 6.58Q64.98 5.9 65.49 5.43Q66 4.96 66.72 4.96Q67.43 4.96 67.94 5.43Q68.45 5.9 68.45 6.58Q68.45 7.25 67.94 7.73Q67.43 8.2 66.72 8.2ZM70.51 20.7V9.56H73.54L73.72 12.4H73.49Q73.74 11.34 74.25 10.68Q74.76 10.02 75.44 9.71Q76.13 9.4 76.88 9.4Q78.07 9.4 78.81 10.17Q79.54 10.94 79.92 12.62H79.55Q79.81 11.49 80.38 10.78Q80.96 10.07 81.73 9.74Q82.5 9.4 83.35 9.4Q84.38 9.4 85.19 9.86Q85.99 10.31 86.45 11.15Q86.91 11.99 86.91 13.19V20.7H83.63V13.89Q83.63 13 83.16 12.56Q82.69 12.11 81.98 12.11Q81.46 12.11 81.08 12.34Q80.7 12.57 80.5 12.98Q80.29 13.39 80.29 13.95V20.7H77.13V13.83Q77.13 13.04 76.68 12.57Q76.23 12.11 75.51 12.11Q75.01 12.11 74.63 12.34Q74.24 12.56 74.01 12.99Q73.79 13.42 73.79 14.04V20.7ZM89.07 24.86V9.56H92.3V11.46H92.43Q92.64 10.98 93.03 10.51Q93.42 10.04 94.05 9.73Q94.68 9.42 95.59 9.42Q96.79 9.42 97.81 10.05Q98.82 10.67 99.44 11.94Q100.06 13.21 100.06 15.15Q100.06 17.02 99.46 18.3Q98.86 19.57 97.85 20.22Q96.83 20.87 95.57 20.87Q94.7 20.87 94.08 20.58Q93.45 20.29 93.05 19.84Q92.65 19.39 92.43 18.9H92.34V24.86ZM94.49 18.28Q95.21 18.28 95.69 17.89Q96.18 17.49 96.44 16.78Q96.69 16.07 96.69 15.14Q96.69 14.21 96.44 13.5Q96.19 12.8 95.7 12.41Q95.21 12.01 94.49 12.01Q93.78 12.01 93.29 12.4Q92.79 12.78 92.53 13.48Q92.27 14.18 92.27 15.14Q92.27 16.09 92.53 16.79Q92.79 17.5 93.29 17.89Q93.79 18.28 94.49 18.28ZM105.05 5.86V20.7H101.77V5.86ZM112.33 20.91Q110.6 20.91 109.35 20.22Q108.1 19.52 107.43 18.24Q106.76 16.95 106.76 15.18Q106.76 13.46 107.43 12.17Q108.09 10.87 109.32 10.15Q110.54 9.42 112.19 9.42Q113.33 9.42 114.3 9.79Q115.27 10.15 115.99 10.86Q116.71 11.57 117.11 12.63Q117.5 13.69 117.5 15.09V15.95H107.99V13.98H115.93L114.4 14.48Q114.4 13.66 114.15 13.07Q113.9 12.48 113.42 12.16Q112.94 11.83 112.22 11.83Q111.5 11.83 111 12.16Q110.51 12.49 110.25 13.06Q109.99 13.63 109.99 14.38V15.78Q109.99 16.68 110.29 17.29Q110.59 17.9 111.13 18.2Q111.67 18.5 112.38 18.5Q112.87 18.5 113.27 18.36Q113.67 18.22 113.96 17.95Q114.25 17.68 114.4 17.29L117.34 17.8Q117.07 18.74 116.39 19.44Q115.71 20.14 114.68 20.53Q113.66 20.91 112.33 20.91Z"/><path fill="#5fd0c2" stroke="#5fd0c2" d="M51.33 39.5V24.66H57.29Q58.97 24.66 60.17 25.3Q61.38 25.95 62.02 27.1Q62.66 28.24 62.66 29.74Q62.66 31.25 62.01 32.38Q61.36 33.51 60.13 34.15Q58.91 34.78 57.2 34.78H53.45V32.13H56.63Q57.49 32.13 58.07 31.83Q58.65 31.53 58.93 30.99Q59.22 30.45 59.22 29.74Q59.22 29.02 58.93 28.49Q58.65 27.96 58.07 27.66Q57.49 27.37 56.62 27.37H54.66V39.5ZM67.43 39.71Q66.37 39.71 65.54 39.34Q64.7 38.97 64.23 38.24Q63.75 37.5 63.75 36.4Q63.75 35.47 64.08 34.84Q64.42 34.21 65 33.82Q65.58 33.43 66.33 33.22Q67.08 33.01 67.92 32.94Q68.87 32.85 69.46 32.76Q70.04 32.67 70.31 32.49Q70.58 32.3 70.58 31.95V31.91Q70.58 31.48 70.39 31.19Q70.2 30.9 69.85 30.74Q69.49 30.59 68.97 30.59Q68.46 30.59 68.06 30.74Q67.67 30.9 67.42 31.17Q67.16 31.44 67.06 31.79L64.07 31.37Q64.32 30.4 64.97 29.7Q65.63 29 66.65 28.61Q67.67 28.22 69 28.22Q69.98 28.22 70.86 28.46Q71.74 28.69 72.41 29.15Q73.09 29.62 73.47 30.32Q73.86 31.02 73.86 31.96V39.5H70.77V37.95H70.67Q70.38 38.49 69.93 38.89Q69.47 39.28 68.85 39.49Q68.23 39.71 67.43 39.71ZM68.4 37.49Q69.04 37.49 69.54 37.23Q70.03 36.98 70.32 36.53Q70.61 36.09 70.61 35.53V34.41Q70.47 34.49 70.22 34.56Q69.98 34.64 69.69 34.7Q69.4 34.76 69.11 34.8Q68.82 34.85 68.57 34.88Q68.05 34.96 67.67 35.13Q67.28 35.31 67.08 35.59Q66.87 35.86 66.87 36.27Q66.87 36.67 67.07 36.94Q67.27 37.21 67.61 37.35Q67.96 37.49 68.4 37.49ZM76.01 43.66V28.36H79.24V30.26H79.38Q79.58 29.78 79.98 29.31Q80.37 28.84 81 28.53Q81.62 28.22 82.54 28.22Q83.74 28.22 84.75 28.85Q85.76 29.47 86.38 30.74Q87 32.01 87 33.95Q87 35.82 86.41 37.1Q85.81 38.37 84.79 39.02Q83.77 39.67 82.51 39.67Q81.64 39.67 81.02 39.38Q80.4 39.09 79.99 38.64Q79.59 38.19 79.38 37.7H79.29V43.66ZM81.43 37.08Q82.15 37.08 82.64 36.69Q83.13 36.29 83.38 35.58Q83.63 34.87 83.63 33.94Q83.63 33.01 83.38 32.3Q83.13 31.6 82.64 31.21Q82.15 30.81 81.43 30.81Q80.73 30.81 80.23 31.2Q79.74 31.58 79.48 32.28Q79.22 32.98 79.22 33.94Q79.22 34.89 79.48 35.59Q79.74 36.3 80.24 36.69Q80.74 37.08 81.43 37.08ZM93.84 39.71Q92.11 39.71 90.86 39.02Q89.61 38.32 88.94 37.04Q88.27 35.75 88.27 33.98Q88.27 32.26 88.94 30.97Q89.61 29.67 90.83 28.95Q92.05 28.22 93.7 28.22Q94.84 28.22 95.81 28.59Q96.78 28.95 97.5 29.66Q98.22 30.37 98.62 31.43Q99.02 32.49 99.02 33.89V34.75H89.5V32.78H97.44L95.91 33.28Q95.91 32.46 95.66 31.87Q95.41 31.28 94.93 30.96Q94.45 30.63 93.73 30.63Q93.01 30.63 92.52 30.96Q92.02 31.29 91.76 31.86Q91.5 32.43 91.5 33.18V34.58Q91.5 35.48 91.8 36.09Q92.1 36.7 92.64 37Q93.18 37.3 93.9 37.3Q94.39 37.3 94.79 37.16Q95.19 37.02 95.47 36.75Q95.76 36.48 95.91 36.09L98.85 36.6Q98.58 37.54 97.9 38.24Q97.22 38.94 96.2 39.33Q95.17 39.71 93.84 39.71ZM100.68 39.5V28.36H103.86V30.36H103.98Q104.28 29.28 104.99 28.75Q105.69 28.22 106.62 28.22Q106.85 28.22 107.12 28.25Q107.38 28.28 107.6 28.33V31.22Q107.37 31.14 106.97 31.09Q106.58 31.05 106.25 31.05Q105.6 31.05 105.07 31.34Q104.55 31.62 104.26 32.13Q103.96 32.64 103.96 33.32V39.5ZM112.18 24.66V39.5H108.9V24.66ZM119.46 39.71Q117.73 39.71 116.48 39.02Q115.23 38.32 114.56 37.04Q113.89 35.75 113.89 33.98Q113.89 32.26 114.56 30.97Q115.23 29.67 116.45 28.95Q117.67 28.22 119.33 28.22Q120.47 28.22 121.43 28.59Q122.4 28.95 123.12 29.66Q123.84 30.37 124.24 31.43Q124.64 32.49 124.64 33.89V34.75H115.12V32.78H123.06L121.53 33.28Q121.53 32.46 121.28 31.87Q121.04 31.28 120.55 30.96Q120.07 30.63 119.35 30.63Q118.63 30.63 118.14 30.96Q117.64 31.29 117.38 31.86Q117.12 32.43 117.12 33.18V34.58Q117.12 35.48 117.42 36.09Q117.72 36.7 118.26 37Q118.8 37.3 119.52 37.3Q120.01 37.3 120.41 37.16Q120.81 37.02 121.1 36.75Q121.39 36.48 121.53 36.09L124.47 36.6Q124.2 37.54 123.52 38.24Q122.84 38.94 121.82 39.33Q120.79 39.71 119.46 39.71ZM130.89 39.71Q129.49 39.71 128.42 39.32Q127.35 38.92 126.67 38.17Q126 37.42 125.81 36.37L128.86 35.88Q129.07 36.62 129.59 37Q130.1 37.38 131 37.38Q131.78 37.38 132.23 37.09Q132.67 36.81 132.67 36.35Q132.67 35.95 132.33 35.7Q131.99 35.45 131.28 35.3L129.35 34.92Q127.71 34.59 126.9 33.79Q126.09 32.99 126.09 31.73Q126.09 30.63 126.69 29.85Q127.28 29.06 128.36 28.64Q129.44 28.22 130.9 28.22Q132.26 28.22 133.27 28.59Q134.28 28.97 134.89 29.64Q135.51 30.32 135.71 31.27L132.8 31.74Q132.64 31.18 132.17 30.85Q131.7 30.52 130.96 30.52Q130.28 30.52 129.82 30.79Q129.36 31.07 129.36 31.53Q129.36 31.9 129.65 32.17Q129.95 32.44 130.69 32.59L132.77 32.99Q134.41 33.3 135.21 34.05Q136.02 34.79 136.02 35.99Q136.02 37.12 135.36 37.95Q134.7 38.79 133.54 39.25Q132.39 39.71 130.89 39.71ZM142.24 39.71Q140.84 39.71 139.77 39.32Q138.7 38.92 138.02 38.17Q137.35 37.42 137.16 36.37L140.2 35.88Q140.42 36.62 140.94 37Q141.45 37.38 142.35 37.38Q143.13 37.38 143.58 37.09Q144.02 36.81 144.02 36.35Q144.02 35.95 143.68 35.7Q143.34 35.45 142.63 35.3L140.7 34.92Q139.06 34.59 138.25 33.79Q137.44 32.99 137.44 31.73Q137.44 30.63 138.04 29.85Q138.63 29.06 139.71 28.64Q140.79 28.22 142.25 28.22Q143.61 28.22 144.62 28.59Q145.63 28.97 146.24 29.64Q146.86 30.32 147.06 31.27L144.15 31.74Q143.99 31.18 143.52 30.85Q143.05 30.52 142.3 30.52Q141.63 30.52 141.17 30.79Q140.71 31.07 140.71 31.53Q140.71 31.9 141 32.17Q141.3 32.44 142.04 32.59L144.12 32.99Q145.76 33.3 146.56 34.05Q147.37 34.79 147.37 35.99Q147.37 37.12 146.71 37.95Q146.05 38.79 144.89 39.25Q143.73 39.71 142.24 39.71Z"/></g></symbol>
+    <symbol id="i-menu" viewBox="0 -960 960 960"><path fill="currentColor" d="M120-240v-60h720v60H120Zm0-210v-60h720v60H120Zm0-210v-60h720v60H120Z"/></symbol>
+    <symbol id="i-open_in_full" viewBox="0 -960 960 960"><path fill="currentColor" d="M120-120v-300h60v198l558-558H540v-60h300v300h-60v-198L222-180h198v60H120Z"/></symbol>
+    <symbol id="i-outbox" viewBox="0 -960 960 960"><path fill="currentColor" d="M453-422v-189l-79 79-43-43 152-152 152 152-43 43-79-79v189h-60ZM180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h600v-136H634q-26 40-67.5 61.5T480-233q-45 0-86.5-21.5T326-316H180v136Zm374-136.5q33-23.5 56-59.5h170v-404H180v404h170q23 36 56.25 59.5 33.24 23.5 74 23.5Q521-293 554-316.5ZM180-180h600-600Z"/></symbol>
+    <symbol id="i-person" viewBox="0 -960 960 960"><path fill="currentColor" d="M372-523q-42-42-42-108t42-108q42-42 108-42t108 42q42 42 42 108t-42 108q-42 42-108 42t-108-42ZM160-160v-94q0-38 19-65t49-41q67-30 128.5-45T480-420q62 0 123 15.5T731-360q31 14 50 41t19 65v94H160Zm60-60h520v-34q0-16-9.5-30.5T707-306q-64-31-117-42.5T480-360q-57 0-111 11.5T252-306q-14 7-23 21.5t-9 30.5v34Zm324.5-346.5Q570-592 570-631t-25.5-64.5Q519-721 480-721t-64.5 25.5Q390-670 390-631t25.5 64.5Q441-541 480-541t64.5-25.5ZM480-631Zm0 411Z"/></symbol>
+    <symbol id="i-play_arrow-fill" viewBox="0 -960 960 960"><path fill="currentColor" d="M320-203v-560l440 280-440 280Z"/></symbol>
+    <symbol id="i-rotate_right" viewBox="0 -960 960 960"><path fill="currentColor" d="M527-80v-60q35-6 69-19.5t66-37.5l43 44q-40 30-85 48t-93 25Zm-90 0q-137-21-226-122t-89-241q0-75 28-140.5T227-698q49-49 114.5-77T482-803h20l-79-79 44-44 153 153-153 153-44-44 79-79h-20q-127 0-213.5 86.5T182-443q0 117 72.5 199.5T437-140v60Zm331-136-44-44q23-30 36.5-65t18.5-73h61q-7 51-25.5 97.5T768-216Zm72-272h-61q-5-35-18.5-70T724-626l44-43q29 40 47 85.5t25 95.5Z"/></symbol>
+    <symbol id="i-scanner" viewBox="0 -960 960 960"><path fill="currentColor" d="M751-460 146-700l22-60 615 244q32 13 44.5 34t12.5 57v205q0 24-18 42t-42 18H180q-24 0-42-18t-18-42v-180q0-24 18-42t42-18h571Zm29 240v-180H180v180h600Zm-400-60h340v-60H380v60Zm-88.5-8.68q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68ZM180-220v-180 180Z"/></symbol>
+    <symbol id="i-search" viewBox="0 -960 960 960"><path fill="currentColor" d="M796-121 533-384q-30 26-70 40.5T378-329q-108 0-183-75t-75-181q0-106 75-181t182-75q106 0 180.5 75T632-585q0 43-14 83t-42 75l264 262-44 44ZM377-389q81 0 138-57.5T572-585q0-81-57-138.5T377-781q-82 0-139.5 57.5T180-585q0 81 57.5 138.5T377-389Z"/></symbol>
+    <symbol id="i-sell" viewBox="0 -960 960 960"><path fill="currentColor" d="M863-404 557-97q-9 8.5-20.25 12.75T514.25-80Q503-80 492-84.5T472-97L98-472q-8-8-13-18.96-5-10.95-5-23.04v-306q0-24.75 17.63-42.38Q115.25-880 140-880h307q12.07 0 23.39 4.87Q481.7-870.25 490-862l373 373q9.39 9 13.7 20.25 4.3 11.25 4.3 22.5t-4.5 22.75Q872-412 863-404ZM516-138l306-307-375-375H140v304l376 378ZM245-664q21 0 36.5-15.5T297-716q0-21-15.5-36.5T245-768q-21 0-36.5 15.5T193-716q0 21 15.5 36.5T245-664Zm236 185Z"/></symbol>
+    <symbol id="i-table_rows" viewBox="0 -960 960 960"><path fill="currentColor" d="M780-180v-157H180v157h600Zm0-217v-166H180v166h600Zm0-226v-157H180v157h600ZM180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Z"/></symbol>
+    <symbol id="i-tune" viewBox="0 -960 960 960"><path fill="currentColor" d="M427-120v-225h60v83h353v60H487v82h-60Zm-307-82v-60h247v60H120Zm187-166v-82H120v-60h187v-84h60v226h-60Zm120-82v-60h413v60H427Zm166-165v-225h60v82h187v60H653v83h-60Zm-473-83v-60h413v60H120Z"/></symbol>
+    <symbol id="i-upload" viewBox="0 -960 960 960"><path fill="currentColor" d="M450-313v-371L330-564l-43-43 193-193 193 193-43 43-120-120v371h-60ZM220-160q-24 0-42-18t-18-42v-143h60v143h520v-143h60v143q0 24-18 42t-42 18H220Z"/></symbol>
+    <symbol id="i-verified_user" viewBox="0 -960 960 960"><path fill="currentColor" d="m436-347 228-228-42-41-183 183-101-101-44 44 142 143Zm44 266q-140-35-230-162.5T160-523v-238l320-120 320 120v238q0 152-90 279.5T480-81Zm0-62q115-38 187.5-143.5T740-523v-196l-260-98-260 98v196q0 131 72.5 236.5T480-143Zm0-337Z"/></symbol>
+    <symbol id="i-visibility" viewBox="0 -960 960 960"><path fill="currentColor" d="M600.5-379.5Q650-429 650-500t-49.5-120.5Q551-670 480-670t-120.5 49.5Q310-571 310-500t49.5 120.5Q409-330 480-330t120.5-49.5Zm-200-41Q368-453 368-500t32.5-79.5Q433-612 480-612t79.5 32.5Q592-547 592-500t-32.5 79.5Q527-388 480-388t-79.5-32.5ZM216-283Q98-366 40-500q58-134 176-217t264-83q146 0 264 83t176 217q-58 134-176 217t-264 83q-146 0-264-83Zm264-217Zm222.5 174.5Q804-391 857-500q-53-109-154.5-174.5T480-740q-121 0-222.5 65.5T102-500q54 109 155.5 174.5T480-260q121 0 222.5-65.5Z"/></symbol>
+    <symbol id="i-wand_stars" viewBox="0 -960 960 960"><path fill="currentColor" d="m162-121-42-42 326-326-185-46 192-120-16-225 173 145 209-84-85 209 146 173-226-17-119 192-46-185-327 326Zm25-544-67-67 68-68 67 67-68 68Zm372 251 63-102 120 9-78-92 45-111-111 45-92-78 9 120-102 64 117 29 29 116Zm174 294-67-68 67-67 67 68-67 67ZM578-579Z"/></symbol>
+    <symbol id="i-workspaces" viewBox="0 -960 960 960"><path fill="currentColor" d="M123.5-163.5Q80-207 80-270t43.5-106.5Q167-420 230-420t106.5 43.5Q380-333 380-270t-43.5 106.5Q293-120 230-120t-106.5-43.5Zm501 0Q581-207 581-270t43.5-106.5Q668-420 731-420t106.5 43.5Q881-333 881-270t-43.5 106.5Q794-120 731-120t-106.5-43.5Zm-331-42.91q26.5-26.41 26.5-63.5t-26.41-63.59q-26.41-26.5-63.5-26.5t-63.59 26.41q-26.5 26.41-26.5 63.5t26.41 63.59q26.41 26.5 63.5 26.5t63.59-26.41Zm501 0q26.5-26.41 26.5-63.5t-26.41-63.59q-26.41-26.5-63.5-26.5t-63.59 26.41q-26.5 26.41-26.5 63.5t26.41 63.59q26.41 26.5 63.5 26.5t63.59-26.41Zm-420-378.09Q331-628 331-691t43.5-106.5Q418-841 481-841t106.5 43.5Q631-754 631-691t-43.5 106.5Q544-541 481-541t-106.5-43.5Zm170-42.91q26.5-26.41 26.5-63.5t-26.41-63.59q-26.41-26.5-63.5-26.5t-63.59 26.41q-26.5 26.41-26.5 63.5t26.41 63.59q26.41 26.5 63.5 26.5t63.59-26.41ZM481-691Zm250 421Zm-501 0Z"/></symbol>
+    <!-- /icons -->
+  </svg>
+
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="bar teal" id="bar">
+    <div class="shell bar-inner">
+      <a href="#top" class="bar-logo" aria-label="Simple Paperless"><svg class="logo" aria-hidden="true" focusable="false"><use href="#i-logo"/></svg></a>
+      <nav class="bar-nav" id="bar-nav" aria-label="Main">
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#how-it-works">How it works</a>
+        <a href="#install">Install</a>
+        <a href="/docs/">Docs</a>
+        <a href="https://github.com/vincentmakes/simple-paperless" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-github"/></svg>GitHub</a>
+        <a href="https://codespaces.new/vincentmakes/simple-paperless" class="btn btn-light btn-small" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-play_arrow-fill"/></svg>Try the demo</a>
+      </nav>
+      <button class="icon-btn menu-toggle" id="menu-toggle" type="button" aria-label="Menu" aria-controls="bar-nav" aria-expanded="false">
+        <svg class="icon menu-open" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg><svg class="icon menu-close" aria-hidden="true" focusable="false"><use href="#i-close"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <svg class="hero-leaf" aria-hidden="true" focusable="false"><use href="#i-leaf"/></svg>
+      <div class="shell hero-grid">
+        <div class="hero-text">
+          <p class="hero-tag"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-github"/></svg>Open source, for your existing server</p>
+          <h1 id="hero-title">Your <span class="nb">Paperless-ngx</span> archive in <span class="nb">virtual folders</span></h1>
+          <p class="hero-lead">A clean, mobile-friendly web client. A virtual folder is a view, not a place, made from what <span class="nb">Paperless-ngx</span> already knows about a document.</p>
+          <div class="actions">
+            <a href="https://codespaces.new/vincentmakes/simple-paperless" class="btn btn-light" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-play_arrow-fill"/></svg>Try the demo</a>
+            <a href="/docs/getting-started/quick-start/" class="btn btn-glass">Get started</a>
+            <a href="https://github.com/vincentmakes/simple-paperless" class="btn btn-glass" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-github"/></svg>GitHub</a>
+          </div>
+          <p class="hero-note">The demo runs in GitHub Codespaces. Sign in as <code>demo</code> / <code>demo</code>.</p>
+        </div>
+        <div class="hero-media">
+          <div class="window hero-window">
+            <picture>
+              <source type="image/webp" srcset="assets/screens/hero-desktop-900.webp 900w, assets/screens/hero-desktop-1800.webp 1800w" sizes="(min-width: 960px) 900px, 112vw">
+              <img src="assets/screens/hero-desktop.png" alt="The document list on a desktop, grouped by storage path: the virtual folders Work, Clients, Meridian Publishing and Invoices are open inside each other, down to the documents" width="2360" height="1640" fetchpriority="high">
+            </picture>
+          </div>
+          <div class="phone hero-phone">
+            <picture>
+              <source type="image/webp" srcset="assets/screens/hero-phone-390.webp 390w, assets/screens/hero-phone-780.webp 780w" sizes="(min-width: 960px) 260px, 38vw">
+              <img src="assets/screens/hero-phone.png" alt="The same archive on a phone in the dark theme, as a list with thumbnails and tags" width="780" height="1560" decoding="async">
+            </picture>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="facts" aria-label="In short">
+      <ul class="shell facts-list">
+        <li>
+          <span class="disc hue-1"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dns"/></svg></span>
+          <div><strong>Runs beside <span class="nb">Paperless-ngx</span></strong><span>Your existing server, 3.5 or later</span></div>
+        </li>
+        <li>
+          <span class="disc hue-3"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-verified_user"/></svg></span>
+          <div><strong>Its accounts and permissions</strong><span>You see what it allows you</span></div>
+        </li>
+        <li>
+          <span class="disc hue-5"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-database_off"/></svg></span>
+          <div><strong>Stores no documents</strong><span>No database, no data folder</span></div>
+        </li>
+        <li>
+          <span class="disc hue-7"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-deployed_code"/></svg></span>
+          <div><strong>One Docker image</strong><span>For amd64 and arm64</span></div>
+        </li>
+        <li>
+          <span class="disc hue-4"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-balance"/></svg></span>
+          <div><strong>Open source</strong><span>MIT licence</span></div>
+        </li>
+      </ul>
+    </section>
+
+    <section class="section" id="virtual-folders" aria-labelledby="folders-title">
+      <div class="shell">
+        <div class="intro">
+          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder_open"/></svg>Virtual folders</span>
+          <h2 id="folders-title">A virtual folder is a view, not a place</h2>
+          <p>One document can be in several virtual folders at once, for example under each of its tags, and you choose the hierarchy that suits what you are looking for.</p>
+        </div>
+
+        <div class="onedoc reveal">
+          <div class="doc" role="group" aria-label="Example document">
+            <div class="sheet" aria-hidden="true"><b></b><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="doc-text">
+              <small>One document</small>
+              <strong>Internet bill Q4 2026</strong>
+              <span>Fibernet · Dec 11, 2026</span>
+              <span class="tags"><b class="tag tag-inbox">Inbox</b><b class="tag tag-home">Home</b><b class="tag tag-internet">Internet</b></span>
+            </div>
+          </div>
+          <div class="wire" aria-hidden="true"></div>
+          <div class="views">
+            <p>Found in as many virtual folders as you like</p>
+            <ul>
+            <li>
+              <span class="disc hue-1"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder_open"/></svg></span>
+              <span><small>Storage path</small><strong>Home <i>›</i> Utilities</strong></span>
+            </li>
+            <li>
+              <span class="disc hue-4"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sell"/></svg></span>
+              <span><small>Tag</small><strong>Internet</strong></span>
+            </li>
+            <li>
+              <span class="disc hue-3"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-person"/></svg></span>
+              <span><small>Correspondent</small><strong>Fibernet</strong></span>
+            </li>
+            <li>
+              <span class="disc hue-7"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-description"/></svg></span>
+              <span><small>Type</small><strong>Invoice</strong></span>
+            </li>
+            <li>
+              <span class="disc hue-5"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar_today"/></svg></span>
+              <span><small>Year</small><strong>2026</strong></span>
+            </li>
+            <li>
+              <span class="disc hue-2"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar_month"/></svg></span>
+              <span><small>Month</small><strong>December 2026</strong></span>
+            </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="stage reveal">
+          <a class="shot window crop" href="assets/screens/storage-paths.png" data-caption="Storage paths as virtual folders inside each other">
+            <picture>
+              <source type="image/webp" srcset="assets/screens/storage-paths-900.webp 900w, assets/screens/storage-paths-1800.webp 1800w" sizes="(min-width: 1240px) 1140px, (min-width: 720px) 94vw, 170vw">
+              <img src="assets/screens/storage-paths.png" alt="Documents grouped by storage path, shown as virtual folders inside each other: Taxes in Finance is open, with 2024 and 2025 inside it and Receipts inside 2025, each with its documents indented below it; the filter sidebar has the same tree" width="2560" height="1600" loading="lazy" decoding="async">
+            </picture>
+            <span class="shot-zoom"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-open_in_full"/></svg></span>
+          </a>
+        </div>
+
+        <ul class="trio">
+          <li><h3>Made from names</h3><p>A storage path called <code>Finance/Taxes</code> is shown as <em>Taxes</em> in <em>Finance</em>. A <code>/</code> is all a virtual folder needs.</p></li>
+          <li><h3>Open, close, filter</h3><p>Open and close whole branches of the list, and filter with the same tree of storage paths or tags in the sidebar.</p></li>
+          <li><h3>Nothing is altered</h3><p>No folder is created on the server, no file is moved or copied. Tags, storage paths and permissions are used as they are.</p></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section section-paper" id="screenshots" aria-labelledby="screenshots-title">
+      <div class="shell">
+        <div class="intro">
+          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-image"/></svg>Screenshots</span>
+          <h2 id="screenshots-title">Find it, read it, put it right</h2>
+          <p>Pictures of the app with an invented archive. Select one to see it large.</p>
+        </div>
+
+        <article class="row hue-4 reveal">
+          <div class="row-text">
+            <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sell"/></svg>Nested tags</span>
+            <h3>A tree of tags, up to five levels deep</h3>
+            <p>In Paperless-ngx a tag can have a parent. This app shows them that way in the list, in the filter, wherever you pick a tag, and in <em>Manage</em>.</p>
+            <ul class="points">
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>A document is listed under the deepest tags it has, and is counted once in each parent.</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Parents come along, as Paperless-ngx has it. The app shows this at once and says so.</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>If you prefer every tag side by side, turn off <em>Show nested</em>.</span></li>
+            </ul>
+            <a class="more" href="/docs/user-guide/nested-tags/">More about nested tags<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
+          </div>
+          <a class="shot window crop" href="assets/screens/documents-nested-tags.png" data-caption="Nested tags as a tree">
+            <picture>
+              <source type="image/webp" srcset="assets/screens/documents-nested-tags-900.webp 900w, assets/screens/documents-nested-tags-1800.webp 1800w" sizes="(min-width: 1320px) 760px, (min-width: 960px) 58vw, (min-width: 720px) 94vw, 170vw">
+              <img src="assets/screens/documents-nested-tags.png" alt="Documents grouped by nested tags, four levels deep: Tax 2025, which is in Taxes in Money, is open, with its own documents and those of Deductions inside it; the filter beside it shows the same tree" width="2560" height="1600" loading="lazy" decoding="async">
+            </picture>
+            <span class="shot-zoom"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-open_in_full"/></svg></span>
+          </a>
+        </article>
+
+        <article class="row row-rev hue-7 reveal">
+          <div class="row-text">
+            <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dock_to_left"/></svg>Quick preview</span>
+            <h3>Read and correct without leaving the list</h3>
+            <p>The preview opens beside the list and follows as you click or move through the rows with the arrow keys.</p>
+            <ul class="points">
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Title, tags and the other details are saved as you change them, with <em>Undo</em>.</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span><em>Remove from inbox</em> opens the next document in the inbox.</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Turn a PDF, and it is turned in <span class="nb">Paperless-ngx</span> too.</span></li>
+            </ul>
+            <a class="more" href="/docs/user-guide/inbox/">Working through the inbox<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
+          </div>
+          <a class="shot window crop crop-right" href="assets/screens/quick-preview.png" data-caption="Preview and edit beside the list">
+            <picture>
+              <source type="image/webp" srcset="assets/screens/quick-preview-900.webp 900w, assets/screens/quick-preview-1800.webp 1800w" sizes="(min-width: 1320px) 760px, (min-width: 960px) 58vw, (min-width: 720px) 94vw, 170vw">
+              <img src="assets/screens/quick-preview.png" alt="Preview of an invoice in a panel on the right, with its title, tags and details to edit above the file, beside the document list" width="2560" height="1600" loading="lazy" decoding="async">
+            </picture>
+            <span class="shot-zoom"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-open_in_full"/></svg></span>
+          </a>
+        </article>
+
+        <article class="row hue-3 reveal">
+          <div class="row-text">
+            <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bookmark"/></svg>Saved views</span>
+            <h3>A search you need again, one click away</h3>
+            <p>A view keeps a search, filters and an order. It is a real saved view of Paperless-ngx, private to you, and is there on every device.</p>
+            <ul class="points">
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Grouping and columns are remembered with the view, for you alone.</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>When the list differs from the open view, the app offers <em>Update</em> and <em>Reset</em>.</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>A view with rules this app does not know is marked <em>Partly shown</em>, and keeps them.</span></li>
+            </ul>
+            <a class="more" href="/docs/user-guide/saved-views/">More about saved views<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
+          </div>
+          <a class="shot window crop" href="assets/screens/saved-views.png" data-caption="Saved views">
+            <picture>
+              <source type="image/webp" srcset="assets/screens/saved-views-900.webp 900w, assets/screens/saved-views-1800.webp 1800w" sizes="(min-width: 1320px) 760px, (min-width: 960px) 58vw, (min-width: 720px) 94vw, 170vw">
+              <img src="assets/screens/saved-views.png" alt="The tab with the saved views in the sidebar; the list differs from the open view, which offers Update and Reset" width="2560" height="1600" loading="lazy" decoding="async">
+            </picture>
+            <span class="shot-zoom"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-open_in_full"/></svg></span>
+          </a>
+        </article>
+
+        <div class="tiles reveal">
+          <article class="tile hue-1">
+            <div class="tile-text">
+              <h3><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-description"/></svg>A page for each document</h3>
+              <p>The preview, the details to edit, and the extracted text.</p>
+            </div>
+            <a class="shot window plain" href="assets/screens/document-detail.png" data-caption="A document with its details">
+              <picture>
+                <source type="image/webp" srcset="assets/screens/document-detail-900.webp 900w, assets/screens/document-detail-1800.webp 1800w" sizes="(min-width: 960px) 900px, 240vw">
+                <img src="assets/screens/document-detail.png" alt="A document with its preview on the left and its editable details on the right" width="2560" height="1600" loading="lazy" decoding="async">
+              </picture>
+              <span class="shot-zoom"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-open_in_full"/></svg></span>
+            </a>
+          </article>
+          <article class="tile hue-2">
+            <div class="tile-text">
+              <h3><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-upload"/></svg>Upload</h3>
+              <p>By button, drag and drop, or phone camera. Details are optional.</p>
+            </div>
+            <a class="shot window plain" href="assets/screens/upload.png" data-caption="Upload">
+              <picture>
+                <source type="image/webp" srcset="assets/screens/upload-900.webp 900w, assets/screens/upload-1800.webp 1800w" sizes="(min-width: 960px) 900px, 240vw">
+                <img src="assets/screens/upload.png" alt="Upload dialog with two files and optional details" width="2560" height="1600" loading="lazy" decoding="async">
+              </picture>
+              <span class="shot-zoom"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-open_in_full"/></svg></span>
+            </a>
+          </article>
+          <article class="tile hue-5">
+            <div class="tile-text">
+              <h3><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-workspaces"/></svg>Tags side by side</h3>
+              <p>A document with several tags is in each of their groups.</p>
+            </div>
+            <a class="shot window plain" href="assets/screens/documents-by-tag.png" data-caption="Grouped by tag, without nesting">
+              <picture>
+                <source type="image/webp" srcset="assets/screens/documents-by-tag-900.webp 900w, assets/screens/documents-by-tag-1800.webp 1800w" sizes="(min-width: 960px) 900px, 240vw">
+                <img src="assets/screens/documents-by-tag.png" alt="Document list grouped by tag, with the filter sidebar on the left" width="2560" height="1600" loading="lazy" decoding="async">
+              </picture>
+              <span class="shot-zoom"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-open_in_full"/></svg></span>
+            </a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section phones" id="phone" aria-labelledby="phone-title">
+      <div class="shell phones-grid">
+        <div class="phones-text">
+          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-devices"/></svg>On a phone</span>
+          <h2 id="phone-title">The whole archive in your pocket</h2>
+          <p>The same virtual folders, filters and documents on a phone as on a desktop.</p>
+          <ul class="points">
+            <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Open the virtual folders down to the document, with thumbnail and tags in the list.</span></li>
+            <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Filter with the storage paths as a tree of virtual folders.</span></li>
+            <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Upload with the phone&#8217;s camera.</span></li>
+            <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Install the app, over HTTPS.</span></li>
+          </ul>
+        </div>
+        <div class="phones-media reveal">
+          <a class="shot phone" href="assets/screens/phone-filters.png" data-caption="Phone: filters">
+            <picture>
+              <source type="image/webp" srcset="assets/screens/phone-filters-390.webp 390w, assets/screens/phone-filters-780.webp 780w" sizes="(min-width: 960px) 290px, 44vw">
+              <img src="assets/screens/phone-filters.png" alt="Filter sheet on a phone, with the storage paths as a tree of virtual folders and a button that shows 375 documents" width="780" height="1688" loading="lazy" decoding="async">
+            </picture>
+            <span class="shot-zoom"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-open_in_full"/></svg></span>
+          </a>
+          <a class="shot phone" href="assets/screens/phone-documents.png" data-caption="Phone: documents">
+            <picture>
+              <source type="image/webp" srcset="assets/screens/phone-documents-390.webp 390w, assets/screens/phone-documents-780.webp 780w" sizes="(min-width: 960px) 290px, 44vw">
+              <img src="assets/screens/phone-documents.png" alt="Document list on a phone, grouped by storage path: the virtual folders Work, Clients, Meridian Publishing and Invoices are open inside each other, down to the documents" width="780" height="1688" loading="lazy" decoding="async">
+            </picture>
+            <span class="shot-zoom"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-open_in_full"/></svg></span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section teal dark-band" aria-labelledby="dark-title">
+      <svg class="band-leaf" aria-hidden="true" focusable="false"><use href="#i-leaf"/></svg>
+      <div class="shell">
+        <div class="intro">
+          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dark_mode"/></svg>Dark theme</span>
+          <h2 id="dark-title">In light, and in dark</h2>
+          <p>The app itself has a light and a dark theme, on the desktop and on the phone.</p>
+        </div>
+        <div class="stage reveal">
+          <a class="shot window crop" href="assets/screens/documents-dark.png" data-caption="Dark theme">
+            <picture>
+              <source type="image/webp" srcset="assets/screens/documents-dark-900.webp 900w, assets/screens/documents-dark-1800.webp 1800w" sizes="(min-width: 1240px) 1140px, (min-width: 720px) 94vw, 170vw">
+              <img src="assets/screens/documents-dark.png" alt="Document list in the dark theme" width="2560" height="1600" loading="lazy" decoding="async">
+            </picture>
+            <span class="shot-zoom"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-open_in_full"/></svg></span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-paper" id="how-it-works" aria-labelledby="how-title">
+      <div class="shell">
+        <div class="intro">
+          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-outbox"/></svg>How it works</span>
+          <h2 id="how-title">From the scanner to the archive</h2>
+          <p>A common way to work with <span class="nb">Paperless-ngx</span>, and the place of this app in it. The first three steps happen without you; the tools hand the document on with a tag.</p>
+        </div>
+
+        <div class="workflow reveal">
+          <a class="shot diagram" href="assets/screens/workflow.png" data-caption="From the scanner to the archive">
+            <picture>
+              <source type="image/webp" srcset="assets/screens/workflow-920.webp 920w, assets/screens/workflow-1840.webp 1840w" sizes="(min-width: 1140px) 1040px, 94vw">
+              <img src="assets/screens/workflow.png" alt="Five steps from left to right. Without you: 1, the scanner saves the paper as a file in a network folder; 2, Paperless-ngx takes it in, reads the text and adds the inbox tag and the tag the AI tool waits for; 3, Paperless-AI fills in title, correspondent, type and tags and takes its own tag off. You, in Simple Paperless: 4, check and correct the document, or send it back with Analyse again; 5, remove it from the inbox." width="1840" height="954" loading="lazy" decoding="async">
+            </picture>
+            <span class="shot-zoom"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-open_in_full"/></svg></span>
+          </a>
+        </div>
+        <!-- The same as text, in place of the picture where the picture would be too small to read. -->
+        <ol class="steps">
+          <li>
+            <span class="step-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-scanner"/></svg></span>
+            <div><small>Scanner</small><h3>Scan</h3><p>The scanner saves the paper as a file in a network folder.</p></div>
+          </li>
+          <li>
+            <span class="step-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dns"/></svg></span>
+            <div><small>Paperless-ngx</small><h3>Take in</h3><p>Reads the text and adds two tags: the inbox, and the one the AI tool waits for.</p></div>
+          </li>
+          <li>
+            <span class="step-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-wand_stars"/></svg></span>
+            <div><small>Paperless-AI</small><h3>Analyse</h3><p>Fills in title, correspondent, type and tags, then takes its own tag off.</p></div>
+          </li>
+          <li class="mine">
+            <span class="step-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-person"/></svg></span>
+            <div><small>You</small><h3>Check and correct</h3><p>Filter by <em>Inbox</em>, look at the preview beside the list, correct what is wrong.</p></div>
+          </li>
+          <li class="mine">
+            <span class="step-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-outbox"/></svg></span>
+            <div><small>You</small><h3>Remove from inbox</h3><p>One button. The document leaves the inbox, and the next one opens.</p></div>
+          </li>
+        </ol>
+
+        <div class="duo">
+          <article class="hue-6">
+            <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-outbox"/></svg></span>
+            <h3>Remove from inbox</h3>
+            <p>Correct what is wrong, then press one button: the document leaves the inbox and the next one opens, until none is left.</p>
+            <a class="more" href="/docs/user-guide/inbox/">Working through the inbox<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
+          </article>
+          <article class="hue-9">
+            <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-wand_stars"/></svg></span>
+            <h3>Analyse again</h3>
+            <p>For a document the AI tool got wrong: one button gives it back. The app works the same without an AI tool; there is then more to fill in by hand.</p>
+            <a class="more" href="/docs/configuration/ai-tool/">Set up the AI tool<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features" aria-labelledby="features-title">
+      <div class="shell">
+        <div class="intro">
+          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-checklist"/></svg>Features</span>
+          <h2 id="features-title">Everything it does</h2>
+        </div>
+        <ul class="bento">
+          <li class="card wide linked hue-1">
+            <div class="card-text">
+              <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder_open"/></svg></span>
+              <h3><a href="/docs/user-guide/virtual-folders/">Storage paths as virtual folders</a></h3>
+              <p>One inside the other, in the list and in the filter. They come from the names of your storage paths.</p>
+            </div>
+            <div class="mini" aria-hidden="true">
+            <ul class="mini-tree">
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder_open"/></svg>Finance</li>
+              <li class="in"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder"/></svg>Bank</li>
+              <li class="in"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder_open"/></svg>Taxes</li>
+              <li class="in in2"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder"/></svg>2025</li>
+            </ul>
+            </div>
+          </li>
+          <li class="card hue-3">
+            <div class="card-text">
+              <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-table_rows"/></svg></span>
+              <h3>Document list</h3>
+              <p>Columns you can sort, move, resize and hide.</p>
+            </div>
+          </li>
+          <li class="card hue-7">
+            <div class="card-text">
+              <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-visibility"/></svg></span>
+              <h3>Thumbnail</h3>
+              <p>A small picture of the document when you point at its title or at the eye beside it.</p>
+            </div>
+          </li>
+          <li class="card wide linked hue-4">
+            <div class="card-text">
+              <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sell"/></svg></span>
+              <h3><a href="/docs/user-guide/nested-tags/">Nested tags</a></h3>
+              <p>Tags inside their parents, in the list, the filter and wherever you pick one.</p>
+            </div>
+            <div class="mini" aria-hidden="true">
+            <ul class="mini-tree">
+              <li><b class="tag tag-money">Money</b></li>
+              <li class="in"><b class="tag tag-bank">Bank</b></li>
+              <li class="in"><b class="tag tag-taxes">Taxes</b></li>
+              <li class="in in2"><b class="tag tag-tax-2025">Tax 2025</b></li>
+            </ul>
+            </div>
+          </li>
+          <li class="card hue-5">
+            <div class="card-text">
+              <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dock_to_left"/></svg></span>
+              <h3>Quick preview</h3>
+              <p>Beside the list. It follows as you click or move through the rows with the arrow keys.</p>
+            </div>
+          </li>
+          <li class="card hue-2">
+            <div class="card-text">
+              <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-edit"/></svg></span>
+              <h3>Editing in the preview</h3>
+              <p>Title, tags and the other details are saved as you change them, with <em>Undo</em>.</p>
+            </div>
+          </li>
+          <li class="card wide hue-7">
+            <div class="card-text">
+              <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"/></svg></span>
+              <h3>Search and filters</h3>
+              <p>They are part of the address, so you can bookmark them.</p>
+            </div>
+            <div class="mini" aria-hidden="true">
+            <div class="mini-search"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>Search documents</div>
+            <div class="mini-chips"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder"/></svg>Finance/Bank</span><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder"/></svg>Finance/Taxes</span></div>
+            </div>
+          </li>
+          <li class="card hue-6">
+            <div class="card-text">
+              <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-checklist"/></svg></span>
+              <h3>Many documents at once</h3>
+              <p>Select them in the list and edit them together.</p>
+            </div>
+          </li>
+          <li class="card linked hue-3">
+            <div class="card-text">
+              <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bookmark"/></svg></span>
+              <h3><a href="/docs/user-guide/saved-views/">Saved views</a></h3>
+              <p>A search, filters and an order, shared with Paperless-ngx.</p>
+            </div>
+          </li>
+          <li class="card wide hue-5">
+            <div class="card-text">
+              <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-workspaces"/></svg></span>
+              <h3>Grouping</h3>
+              <p>By tag, correspondent, document type, storage path, year or month. A document with several tags is in each of their groups.</p>
+            </div>
+            <div class="mini" aria-hidden="true">
+            <div class="mini-chips">
+              <span>Storage path</span><span class="on"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Tags</span><span>Correspondent</span><span>Type</span><span>Year</span><span>Month</span>
+            </div>
+            </div>
+          </li>
+          <li class="card hue-1">
+            <div class="card-text">
+              <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-description"/></svg></span>
+              <h3>A full page</h3>
+              <p>Preview of PDFs and images, and the extracted text.</p>
+            </div>
+          </li>
+          <li class="card hue-2">
+            <div class="card-text">
+              <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-upload"/></svg></span>
+              <h3>Upload</h3>
+              <p>By button, drag and drop, or phone camera.</p>
+            </div>
+          </li>
+          <li class="card wide linked hue-6">
+            <div class="card-text">
+              <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-outbox"/></svg></span>
+              <h3><a href="/docs/user-guide/inbox/">Remove from inbox</a></h3>
+              <p>One button, which then opens the next document in the inbox. In the quick preview too.</p>
+            </div>
+            <div class="mini" aria-hidden="true">
+            <div class="mini-queue">
+              <span class="done"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Water statement</span>
+              <span class="on">Internet bill<b><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-outbox"/></svg></b></span>
+              <span>Advance tax payment</span>
+            </div>
+            </div>
+          </li>
+          <li class="card hue-8">
+            <div class="card-text">
+              <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-rotate_right"/></svg></span>
+              <h3>Rotating a PDF</h3>
+              <p>In the preview, which turns it in Paperless-ngx too. For the owner of a document, or if it has none.</p>
+            </div>
+          </li>
+          <li class="card linked hue-9">
+            <div class="card-text">
+              <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-wand_stars"/></svg></span>
+              <h3><a href="/docs/configuration/ai-tool/">Analyse again</a></h3>
+              <p>One button, for an AI tool such as Paperless-AI.</p>
+            </div>
+          </li>
+          <li class="card wide linked hue-9">
+            <div class="card-text">
+              <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-key"/></svg></span>
+              <h3><a href="/docs/configuration/single-sign-on/">Single sign-on</a></h3>
+              <p>Through the OpenID Connect provider of your Paperless-ngx.</p>
+            </div>
+            <div class="mini" aria-hidden="true">
+            <div class="mini-sign">
+              <span class="field">Username</span>
+              <span class="field">Password</span>
+              <span class="go">Sign in with …</span>
+            </div>
+            </div>
+          </li>
+          <li class="card hue-10">
+            <div class="card-text">
+              <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-account_tree"/></svg></span>
+              <h3>Management</h3>
+              <p>Tags, correspondents, document types and storage paths, with nested tags and virtual folders as a tree.</p>
+            </div>
+          </li>
+          <li class="card hue-4">
+            <div class="card-text">
+              <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-install_desktop"/></svg></span>
+              <h3>Installable</h3>
+              <p>On phones and computers, with a light and a dark theme.</p>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section section-paper" id="install" aria-labelledby="install-title">
+      <div class="shell">
+        <div class="intro">
+          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-deployed_code"/></svg>Install</span>
+          <h2 id="install-title">Two settings, then start it</h2>
+          <p>With Docker Compose, in a copy of <a href="https://github.com/vincentmakes/simple-paperless" target="_blank" rel="noopener">the repository</a>.</p>
+        </div>
+        <div class="install">
+          <ol class="install-steps">
+            <li>
+              <h3>Create your settings</h3>
+              <div class="code">
+                <div class="code-bar"><span>Terminal</span><button class="copy" type="button" data-copy="code-1"><svg class="icon copy-idle" aria-hidden="true" focusable="false"><use href="#i-content_copy"/></svg><svg class="icon copy-done" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>Copy</span></button></div>
+                <pre tabindex="0" role="region" aria-label="Terminal"><code id="code-1">cp .env.example .env
+openssl rand -base64 48   # a value for SECRET_KEY</code></pre>
+              </div>
+            </li>
+            <li>
+              <h3>Set two values in <code>.env</code></h3>
+              <div class="code">
+                <div class="code-bar"><span>.env</span><button class="copy" type="button" data-copy="code-2"><svg class="icon copy-idle" aria-hidden="true" focusable="false"><use href="#i-content_copy"/></svg><svg class="icon copy-done" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>Copy</span></button></div>
+                <pre tabindex="0" role="region" aria-label=".env"><code id="code-2">PAPERLESS_URL=https://paperless.example.com
+SECRET_KEY=&lt;the generated value&gt;</code></pre>
+              </div>
+            </li>
+            <li>
+              <h3>Start it, and open <code>http://localhost:8989</code></h3>
+              <div class="code">
+                <div class="code-bar"><span>Terminal</span><button class="copy" type="button" data-copy="code-3"><svg class="icon copy-idle" aria-hidden="true" focusable="false"><use href="#i-content_copy"/></svg><svg class="icon copy-done" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>Copy</span></button></div>
+                <pre tabindex="0" role="region" aria-label="Terminal"><code id="code-3">docker compose pull
+docker compose up -d</code></pre>
+              </div>
+              <p>Sign in with your Paperless-ngx account. From another device, use HTTPS or read <a href="/docs/configuration/without-https/">Running without https</a> first.</p>
+            </li>
+          </ol>
+          <aside class="install-side" aria-label="Before you start">
+            <div class="side-card">
+              <h3>You need</h3>
+              <ul class="points">
+                <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span><strong>Paperless-ngx 3.5 or later</strong></span></li>
+                <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Docker with Compose, or Unraid</span></li>
+                <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>HTTPS; on a home network you trust it also works without</span></li>
+              </ul>
+              <a class="more" href="/docs/getting-started/requirements/">Requirements<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
+            </div>
+            <div class="side-card">
+              <h3>On Unraid</h3>
+              <p>In Community Applications, search for <em>Simple Paperless</em>.</p>
+              <a class="more" href="/docs/getting-started/unraid/">The Unraid template<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
+            </div>
+            <div class="side-card side-brand">
+              <h3>Just looking?</h3>
+              <p>The demo has about 375 invented documents. You need a GitHub account.</p>
+              <a href="https://codespaces.new/vincentmakes/simple-paperless" class="btn btn-light" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-play_arrow-fill"/></svg>Try the demo</a>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="your-data" aria-labelledby="data-title">
+      <div class="shell">
+        <div class="intro">
+          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-verified_user"/></svg>Your data</span>
+          <h2 id="data-title">It acts as you, and keeps nothing</h2>
+          <p>You sign in with your Paperless-ngx account. From then on the app acts as you: you see and change what Paperless-ngx allows you, and nothing else.</p>
+        </div>
+        <div class="trust">
+          <div class="panel">
+            <h3>What is kept, and where</h3>
+            <dl class="kept">
+            <div><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-key"/></svg>Password</dt><dd>Nowhere. It is used once, to get the token.</dd></div>
+            <div><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cookie"/></svg>API token</dt><dd>In a cookie, encrypted with your <code>SECRET_KEY</code>. Scripts in the browser cannot read it.</dd></div>
+            <div><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tune"/></svg>View settings</dt><dd>In your browser. Those of a saved view are in your Paperless-ngx settings.</dd></div>
+            <div><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-description"/></svg>Documents, tags and everything else</dt><dd>In Paperless-ngx only.</dd></div>
+            </dl>
+            <a class="more" href="/docs/trust/sign-in-and-data/">Sign-in and data<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
+          </div>
+          <div class="panel">
+            <h3>How it is protected</h3>
+            <ul class="points">
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>The server address is fixed in the configuration. A browser cannot make the app call another one.</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>The page loads nothing from other servers, enforced by a Content Security Policy.</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>The session cookie travels over HTTPS only, unless you turn that off.</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Changes need a header and an origin that other sites cannot send.</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Only PDFs and pictures are shown in the browser. Every other file type is a download.</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Sign-in attempts are limited per client address.</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>The container runs without root, on a read-only file system, and writes no access log.</span></li>
+            </ul>
+            <a class="more" href="/docs/trust/security/">Security<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-paper" id="questions" aria-labelledby="questions-title">
+      <div class="shell questions">
+        <div class="intro intro-side">
+          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-help"/></svg>Questions</span>
+          <h2 id="questions-title">Good to know</h2>
+          <p>The rest is in the <a href="/docs/">documentation</a>.</p>
+        </div>
+        <!-- The structured data for search engines is built from this list (tools/build_pages.py). -->
+        <div class="faq" data-faq>
+          <details>
+            <summary>Does it replace Paperless-ngx?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
+            <p>No. It is a web client for your existing Paperless-ngx server and runs beside it. It needs Paperless-ngx 3.5 or later, uses its accounts and permissions, and stores no documents of its own.</p>
+          </details>
+          <details>
+            <summary>Does it change anything on my server?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
+            <p>Not for the virtual folders: no folder is created on the server, and no file is moved or copied. What you edit in the app, such as a title or a tag, is changed in Paperless-ngx, as far as your permissions there allow it. Paperless-ngx does move files when you give a document another storage path.</p>
+          </details>
+          <details>
+            <summary>Does it need a database?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
+            <p>No. The app stores nothing, so there is no data folder to back up either. Your documents, tags and everything else are in Paperless-ngx only.</p>
+          </details>
+          <details>
+            <summary>Can I try it without a server?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
+            <p>Yes. <a href="https://codespaces.new/vincentmakes/simple-paperless" target="_blank" rel="noopener">The demo</a> opens the app in GitHub Codespaces, with a simulated Paperless-ngx server and an archive of about 375 invented documents. You need a GitHub account, and the time counts towards its Codespaces quota. Sign in as <code>demo</code> / <code>demo</code>.</p>
+          </details>
+          <details>
+            <summary>Does it work on a phone?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
+            <p>Yes. The list, the virtual folders, the filters, the preview and the upload are there on a phone as well as on a desktop. Over HTTPS the app can be installed, and you can upload with the phone&#8217;s camera.</p>
+          </details>
+          <details>
+            <summary>Which AI tools does it work with?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
+            <p>With any that analyses a document when it gets a certain tag, such as Paperless-AI. The button <em>Analyse again</em> gives the document this tag; the app does not talk to the AI tool itself. It works the same without one. <a href="/docs/configuration/ai-tool/">How to set it up</a>.</p>
+          </details>
+          <details>
+            <summary>Can people sign in through our identity provider?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
+            <p>Yes, if they sign in to Paperless-ngx through OpenID Connect, for example with Authentik, Authelia or Keycloak. The sign-in page then has a second button. Password and API token go on working. <a href="/docs/configuration/single-sign-on/">What to know before you turn it on</a>.</p>
+          </details>
+          <details>
+            <summary>Does it need HTTPS?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
+            <p>Use HTTPS. On a home network where you trust every device it also works without, with one setting. Nothing is encrypted then, and the app cannot be installed. <a href="/docs/configuration/without-https/">What that means</a>.</p>
+          </details>
+          <details>
+            <summary>Which languages does it speak?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
+            <p>The interface is in English. It is prepared for other languages.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- AUTHOR CREDIT: never remove, hide or replace this section, its photo or its links. -->
+    <section class="section" id="about" aria-labelledby="about-title">
+      <div class="shell about">
+        <div class="about-side">
+          <a class="about-photo" href="https://cv.verdet.me" target="_blank" rel="noopener" aria-label="CV of Vincent Verdet">
+            <img src="assets/about/vincent-verdet.jpeg" alt="Vincent Verdet" width="500" height="500" loading="lazy" decoding="async">
+          </a>
+        </div>
+        <div>
+          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-person"/></svg>About</span>
+          <h2 id="about-title">Made by Vincent Verdet</h2>
+          <p><strong>Simple Paperless</strong> is an open source project by Vincent Verdet, under the MIT licence. It is independent, and not affiliated with or endorsed by the Paperless-ngx project.</p>
+          <p>The source code, the documentation and this website are on <a href="https://github.com/vincentmakes/simple-paperless" target="_blank" rel="noopener">GitHub</a>.</p>
+          <ul class="about-links">
+            <li><a href="https://github.com/vincentmakes" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-github"/></svg>GitHub</a></li>
+            <li><a href="https://www.linkedin.com/in/vincent-verdet/" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-linkedin"/></svg>LinkedIn</a></li>
+            <li><a href="https://cv.verdet.me" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-contact_page"/></svg>CV</a></li>
+            <li><a href="https://ko-fi.com/vincentmakes" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-local_cafe"/></svg>Ko-fi</a></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer teal">
+    <div class="shell">
+      <div class="footer-top">
+        <div>
+          <a href="#top" class="footer-logo" aria-label="Simple Paperless"><svg class="logo" aria-hidden="true" focusable="false"><use href="#i-logo"/></svg></a>
+          <p>Your Paperless-ngx archive in virtual folders.</p>
+        </div>
+        <nav class="footer-cols" aria-label="Footer">
+          <div>
+            <h2>This page</h2>
+            <a href="#virtual-folders">Virtual folders</a>
+            <a href="#screenshots">Screenshots</a>
+            <a href="#features">Features</a>
+            <a href="#questions">Questions</a>
+            <a href="#about">About</a>
+          </div>
+          <div>
+            <h2>Documentation</h2>
+            <a href="/docs/getting-started/quick-start/">Quick start</a>
+            <a href="/docs/getting-started/unraid/">Unraid</a>
+            <a href="/docs/configuration/settings/">Settings</a>
+            <a href="/docs/trust/security/">Security</a>
+            <a href="/docs/release-notes/">Release notes</a>
+          </div>
+          <div>
+            <h2>Project</h2>
+            <a href="https://github.com/vincentmakes/simple-paperless" target="_blank" rel="noopener">GitHub</a>
+            <a href="https://github.com/vincentmakes/simple-paperless/blob/main/LICENSE" target="_blank" rel="noopener">Licence: MIT</a>
+            <a href="https://github.com/vincentmakes/simple-paperless/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">Third-party licences</a>
+            <a href="https://docs.paperless-ngx.com/" target="_blank" rel="noopener">Paperless-ngx</a>
+          </div>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <p>An independent project, not affiliated with or endorsed by the Paperless-ngx project.</p>
+        <!-- AUTHOR CREDIT: never remove -->
+        <p><a href="#about">Made by Vincent Verdet</a></p>
+      </div>
+    </div>
+  </footer>
+
+  <dialog class="lightbox" id="lightbox" aria-labelledby="lightbox-caption">
+    <div class="lightbox-bar">
+      <p id="lightbox-caption"></p>
+      <button class="icon-btn" type="button" data-step="-1" aria-label="Previous picture"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_back"/></svg></button>
+      <button class="icon-btn" type="button" data-step="1" aria-label="Next picture"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></button>
+      <button class="icon-btn" type="button" data-close autofocus aria-label="Close"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="lightbox-view" tabindex="0"><img alt=""></div>
+  </dialog>
+
+  <script src="js/main.js" defer></script>
+</body>
+</html>

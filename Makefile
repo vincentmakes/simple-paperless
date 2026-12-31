@@ -1,8 +1,10 @@
-.PHONY: help install lock dev-fake dev-backend dev-frontend demo lint format test coverage test-e2e
+.PHONY: help install lock dev-fake dev-backend dev-frontend demo lint format test coverage test-e2e site site-serve
 
 PYTHON ?= python3
 VENV := $(CURDIR)/backend/.venv
 BIN := $(VENV)/bin
+SITE_VENV := $(CURDIR)/website/.venv
+SITE_PYTHON := $(SITE_VENV)/bin/python
 
 # In GitHub Codespaces the browser has a public address, which the forwarder may not pass on.
 ifneq ($(and $(CODESPACE_NAME),$(GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN)),)
@@ -36,10 +38,11 @@ install: $(VENV) ## Install backend and frontend dependencies
 
 # The versions in the files are kept where they still fit; LOCK_ARGS=--upgrade takes the newest
 # ones. The runtime lock follows the dev lock, so that what is tested is what the image installs.
-lock: ## Write the backend's lockfiles from pyproject.toml (LOCK_ARGS=--upgrade for newer versions)
+lock: ## Write the lockfiles of the backend and the website (LOCK_ARGS=--upgrade for newer versions)
 	@command -v uv >/dev/null || { echo "'make lock' needs uv: https://docs.astral.sh/uv/" >&2; exit 1; }
 	cd backend && $(LOCK) --extra dev --output-file requirements-dev.txt pyproject.toml
 	cd backend && $(LOCK) --constraints requirements-dev.txt --output-file requirements.txt pyproject.toml
+	cd website && $(LOCK) --output-file requirements.txt requirements.in
 
 dev-fake: $(VENV) ## Fake Paperless-ngx on :8010 (demo/demo, reader/reader, mfa/mfa + 123456)
 	cd backend && $(BIN)/python -m fake_paperless --port 8010
@@ -70,3 +73,18 @@ coverage: $(VENV) ## Both test suites again, with how much of the code they reac
 
 test-e2e: $(VENV) ## Build, then browser tests against the fake (once: npx playwright install chromium)
 	cd frontend && npm run test:e2e
+
+# An environment of its own: the website needs none of the gateway's packages.
+$(SITE_VENV): website/requirements.txt
+	$(PYTHON) -m venv $(SITE_VENV)
+	$(SITE_PYTHON) -m pip install --quiet --require-hashes -r website/requirements.txt
+	touch $(SITE_VENV)
+
+site: $(SITE_VENV) ## Build and check the website and the documentation
+	$(SITE_PYTHON) -m unittest discover -s website/tools -p 'test_*.py'
+	PYTHON=$(SITE_PYTHON) bash website/build.sh
+	$(SITE_PYTHON) website/tools/check_site.py website/_site
+
+site-serve: ## Serve what "make site" built on :8080
+	@test -d website/_site || { echo "Nothing is built yet: run 'make site' first" >&2; exit 1; }
+	$(PYTHON) -m http.server 8080 --bind 127.0.0.1 --directory website/_site

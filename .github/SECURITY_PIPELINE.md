@@ -12,7 +12,7 @@ in [`dependabot.yml`](dependabot.yml).
 | CodeQL, default setup | Actions, JavaScript/TypeScript and Python; on pushes to `main`, on pull requests and weekly | Security tab, *Code scanning*; the *CodeQL* check of a pull request |
 | Code scanning AI findings | Pull requests | Review comments by `github-advanced-security[bot]` |
 | AI security scan, job *Run AI Scan* | Seen on a push to `main` (first on 2026-12-28) | Its analyses are listed in the report (tool `AI Scan`, category `security-generic`); no finding of it seen yet |
-| Dependabot alerts | Packages with a known vulnerability: npm (`frontend/package-lock.json`) and Python (`backend/requirements.txt`, `backend/requirements-dev.txt`). The dependency graph lists the Python packages of the lockfiles with their versions, transitive ones included (seen on 2026-12-28). Not the actions, which are pinned by commit | Security tab, *Dependabot* |
+| Dependabot alerts | Packages with a known vulnerability: npm (`frontend/package-lock.json`) and Python (`backend/requirements.txt`, `backend/requirements-dev.txt`, and for the website `website/requirements.txt`). The dependency graph lists the Python packages of the lockfiles with their versions, transitive ones included (seen on 2026-12-28). Not the actions, which are pinned by commit | Security tab, *Dependabot* |
 | Dependabot security updates | The same packages | Pull requests |
 | Dependabot version updates | The actions in `.github/workflows/`, weekly; switched off for npm and Python | One pull request for all actions. The first one replaced both the commit hash and the version comment beside it, everywhere the action is used (seen on 2026-12-28) |
 | Secret scanning, with push protection | Committed secrets; a push that contains one is refused | Security tab, *Secret scanning* |
@@ -128,8 +128,8 @@ decision. So fix or dismiss a finding rather than letting it sit.
 ## How an alert closes
 
 - **Dependabot**: when the lockfiles on `main` no longer hold a vulnerable version:
-  `frontend/package-lock.json` for npm, `backend/requirements.txt` and `backend/requirements-dev.txt` for
-  Python.
+  `frontend/package-lock.json` for npm, `backend/requirements.txt`, `backend/requirements-dev.txt` and
+  `website/requirements.txt` for Python.
 - **Dependabot, without a fixed release**: if the vulnerable code is reached, act: pin an older safe
   version, or replace or remove the package. If it is not, the maintainer dismisses the alert in the
   Security tab with the reason "Vulnerable code is not actually used", and it gets a row in
@@ -148,10 +148,11 @@ decision. So fix or dismiss a finding rather than letting it sit.
 
 `backend/pyproject.toml` declares the dependencies and their ranges. `make lock` (needs
 [uv](https://docs.astral.sh/uv/)) writes `backend/requirements.txt`, which the image installs, and
-`backend/requirements-dev.txt`, which CI and `make install` use, with the hash of every file.
+`backend/requirements-dev.txt`, which CI and `make install` use, with the hash of every file. It also writes
+`website/requirements.txt` from the exact versions in `website/requirements.in`, for the build of the website.
 
 ```bash
-make lock                                          # after a change in pyproject.toml
+make lock                                          # after a change in pyproject.toml or requirements.in
 make lock LOCK_ARGS="--upgrade-package starlette"  # one package, such as one with an alert
 make lock LOCK_ARGS=--upgrade                      # everything, within the ranges
 ```
@@ -187,4 +188,4 @@ appears is not known; the safe assumption is that it does not, so this table is 
 
 | Alert | Why dismissed | Come back when |
 | --- | --- | --- |
-| #4, Pillow, GHSA-rr9w-vmjp-9cg9 (moderate): a crafted TIFF can crash the process through the integer divide and modulo of `ImageMath`; affects 13.0.0, the latest, and everything before it | Dismissed on 2026-12-28. Pillow is only in `backend/requirements-dev.txt`, not in the image; only the simulated Paperless-ngx server uses it (`backend/fake_paperless/files.py`), and neither this repository nor fpdf2, which also depends on it, calls `ImageMath` | A Pillow release above 13.0.0 fixes it: run `make lock LOCK_ARGS="--upgrade-package pillow"` and remove this row. If the fix only comes with 14, first raise the limit `<14` in `backend/pyproject.toml` |
+| #4, Pillow, GHSA-rr9w-vmjp-9cg9 (moderate): a crafted TIFF can crash the process through the integer divide and modulo of `ImageMath`; affects 13.0.0, the latest, and everything before it | Dismissed on 2026-12-28. Pillow is in `backend/requirements-dev.txt` and in `website/requirements.txt`, not in the image. The simulated Paperless-ngx server uses it (`backend/fake_paperless/files.py`), and so does the build of the website (`website/tools/build_images.py`), which reads only this repository's own PNG pictures. Neither of them calls `ImageMath`, nor does fpdf2, which also depends on Pillow | A Pillow release above 13.0.0 fixes it: raise the exact pin in `website/requirements.in`, which `--upgrade-package` cannot move, then run `make lock LOCK_ARGS="--upgrade-package pillow"` and remove this row. If the fix only comes with 14, first raise the limit `<14` in `backend/pyproject.toml` |

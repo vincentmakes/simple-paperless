@@ -1,0 +1,94 @@
+/* Colours and font of the app (frontend/src/theme/tokens.ts), in one theme, as
+   in the social picture. Bar, tabs and footer: brand.primary with white ink (5.5:1).
+   Links: brand.primary (5.5:1 on white). */
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/inter-latin-wght-normal.woff2") format("woff2");
+}
+
+:root {
+  --md-text-font: "Inter Variable";
+}
+
+/* Browsers draw their own parts, such as scrollbars, light as well. */
+:root {
+  color-scheme: only light;
+}
+
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #0f766e;
+  --md-primary-fg-color--light: #0f766e;
+  --md-primary-fg-color--dark: #0b5953;
+  --md-primary-bg-color: #ffffff;
+  --md-primary-bg-color--light: rgba(255, 255, 255, 0.85);
+  --md-footer-fg-color: #ffffff;
+  --md-footer-fg-color--light: #ffffff;
+  --md-footer-fg-color--lighter: #ffffff;
+  --md-footer-bg-color: #0f766e;
+  --md-footer-bg-color--dark: #0f766e;
+  --md-default-fg-color--light: #52625e;
+  --md-typeset-a-color: #0f766e;
+  --md-accent-fg-color: #0f766e;
+  --md-accent-fg-color--transparent: rgba(15, 118, 110, 0.1);
+  --md-accent-bg-color: #ffffff;
+  --sp-link-hover: #0b5953;
+}
+
+/* Links and accent share a colour: a link under the pointer needs its own. */
+.md-typeset a:hover,
+.md-typeset a:focus {
+  color: var(--sp-link-hover);
+}
+
+/* The mark in the header at 32 px instead of 24; the padding keeps the
+   header's height. */
+.md-header__button.md-logo {
+  padding: 0.2rem;
+}
+
+.md-header__button.md-logo img {
+  height: 1.6rem;
+}
+
+/* The tabs are white with less opacity where they are not the open one: too
+   pale on this teal. The open one is told apart by its weight as well. */
+.md-tabs__link {
+  opacity: 0.9;
+}
+
+.md-tabs__item--active .md-tabs__link {
+  font-weight: 700;
+  opacity: 1;
+}
+
+/* Text and links of the footer are both white, because less than white is too
+   pale on this teal: a line tells them apart. The theme's focus ring is teal too. */
+.md-copyright a {
+  text-decoration: underline;
+}
+
+.md-footer a:focus-visible {
+  outline-color: currentcolor;
+}
+
+/* The app's screenshots have the paper of the page: a line shows where they end. */
+.md-typeset img[src*="screenshots/"] {
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.4rem;
+}
+
+/* The name of a setting is not broken in the middle. */
+.md-typeset table:not([class]) td:first-child code {
+  white-space: nowrap;
+}
+
+/* Three columns on a phone, without scrolling sideways. */
+@media screen and (max-width: 44.984375em) {
+  .md-typeset table:not([class]) :is(th, td) {
+    min-width: 0;
+    padding-inline: 0.5rem;
+  }
+}

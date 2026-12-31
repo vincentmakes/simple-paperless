@@ -202,7 +202,8 @@ its lower right corner. The outline stops short of the leaf, and the vein is a c
   (`LogoWithName`), the README and the social picture. The name is drawn from the outlines in
   `frontend/src/components/wordmark.ts`. The app's bar has room for one line only and writes it as ordinary text.
 - The light teal on white paper has a contrast of 1.8:1. That is for the logo alone, never for text.
-- After a change to the shapes or colours run `npm run gen:app-icons` and `npm run gen:social-preview` (`README.md`).
+- After a change to the shapes or colours run `npm run gen:app-icons` and `npm run gen:social-preview`
+  (`docs/development/development.md`).
 
 ---
 
