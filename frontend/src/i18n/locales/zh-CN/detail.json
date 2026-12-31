@@ -1,0 +1,110 @@
+{
+  "back": "返回文档列表",
+  "loading": "正在加载文档…",
+  "notFound": {
+    "title": "找不到文档",
+    "hint": "文档可能已被删除，或者你无权查看。"
+  },
+  "tabs": {
+    "label": "文档视图",
+    "preview": "预览",
+    "details": "详细信息",
+    "text": "文本"
+  },
+  "actions": {
+    "download": "下载",
+    "downloadArchived": "归档 PDF",
+    "downloadOriginal": "原始文件",
+    "downloadArchivedLong": "下载归档 PDF",
+    "downloadOriginalLong": "下载原始文件",
+    "openInPaperless": "在 Paperless-ngx 中打开",
+    "delete": "删除文档",
+    "more": "更多操作",
+    "save": "保存",
+    "discard": "放弃",
+    "unsaved": "有未保存的更改",
+    "inInbox": "在收件箱中",
+    "done": "移出收件箱",
+    "analyse": "重新分析",
+    "waiting": "等待分析"
+  },
+  "form": {
+    "title": "标题",
+    "correspondent": "往来方",
+    "documentType": "文档类型",
+    "storagePath": "保存路径",
+    "storagePathHint": "更改后，Paperless-ngx 会移动文件。",
+    "created": "创建日期",
+    "tags": "标签",
+    "asn": "归档序列号",
+    "asnHint": "纸质原件上的编号（如有存档）。",
+    "titleRequired": "请输入标题。",
+    "titleTooLong": "最多 {{max}} 个字符。",
+    "createdRequired": "请输入有效日期。",
+    "asnInvalid": "请输入整数。",
+    "saved": "更改已保存"
+  },
+  "done": {
+    "removed": "已移出收件箱",
+    "removedWithBelow": "已移出收件箱，并一同移除：{{names}}",
+    "stillThere": "“{{title}}”仍在收件箱中，因为它带有某个标签。",
+    "analysisAsked": "已标记为重新分析"
+  },
+  "facts": {
+    "heading": "文件",
+    "added": "添加日期",
+    "modified": "修改日期",
+    "fileName": "文件名",
+    "pages": "页数",
+    "fileType": "文件类型",
+    "empty": "未设置"
+  },
+  "fileTypes": {
+    "pdf": "PDF 文档",
+    "image": "{{format}} 图片",
+    "text": "文本文件",
+    "office": "Office 文档",
+    "email": "电子邮件",
+    "unknown": "未知文件类型"
+  },
+  "notes": {
+    "heading": "备注"
+  },
+  "text": {
+    "emptyTitle": "没有文本",
+    "emptyHint": "Paperless-ngx 未在此文档中找到文本。",
+    "copy": "复制文本",
+    "copied": "文本已复制",
+    "copyFailed": "无法复制文本。请手动选择并复制。"
+  },
+  "delete": {
+    "title": "删除此文档？",
+    "body": "“{{title}}”将移至 Paperless-ngx 的回收站，清空回收站之前可以恢复。",
+    "done": "文档已移至回收站"
+  },
+  "unsaved": {
+    "title": "放弃更改？",
+    "body": "此文档有尚未保存的更改。",
+    "confirm": "放弃更改"
+  },
+  "preview": {
+    "label": "“{{title}}”的预览",
+    "loading": "正在加载预览…",
+    "toolbar": "预览控件",
+    "pageOf": "第 {{page}} 页，共 {{count}} 页",
+    "pageOfShort": "{{page}} / {{count}}",
+    "pageLabel": "第 {{page}} 页",
+    "pageFailed": "无法显示第 {{page}} 页。",
+    "zoomIn": "放大",
+    "zoomOut": "缩小",
+    "fitWidth": "适应宽度",
+    "rotateLeft": "向左旋转",
+    "rotateRight": "向右旋转",
+    "percent": "{{percent}}%",
+    "errorTitle": "无法加载预览",
+    "password": "此 PDF 受密码保护。请下载后打开。",
+    "damaged": "无法在此处读取该文件。你仍然可以下载它。",
+    "noneTitle": "此文件类型没有预览",
+    "noneHint": "你的浏览器无法显示此类文件。请下载后打开。"
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "appName": "Simple Paperless",
+  "nav": {
+    "primary": "主导航",
+    "skipToContent": "跳到内容",
+    "documents": "文档",
+    "manage": "管理",
+    "settings": "设置",
+    "upload": "上传",
+    "uploadDocuments": "上传文档"
+  },
+  "userMenu": {
+    "open": "打开 {{name}} 的用户菜单",
+    "openPaperless": "打开 Paperless-ngx",
+    "signOut": "退出登录",
+    "version": "版本 {{version}}"
+  },
+  "theme": {
+    "switchToDark": "切换到深色主题",
+    "switchToLight": "切换到浅色主题"
+  },
+  "actions": {
+    "cancel": "取消",
+    "close": "关闭",
+    "confirm": "确认",
+    "delete": "删除",
+    "reload": "重新加载",
+    "retry": "重试",
+    "save": "保存",
+    "signInAgain": "重新登录"
+  },
+  "states": {
+    "loading": "正在加载…",
+    "refreshing": "正在刷新…",
+    "errorTitle": "出错了"
+  },
+  "notFound": {
+    "title": "找不到页面",
+    "hint": "地址可能有误，或者页面已移动。",
+    "action": "前往文档"
+  },
+  "crash": {
+    "title": "此页面已停止工作",
+    "hint": "重新加载通常可以解决。你的文档在服务器上，不受影响。"
+  },
+  "tags": {
+    "label": "标签",
+    "placeholder": "添加标签",
+    "noOptions": "没有匹配的标签",
+    "parent": "父标签",
+    "alsoAdded_other": "同时添加了父标签：{{names}}",
+    "alsoRemoved_other": "同时移除了子标签：{{names}}",
+    "alsoKept_other": "同时保留了父标签：{{names}}",
+    "more": "+{{count}}",
+    "moreLabel_other": "另外 {{count}} 个标签：{{names}}"
+  },
+  "picker": {
+    "correspondents": {
+      "label": "往来方",
+      "noOptions": "没有匹配的往来方"
+    },
+    "documentTypes": {
+      "label": "文档类型",
+      "noOptions": "没有匹配的文档类型"
+    },
+    "storagePaths": {
+      "label": "保存路径",
+      "noOptions": "没有匹配的保存路径"
+    },
+    "none": "无",
+    "clear": "清除",
+    "open": "显示选项",
+    "create": "创建“{{name}}”",
+    "created": "已创建“{{name}}”",
+    "unknown": "未知（#{{id}}）",
+    "unknownName": "未知",
+    "notVisible": "对你不可见",
+    "documentCount_other": "{{count}} 个文档"
+  },
+  "errors": {
+    "validation_error": "服务器拒绝了这些值。",
+    "validation_error_details": "服务器拒绝了这些值：{{details}}",
+    "not_authenticated": "会话已结束。请重新登录。",
+    "invalid_credentials": "用户名或密码错误。",
+    "mfa_required": "此账户需要一次性验证码。",
+    "csrf_failed": "出于安全原因，请求已被阻止。请重新加载页面后重试。",
+    "permission_denied": "你没有执行此操作的权限。",
+    "not_found": "此项目已不存在，或者你无权查看。",
+    "file_too_large": "文件过大。",
+    "invalid_request": "请求无效。",
+    "method_not_allowed": "服务器不支持此操作。",
+    "internal_error": "服务器出错。请重试。",
+    "rate_limited": "尝试次数过多。请稍等一分钟再试。",
+    "paperless_unreachable": "Paperless-ngx 服务器没有响应。",
+    "paperless_error": "Paperless-ngx 服务器报告了错误。",
+    "paperless_too_old": "此应用需要 Paperless-ngx {{required}} 或更高版本。此服务器的版本为 {{version}}。",
+    "sso_unavailable": "单点登录目前不可用。请改用其他方式登录，或联系此应用的管理员。",
+    "network_error": "无法连接服务器。请检查网络连接。",
+    "http_error": "服务器返回错误（HTTP {{status}}）。",
+    "sign_on_required": "访问此应用所需的外部登录已过期。",
+    "unexpected": "发生意外错误。请重试。"
+  },
+  "signOn": {
+    "title": "外部登录已过期",
+    "body": "访问此应用所需的外部登录需要重新验证。完成后会回到此页面。",
+    "again": "重新验证",
+    "notNow": "暂不"
+  },
+  "update": {
+    "available": "有新版本可用。"
+  }
+}
