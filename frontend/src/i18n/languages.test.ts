@@ -7,7 +7,7 @@ const english = {
   common: { save: "Save", cancel: "Cancel", files_one: "{{count}} file", files_other: "{{count}} files" },
   auth: { title: "Sign in" },
 };
-const languages = ["en", "fr", "de", "it", "es", "pt", "zh-CN", "ko"].map((code) => ({
+const languages = ["en", "fr", "de", "it", "es", "pt-PT", "zh-CN", "ko"].map((code) => ({
   code,
   label: code,
 }));
@@ -112,7 +112,10 @@ it("has English ready at once, without waiting", () => {
 it.each([
   [["de"], "de"],
   [["de-CH"], "de"],
-  [["pt-BR"], "pt"],
+  // European Portuguese has the folder. Until somebody adds pt-BR it serves Brazil too.
+  [["pt-PT"], "pt-PT"],
+  [["pt-BR"], "pt-PT"],
+  [["pt"], "pt-PT"],
   [["zh-CN"], "zh-CN"],
   [["zh-TW"], "zh-CN"],
   [["zh-Hant-HK"], "zh-CN"],

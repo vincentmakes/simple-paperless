@@ -45,7 +45,7 @@ describe("the language", () => {
     expect(options.map((o) => o.textContent)).toEqual(SUPPORTED_LANGUAGES.map((l) => l.label));
     expect(options[0]).toHaveTextContent("English");
     expect(SUPPORTED_LANGUAGES.map((l) => l.code)).toEqual(
-      expect.arrayContaining(["en", "fr", "de", "it", "es", "pt", "zh-CN", "ko"]),
+      expect.arrayContaining(["en", "fr", "de", "it", "es", "pt-PT", "zh-CN", "ko"]),
     );
   });
 
