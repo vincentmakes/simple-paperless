@@ -1,0 +1,112 @@
+{
+  "appName": "Simple Paperless",
+  "nav": {
+    "primary": "기본 탐색",
+    "skipToContent": "본문으로 건너뛰기",
+    "documents": "문서",
+    "manage": "관리",
+    "settings": "설정",
+    "upload": "업로드",
+    "uploadDocuments": "문서 업로드"
+  },
+  "userMenu": {
+    "open": "{{name}} 사용자 메뉴 열기",
+    "openPaperless": "Paperless-ngx 열기",
+    "signOut": "로그아웃",
+    "version": "버전 {{version}}"
+  },
+  "theme": {
+    "switchToDark": "어두운 테마로 전환",
+    "switchToLight": "밝은 테마로 전환"
+  },
+  "actions": {
+    "cancel": "취소",
+    "close": "닫기",
+    "confirm": "확인",
+    "delete": "삭제",
+    "reload": "새로 고침",
+    "retry": "다시 시도",
+    "save": "저장",
+    "signInAgain": "다시 로그인"
+  },
+  "states": {
+    "loading": "로딩 중…",
+    "refreshing": "새로 고치는 중…",
+    "errorTitle": "문제가 발생했습니다"
+  },
+  "notFound": {
+    "title": "페이지를 찾을 수 없습니다",
+    "hint": "주소가 잘못되었거나 페이지가 이동했을 수 있습니다.",
+    "action": "문서로 이동"
+  },
+  "crash": {
+    "title": "이 페이지가 작동을 멈췄습니다",
+    "hint": "대부분 새로 고치면 해결됩니다. 문서는 서버에 안전하게 보관되어 있습니다."
+  },
+  "tags": {
+    "label": "태그",
+    "placeholder": "태그 추가",
+    "noOptions": "일치하는 태그 없음",
+    "parent": "상위 태그",
+    "alsoAdded_other": "상위 태그도 추가됨: {{names}}",
+    "alsoRemoved_other": "하위 태그도 제거됨: {{names}}",
+    "alsoKept_other": "상위 태그도 유지됨: {{names}}",
+    "more": "+{{count}}",
+    "moreLabel_other": "태그 {{count}}개 더 있음: {{names}}"
+  },
+  "picker": {
+    "correspondents": {
+      "label": "담당자",
+      "noOptions": "일치하는 담당자 없음"
+    },
+    "documentTypes": {
+      "label": "문서 유형",
+      "noOptions": "일치하는 문서 유형 없음"
+    },
+    "storagePaths": {
+      "label": "저장 경로",
+      "noOptions": "일치하는 저장 경로 없음"
+    },
+    "none": "없음",
+    "clear": "지우기",
+    "open": "옵션 표시",
+    "create": "“{{name}}” 만들기",
+    "created": "“{{name}}” 생성됨",
+    "unknown": "알 수 없음 (#{{id}})",
+    "unknownName": "알 수 없음",
+    "notVisible": "볼 수 없는 항목",
+    "documentCount_other": "문서 {{count}}개"
+  },
+  "errors": {
+    "validation_error": "서버가 이 값을 거부했습니다.",
+    "validation_error_details": "서버가 이 값을 거부했습니다: {{details}}",
+    "not_authenticated": "세션이 종료되었습니다. 다시 로그인하세요.",
+    "invalid_credentials": "사용자 이름 또는 비밀번호가 올바르지 않습니다.",
+    "mfa_required": "이 계정에는 일회용 코드가 필요합니다.",
+    "csrf_failed": "보안상의 이유로 요청이 차단되었습니다. 페이지를 새로 고치고 다시 시도하세요.",
+    "permission_denied": "이 작업을 수행할 권한이 없습니다.",
+    "not_found": "항목이 더 이상 존재하지 않거나 볼 권한이 없습니다.",
+    "file_too_large": "파일이 너무 큽니다.",
+    "invalid_request": "잘못된 요청입니다.",
+    "method_not_allowed": "서버가 이 작업을 지원하지 않습니다.",
+    "internal_error": "서버에 문제가 발생했습니다. 다시 시도하세요.",
+    "rate_limited": "시도 횟수가 너무 많습니다. 1분 후 다시 시도하세요.",
+    "paperless_unreachable": "Paperless-ngx 서버가 응답하지 않습니다.",
+    "paperless_error": "Paperless-ngx 서버에서 오류가 발생했습니다.",
+    "paperless_too_old": "이 앱을 사용하려면 Paperless-ngx {{required}} 이상이 필요합니다. 현재 서버 버전: {{version}}.",
+    "sso_unavailable": "지금은 통합 로그인(SSO)을 사용할 수 없습니다. 다른 방법으로 로그인하거나 이 앱의 운영자에게 문의하세요.",
+    "network_error": "서버에 연결할 수 없습니다. 네트워크 연결을 확인하세요.",
+    "http_error": "서버가 오류로 응답했습니다(HTTP {{status}}).",
+    "sign_on_required": "이 앱에 접속하기 위한 외부 인증이 만료되었습니다.",
+    "unexpected": "예기치 않은 문제가 발생했습니다. 다시 시도하세요."
+  },
+  "signOn": {
+    "title": "외부 인증이 만료되었습니다",
+    "body": "이 앱에 접속하기 위한 외부 인증을 갱신해야 합니다. 인증 후 이 페이지로 돌아옵니다.",
+    "again": "다시 인증",
+    "notNow": "나중에"
+  },
+  "update": {
+    "available": "새 버전을 사용할 수 있습니다."
+  }
+}
