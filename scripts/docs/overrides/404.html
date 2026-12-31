@@ -1,0 +1,31 @@
+{#-
+  The page for unknown addresses under /docs/, in the place of the theme's bare "404 - Not found".
+  Cloudflare Pages answers with it at any depth, so every address has to start with "/": the filter
+  "url" writes them so here, from site_url. website/tools/check_site.py looks at the result.
+-#}
+{% extends "main.html" %}
+
+{% block htmltitle %}
+  <title>Page not found | {{ config.site_name }}</title>
+{% endblock %}
+
+{% block extrahead %}
+  <meta name="robots" content="noindex">
+{% endblock %}
+
+{% block content %}
+  <h1>Page not found</h1>
+  <p>This address does not lead to a page of the documentation. Use the search at the top, or go on from here:</p>
+  <ul>
+    {#- The top level of nav in mkdocs.yml. A section has no page of its own: its first one stands for it. #}
+    {% for item in nav.items %}
+      {% if item.is_homepage %}
+        <li><a href="{{ item.url | url }}">Documentation home</a></li>
+      {% else %}
+        {% set target = item if item.is_page else item.children | first %}
+        <li><a href="{{ target.url | url }}">{{ item.title }}</a></li>
+      {% endif %}
+    {% endfor %}
+    <li><a href="/">The website of Simple Paperless</a></li>
+  </ul>
+{% endblock %}

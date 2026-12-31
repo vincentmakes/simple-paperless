@@ -71,7 +71,10 @@ class SiteTest(unittest.TestCase):
             ),
         )
         self.write("docs/index.html", page("Docs", "docs/", '<p id="start">Start</p>'))
-        self.write("docs/404.html", "<html><body>Not found</body></html>")
+        self.write(
+            "docs/404.html",
+            page("Not found", None, '<a href="/docs/">Docs</a>', '<meta name="robots" content="noindex">'),
+        )
         self.write("docs/sitemap.xml", "<urlset/>")
         self.write("docs/sitemap.xml.gz", "")
         self.write("css/site.css", '@font-face{src:url("../assets/font.woff2")}')
@@ -215,8 +218,35 @@ class CheckSite(SiteTest):
                 self.write("docs/index.html", before)
 
     def test_finds_a_page_for_unknown_addresses_that_may_be_indexed(self):
-        self.change("404.html", '<meta name="robots" content="noindex">', "")
-        self.expect("404.html", "not marked noindex")
+        for name in ("404.html", "docs/404.html"):
+            self.change(name, '<meta name="robots" content="noindex">', "")
+            self.expect(f"{name}: is not marked noindex")
+
+    def test_finds_a_page_for_unknown_addresses_that_is_not_one(self):
+        for old, new, problem in [
+            ("<title>Not found</title>", "<title>Docs</title>", "has the title of the home page"),
+            ("<title>Not found</title>", "", "has no title"),
+            ("<h1>Not found</h1>", "", "has 0 <h1>"),
+        ]:
+            with self.subTest(problem):
+                before = self.read("docs/404.html")
+                self.change("docs/404.html", old, new)
+                self.expect("docs/404.html", problem)
+                self.write("docs/404.html", before)
+        (self.site / "docs/404.html").unlink()
+        self.expect("docs/404.html: missing")
+
+    def test_finds_a_relative_address_in_a_page_for_unknown_addresses(self):
+        # All of them lead somewhere from the page's own address, and nowhere from a deeper one.
+        self.change("404.html", 'href="/"', 'href="docs/"')
+        self.change("docs/404.html", "</body>", '<img src="../assets/a.png"><a href="?q=1">Search</a></body>')
+        self.expect("404.html", "docs/ is relative")
+        self.expect("docs/404.html", "../assets/a.png is relative")
+        self.expect("docs/404.html", "?q=1 is relative")
+
+    def test_finds_a_page_for_unknown_addresses_in_the_sitemap(self):
+        self.change("sitemap.xml", "</urlset>", f"<url><loc>{SITE_URL}docs/404.html</loc></url></urlset>")
+        self.expect("sitemap.xml", "docs/404.html is not a page")
 
     def test_finds_a_picture_without_alt_or_with_another_size(self):
         self.change("index.html", 'alt="A" width="20"', 'width="30"')

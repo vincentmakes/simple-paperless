@@ -53,6 +53,7 @@
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
     "license": "https://opensource.org/licenses/MIT",
     "url": "https://simple-paperless.verdet.me/",
+    "installUrl": "https://simple-paperless.verdet.me/docs/getting-started/quick-start/",
     "image": "https://simple-paperless.verdet.me/assets/brand/og.png",
     "sameAs": ["https://github.com/vincentmakes/simple-paperless"],
     "author": {
@@ -115,6 +116,7 @@
     <symbol id="i-scanner" viewBox="0 -960 960 960"><path fill="currentColor" d="M751-460 146-700l22-60 615 244q32 13 44.5 34t12.5 57v205q0 24-18 42t-42 18H180q-24 0-42-18t-18-42v-180q0-24 18-42t42-18h571Zm29 240v-180H180v180h600Zm-400-60h340v-60H380v60Zm-88.5-8.68q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68ZM180-220v-180 180Z"/></symbol>
     <symbol id="i-search" viewBox="0 -960 960 960"><path fill="currentColor" d="M796-121 533-384q-30 26-70 40.5T378-329q-108 0-183-75t-75-181q0-106 75-181t182-75q106 0 180.5 75T632-585q0 43-14 83t-42 75l264 262-44 44ZM377-389q81 0 138-57.5T572-585q0-81-57-138.5T377-781q-82 0-139.5 57.5T180-585q0 81 57.5 138.5T377-389Z"/></symbol>
     <symbol id="i-sell" viewBox="0 -960 960 960"><path fill="currentColor" d="M863-404 557-97q-9 8.5-20.25 12.75T514.25-80Q503-80 492-84.5T472-97L98-472q-8-8-13-18.96-5-10.95-5-23.04v-306q0-24.75 17.63-42.38Q115.25-880 140-880h307q12.07 0 23.39 4.87Q481.7-870.25 490-862l373 373q9.39 9 13.7 20.25 4.3 11.25 4.3 22.5t-4.5 22.75Q872-412 863-404ZM516-138l306-307-375-375H140v304l376 378ZM245-664q21 0 36.5-15.5T297-716q0-21-15.5-36.5T245-768q-21 0-36.5 15.5T193-716q0 21 15.5 36.5T245-664Zm236 185Z"/></symbol>
+    <symbol id="i-storefront" viewBox="0 -960 960 960"><path fill="currentColor" d="M840-519v339q0 24-18 42t-42 18H179q-24 0-42-18t-18-42v-339q-28-24-37-59t2-70l43-135q8-27 28-42t46-15h553q28 0 49 15.5t29 41.5l44 135q11 35 1.5 70T840-519Zm-270-31q29 0 49-19t16-46l-25-165H510v165q0 26 17 45.5t43 19.5Zm-187 0q28 0 47.5-19t19.5-46v-165H350l-25 165q-4 26 14 45.5t44 19.5Zm-182 0q24 0 41.5-16.5T263-607l26-173H189l-46 146q-10 31 8 57.5t50 26.5Zm557 0q32 0 50.5-26t8.5-58l-46-146H671l26 173q3 24 20.5 40.5T758-550ZM179-180h601v-311q1 1-6.5 1H758q-25 0-47.5-10.5T666-533q-16 20-40 31.5T573-490q-30 0-51.5-8.5T480-527q-15 18-38 27.5t-52 9.5q-31 0-55-11t-41-32q-24 21-47 32t-46 11h-13.5q-6.5 0-8.5-1v311Zm601 0H179h601Z"/></symbol>
     <symbol id="i-table_rows" viewBox="0 -960 960 960"><path fill="currentColor" d="M780-180v-157H180v157h600Zm0-217v-166H180v166h600Zm0-226v-157H180v157h600ZM180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Z"/></symbol>
     <symbol id="i-tune" viewBox="0 -960 960 960"><path fill="currentColor" d="M427-120v-225h60v83h353v60H487v82h-60Zm-307-82v-60h247v60H120Zm187-166v-82H120v-60h187v-84h60v226h-60Zm120-82v-60h413v60H427Zm166-165v-225h60v82h187v60H653v83h-60Zm-473-83v-60h413v60H120Z"/></symbol>
     <symbol id="i-upload" viewBox="0 -960 960 960"><path fill="currentColor" d="M450-313v-371L330-564l-43-43 193-193 193 193-43 43-120-120v371h-60ZM220-160q-24 0-42-18t-18-42v-143h60v143h520v-143h60v143q0 24-18 42t-42 18H220Z"/></symbol>
@@ -193,7 +195,7 @@
         </li>
         <li>
           <span class="disc hue-7"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-deployed_code"/></svg></span>
-          <div><strong>One Docker image</strong><span>For amd64 and arm64</span></div>
+          <div><strong>Docker Compose or Unraid</strong><span>One image, for amd64 and arm64</span></div>
         </li>
         <li>
           <span class="disc hue-4"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-balance"/></svg></span>
@@ -676,36 +678,78 @@
         <div class="intro">
           <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-deployed_code"/></svg>Install</span>
           <h2 id="install-title">Two settings, then start it</h2>
-          <p>With Docker Compose, in a copy of <a href="https://github.com/vincentmakes/simple-paperless" target="_blank" rel="noopener">the repository</a>.</p>
+          <p>With Docker Compose, or on Unraid from Community Applications.</p>
         </div>
         <div class="install">
-          <ol class="install-steps">
-            <li>
-              <h3>Create your settings</h3>
-              <div class="code">
-                <div class="code-bar"><span>Terminal</span><button class="copy" type="button" data-copy="code-1"><svg class="icon copy-idle" aria-hidden="true" focusable="false"><use href="#i-content_copy"/></svg><svg class="icon copy-done" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>Copy</span></button></div>
-                <pre tabindex="0" role="region" aria-label="Terminal"><code id="code-1">cp .env.example .env
+          <div>
+            <!-- Two ways, one at a time. Without JavaScript there are no tabs, and both are shown with their titles. -->
+            <div class="tabs" role="tablist" aria-label="Ways to install">
+              <button class="tab" type="button" role="tab" id="tab-docker" aria-controls="way-docker" aria-selected="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-deployed_code"/></svg>Docker Compose</button>
+              <button class="tab" type="button" role="tab" id="tab-unraid" aria-controls="way-unraid" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dns"/></svg>Unraid</button>
+            </div>
+            <div class="way chosen" id="way-docker">
+              <h3 class="way-title">Docker Compose</h3>
+              <p class="way-lead">In a copy of <a href="https://github.com/vincentmakes/simple-paperless" target="_blank" rel="noopener">the repository</a>:</p>
+              <ol class="install-steps">
+                <li>
+                  <h3>Create your settings</h3>
+                  <div class="code">
+                    <div class="code-bar"><span>Terminal</span><button class="copy" type="button" data-copy="code-1"><svg class="icon copy-idle" aria-hidden="true" focusable="false"><use href="#i-content_copy"/></svg><svg class="icon copy-done" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>Copy</span></button></div>
+                    <pre tabindex="0" role="region" aria-label="Terminal"><code id="code-1">cp .env.example .env
 openssl rand -base64 48   # a value for SECRET_KEY</code></pre>
-              </div>
-            </li>
-            <li>
-              <h3>Set two values in <code>.env</code></h3>
-              <div class="code">
-                <div class="code-bar"><span>.env</span><button class="copy" type="button" data-copy="code-2"><svg class="icon copy-idle" aria-hidden="true" focusable="false"><use href="#i-content_copy"/></svg><svg class="icon copy-done" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>Copy</span></button></div>
-                <pre tabindex="0" role="region" aria-label=".env"><code id="code-2">PAPERLESS_URL=https://paperless.example.com
+                  </div>
+                </li>
+                <li>
+                  <h3>Set two values in <code>.env</code></h3>
+                  <div class="code">
+                    <div class="code-bar"><span>.env</span><button class="copy" type="button" data-copy="code-2"><svg class="icon copy-idle" aria-hidden="true" focusable="false"><use href="#i-content_copy"/></svg><svg class="icon copy-done" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>Copy</span></button></div>
+                    <pre tabindex="0" role="region" aria-label=".env"><code id="code-2">PAPERLESS_URL=https://paperless.example.com
 SECRET_KEY=&lt;the generated value&gt;</code></pre>
-              </div>
-            </li>
-            <li>
-              <h3>Start it, and open <code>http://localhost:8989</code></h3>
-              <div class="code">
-                <div class="code-bar"><span>Terminal</span><button class="copy" type="button" data-copy="code-3"><svg class="icon copy-idle" aria-hidden="true" focusable="false"><use href="#i-content_copy"/></svg><svg class="icon copy-done" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>Copy</span></button></div>
-                <pre tabindex="0" role="region" aria-label="Terminal"><code id="code-3">docker compose pull
+                  </div>
+                </li>
+                <li>
+                  <h3>Start it, and open <code>http://localhost:8989</code></h3>
+                  <div class="code">
+                    <div class="code-bar"><span>Terminal</span><button class="copy" type="button" data-copy="code-3"><svg class="icon copy-idle" aria-hidden="true" focusable="false"><use href="#i-content_copy"/></svg><svg class="icon copy-done" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>Copy</span></button></div>
+                    <pre tabindex="0" role="region" aria-label="Terminal"><code id="code-3">docker compose pull
 docker compose up -d</code></pre>
+                  </div>
+                  <p>Sign in with your Paperless-ngx account. From another device, use HTTPS or read <a href="/docs/configuration/without-https/">Running without https</a> first.</p>
+                </li>
+              </ol>
+            </div>
+            <div class="way" id="way-unraid">
+              <h3 class="way-title">Unraid</h3>
+              <ol class="install-steps">
+                <li>
+                  <h3>Install it from Community Applications</h3>
+                  <p>Search there for <em>Simple Paperless</em>, or open its page:</p>
+                  <a href="https://ca.unraid.net/apps/simple-paperless-1e2jwyj1j5to53" class="btn btn-brand" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-storefront"/></svg>Open in Community Apps</a>
+                </li>
+                <li>
+                  <h3>Fill in the two required fields</h3>
+                  <p><em>Paperless-ngx Address</em>: <span class="nb">Paperless-ngx</span> as the container reaches it, with the address and port of the server, not <code>localhost</code>.</p>
+                  <p><em>Secret Key</em>: generate it in Unraid&#8217;s terminal.</p>
+                  <div class="code">
+                    <div class="code-bar"><span>Terminal</span><button class="copy" type="button" data-copy="code-4"><svg class="icon copy-idle" aria-hidden="true" focusable="false"><use href="#i-content_copy"/></svg><svg class="icon copy-done" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>Copy</span></button></div>
+                    <pre tabindex="0" role="region" aria-label="Terminal"><code id="code-4">openssl rand -base64 48</code></pre>
+                  </div>
+                </li>
+                <li>
+                  <h3>Start it, and sign in</h3>
+                  <p>Use your Paperless-ngx account.</p>
+                </li>
+              </ol>
+              <div class="way-notes">
+                <p>If you open the app at a plain <code>http://</code> address such as <code>http://tower:8989</code>, sign-in needs the field <em>HTTPS Only</em> set to <code>false</code>. Read <a href="/docs/configuration/without-https/">Running without https</a> for what that means.</p>
+                <p>The app stores nothing, so there is no appdata folder.</p>
+                <div class="way-links">
+                  <a class="more" href="/docs/getting-started/unraid/">The Unraid guide<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
+                  <a class="more" href="https://github.com/vincentmakes/unraid-templates" target="_blank" rel="noopener">The template on GitHub<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
+                </div>
               </div>
-              <p>Sign in with your Paperless-ngx account. From another device, use HTTPS or read <a href="/docs/configuration/without-https/">Running without https</a> first.</p>
-            </li>
-          </ol>
+            </div>
+          </div>
           <aside class="install-side" aria-label="Before you start">
             <div class="side-card">
               <h3>You need</h3>
@@ -715,11 +759,6 @@ docker compose up -d</code></pre>
                 <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>HTTPS; on a home network you trust it also works without</span></li>
               </ul>
               <a class="more" href="/docs/getting-started/requirements/">Requirements<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
-            </div>
-            <div class="side-card">
-              <h3>On Unraid</h3>
-              <p>In Community Applications, search for <em>Simple Paperless</em>.</p>
-              <a class="more" href="/docs/getting-started/unraid/">The Unraid template<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
             </div>
             <div class="side-card side-brand">
               <h3>Just looking?</h3>
@@ -786,6 +825,10 @@ docker compose up -d</code></pre>
           <details>
             <summary>Does it need a database?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
             <p>No. The app stores nothing, so there is no data folder to back up either. Your documents, tags and everything else are in Paperless-ngx only.</p>
+          </details>
+          <details>
+            <summary>Does it run on Unraid?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
+            <p>Yes. It is in Unraid&#8217;s <a href="https://ca.unraid.net/apps/simple-paperless-1e2jwyj1j5to53" target="_blank" rel="noopener">Community Applications</a>; search there for <em>Simple Paperless</em>. Two fields are required: the address of your Paperless-ngx server and a secret key. The app stores nothing, so there is no appdata folder. <a href="/docs/getting-started/unraid/">The Unraid guide</a>.</p>
           </details>
           <details>
             <summary>Can I try it without a server?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
@@ -868,6 +911,7 @@ docker compose up -d</code></pre>
             <a href="https://github.com/vincentmakes/simple-paperless" target="_blank" rel="noopener">GitHub</a>
             <a href="https://github.com/vincentmakes/simple-paperless/blob/main/LICENSE" target="_blank" rel="noopener">Licence: MIT</a>
             <a href="https://github.com/vincentmakes/simple-paperless/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">Third-party licences</a>
+            <a href="https://ca.unraid.net/apps/simple-paperless-1e2jwyj1j5to53" target="_blank" rel="noopener">Unraid Community Apps</a>
             <a href="https://docs.paperless-ngx.com/" target="_blank" rel="noopener">Paperless-ngx</a>
           </div>
         </nav>

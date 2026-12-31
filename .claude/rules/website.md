@@ -90,7 +90,9 @@ same. "The check" below is `website/tools/check_site.py`.
   every page (`website/tools/build_pages.py`), and `?v=<version>` on the addresses of pictures
   (`website/tools/stamp_assets.py`). Written by hand, they would fall behind the pages. The build refuses a page that
   already has a `FAQPage` block or a query on such an address; the check compares the sitemap with the pages.
-- **`website/404.html` says `noindex`, and no other page does.** The check looks at both. `website/_headers` says it for
+- **The two pages for unknown addresses say `noindex`, and no other page does**: `website/404.html`, and for everything
+  under `/docs/` the one from `scripts/docs/overrides/404.html`. Cloudflare Pages answers with the nearest one at any
+  depth, so every address in them starts with `/`. The check looks at all of this. `website/_headers` says `noindex` for
   the `*.pages.dev` addresses, which serve the same pages a second time.
 
 ## Nothing from another host
