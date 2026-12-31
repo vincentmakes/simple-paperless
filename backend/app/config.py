@@ -68,7 +68,8 @@ class Settings(BaseSettings):
     # Empty: no single sign-on. The id is the one Paperless-ngx has for the provider.
     sso_provider_id: str = Field(default="", pattern=r"^[A-Za-z0-9._-]{0,64}$")
     sso_client_secret: str = Field(default="", repr=False)
-    # Empty: as discovery has it. The names are those of OpenID Connect, and of allauth's setting.
+    # Empty: allauth's rule, in the form body unless the provider offers `client_secret_basic` and
+    # not `client_secret_post`. The names are those of OpenID Connect, and of allauth's setting.
     sso_token_auth_method: Literal["", "client_secret_basic", "client_secret_post"] = ""
     sso_scope: str = "openid profile email"
     static_dir: Path = Path("/app/static")
