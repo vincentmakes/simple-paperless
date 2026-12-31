@@ -17,6 +17,7 @@
     "gen:app-icons": "node scripts/gen-app-icons.mjs",
     "gen:demo-button": "node scripts/gen-demo-button.mjs",
     "gen:social-preview": "node scripts/gen-social-preview.mjs",
+    "gen:workflow": "node scripts/gen-workflow.mjs",
     "test:e2e": "npm run build && playwright test"
   },
   "dependencies": {
