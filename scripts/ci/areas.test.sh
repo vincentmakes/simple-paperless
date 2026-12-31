@@ -6,7 +6,7 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-everything="backend frontend unit e2e demo image site"
+everything="backend frontend unit e2e demo image site i18n"
 failed=0
 
 # expect "<jobs in the order above, or none>" <path>...
@@ -53,8 +53,20 @@ expect "frontend e2e" frontend/e2e/documents.spec.ts frontend/playwright.config.
 expect "frontend unit e2e" frontend/e2e/fixtures.ts frontend/src/api/client.test.ts
 expect "frontend unit e2e demo image" frontend/src/features/documents/DocumentsPage.tsx
 expect "frontend unit e2e demo image" frontend/package-lock.json
-expect "frontend unit e2e demo image" frontend/src/i18n/locales/en/common.json
 expect "frontend unit e2e demo image" frontend/README.md
+
+# Translations: a language other than English concerns its own job only.
+expect "i18n" frontend/src/i18n/locales/de/common.json
+expect "i18n" frontend/src/i18n/locales/zh-CN/language.json
+expect "i18n" frontend/src/i18n/locales/de/common.json CLAUDE.md
+expect "site i18n" frontend/src/i18n/locales/de/common.json README.md
+expect "frontend unit e2e demo image i18n" frontend/src/i18n/locales/de/common.json frontend/src/routes.tsx
+expect "frontend unit e2e demo image i18n" frontend/src/i18n/locales/en/common.json
+expect "frontend unit e2e demo image i18n" frontend/src/i18n/index.ts
+expect "frontend unit e2e demo image i18n" frontend/src/i18n/tools.ts
+expect "frontend unit e2e demo image i18n" frontend/scripts/i18n.mjs
+expect "frontend unit i18n" frontend/src/i18n/locales.test.ts
+expect "frontend unit i18n" frontend/src/i18n/keys.test.ts frontend/src/i18n/tools.test.ts
 
 # Files that a test of another area reads.
 expect "backend unit" dev/ARCHITECTURE.md
@@ -93,8 +105,8 @@ fi
 
 # On main, and for a run by hand.
 actual="$(bash "$here/areas.sh" --all </dev/null | grep -c '=true$' || true)"
-if [[ "$actual" != 7 ]]; then
-  echo "FAIL: --all gives $actual jobs, not all seven" >&2
+if [[ "$actual" != 8 ]]; then
+  echo "FAIL: --all gives $actual jobs, not all eight" >&2
   failed=1
 fi
 
