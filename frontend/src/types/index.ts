@@ -34,6 +34,8 @@ export interface Bootstrap {
   limits: { max_upload_mb: number; max_documents: number };
   /** The name of the tag that asks an AI tool to analyse a document again. Empty: there is none. */
   rescan_tag: string;
+  /** The saved view the app opens with; `null`: none. It is not checked, so that view may be gone. */
+  default_view: number | null;
 }
 
 export type LoginRequest =
@@ -223,6 +225,13 @@ export interface SavedView {
   user_can_change: boolean;
   /** What can be read of it. Only the list has it, and only for a view with a stored one. */
   display?: Partial<ViewDisplay>;
+  /** The one the app opens with. Only the list says so, and says nothing about the others. */
+  is_default?: true;
+}
+
+/** The answer to `PUT /saved-views/default`, and what is sent. `null`: none. */
+export interface DefaultView {
+  view: number | null;
 }
 
 export interface SavedViewInput {

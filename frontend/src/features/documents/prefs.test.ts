@@ -43,6 +43,12 @@ it("drops everything it does not know", () => {
   });
 });
 
+it("opens “Recently added” by default, and keeps it open or closed", () => {
+  expect(DEFAULT_PREFS.openSections).toContain("recent");
+  expect(validatePrefs({ openSections: ["recent"] }).openSections).toEqual(["recent"]);
+  expect(validatePrefs({ openSections: ["inbox"] }).openSections).toEqual(["inbox"]);
+});
+
 it("puts columns a stored order lacks beside their neighbour", () => {
   const order = completeOrder(["created", "title"]);
   expect([...order].sort()).toEqual([...COLUMN_IDS].sort());

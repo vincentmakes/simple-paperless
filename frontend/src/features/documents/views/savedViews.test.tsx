@@ -11,7 +11,7 @@ import { ALL_PERMISSIONS, makeBootstrap, makeSavedView } from "@/test/fixtures";
 import { setViewportWidth } from "@/test/matchMedia";
 import { returnAfter } from "@/test/returnToApp";
 import { makeAuth, makeReferenceData, Providers, renderWithProviders, type RenderOptions } from "@/test/render";
-import type { Permission, SavedView, SavedViewInput, ViewDisplay } from "@/types";
+import type { DefaultView, Permission, SavedView, SavedViewInput, ViewDisplay } from "@/types";
 import DocumentsPage from "../DocumentsPage";
 import { DEFAULT_PREFS } from "../prefs";
 import { makePage, makeRow, REFERENCE } from "../testRows";
@@ -82,6 +82,11 @@ beforeEach(() => {
   });
   // The gateway: the look comes with the list from then on, and not with the other answers.
   put.mockReset().mockImplementation(async (path, body) => {
+    if (path === "/saved-views/default") {
+      const { view: id } = body as DefaultView;
+      stored = stored.map(({ is_default: _, ...view }) => (view.id === id ? { ...view, is_default: true } : view));
+      return body;
+    }
     const id = Number(String(path).split("/").at(-2));
     stored = stored.map((view) => (view.id === id ? { ...view, display: body as ViewDisplay } : view));
     return body;
@@ -338,6 +343,23 @@ describe("a view that was changed", () => {
     expect(screen.getByText("The list differs from this view.")).toBeInTheDocument();
   });
 
+  it("refuses to keep “Recently added”, and sends nothing", async () => {
+    const page = setup("?tags_any=3&added_days=7&view=7");
+    await openTab(page);
+    await page.user.click(await screen.findByRole("button", { name: "Update" }));
+    expect(await screen.findByText(/^A view cannot keep “Recently added”/)).toBeInTheDocument();
+    expect(patch).not.toHaveBeenCalled();
+    expect(page.search()).toBe("?tags_any=3&added_days=7&view=7");
+
+    // Nothing is left behind that would block the next try.
+    await page.user.click(screen.getByRole("button", { name: "Remove filter Added in the last 7 days" }));
+    await page.user.click(await screen.findByRole("button", { name: "Sort by Title" }));
+    await page.user.click(await screen.findByRole("button", { name: "Update" }));
+    await waitFor(() =>
+      expect(patch).toHaveBeenCalledWith("/saved-views/7", { filters: { tags_any: [3] }, ordering: "title" }),
+    );
+  });
+
   it("learns from the server that the view is gone", async () => {
     const page = setup("?tags_any=2&view=7");
     await openTab(page);
@@ -429,6 +451,16 @@ describe("saving a view", () => {
     expect(page.search()).toBe(search);
   });
 
+  it("refuses to keep “Recently added” in the dialog, and sends nothing", async () => {
+    const page = setup("?tags_any=3&added_days=30");
+    const dialog = await openDialog(page);
+    await page.user.type(dialog.getByRole("textbox", { name: "Name" }), "Mine{Enter}");
+    expect(await dialog.findByRole("alert")).toHaveTextContent(/^A view cannot keep “Recently added”/);
+    expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("Mine");
+    expect(dialog.getByRole("button", { name: "Save" })).toBeEnabled();
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it("shows any other error in the dialog as well", async () => {
     post.mockRejectedValue(new ApiError(403, "permission_denied", "No"));
     const page = setup();
@@ -515,7 +547,8 @@ describe("permissions", () => {
     await openTab(page);
     expect(await screen.findByRole("button", { name: "Reset" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Update" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Actions for/ })).not.toBeInTheDocument();
+    await page.user.click(screen.getByRole("button", { name: "Actions for Home" }));
+    expect((await screen.findAllByRole("menuitem")).map((node) => node.textContent)).toEqual(["Open at start"]);
   });
 
   it("offers only what the user may do", async () => {
@@ -525,14 +558,92 @@ describe("permissions", () => {
     expect(screen.queryByRole("button", { name: "Save current view" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Update" })).not.toBeInTheDocument();
     await page.user.click(screen.getByRole("button", { name: "Actions for Home" }));
-    expect((await screen.findAllByRole("menuitem")).map((node) => node.textContent)).toEqual(["Delete"]);
+    expect((await screen.findAllByRole("menuitem")).map((node) => node.textContent)).toEqual(["Open at start", "Delete"]);
   });
 
   it("does not offer to delete without that permission", async () => {
     const page = setup("", ["delete_savedview"]);
     await openTab(page);
     await page.user.click(await screen.findByRole("button", { name: "Actions for Home" }));
-    expect((await screen.findAllByRole("menuitem")).map((node) => node.textContent)).toEqual(["Rename"]);
+    expect((await screen.findAllByRole("menuitem")).map((node) => node.textContent)).toEqual(["Open at start", "Rename"]);
+  });
+});
+
+describe("the default view", () => {
+  const row = (name: string) =>
+    screen.getAllByRole("listitem").find((node) => node.textContent?.startsWith(name))?.textContent;
+  const defaults = () => put.mock.calls.filter(([path]) => path === "/saved-views/default").map(([, body]) => body);
+
+  it("is set, replaced and cleared from the menu, and the mark is where the list has it", async () => {
+    const page = setup();
+    await openTab(page);
+    await menuItem(page, "Home", "Open at start");
+    expect(await screen.findByText("“Home” now opens when you start the app")).toBeInTheDocument();
+    await waitFor(() => expect(row("Home")).toBe("HomeOpens at start"));
+    // It is for the next start: the list on screen stays.
+    expect(page.search()).toBe("");
+
+    await menuItem(page, "Taxes", "Open at start");
+    await waitFor(() => expect([row("Home"), row("Taxes")]).toEqual(["Home", "TaxesOpens at start"]));
+
+    await menuItem(page, "Taxes", "Do not open at start");
+    expect(await screen.findByText("The app now starts with all documents")).toBeInTheDocument();
+    await waitFor(() => expect(row("Taxes")).toBe("Taxes"));
+    expect(defaults()).toEqual([{ view: 7 }, { view: 3 }, { view: null }]);
+    expect(patch).not.toHaveBeenCalled();
+  });
+
+  it("can be somebody else's view, which is not changed by it", async () => {
+    stored = [{ ...HOME, owner: 8, user_can_change: false }];
+    const page = setup("", ["change_savedview", "delete_savedview"]);
+    await openTab(page);
+    await menuItem(page, "Home", "Open at start");
+    await waitFor(() => expect(row("Home")).toBe("HomeOpens at start · Shared"));
+    expect(patch).not.toHaveBeenCalled();
+  });
+
+  it("stays as it is when it is refused, and that is said", async () => {
+    stored = [HOME, { ...TAXES, is_default: true }];
+    put.mockRejectedValue(new ApiError(403, "permission_denied", "x"));
+    const page = setup();
+    await openTab(page);
+    await menuItem(page, "Home", "Open at start");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This could not be stored. Your account needs the permission “UISettings: Add” in Paperless-ngx.",
+    );
+    expect(screen.queryByText(/now opens when you start/)).not.toBeInTheDocument();
+    expect([row("Home"), row("Taxes")]).toEqual(["Home", "TaxesOpens at start"]);
+  });
+
+  it("is given up when the view turns out to be gone, and the list learns it", async () => {
+    const page = setup();
+    await openTab(page);
+    await viewButton("Home");
+    stored = [TAXES];
+    put.mockRejectedValue(new ApiError(404, "not_found", "x"));
+    await menuItem(page, "Home", "Open at start");
+    expect(await screen.findByRole("alert")).not.toHaveTextContent("UISettings");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Actions for Home" })).not.toBeInTheDocument());
+  });
+
+  it("waits for a look that is being stored: both are in the same settings", async () => {
+    const page = setup("?tags_any=3&view=7");
+    await screen.findByRole("button", { name: "Leave view Home" });
+    await openTab(page);
+    const answer = put.getMockImplementation()!;
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    put.mockImplementationOnce(async (...request) => {
+      await released;
+      return answer(...request);
+    });
+    await menuItem(page, "Home", "Update to current list");
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    await menuItem(page, "Home", "Open at start");
+    await act(async () => {});
+    expect(put.mock.calls.map(([path]) => path)).toEqual(["/saved-views/7/display"]);
+    await act(async () => release());
+    await waitFor(() => expect(defaults()).toEqual([{ view: 7 }]));
   });
 });
 

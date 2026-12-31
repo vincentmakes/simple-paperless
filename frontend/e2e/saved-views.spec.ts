@@ -144,7 +144,13 @@ test("lets a reader open a shared view, and nothing more", async ({ page }) => {
   await page.getByRole("columnheader", { name: "Title" }).click();
   await expect(page.getByRole("button", { name: "Reset", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Update", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^Actions for/ })).toHaveCount(0);
+  // Which view the app opens with is their own setting. This account may not store any, and is told so.
+  await page.getByRole("button", { name: "Actions for Finance" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Open at start"]);
+  await page.getByRole("menuitem").click();
+  await expect(page.getByRole("alert")).toContainText("needs the permission “UISettings: Add”");
+  await expect(list(page).getByRole("listitem")).toContainText(["Shared"]);
+  await expect(list(page)).not.toContainText("Opens at start");
   await expect(page.getByRole("button", { name: "Save current view" })).toHaveCount(0);
 });
 

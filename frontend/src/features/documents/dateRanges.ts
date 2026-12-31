@@ -3,6 +3,14 @@ import { toIsoDate } from "@/lib/dates";
 export const QUICK_RANGES = ["thisMonth", "last3Months", "thisYear", "lastYear"] as const;
 export type QuickRange = (typeof QUICK_RANGES)[number];
 
+/** The periods "Recently added" offers, in days. */
+export const RECENT_DAYS = [1, 7, 30] as const;
+export type RecentDays = (typeof RECENT_DAYS)[number];
+
+/** The first day of the last `days` days, seen from `today`: nothing younger than that is left out. */
+export const recentFrom = (days: RecentDays, today: Date = new Date()): string =>
+  toIsoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() - days));
+
 /** First and last day of a quick range, seen from `today`. */
 export function quickRange(range: QuickRange, today: Date = new Date()): { from: string; to: string } {
   const [year, month] = [today.getFullYear(), today.getMonth()];

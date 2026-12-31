@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "@/api/client";
 import { appEvents } from "@/lib/appEvents";
-import type { SavedView, SavedViewInput } from "@/types";
+import type { DefaultView, SavedView, SavedViewInput } from "@/types";
 import {
   filterParams,
   fromViewFilters,
@@ -36,16 +36,20 @@ export interface ViewActions {
   updatable: boolean;
   /** Show what the view says, also when it is open and was changed. */
   apply: (view: SavedView) => void;
+  /** As `apply`, when the app starts: Back does not lead to the list as it was before. */
+  start: (view: SavedView) => void;
   /** Go on without the view, with these filters or the ones there are. */
   leave: (filters?: DocumentFilters) => void;
   /**
-   * These reject with the gateway's error. They are done when the view is; its look goes to
+   * These reject with the gateway's error, or with one that only `explain` knows. They are done when the view is; its look goes to
    * Paperless-ngx after that, and nobody has to wait for it.
    */
   create: (name: string) => Promise<void>;
   update: () => Promise<void>;
   rename: (view: SavedView, name: string) => Promise<void>;
   remove: (view: SavedView) => Promise<void>;
+  /** The view the app opens with from now on, for this user alone; `null`: all documents. */
+  setDefault: (view: SavedView | null) => Promise<void>;
   updating: boolean;
   /** Why the filters cannot be saved, for the errors that are about them. */
   explain: (err: unknown) => string | null;
@@ -58,6 +62,13 @@ interface Options {
   order: ListOrder;
   prefs: DocumentPrefs;
   onPrefsChange: (patch: Partial<DocumentPrefs>) => void;
+}
+
+/** The period of "Recently added" is relative to today, and a view has only fixed dates to keep. */
+class RecentNotSavedError extends Error {}
+
+function refuseRecent(filters: DocumentFilters) {
+  if (filters.added_days) throw new RecentNotSavedError("A view cannot keep added_days");
 }
 
 /** Send a change; if the view turns out to be gone, the list has to learn it. */
@@ -111,6 +122,12 @@ export function useViewActions({
     order.resetViewSort();
     goTo(fromViewFilters(view.filters), view.id, { replace });
   };
+  /** The same with its look, for a view that was chosen and not just saved. */
+  const show = (view: SavedView, replace: boolean) => {
+    open(view, replace);
+    const display = displayFor(view);
+    if (display) onPrefsChange(display);
+  };
 
   // Saving takes a moment, in which the user can go on filtering, or leave the page.
   const here = `${viewId}?${filterParams(filters)}`;
@@ -135,16 +152,14 @@ export function useViewActions({
     orderLost,
     updatable: filtersDiffer || (changed && !orderLost),
     updating,
-    apply: (view) => {
-      open(view, view.id === viewId && !changed);
-      const display = displayFor(view);
-      if (display) onPrefsChange(display);
-    },
+    apply: (view) => show(view, view.id === viewId && !changed),
+    start: (view) => show(view, true),
     leave: (next = filters) => {
       order.resetViewSort();
       goTo(next, null);
     },
     create: async (name) => {
+      refuseRecent(filters);
       const body: SavedViewInput = {
         name,
         filters: toViewFilters(filters),
@@ -154,6 +169,7 @@ export function useViewActions({
     },
     update: async () => {
       if (!active || updating) return;
+      refuseRecent(filters);
       // An order this app cannot show stays, as long as nobody chose another one.
       const ordering = (keepsOrder ? null : toOrdering(sort)) ?? active.ordering;
       const body: Partial<SavedViewInput> = {
@@ -175,7 +191,14 @@ export function useViewActions({
       await inTurn(() => send(api.delete(`/saved-views/${view.id}`)));
       appEvents.emit("savedViewsChanged", { deleted: view.id });
     },
+    setDefault: async (view) => {
+      const body: DefaultView = { view: view?.id ?? null };
+      await inTurn(() => send(api.put<DefaultView>("/saved-views/default", body)));
+      // The list says which one it is.
+      appEvents.emit("savedViewsChanged");
+    },
     explain: (err) => {
+      if (err instanceof RecentNotSavedError) return t("views.recentNotSaved");
       const fields = err instanceof ApiError ? err.fields : undefined;
       if (fields?.query) return t("views.queryTooLong", { max: MAX_SAVED_QUERY });
       if (fields?.inbox) {

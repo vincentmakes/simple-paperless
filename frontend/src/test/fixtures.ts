@@ -27,6 +27,7 @@ export function makeBootstrap(overrides: Partial<Bootstrap> = {}): Bootstrap {
     },
     limits: { max_upload_mb: 100, max_documents: 10000 },
     rescan_tag: "",
+    default_view: null,
     ...overrides,
   };
 }

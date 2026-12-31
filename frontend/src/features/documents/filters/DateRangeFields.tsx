@@ -1,11 +1,11 @@
 import Box from "@mui/material/Box";
-import Chip from "@mui/material/Chip";
 import TextField from "@mui/material/TextField";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { parseDate } from "@/lib/dates";
 import { layout } from "@/theme";
 import { QUICK_RANGES, quickRange } from "../dateRanges";
+import ChoiceChip from "./ChoiceChip";
 
 export interface DateRangeFieldsProps {
   /** What the range is about; names the fields for screen readers. */
@@ -31,15 +31,11 @@ export default function DateRangeFields({ label, from, to, onChange }: DateRange
           const range = quickRange(name);
           const active = range.from === from && range.to === to;
           return (
-            <Chip
+            <ChoiceChip
               key={name}
               label={names[name]}
-              size="small"
-              variant={active ? "filled" : "outlined"}
-              color={active ? "primary" : "default"}
-              aria-pressed={active}
+              active={active}
               onClick={() => (active ? onChange(null, null) : onChange(range.from, range.to))}
-              sx={{ height: { xs: layout.touchTarget, sm: 26 }, fontSize: { xs: 14, sm: 12.5 }, px: { xs: 0.5, sm: 0 } }}
             />
           );
         })}

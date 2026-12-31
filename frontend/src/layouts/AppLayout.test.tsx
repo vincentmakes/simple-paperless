@@ -1,6 +1,8 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
+import { useContext } from "react";
 import { api, ApiError } from "@/api/client";
 import ManagePage from "@/features/manage/ManagePage";
+import { AppStartContext } from "@/hooks/appStart";
 import { useNotify } from "@/hooks/useNotify";
 import i18n from "@/i18n";
 import { makeTag, READ_ONLY } from "@/test/fixtures";
@@ -76,6 +78,22 @@ describe("on return to the app", () => {
     await act(async () => {});
     expect(asked("/tags")).toBe(1);
   });
+});
+
+it("is starting until a page says that it is done, and stays so on the pages after it", async () => {
+  function Page() {
+    const { pending, done } = useContext(AppStartContext);
+    return <button onClick={done}>{pending ? "starting" : "started"}</button>;
+  }
+  const { user, router, unmount } = setup(1280, { route: "/manage/tags" }, <Page />);
+  await act(() => router.navigate("/documents"));
+  await user.click(screen.getByRole("button", { name: "starting" }));
+  await act(() => router.navigate("/settings"));
+  expect(screen.getByRole("button", { name: "started" })).toBeInTheDocument();
+  // The layout goes with the session, and so does this.
+  unmount();
+  setup(1280, {}, <Page />);
+  expect(screen.getByRole("button", { name: "starting" })).toBeInTheDocument();
 });
 
 it("toggles the theme", async () => {

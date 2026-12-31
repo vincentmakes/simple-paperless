@@ -1,14 +1,19 @@
 /**
  * The filters of the document list. They live in the address, under the names
  * the gateway uses, so a filtered list can be linked and "back" undoes a step.
+ * Only `added_days` is a name of our own: `requestParams` turns it into a date.
  */
 import { parseDate, toIsoDate } from "@/lib/dates";
 import { isInInbox } from "@/lib/tagTree";
 import type { DocumentQuery, DocumentRow, ViewFilters } from "@/types";
+import { RECENT_DAYS, recentFrom, type RecentDays } from "./dateRanges";
 
 export type DocumentFilters = Required<
   Omit<DocumentQuery, "page" | "page_size" | "ordering" | "storage_paths_none" | DateParam>
-> & { [K in DateParam]: string | null };
+> & { [K in DateParam]: string | null } & {
+  /** Added in the last so many days, whatever day it is. Never set together with a date for "added". */
+  added_days: RecentDays | null;
+};
 
 const ID_LISTS = [
   "tags_all",
@@ -44,6 +49,7 @@ export const NO_FILTERS: DocumentFilters = {
   created_to: null,
   added_from: null,
   added_to: null,
+  added_days: null,
   inbox: false,
 };
 
@@ -69,6 +75,9 @@ export function parseViewId(params: URLSearchParams): number | null {
 const parseDay = (value: string | null) =>
   value && /^[1-9]\d{3}-\d{2}-\d{2}$/.test(value) && parseDate(value) ? value : null;
 
+const parseRecentDays = (value: string | null): RecentDays | null =>
+  RECENT_DAYS.find((days) => String(days) === value) ?? null;
+
 /** Read filters from an address. Whatever makes no sense is left out. */
 export function parseFilters(params: URLSearchParams): DocumentFilters {
   const filters: DocumentFilters = {
@@ -78,6 +87,9 @@ export function parseFilters(params: URLSearchParams): DocumentFilters {
   for (const name of ID_LISTS) filters[name] = parseIds(params.get(name));
   for (const name of FLAGS) filters[name] = ["true", "1"].includes(params.get(name) ?? "");
   for (const name of DATES) filters[name] = parseDay(params.get(name));
+  filters.added_days = parseRecentDays(params.get("added_days"));
+  // One limit on "added" at a time, as in the panel.
+  if (filters.added_days) filters.added_from = filters.added_to = null;
   return filters;
 }
 
@@ -90,12 +102,32 @@ export function filterParams(filters: DocumentFilters): string {
   for (const name of ID_LISTS) if (filters[name].length) parts.push(`${name}=${filters[name].join(",")}`);
   for (const name of FLAGS) if (filters[name]) parts.push(`${name}=true`);
   for (const name of DATES) if (filters[name]) parts.push(`${name}=${filters[name]}`);
+  if (filters.added_days) parts.push(`added_days=${filters.added_days}`);
   return parts.join("&");
+}
+
+/**
+ * What the gateway is asked for these `filterParams`: the period becomes its first day. Do this for
+ * each request and not before, for a list can stay open past midnight.
+ */
+export function requestParams(params: string, today?: Date): string {
+  const name = "added_days=";
+  return params
+    .split("&")
+    .flatMap((part) => {
+      if (!part.startsWith(name)) return part;
+      const days = parseRecentDays(part.slice(name.length));
+      return days ? `added_from=${recentFrom(days, today)}` : [];
+    })
+    .join("&");
 }
 
 // ── Saved views ──────────────────────────────────────────────────────────
 
-/** What the gateway stores for these filters: only those that are set. */
+/**
+ * What the gateway stores for these filters: only those that are set. A view has no rule for
+ * `added_days`; `useViewActions` refuses to save while it is set.
+ */
 export function toViewFilters(filters: DocumentFilters): ViewFilters {
   const result: ViewFilters = {};
   const query = filters.query.trim().slice(0, MAX_QUERY);
@@ -128,6 +160,7 @@ export function sameFilters(a: DocumentFilters, b: DocumentFilters): boolean {
 
 export const FILTER_SECTIONS = {
   inbox: ["inbox"],
+  recent: ["added_days"],
   tags: ["tags_any", "tags_all", "tags_none", "untagged"],
   correspondent: ["correspondents", "no_correspondent"],
   documentType: ["document_types", "no_document_type"],
@@ -214,6 +247,6 @@ export function matchesFilters(
     (f.storage_paths.length === 0 || f.storage_paths.includes(row.storage_path ?? 0)) &&
     (!f.no_storage_path || row.storage_path === null) &&
     within(row.created, f.created_from, f.created_to) &&
-    (!added || within(toIsoDate(added), f.added_from, f.added_to))
+    (!added || within(toIsoDate(added), f.added_days ? recentFrom(f.added_days) : f.added_from, f.added_to))
   );
 }

@@ -89,6 +89,14 @@ export default function ActiveFilters({
     ...(filters.inbox
       ? [{ key: "inbox", label: t("chips.inbox"), icon: "inbox" as const, change: { inbox: false } }]
       : []),
+    ...(filters.added_days
+      ? [{
+          key: "recent",
+          label: t("chips.recent", { count: filters.added_days }),
+          icon: "history" as const,
+          change: { added_days: null },
+        }]
+      : []),
     ...TAG_MODES.flatMap((mode) =>
       filters[mode].map((id) => ({
         key: `${mode}-${id}`,

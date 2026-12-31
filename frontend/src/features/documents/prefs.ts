@@ -83,7 +83,7 @@ export const DEFAULT_PREFS: DocumentPrefs = {
   sidebarOpen: null,
   sidebarTab: "filters",
   previewDetails: null,
-  openSections: ["inbox", "tags", "correspondent"],
+  openSections: ["inbox", "recent", "tags", "correspondent"],
   storagePathFolders: true,
   nestedTags: true,
 };

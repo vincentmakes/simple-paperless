@@ -7,7 +7,13 @@ from fastapi import APIRouter
 
 from app.core.dependencies import PaperlessDep, PathId
 from app.schemas.metadata import ItemList
-from app.schemas.saved_views import SavedView, SavedViewCreate, SavedViewPatch, ViewDisplay
+from app.schemas.saved_views import (
+    DefaultView,
+    SavedView,
+    SavedViewCreate,
+    SavedViewPatch,
+    ViewDisplay,
+)
 from app.services.paperless_client import SAVED_VIEWS
 
 router = APIRouter(prefix="/saved-views", tags=["saved-views"])
@@ -23,6 +29,13 @@ async def list_saved_views(paperless: PaperlessDep) -> ItemList[SavedView]:
 @router.post("", status_code=201, response_model_exclude_unset=True)
 async def create_saved_view(body: SavedViewCreate, paperless: PaperlessDep) -> SavedView:
     return await paperless.create_saved_view(body.name, body.filters, body.ordering)
+
+
+# Before the routes with an id, which "default" is not.
+@router.put("/default")
+async def store_default_view(body: DefaultView, paperless: PaperlessDep) -> DefaultView:
+    """Which view opens when the app starts, for this user on every device."""
+    return DefaultView(view=await paperless.store_default_view(body.view))
 
 
 @router.patch("/{item_id}", response_model_exclude_unset=True)

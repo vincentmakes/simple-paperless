@@ -19,6 +19,8 @@ export interface ViewRowProps {
   /** Somebody else's. */
   shared: boolean;
   onApply: () => void;
+  /** Open the app with it, or not any more. For everyone who sees it: it does not change the view. */
+  onToggleDefault: () => void;
   /** Absent for what the user may not do. */
   onUpdate?: () => void;
   onRename?: () => void;
@@ -33,6 +35,7 @@ export default function ViewRow({
   active,
   shared,
   onApply,
+  onToggleDefault,
   onUpdate,
   onRename,
   onDelete,
@@ -50,6 +53,7 @@ export default function ViewRow({
     if (activeAtFirst.current) row.current?.scrollIntoView?.({ block: "nearest" });
   }, []);
   const marks = [
+    ...(view.is_default ? [t("views.atStart")] : []),
     ...(shared ? [t("views.shared")] : []),
     ...(view.unsupported > 0 ? [t("views.partly")] : []),
   ];
@@ -131,25 +135,24 @@ export default function ViewRow({
             )}
           </Box>
         </ButtonBase>
-        {(onUpdate || onRename || onDelete) && (
-          <IconButton
-            size="small"
-            aria-label={t("views.actions", { name: view.name })}
-            aria-haspopup="menu"
-            aria-expanded={open}
-            onClick={(event) => {
-              setAnchor(event.currentTarget);
-              setOpen(true);
-            }}
-            sx={{ flexShrink: 0, color: "text.secondary" }}
-          >
-            <MaterialSymbol icon="more_vert" size={iconSize.md} />
-          </IconButton>
-        )}
+        <IconButton
+          size="small"
+          aria-label={t("views.actions", { name: view.name })}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={(event) => {
+            setAnchor(event.currentTarget);
+            setOpen(true);
+          }}
+          sx={{ flexShrink: 0, color: "text.secondary" }}
+        >
+          <MaterialSymbol icon="more_vert" size={iconSize.md} />
+        </IconButton>
       </Box>
       {children}
       <Menu anchorEl={anchor} open={open} onClose={() => setOpen(false)}>
         {item("check", t("views.updateToList"), onUpdate)}
+        {item("home", view.is_default ? t("views.notAtStart") : t("views.openAtStart"), onToggleDefault)}
         {item("edit", t("views.rename"), onRename)}
         {item("delete", t("common:actions.delete"), onDelete, "error.main")}
       </Menu>

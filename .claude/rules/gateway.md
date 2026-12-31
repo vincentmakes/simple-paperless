@@ -271,30 +271,40 @@ directions; the table is in `dev/ARCHITECTURE.md`. What a change must not break:
 
 ### How a saved view looks
 
-A view has no field for a grouping, so `display` is kept in the user's settings, under `simple_paperless`
+A view has no field for a grouping, so `display` is kept in the user's settings, under `simple_paperless`, and so is
+`default_view`, the id of the view that opens when the app starts
 (`backend/app/services/view_displays.py`, pure; the shape is in `dev/ARCHITECTURE.md`). **`POST /api/ui_settings/`
 replaces everything the user has set in Paperless-ngx**, without a merge, so a mistake here erases the theme, the
 dashboard and the sidebar of somebody who only saved a view:
 
 - **Never post settings that were not read immediately before, in the same call.** If the `GET` fails or `settings` is no
-  object, raise and post nothing; never go on with `{}` (`test_nothing_is_written_when_the_settings_cannot_be_read`).
+  object, raise and post nothing; never go on with `{}` (`test_nothing_is_written_when_the_settings_cannot_be_read`,
+  `test_no_default_is_written_when_the_settings_cannot_be_read`).
   `_settings_if_readable` does fall back to `{}`: it is for the list alone.
 - **One key is ours, everything else goes back as it came**, also what the server adds itself, as from its own web
-  interface (`test_storing_a_look_changes_nothing_else_in_the_settings`). A part of ours that has another shape is replaced
+  interface (`test_storing_a_look_changes_nothing_else_in_the_settings`,
+  `test_storing_a_default_changes_nothing_else_in_the_settings`). A part of ours that has another shape is replaced
   (`test_a_part_of_ours_that_is_no_object_is_replaced`).
-- **Only `store_view_display` writes**, for an id that is in the list of views, which also shows which entries are of
-  views that are gone (`test_a_look_for_a_view_that_is_not_there`). No route takes a key or a value of the settings.
+- **Only `store_view_display` and `store_default_view` write**, for an id that is in the list of views
+  (`test_a_look_for_a_view_that_is_not_there`, `test_a_default_that_is_not_there`), or `None`, which clears the default.
+  No route takes a key or a value of the settings.
+- **Only a look takes out what is of views that are gone**, the default included, because its list of views shows which
+  those are (`test_a_look_drops_a_default_that_is_gone`). `with_default` changes `default_view` and nothing else.
+- **The default may be of a view that is gone**: the bootstrap passes it on unchecked, since a check would be one more
+  request at every start, and the client has to cope (`test_the_default_view_of_the_user`). In the list, `is_default` is
+  `true` or absent, never `false` (`test_only_the_default_is_marked`, `test_a_default_that_marks_nothing`).
 - What is stored is built from the validated `ViewDisplay`, never from the request itself. The gateway bounds the form of
   the names and does not know them, so that a new column needs no change here (`test_a_look_that_is_refused`).
 - **Reading is lenient, and the list never fails for it**: a part that is not valid is left out
-  (`test_the_list_does_not_need_the_settings`, `test_view_displays.py`).
+  (`test_the_list_does_not_need_the_settings`, `test_view_displays.py`). The same holds for
+  the sign-in and the bootstrap (`test_settings_of_another_shape_are_no_reason_not_to_start`).
 - **Entries above the highest id that was listed stay.** The views are listed before the settings are read, and another
   device may save a view and its look in between; ids only grow. Do not swap the two: a view deleted
   in between would keep its entry, and the id has to be checked before anything else
   (`test_a_look_that_another_device_stores_meanwhile_stays`, `test_which_other_looks_stay`).
 - A 403 is passed on as it is. The server wants `add_uisettings`, also for a change (`perms_map["POST"]` in its
   `documents/permissions.py`); do not check that name here. The sentence about viewing UI settings is for the sign-in
-  (`test_an_account_that_may_not_store_settings`).
+  (`test_an_account_that_may_not_store_settings`, `test_an_account_that_may_not_store_a_default`).
 - **Two writes at the same time lose one of them**, since there is no lock upstream. The client sends one after the other;
   two devices, or a tab of Paperless-ngx that writes back what it loaded earlier, can still meet.
 - Never log the settings (`test_a_refused_look_is_not_repeated_nor_logged`).

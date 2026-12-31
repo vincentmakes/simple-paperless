@@ -79,6 +79,17 @@ it("believes a list that was requested after the change", async () => {
   expect(names()).toEqual(["B"]);
 });
 
+it("goes by the list alone for which one is the default", async () => {
+  const { result } = await mount({ ...A, is_default: true }, B);
+  const defaults = () => result.current.views?.filter((view) => view.is_default).map(({ id }) => id);
+  // Neither the answer to a new name nor the one to a new look says so.
+  act(() => appEvents.emit("savedViewsChanged", { saved: { ...A, name: "A2" } }));
+  act(() => appEvents.emit("savedViewsChanged", { saved: { ...A, display: { group_by: "tags" } } }));
+  expect(defaults()).toEqual([A.id]);
+  await act(async () => requests.at(-1)!.answer(A, { ...B, is_default: true }));
+  expect(defaults()).toEqual([B.id]);
+});
+
 describe("the look of a view", () => {
   const [OLD, NEW] = [{ group_by: "year" }, { group_by: "tags" }];
   const look = (result: { current: ReturnType<typeof useSavedViews> }) => result.current.views?.[0].display;

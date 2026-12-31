@@ -26,7 +26,7 @@ from app.schemas.metadata import Correspondent, DocumentType, StoragePath, Tag
 from app.schemas.saved_views import SavedView, ViewDisplay, ViewFilters
 from app.services import mappers
 from app.services.upstream_errors import error_from, json_body
-from app.services.view_displays import read_display, with_display
+from app.services.view_displays import read_default, read_display, with_default, with_display
 from app.services.view_rules import (
     DEFAULT_ORDERING,
     check_filters,
@@ -101,6 +101,8 @@ class UiSettings:
     user: dict[str, Any]
     permissions: list[str]
     version: str | None
+    # The saved view that this user opens the app with. It may be gone.
+    default_view: int | None
 
 
 def create_http_client(
@@ -304,9 +306,14 @@ class PaperlessClient:
         body = _json(response)
         if not isinstance(body, dict) or not isinstance(body.get("user"), dict):
             raise paperless_error("Paperless-ngx did not say who is signed in.")
-        version = (body.get("settings") or {}).get("version") or response.headers.get("x-version")
+        stored = body.get("settings")
+        if not isinstance(stored, dict):
+            stored = {}
+        version = stored.get("version") or response.headers.get("x-version")
         _check_version(version)
-        return UiSettings(body["user"], body.get("permissions") or [], version)
+        return UiSettings(
+            body["user"], body.get("permissions") or [], version, read_default(stored)
+        )
 
     async def _request_ui_settings(self, method: str, **kwargs: Any) -> httpx.Response:
         """Every server has this address, so a 404 is not about anything the user asked for."""
@@ -486,15 +493,18 @@ class PaperlessClient:
         await self._request("DELETE", f"/api/{collection.path}/{item_id:d}/")
 
     async def list_saved_views(self) -> list[SavedView]:
-        """The views, each with the look this user gave it. Without the looks if those cannot be
-        read: they are no reason to have no views."""
+        """The views, each with the look this user gave it, and the default marked. Without either
+        if the settings cannot be read: they are no reason to have no views."""
         reading = asyncio.create_task(self._settings_if_readable())
         try:
             views = await self.list_items(SAVED_VIEWS)
             stored = await reading
         finally:
             reading.cancel()
+        default = read_default(stored)
         for view in views:
+            if view.id == default:
+                view.is_default = True
             if display := read_display(stored, view.id):
                 view.display = display
         return views
@@ -519,6 +529,20 @@ class PaperlessClient:
         settings = with_display(await self._stored_settings(), view_id, display, ids)
         await self._request_ui_settings("POST", json={"settings": settings})
         return display
+
+    async def store_default_view(self, view_id: int | None) -> int | None:
+        """Keep in the user's settings which view opens when the app starts; ``None`` is none.
+
+        Written like a look, see ``store_view_display``: read immediately before, and nothing
+        changed but our own entry. To clear it, no view has to be there.
+        """
+        if view_id is not None:
+            views = await self.list_items(SAVED_VIEWS)
+            if view_id not in [view.id for view in views]:
+                raise not_found()
+        settings = with_default(await self._stored_settings(), view_id)
+        await self._request_ui_settings("POST", json={"settings": settings})
+        return view_id
 
     async def create_saved_view(
         self, name: str, filters: ViewFilters, ordering: str | None

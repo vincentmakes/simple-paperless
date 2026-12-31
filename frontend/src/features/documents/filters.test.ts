@@ -10,6 +10,7 @@ import {
   NO_FILTERS,
   parseFilters,
   parseViewId,
+  requestParams,
   sameFilters,
   switchTagMode,
   toViewFilters,
@@ -34,6 +35,8 @@ const EVERYTHING: DocumentFilters = {
   created_to: "2025-12-31",
   added_from: "2026-01-01",
   added_to: "2026-02-28",
+  // Never together with a range.
+  added_days: null,
   inbox: true,
 };
 
@@ -59,6 +62,12 @@ describe("the address", () => {
     ["storage_paths=1%2C4,x&no_storage_path=true", { storage_paths: [1, 4], no_storage_path: true }],
     ["untagged=yes&inbox=1&no_correspondent=false", { inbox: true }],
     ["created_from=2025-02-30&created_to=yesterday&added_to=0001-01-01", {}],
+    ["added_days=7", { added_days: 7 }],
+    ["added_days=14", {}],
+    ["added_days=0", {}],
+    ["added_days=abc", {}],
+    ["added_days=30&added_from=2026-01-01&added_to=2026-02-01", { added_days: 30 }],
+    ["added_days=14&added_from=2026-01-01", { added_from: "2026-01-01" }],
     ["query=%20%20&page=7&evil=1", {}],
     ["query=%20bill%20", { query: "bill" }],
   ])("leaves out what makes no sense: %s", (search, expected) => {
@@ -68,6 +77,31 @@ describe("the address", () => {
   it("cuts a search text to what the gateway takes", () => {
     expect(parse(`query=${"x".repeat(900)}`).query).toHaveLength(500);
   });
+
+  it.each([1, 7, 30] as const)("brings a period of %s back", (added_days) => {
+    const filters = { ...NO_FILTERS, tags_any: [2], added_days };
+    expect(filterParams(filters)).toBe(`tags_any=2&added_days=${added_days}`);
+    expect(parse(filterParams(filters))).toEqual(filters);
+  });
+});
+
+describe("what the gateway is asked", () => {
+  const today = new Date(2026, 0, 3, 12);
+
+  it("has the first day of the period, and not the period", () => {
+    const params = filterParams({ ...EVERYTHING, added_from: null, added_to: null, added_days: 7 });
+    const asked = parse(requestParams(params, today));
+    expect(requestParams(params, today)).not.toContain("added_days");
+    expect(asked).toEqual({ ...EVERYTHING, added_from: "2025-12-27", added_to: null });
+    expect(requestParams("added_days=1", today)).toBe("added_from=2026-01-02");
+  });
+
+  it.each(["", filterParams(EVERYTHING), filterParams({ ...NO_FILTERS, query: "&added_days=7" })])(
+    "is the address itself without a period: %s",
+    (params) => {
+      expect(requestParams(params, today)).toBe(params);
+    },
+  );
 });
 
 it("counts and clears by section, leaving the search alone", () => {
@@ -81,6 +115,15 @@ it("counts and clears by section, leaving the search alone", () => {
     created_to: null,
   });
   expect(clearFilters(EVERYTHING)).toEqual({ ...NO_FILTERS, query: EVERYTHING.query });
+});
+
+it("counts a period as one filter, and clears it", () => {
+  const filters: DocumentFilters = { ...NO_FILTERS, query: "x", inbox: true, added_days: 30 };
+  expect(countFilters(filters)).toBe(2);
+  expect(countFilters(filters, "recent")).toBe(1);
+  expect(countFilters(filters, "added")).toBe(0);
+  expect(clearSection(filters, "recent")).toEqual({ ...filters, added_days: null });
+  expect(clearFilters(filters)).toEqual({ ...NO_FILTERS, query: "x" });
 });
 
 it("moves the tags along when the match mode changes", () => {
@@ -120,6 +163,24 @@ describe("matchesFilters", () => {
     expect(matchesFilters(row, { ...NO_FILTERS, ...filters }, [9])).toBe(expected);
   });
 
+  describe("with a period", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ now: new Date(2026, 4, 12, 9) });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it.each([
+      ["inside", new Date(2026, 4, 10, 8).toISOString(), true],
+      ["at the start of its first day", new Date(2026, 4, 5).toISOString(), true],
+      ["just before it", new Date(2026, 4, 4, 23, 59).toISOString(), false],
+      ["at a time nobody can read", "soon", true],
+    ])("takes a document added %s: %s → %s", (_, added, expected) => {
+      expect(matchesFilters(makeRow(1, { added }), { ...NO_FILTERS, added_days: 7 }, [])).toBe(expected);
+    });
+  });
+
   it("knows the inbox by its tags", () => {
     expect(matchesFilters(row, { ...NO_FILTERS, inbox: true }, [2])).toBe(true);
   });
@@ -128,7 +189,19 @@ describe("matchesFilters", () => {
 describe("saved views", () => {
   it("brings every filter back", () => {
     expect(fromViewFilters(toViewFilters(EVERYTHING))).toEqual(EVERYTHING);
-    expect(Object.keys(toViewFilters(EVERYTHING)).sort()).toEqual(Object.keys(NO_FILTERS).sort());
+    const { added_days: _, ...storable } = NO_FILTERS;
+    expect(Object.keys(toViewFilters(EVERYTHING)).sort()).toEqual(Object.keys(storable).sort());
+  });
+
+  it("has no place for a period", () => {
+    expect(toViewFilters({ ...NO_FILTERS, tags_any: [2], added_days: 7 })).toEqual({ tags_any: [2] });
+  });
+
+  it("tells one period from another, and from none", () => {
+    const week = { ...NO_FILTERS, added_days: 7 as const };
+    expect(sameFilters(week, { ...week })).toBe(true);
+    expect(sameFilters(week, { ...week, added_days: 30 })).toBe(false);
+    expect(sameFilters(week, NO_FILTERS)).toBe(false);
   });
 
   it("holds only what is set", () => {
