@@ -127,7 +127,7 @@ open it. "Open in Paperless-ngx" leads nowhere here, because there is no real se
 - **Quick preview** beside the list, which follows as you click or move through the rows with the arrow keys
 - **Editing in the quick preview**: title, tags and the other details are saved as you change them, with *Undo*
 - **Editing of many documents** at once
-- **Remove from inbox** with one button, which then opens the next document in the inbox, see
+- **Remove from inbox** with one button, which then opens the next document in the inbox, in the quick preview too, see
   [below](#working-through-the-inbox)
 - **Rotating a PDF** in the preview, which turns it in Paperless-ngx too. The buttons are there for PDFs, and only for the
   owner of the document or if it has none, because Paperless-ngx lets nobody else but a superuser do it
@@ -186,8 +186,8 @@ also choose the parent of a tag.
 Paperless-ngx puts its inbox tags on new documents. Filter the list by *Inbox*, open the first document, correct what is
 wrong and *Save*, then press **Remove from inbox**: that opens the next document of the list that is in the inbox and that you may change. After the last one it goes on with
 the first from the top, and when the list shows no other, it returns to the list. So it works without the filter too. While there
-are unsaved changes, only *Save* is offered; it keeps the document in the inbox. The quick preview has the same as a round green button;
-the document stays open there and *Undo* puts it back.
+are unsaved changes, only *Save* is offered; it keeps the document in the inbox. The quick preview has the same as a round green button:
+it goes on to the next document as well, stays on the last one, and *Undo* puts back the one you have just removed.
 On a larger screen, each row of a list filtered on the inbox has such a button at its right edge as well, for documents that need no more than a look at the row.
 With the keyboard, Enter goes from one button to the next.
 For selected documents, *Out of inbox* in the bar does the same without opening any. Tags inside an inbox tag are removed with it, and the app names them.

@@ -736,6 +736,46 @@ test.describe("the button in a list of the inbox", () => {
     });
   });
 
+  test("goes through the inbox in the quick preview", async ({ page }) => {
+    const name = unique("Look through");
+    await withOwnDocuments(page, titled(name), async (ids) => {
+      const [first, second, third] = await openInbox(page, name);
+      const titleOf = (id: number) => `${name} ${ids.indexOf(id) + 1}`;
+      const panel = page.getByRole("complementary", { name: "Document preview" });
+      const shown = panel.getByRole("heading", { level: 2 });
+      const remove = panel.getByRole("button", NAME);
+      await page.locator(`.ag-center-cols-container [row-id="${second}"]`).getByRole("button", { name: "Preview" }).click();
+      await expect(shown).toHaveText(titleOf(second));
+
+      // The panel waits for the answer, with the focus on the button.
+      let answer!: () => void;
+      const held = new Promise<void>((resolve) => (answer = resolve));
+      await page.route(`**/api/v1/documents/${second}`, async (route) => {
+        if (route.request().method() === "PATCH") await held;
+        await route.continue();
+      });
+      await remove.focus();
+      await page.keyboard.press("Enter");
+      await expect(remove).toHaveAttribute("aria-busy", "true");
+      await expect(shown).toHaveText(titleOf(second));
+      answer();
+      await expect(shown).toHaveText(titleOf(third));
+      await expect(remove).toBeFocused();
+      await expect(page.getByRole("alert")).toContainText("Removed from the inbox");
+      await expect(page.locator(`[row-id="${second}"]`)).toHaveCount(0);
+
+      // Nothing is below it any more.
+      await page.keyboard.press("Enter");
+      await expect(shown).toHaveText(titleOf(first));
+      await expect(remove).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("No documents match")).toBeVisible();
+      await expect(shown).toHaveText(titleOf(first));
+      await expect(remove).toHaveCount(0);
+      await expect(panel.getByRole("button", { name: "Open" })).toBeFocused();
+    });
+  });
+
   test("goes on past the header of the next group", async ({ page }) => {
     const name = unique("Over the header");
     await withOwnDocuments(page, titled(name), async (ids) => {

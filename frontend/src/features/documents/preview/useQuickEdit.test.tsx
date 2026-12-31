@@ -21,10 +21,13 @@ let reads: { id: number; ok: () => Promise<void>; fail: (err: unknown) => Promis
 let holdReads: boolean;
 const changed = vi.fn();
 const onSaved = vi.fn();
+/** Whether the panel goes on to another document. */
+const onLeftInbox = vi.fn((_id: number) => false);
 let clock = 0;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  onLeftInbox.mockReset().mockReturnValue(false);
   requests = [];
   reads = [];
   holdReads = false;
@@ -80,7 +83,7 @@ function mount(
     const [{ open = true, covered = false }, set] = useState<Shown>({});
     show = setRow;
     setShown = set;
-    edit = useQuickEdit(row, onSaved, { open, covered })!;
+    edit = useQuickEdit(row, onSaved, { open, covered, onLeftInbox })!;
     return null;
   }
   const off = appEvents.on("documentsChanged", changed);
@@ -635,7 +638,7 @@ describe("Remove from inbox", () => {
   };
   const FLAG = { remove_inbox_tags: true };
 
-  it("sends no tags, and stays on the document", async () => {
+  it("sends no tags, and stays on the document if there is no other", async () => {
     const view = await open(HOME, INBOX);
     view.do((edit) => edit.finish());
     expect(view.edit().document.tags).toEqual([HOME]);
@@ -690,6 +693,107 @@ describe("Remove from inbox", () => {
     await requests[0].fail(new ApiError(403, "permission_denied", "No"));
     expect(view.edit().document.tags).toEqual([HOME, INBOX]);
     expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(view.edit().finishing).toBe(false);
+    expect(onLeftInbox).not.toHaveBeenCalled();
+  });
+
+  /** As the page does it: the panel is at the letter once the bill has left the inbox. */
+  const goesOn = (view: Awaited<ReturnType<typeof open>>) =>
+    onLeftInbox.mockImplementation(() => {
+      view.show({ ...LETTER, tags: [INBOX] });
+      return true;
+    });
+  /** The bill is out, and the panel has gone on. */
+  const gone = async () => {
+    const view = await open(HOME, INBOX);
+    stored.set(2, { ...LETTER, tags: [INBOX] });
+    goesOn(view);
+    view.do((edit) => edit.finish());
+    elsewhere(1, { tags: [HOME] });
+    await requests[0].ok();
+    expect(view.edit().document.id).toBe(2);
+    return view;
+  };
+
+  it("says when it is on its way, and once when the document is out", async () => {
+    const view = await open(HOME, INBOX);
+    expect(view.edit().finishing).toBe(false);
+    view.do((edit) => edit.finish());
+    expect(view.edit().finishing).toBe(true);
+    expect(onLeftInbox).not.toHaveBeenCalled();
+    elsewhere(1, { tags: [HOME] });
+    await requests[0].ok();
+    expect(view.edit().finishing).toBe(false);
+    expect(onLeftInbox.mock.calls).toEqual([[1]]);
+  });
+
+  it("does not lead on from a document that is still in the inbox, nor after another change", async () => {
+    const view = await open(HOME, INBOX);
+    view.do((edit) => edit.finish());
+    await requests[0].ok();
+    expect(await screen.findByText(/is still in the inbox/)).toBeInTheDocument();
+    view.do((edit) => {
+      edit.removeTag(INBOX);
+    });
+    await requests[1].ok();
+    expect(view.edit().document.tags).toEqual([HOME]);
+    expect(onLeftInbox).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, (view: Awaited<ReturnType<typeof open>>) => void]>([
+    ["looks at another document", (view) => view.show(LETTER)],
+    ["has closed the panel", (view) => view.panel({ open: false })],
+    ["has opened a document over it", (view) => view.panel({ covered: true })],
+    ["is changing something else in it", (view) => view.do((edit) => edit.set("title", "Gas bill"))],
+  ])("leaves the user alone who %s meanwhile", async (_what, goElsewhere) => {
+    const view = await open(HOME, INBOX);
+    view.do((edit) => edit.finish());
+    goElsewhere(view);
+    elsewhere(1, { tags: [HOME] });
+    await requests[0].ok();
+    expect(changed).toHaveBeenCalledWith({ ids: [1] });
+    expect(onLeftInbox).not.toHaveBeenCalled();
+  });
+
+  it("leads on too when somebody else was faster", async () => {
+    holdReads = true;
+    stored.set(1, { ...BILL, tags: [HOME] });
+    const view = mount({ ...BILL, tags: [HOME, INBOX] }, { ...REFERENCE, tags });
+    await view.wasRead();
+    view.do((edit) => edit.finish());
+    await reads[0].ok();
+    expect(requests).toHaveLength(0);
+    expect(onLeftInbox.mock.calls).toEqual([[1]]);
+    expect(view.edit().finishing).toBe(false);
+  });
+
+  it("keeps its message with Undo when the panel goes on, and says there what Undo did", async () => {
+    const view = await gone();
+    expect(await screen.findByText("Removed from the inbox")).toBeInTheDocument();
+    await view.user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(requests[1]).toMatchObject({ id: 1, patch: { tags: [HOME, INBOX] } });
+    await requests[1].ok();
+    expect(await screen.findByText("Change undone")).toBeInTheDocument();
+    expect(view.edit().document.id).toBe(2);
+  });
+
+  it("names the document when that Undo fails", async () => {
+    const view = await gone();
+    await view.user.click(await screen.findByRole("button", { name: "Undo" }));
+    await requests[1].fail(new ApiError(403, "permission_denied", "No"));
+    expect(await screen.findByText(/Water bill/)).toBeInTheDocument();
+  });
+
+  it("takes the offer back at the next edit, whose message goes with its document again", async () => {
+    const view = await gone();
+    expect(await screen.findByText("Removed from the inbox")).toBeInTheDocument();
+    view.do((edit) => edit.set("title", "Reminder"));
+    await waitFor(() => expect(screen.queryByText("Removed from the inbox")).not.toBeInTheDocument());
+    await waitFor(() => expect(requests).toHaveLength(2));
+    await requests[1].ok();
+    expect(await screen.findByText("Title changed")).toBeInTheDocument();
+    view.show(BILL);
+    await waitFor(() => expect(screen.queryByText("Title changed")).not.toBeInTheDocument());
   });
 });
 

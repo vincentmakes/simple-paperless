@@ -89,6 +89,11 @@ interface Previewed {
   editedIn?: string;
   /** The order of the list in which it was changed, see `useRowNeighbours`. */
   movedIn?: string;
+  /**
+   * The documents that have left the inbox in the panel before it went on to this one, for as long as their
+   * rows do not say so. Shown in any other way, a document has none.
+   */
+  through?: readonly number[];
 }
 
 const canChangeRow = (row: DocumentRow) => row.user_can_change;
@@ -179,7 +184,24 @@ export default function DocumentsPage() {
     if (phase === "idle" && !stale && !listed && !keepsPreview) setPreview(null);
   }, [phase, stale, listed, keepsPreview]);
   const onPreviewSaved = (row: DocumentRow) =>
-    setPreview((shown) => (shown?.row.id === row.id ? { ...shown, row, editedIn: params } : shown));
+    setPreview((shown) => {
+      if (!shown) return shown;
+      if (shown.row.id === row.id) return { ...shown, row, editedIn: params };
+      // The answer to a change of an earlier one: it has left the inbox, or Undo has put it back.
+      const through = (shown.through ?? []).filter((id) => id !== row.id);
+      return { ...shown, through: isInInbox(row.tags, inboxTagIds) ? through : [...through, row.id] };
+    });
+  // Once its row has said so, a document that is in the inbox again is one like the others. From the state as
+  // it is by then: the effect above may just have closed the panel.
+  useEffect(() => {
+    setPreview((shown) => {
+      if (!shown?.through?.length) return shown;
+      const through = shown.through.filter((id) =>
+        rows.some((row) => row.id === id && canLeaveInbox(row, inboxTagIds)),
+      );
+      return through.length < shown.through.length ? { ...shown, through } : shown;
+    });
+  }, [preview, rows, inboxTagIds]);
   // The rows of other filters are not shown beside an error.
   const showsRows = rows.length > 0 && !(error && stale);
   const previewed = preview && !isPhone && (showsRows || keepsPreview) ? (listed ?? preview.row) : null;
@@ -231,7 +253,8 @@ export default function DocumentsPage() {
   const collapsed = useMemo(() => new Set(collapsedKeys ?? []), [collapsedKeys]);
   const listOrder = [params, axis?.key, axis?.nested, sort?.column, sort?.direction].join("|");
   const showPreview = useCallback(
-    (row: GroupedRow<DocumentRow>) => setPreview({ row, rowId: positionOf(row).rowId, order: listOrder }),
+    (row: GroupedRow<DocumentRow>, through?: readonly number[]) =>
+      setPreview({ row, rowId: positionOf(row).rowId, order: listOrder, through }),
     [listOrder],
   );
   const previewActions = useMemo(
@@ -275,7 +298,7 @@ export default function DocumentsPage() {
     },
   });
   const { api } = grouping;
-  const noteOpened = useNextDocument(api, openId !== null);
+  const { noteOpened, noteLeaving, rowAfter } = useNextDocument(api, openId !== null);
 
   // ── Remove from inbox, in the rows ─────────────────────────────────────
   const inboxColumn = canChange && filtersOnInbox(filters, inboxTagIds);
@@ -317,16 +340,26 @@ export default function DocumentsPage() {
     previewed && position,
     preview?.movedIn === listOrder,
   );
-  const stepTo = (row: GroupedRow<DocumentRow>) => {
-    showPreview(row);
+  const stepTo = (row: GroupedRow<DocumentRow>, through?: readonly number[]) => {
+    showPreview(row, through);
     const index = api && displayedNode(api, positionOf(row))?.rowIndex;
     if (api && index != null) bringIntoView(api, index);
   };
+  // From where the panel would go on, also when an edit in it has moved the row.
+  const known = { next: next && positionOf(next), changed: preview?.movedIn === listOrder };
   const openPreviewed = () => {
     if (!previewed || !position) return;
-    // From where the panel would go on, also when an edit in it has moved the row.
-    noteOpened(position, { next: next && positionOf(next), changed: preview?.movedIn === listOrder });
+    noteOpened(position, known);
     openDocument(previewed.id);
+  };
+  const onLeavingInbox = () => {
+    if (position) noteLeaving(position, known, preview?.through ?? []);
+  };
+  const onLeftInbox = (id: number) => {
+    const through = [...(preview?.through ?? []), id];
+    const row = rowAfter(id, through);
+    if (row) stepTo(row, through);
+    return row !== null;
   };
   const panel = useRef<HTMLDivElement>(null);
   const closePreview = () => {
@@ -693,6 +726,8 @@ export default function DocumentsPage() {
         detailsOpen={prefs.previewDetails ?? !isCompact}
         onDetailsOpenChange={(previewDetails) => setPrefs({ previewDetails })}
         onSaved={onPreviewSaved}
+        onLeavingInbox={onLeavingInbox}
+        onLeftInbox={onLeftInbox}
         paddingBottom={bulkBar && !barBeside ? ROOM_FOR_BULK_BAR + GUTTER : 0}
       />
     </Box>

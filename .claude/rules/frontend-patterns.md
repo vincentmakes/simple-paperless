@@ -338,8 +338,21 @@ action. A `persistent` one stays until it is answered, and lets others pass.
 - Only the latest change offers Undo. The message has a `key`, so that the next one replaces it.
 - **"Remove from inbox" (`finish`) goes through the same queue, with `patch` in place of the changed fields**: the flag alone. What it says
   and what Undo puts back come from the answer, not from what was expected: inbox tags and those below them that are gone.
-  A tag that someone else has removed meanwhile is not put back. The panel stays on the document, since Undo
-  belongs to it.
+  A tag that someone else has removed meanwhile is not put back.
+- **Once the document is out of the inbox, the panel goes on to the next one**, by the rule of the document page (see "Documents and the list
+  below"). Not at the press: after a failure, or when a workflow keeps the document in the inbox, the user has to see it.
+  - `DocumentsPage` notes the place at the press (`onLeavingInbox`) and shows the row at the answer (`onLeftInbox`). The row that was
+    named may be gone by then, so the rule is asked again from the same place.
+  - **Only if the user is still there**: the panel is open, not covered, on that document, and nothing else was changed in it since.
+    When there is no other document, it stays, and so does Undo.
+  - **The message goes along, unlike any other** (`leftBehind` in `useQuickEdit.ts`). Its Undo would be gone before anybody has seen it. Undo says
+    "Change undone" at the other document and does not lead back. The next edit in the panel takes the offer away as always.
+  - The documents the panel has been through are passed over until their rows say that they are out (`through` in `DocumentsPage`): the
+    list hears of it a moment later. A row, Previous, Next or closing the panel ends the run.
+  - **The button is not disabled meanwhile and not taken away**, only `aria-disabled`, and it is the same element at the next document: the focus stays on it.
+    A held Enter does nothing, or it would empty the inbox. Neither does a click of a double click whose click before was for another document:
+    nobody has looked at the one that is there now. The click after it counts, so that whoever clicks fast is not ignored for good.
+    When the button goes, the focus it had moves to Next, or to Open without a next one.
 - **"Analyse again" adds one tag through the same queue**, as "Add tag" does, with words of its own. Undo takes away what it added and
   nothing else, and sends nothing if the AI tool has removed the tag by then. The focus goes to "Waiting for analysis" and not to a
   button, where one more Enter would leave the document (`PreviewPanel.test.tsx`).
@@ -383,7 +396,8 @@ open. The document is an overlay, a child route of the list.
   the document**, once the list has asked the server, and the browser would drop the focus on the page with it. So
   `DocumentsLayout` watches until the focus has moved on (`DocumentsLayout.test.tsx`). Escape closes, except from a field or an open dialog.
 - **`NextDocumentContext` tells the open document which one of the inbox comes after it.** `DocumentsLayout` provides it,
-  `DocumentsPage` fills it with `useNextDocument`, and `DocumentView` asks `nextAfter(id)` for "Remove from inbox". The context has a file of its own
+  `DocumentsPage` fills it with `useNextDocument`, and `DocumentView` asks `nextAfter(id)` for "Remove from inbox". **The preview goes by the same rule**, through `noteLeaving`
+  and `rowAfter` of the same hook: they answer with the row, as a document can be in several groups, and leave the places of the open document alone. The context has a file of its own
   without imports from the grid, which must not come along with a document's page.
   - **The next one is always in the inbox, and one the user may change** (`user_can_change`), both by its row: the next below in
     the list, else the first from the top of the list, else `null`, which means the list. Whoever works through the

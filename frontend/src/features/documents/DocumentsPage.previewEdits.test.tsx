@@ -57,7 +57,7 @@ describe("the preview", () => {
     await waitFor(() => expect(panel()).not.toBeInTheDocument());
   });
 
-  it("stays on a document that its button takes out of the inbox, and so out of the list", async () => {
+  it("stays on the last document that its button takes out of the inbox, and so out of the list", async () => {
     const server = serve(ROWS[0], () => [server.document, ROWS[1]].filter(({ tags }) => tags.includes(1)));
     const { user } = await openPreview({ route: "/documents?inbox=true" });
     vi.mocked(api.patch).mockImplementation(async () => {
@@ -68,6 +68,165 @@ describe("the preview", () => {
     expect(await screen.findByText("No documents match")).toBeInTheDocument();
     expect(within(panel()!).getByRole("heading", { name: "Water bill" })).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Undo" })).toBeInTheDocument();
+  });
+
+  describe("goes on with the inbox after its button", () => {
+    const NAME = { name: "Remove from inbox" };
+    const [INBOX, BANK, HOME] = [1, 2, 3];
+    let rows: Map<number, DocumentRow>;
+    /** Answers to the button that wait for the test. */
+    let held: (() => void)[] | null;
+    const put = (id: number, title: string, tags: number[], more: Partial<DocumentRow> = {}) =>
+      rows.set(id, makeRow(id, { title, tags, ...more }));
+    beforeEach(() => {
+      grid.withApi = true;
+      held = null;
+      rows = new Map();
+      put(1, "First", [INBOX, HOME]);
+      put(2, "Second", [INBOX]);
+      put(3, "Third", [INBOX, HOME]);
+      get.mockImplementation(async (path) => {
+        if (!path.startsWith("/documents?")) return rows.get(Number(path.split("/").at(-1)));
+        const inbox = path.includes("inbox=true");
+        return makePage([...rows.values()].filter(({ tags }) => !inbox || tags.includes(INBOX)));
+      });
+      vi.mocked(api.patch).mockReset().mockImplementation(async (path, body) => {
+        const { remove_inbox_tags: done, ...change } = body as Record<string, unknown>;
+        if (done && held) await new Promise<void>((resolve) => held!.push(resolve));
+        const id = Number(path.split("/").at(-1));
+        const row = { ...rows.get(id)!, ...change, modified: new Date().toISOString() };
+        if (done) row.tags = row.tags.filter((tag) => tag !== INBOX);
+        rows.set(id, row);
+        return row as never;
+      });
+    });
+    afterEach(() => {
+      grid.withApi = false;
+    });
+
+    const shows = (title: string) => within(panel()!).findByRole("heading", { name: title });
+    async function start(title: string, route = "/documents?inbox=true") {
+      const view = setup({ route });
+      await screen.findByText(title);
+      await view.user.click(eye(title));
+      await shows(title);
+      return view;
+    }
+    const removeButton = () => within(panel()!).findByRole("button", NAME);
+    /** By key: two clicks of the mouse in a row are a double click. */
+    const remove = async ({ user }: Awaited<ReturnType<typeof start>>) => {
+      const button = await removeButton();
+      act(() => button.focus());
+      await user.keyboard("{Enter}");
+    };
+    /** The list asks for a document that has left the inbox, and gets no answer. */
+    const keepListBehind = () => {
+      const answer = get.getMockImplementation()!;
+      get.mockImplementation((path, ...rest) => {
+        const row = rows.get(Number(path.split("/").at(-1)));
+        return row && !row.tags.includes(INBOX) ? new Promise(() => {}) : answer(path, ...rest);
+      });
+    };
+    const removed = () =>
+      vi.mocked(api.patch).mock.calls.filter(([, body]) => "remove_inbox_tags" in (body as object)).map(([path]) => path);
+
+    it("to its end in a list of the inbox, and stays on the last one", async () => {
+      const view = await start("Second");
+      await remove(view);
+      await shows("Third");
+      expect(await removeButton()).toHaveFocus();
+      expect(await screen.findByText("Removed from the inbox")).toBeInTheDocument();
+      await remove(view);
+      await shows("First");
+      await remove(view);
+      expect(await screen.findByText("No documents match")).toBeInTheDocument();
+      await shows("First");
+      expect(within(panel()!).queryByRole("button", NAME)).not.toBeInTheDocument();
+      expect(within(panel()!).getByRole("button", { name: "Open" })).toHaveFocus();
+      expect(removed()).toEqual(["/documents/2", "/documents/3", "/documents/1"]);
+    });
+
+    it("in a list that is not filtered, past what is not in the inbox or may not be changed", async () => {
+      put(2, "Second", [BANK]);
+      put(4, "Fourth", [INBOX], { user_can_change: false });
+      put(5, "Fifth", [INBOX]);
+      const view = await start("Third", "/documents");
+      await remove(view);
+      await shows("Fifth");
+      await remove(view);
+      await shows("First");
+      await remove(view);
+      await waitFor(() => expect(within(panel()!).queryByRole("button", NAME)).not.toBeInTheDocument());
+      await shows("First");
+      expect(screen.getByText("Fourth")).toBeInTheDocument();
+    });
+
+    it("not from where the user has gone meanwhile", async () => {
+      held = [];
+      const view = await start("First");
+      await remove(view);
+      await view.user.click(within(panel()!).getByRole("button", { name: "Next document" }));
+      await view.user.click(within(panel()!).getByRole("button", { name: "Next document" }));
+      await shows("Third");
+      await act(async () => held![0]());
+      await waitFor(() => expect(screen.queryByText("First")).not.toBeInTheDocument());
+      await shows("Third");
+    });
+
+    it("and not back to one whose row does not say yet that it is out", async () => {
+      const view = await start("First", "/documents");
+      keepListBehind();
+      await remove(view);
+      await shows("Second");
+      await remove(view);
+      await shows("Third");
+      await remove(view);
+      await waitFor(() => expect(removed()).toHaveLength(3));
+      await waitFor(() => expect(within(panel()!).queryByRole("button", NAME)).not.toBeInTheDocument());
+      await shows("Third");
+    });
+
+    it("and closes for other filters before the row has said that it is out", async () => {
+      const view = await start("First");
+      const answer = get.getMockImplementation()!;
+      get.mockImplementation((path, ...rest) =>
+        path.includes(`tags_any=${BANK}`)
+          ? Promise.resolve(makePage([makeRow(9, { title: "Elsewhere", tags: [INBOX, BANK] })]))
+          : answer(path, ...rest),
+      );
+      keepListBehind();
+      await remove(view);
+      await shows("Second");
+      await view.user.click(screen.getByRole("checkbox", { name: /^Bank/ }));
+      expect(await screen.findByText("Elsewhere")).toBeInTheDocument();
+      await waitFor(() => expect(panel()).not.toBeInTheDocument());
+    });
+
+    it("but does come back to one that Undo has put back", async () => {
+      const view = await start("First");
+      await remove(view);
+      await shows("Second");
+      await view.user.click(await screen.findByRole("button", { name: "Undo" }));
+      expect(await screen.findByText("Change undone")).toBeInTheDocument();
+      await shows("Second");
+      await waitFor(() => expect(eye("First")).toBeInTheDocument());
+      await remove(view);
+      await shows("Third");
+      await remove(view);
+      await shows("First");
+    });
+
+    it("in the group it was opened in", async () => {
+      localStorage.setItem("simplepaperless.documents", JSON.stringify({ groupBy: "tags" }));
+      const view = setup({ route: "/documents" });
+      await screen.findAllByText("First");
+      // Inbox 1 2 3, Home 1 3: the second row of the first document is in Home.
+      const inHome = screen.getAllByText("First")[1].closest<HTMLElement>("[data-testid=row]")!;
+      await view.user.click(within(inHome).getByRole("button", { name: "Preview" }));
+      await shows("First");
+      await remove(view);
+      await shows("Third");
+    });
   });
 
   const lastPatch = () => vi.mocked(api.patch).mock.calls.at(-1)?.[1];

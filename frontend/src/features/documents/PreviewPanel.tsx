@@ -1,11 +1,12 @@
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import CircularProgress from "@mui/material/CircularProgress";
 import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
 import Portal from "@mui/material/Portal";
 import type { SxProps, Theme } from "@mui/material/styles";
 import Tooltip from "@mui/material/Tooltip";
-import { useMemo, useRef, useState, type Ref } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import FilePreview from "@/components/filePreview/FilePreview";
 import { previewKind } from "@/components/filePreview/previewKind";
@@ -42,6 +43,13 @@ export interface PreviewPanelProps {
   onDetailsOpenChange: (open: boolean) => void;
   /** The panel has news of the document: what the server made of a change, or had before the list. */
   onSaved: (document: DocumentRow) => void;
+  /** "Remove from inbox" was pressed, and nothing has been sent yet. */
+  onLeavingInbox: () => void;
+  /**
+   * The document has left the inbox, and the user is still looking at it. Returns whether the panel gets
+   * another one now.
+   */
+  onLeftInbox: (id: number) => boolean;
   /** Room at the lower edge for what floats over the panel. */
   paddingBottom?: number;
   ref?: Ref<HTMLDivElement>;
@@ -58,6 +66,7 @@ export default function PreviewPanel({
   ref,
   paddingBottom = 0,
   onSaved,
+  onLeftInbox,
   ...content
 }: PreviewPanelProps) {
   const { t } = useTranslation("documents");
@@ -65,7 +74,7 @@ export default function PreviewPanel({
   const [shown, setShown] = useState(row);
   if (row && row !== shown) setShown(row);
   // Here, not in the content: requests may still be running when the panel closes.
-  const edit = useQuickEdit(shown, onSaved, { open: row !== null, covered });
+  const edit = useQuickEdit(shown, onSaved, { open: row !== null, covered, onLeftInbox });
   // The server may name a tag that is newer than the lists.
   const document = edit?.document;
   useLookUpDocuments(useMemo(() => (document ? [document] : []), [document]));
@@ -112,14 +121,70 @@ const DONE: SxProps<Theme> = {
   "&:hover": { bgcolor: "success.dark" },
 };
 
+interface RemoveButtonProps {
+  /** The one that a press takes out. */
+  documentId: number;
+  busy: boolean;
+  onClick: () => void;
+  /** It is about to go, and had the focus. */
+  onGoneWithFocus: () => void;
+}
+
+/**
+ * "Remove from inbox". It stays the same button while its document is on its way and when the panel goes
+ * on to the next one: whoever works through the inbox with the keyboard keeps the focus on it.
+ */
+function RemoveButton({ documentId, busy, onClick, onGoneWithFocus }: RemoveButtonProps) {
+  const { t } = useTranslation("documents");
+  const element = useRef<HTMLButtonElement>(null);
+  const gone = useRef(() => {});
+  useLayoutEffect(() => {
+    const button = element.current;
+    gone.current = () => {
+      if (button && button === window.document.activeElement) onGoneWithFocus();
+    };
+  });
+  useLayoutEffect(() => () => gone.current(), []);
+  /** Which document the click before was for. */
+  const clickedFor = useRef<number | null>(null);
+  const name = t("preview.done");
+  return (
+    <Tooltip title={name}>
+      <IconButton
+        ref={element}
+        aria-label={name}
+        aria-busy={busy}
+        // Not `disabled`: that would drop the focus.
+        aria-disabled={busy}
+        onClick={({ detail }) => {
+          // The second half of a double click may find the next document here already, which nobody has looked at.
+          // Only that one is ignored: whoever goes on clicking fast means the document that is there by then.
+          const strayed = detail > 1 && clickedFor.current !== documentId;
+          clickedFor.current = documentId;
+          if (!busy && !strayed) onClick();
+        }}
+        // Held down, Enter would go through the whole inbox.
+        onKeyDown={(event) => event.repeat && event.key === "Enter" && event.preventDefault()}
+        sx={DONE}
+      >
+        {busy ? (
+          <CircularProgress color="inherit" size={iconSize.md} />
+        ) : (
+          <MaterialSymbol icon={REMOVE_FROM_INBOX_ICON} size={iconSize.md} />
+        )}
+      </IconButton>
+    </Tooltip>
+  );
+}
+
 type ContentProps = Pick<
   PreviewPanelProps,
-  "onPrevious" | "onNext" | "onOpen" | "onClose" | "detailsOpen" | "onDetailsOpenChange"
+  "onPrevious" | "onNext" | "onOpen" | "onClose" | "onLeavingInbox" | "detailsOpen" | "onDetailsOpenChange"
 > & { edit: QuickEdit };
 
 function Content({ edit, detailsOpen, onDetailsOpenChange, ...actions }: ContentProps) {
   const { t } = useTranslation("documents");
-  const { onPrevious, onNext, onOpen, onClose } = actions;
+  const { onPrevious, onNext, onOpen, onClose, onLeavingInbox } = actions;
   const { document } = edit;
   const [, pending] = useDebouncedValue(document.id, SETTLE_DELAY_MS);
   const { can } = useAuth();
@@ -131,9 +196,17 @@ function Content({ edit, detailsOpen, onDetailsOpenChange, ...actions }: Content
   const waiting = editable && rescanTagId !== null && document.tags.includes(rescanTagId);
   const rotation = useRotation(document);
   const askedForAnalysis = useRef(false);
-  const finish = () => {
-    // The button goes with the inbox tag. The focus moves to what is probably wanted next.
+  // The button goes with the inbox tag. The focus moves to what is probably wanted next, once these are as
+  // they will be: a Next that is about to be disabled cannot keep it.
+  const focusLost = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusLost.current) return;
+    focusLost.current = false;
     (onNext ? nextButton : openButton).current?.focus();
+  });
+  const finish = () => {
+    // Before the request: afterwards the row may have left the list.
+    onLeavingInbox();
     edit.finish();
   };
   const analyseAgain = (tag: number) => {
@@ -144,7 +217,7 @@ function Content({ edit, detailsOpen, onDetailsOpenChange, ...actions }: Content
     icon: IconName,
     label: string,
     onClick: (() => void) | undefined,
-    { ref, sx = QUIET }: { ref?: Ref<HTMLButtonElement>; sx?: SxProps<Theme> } = {},
+    ref?: Ref<HTMLButtonElement>,
   ) => (
     <Tooltip title={label}>
       {/* A disabled button shows no tooltip of its own. */}
@@ -154,7 +227,7 @@ function Content({ edit, detailsOpen, onDetailsOpenChange, ...actions }: Content
           aria-label={label}
           disabled={!onClick}
           onClick={onClick}
-          sx={sx}
+          sx={QUIET}
         >
           <MaterialSymbol icon={icon} size={iconSize.md} />
         </IconButton>
@@ -181,9 +254,18 @@ function Content({ edit, detailsOpen, onDetailsOpenChange, ...actions }: Content
                 <AnalyseAgainButton onClick={() => analyseAgain(rescanTagId)} />
               </Box>
             )}
-            {editable && inInbox && button(REMOVE_FROM_INBOX_ICON, t("preview.done"), finish, { sx: DONE })}
+            {editable && (inInbox || edit.finishing) && (
+              <RemoveButton
+                documentId={document.id}
+                busy={edit.finishing}
+                onClick={finish}
+                onGoneWithFocus={() => {
+                  focusLost.current = true;
+                }}
+              />
+            )}
             {button("keyboard_arrow_up", t("preview.previous"), onPrevious)}
-            {button("keyboard_arrow_down", t("preview.next"), onNext, { ref: nextButton })}
+            {button("keyboard_arrow_down", t("preview.next"), onNext, nextButton)}
             <Button ref={openButton} variant="outlined" size="small" onClick={onOpen} sx={{ mx: 0.75 }}>
               {t("preview.open")}
             </Button>

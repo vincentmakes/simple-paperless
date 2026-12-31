@@ -10,6 +10,10 @@ All notable changes to Simple Paperless are listed here. The format follows
 
 - With `SSO_PROVIDER_ID` set, the sign-in page has a second button that signs you in through the identity provider (OpenID Connect) of your Paperless-ngx.
 
+### Changed
+
+- *Remove from inbox* in the quick preview now goes on to the next document in the inbox, as it does on the document's page.
+
 ## [0.14.0] - 2026-12-30
 
 ### Added
