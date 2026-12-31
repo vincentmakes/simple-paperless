@@ -1,0 +1,34 @@
+{
+  "title": "Definições",
+  "appearance": {
+    "title": "Aspeto",
+    "hint": "“Sistema” segue a definição do seu dispositivo.",
+    "light": "Claro",
+    "dark": "Escuro",
+    "system": "Sistema"
+  },
+  "language": {
+    "title": "Idioma",
+    "label": "Idioma de apresentação"
+  },
+  "install": {
+    "title": "Instalar aplicação",
+    "hint": "Abre a partir do ecrã principal ou da Dock, numa janela própria.",
+    "action": "Instalar",
+    "iosShare": "Toque em Partilhar na barra de ferramentas do navegador.",
+    "iosAdd": "Escolha “Adicionar ao ecrã principal”."
+  },
+  "about": {
+    "title": "Acerca de",
+    "version": "Versão da aplicação",
+    "server": "Servidor do Paperless-ngx",
+    "serverVersion": "Versão do Paperless-ngx",
+    "user": "Sessão iniciada como",
+    "unknown": "Desconhecida",
+    "licences": "Licenças de código aberto"
+  },
+  "session": {
+    "title": "Sessão",
+    "hint": "Termina a sua sessão nesta aplicação, neste dispositivo."
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "title": "Carregar documentos",
+  "drop": {
+    "title": "Largue os ficheiros aqui",
+    "hint": "ou escolha-os no seu dispositivo, até {{size}} cada",
+    "hintPhone": "Até {{size}} por ficheiro",
+    "choose": "Escolher ficheiros",
+    "chooseMore": "Adicionar ficheiros",
+    "photo": "Tirar fotografia",
+    "overlayTitle": "Largue para carregar",
+    "overlayHint": "Os seus ficheiros vão para o Paperless-ngx"
+  },
+  "files": {
+    "label": "Ficheiros escolhidos",
+    "remove": "Remover {{name}}"
+  },
+  "rejected": {
+    "tooLarge": "“{{name}}” tem mais de {{size}} e foi deixado de fora.",
+    "empty": "“{{name}}” está vazio e foi deixado de fora."
+  },
+  "details": {
+    "heading": "Detalhes",
+    "hintOne": "Opcional. O Paperless-ngx preenche o que deixar vazio.",
+    "hintMany": "Opcional e aplicado a todos os ficheiros. O Paperless-ngx preenche o que deixar vazio.",
+    "title": "Título",
+    "created": "Data de criação",
+    "storagePathHint": "Determina onde o Paperless-ngx guarda o ficheiro."
+  },
+  "actions": {
+    "upload_one": "Carregar {{count}} ficheiro",
+    "upload_many": "Carregar {{count}} de ficheiros",
+    "upload_other": "Carregar {{count}} ficheiros",
+    "background": "Continuar em segundo plano",
+    "more": "Carregar mais",
+    "done": "Concluído",
+    "open": "Abrir",
+    "openFile": "Abrir {{name}}",
+    "retry": "Tentar novamente",
+    "retryFile": "Tentar novamente {{name}}",
+    "cancel": "Cancelar {{name}}"
+  },
+  "state": {
+    "queued": "Em espera",
+    "uploading": "A carregar, {{percent}}%",
+    "processing": "A processar no Paperless-ngx…",
+    "done": "Adicionado aos seus documentos",
+    "delayed": "Enviado. Aparece na lista quando o Paperless-ngx terminar."
+  },
+  "failure": {
+    "unknown": "O Paperless-ngx não conseguiu adicionar este ficheiro."
+  },
+  "panel": {
+    "label": "Carregamentos",
+    "active_one": "A carregar {{count}} ficheiro",
+    "active_many": "A carregar {{count}} de ficheiros",
+    "active_other": "A carregar {{count}} ficheiros",
+    "processing_one": "A processar {{count}} ficheiro",
+    "processing_many": "A processar {{count}} de ficheiros",
+    "processing_other": "A processar {{count}} ficheiros",
+    "finished_one": "{{count}} ficheiro carregado",
+    "finished_many": "{{count}} de ficheiros carregados",
+    "finished_other": "{{count}} ficheiros carregados",
+    "failed_one": "{{count}} carregamento falhou",
+    "failed_many": "{{count}} de carregamentos falharam",
+    "failed_other": "{{count}} carregamentos falharam",
+    "expand": "Mostrar carregamentos",
+    "collapse": "Ocultar carregamentos",
+    "dismiss": "Fechar"
+  }
+}
