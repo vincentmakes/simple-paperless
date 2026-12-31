@@ -237,7 +237,7 @@
     "tags": "Tags",
     "correspondent": "Korrespondent",
     "documentType": "Typ",
-    "storagePath": "Speicherpfad",
+    "storagePath": "Pfad",
     "delete": "Löschen",
     "apply": "Anwenden",
     "removeCorrespondent": "Korrespondenten entfernen",

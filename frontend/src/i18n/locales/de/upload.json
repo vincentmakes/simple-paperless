@@ -29,7 +29,7 @@
   "actions": {
     "upload_one": "{{count}} Datei hochladen",
     "upload_other": "{{count}} Dateien hochladen",
-    "background": "Im Hintergrund fortsetzen",
+    "background": "Im Hintergrund weiter",
     "more": "Weitere hochladen",
     "done": "Fertig",
     "open": "Öffnen",
