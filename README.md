@@ -11,6 +11,11 @@
 </p>
 
 <p align="center">
+  <b><a href="https://simple-paperless.verdet.me/">Website</a></b> ·
+  <b><a href="https://simple-paperless.verdet.me/docs/">Documentation</a></b>
+</p>
+
+<p align="center">
   <a href="https://codespaces.new/vincentmakes/simple-paperless"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/demo-button-dark.svg">
     <img src="docs/demo-button.svg" height="44" alt="Try the demo">
@@ -74,8 +79,6 @@ an independent project, not affiliated with or endorsed by the Paperless-ngx pro
 </table>
 
 </details>
-
-**[Website](https://simple-paperless.verdet.me/)** · **[Documentation](https://simple-paperless.verdet.me/docs/)** · **[Try the demo](https://simple-paperless.verdet.me/docs/getting-started/demo/)**
 
 ## Features
 
