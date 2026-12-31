@@ -59,21 +59,21 @@
     "emptyHint": "Les étiquettes classent les documents par thème. Un document peut en porter autant que vous voulez."
   },
   "correspondents": {
-    "new": "Nouveau correspondant",
+    "new": "Nouv. correspondant",
     "createTitle": "Nouveau correspondant",
     "editTitle": "Modifier le correspondant",
     "emptyTitle": "Aucun correspondant pour l’instant",
     "emptyHint": "Un correspondant est l’expéditeur ou le destinataire d’un document, par exemple une banque ou un employeur."
   },
   "documentTypes": {
-    "new": "Nouveau type de document",
+    "new": "Nouveau type",
     "createTitle": "Nouveau type de document",
     "editTitle": "Modifier le type de document",
     "emptyTitle": "Aucun type de document pour l’instant",
     "emptyHint": "Un type de document indique ce qu’est un document, par exemple une facture ou un contrat."
   },
   "storagePaths": {
-    "new": "Nouveau chemin de stockage",
+    "new": "Nouveau chemin",
     "createTitle": "Nouveau chemin de stockage",
     "editTitle": "Modifier le chemin de stockage",
     "folderOnly": "Dossier seul",

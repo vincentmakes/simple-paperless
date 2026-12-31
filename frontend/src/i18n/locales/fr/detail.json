@@ -22,8 +22,8 @@
     "more": "Autres actions",
     "save": "Enregistrer",
     "discard": "Abandonner",
-    "unsaved": "Modifications non enregistrées",
-    "inInbox": "Dans la boîte de réception",
+    "unsaved": "Non enregistré",
+    "inInbox": "Dans la boîte",
     "done": "Retirer de la boîte",
     "analyse": "Réanalyser",
     "waiting": "En attente d’analyse"
