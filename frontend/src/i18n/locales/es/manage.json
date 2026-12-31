@@ -48,7 +48,7 @@
     "renameFolder": "Renombrar carpeta {{name}}",
     "editShort": "Editar",
     "deleteShort": "Eliminar",
-    "newHereShort": "Nueva ruta de almacenamiento aquí",
+    "newHereShort": "Nueva ruta aquí",
     "renameFolderShort": "Renombrar carpeta"
   },
   "tags": {
@@ -66,14 +66,14 @@
     "emptyHint": "Un interlocutor es quien envía o recibe un documento, por ejemplo, un banco o una empresa."
   },
   "documentTypes": {
-    "new": "Nuevo tipo de documento",
+    "new": "Nuevo tipo",
     "createTitle": "Nuevo tipo de documento",
     "editTitle": "Editar tipo de documento",
     "emptyTitle": "Aún no hay tipos de documento",
     "emptyHint": "Un tipo de documento indica qué es un documento, por ejemplo, una factura o un contrato."
   },
   "storagePaths": {
-    "new": "Nueva ruta de almacenamiento",
+    "new": "Nueva ruta",
     "createTitle": "Nueva ruta de almacenamiento",
     "editTitle": "Editar ruta de almacenamiento",
     "folderOnly": "Solo carpeta",
