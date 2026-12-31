@@ -216,6 +216,11 @@ Enforced by `selection.test.ts` and `useRowGrouping.test.tsx`.
 
 - **Every column of a document can be resized**, and what is stored is what comes back: `validatePrefs` drops a width
   above `MAX_COLUMN_WIDTH`, so the columns end there too.
+- **The default width of the date columns follows the language** (`dateColumnWidth.ts`): 120 px, or more where the longest date
+  of the language needs it. `Intl` writes the dates, so no translation can shorten them, and a cut-off "2026年12月1…" does not say which
+  day it was. The width is estimated from the characters, because the font may not be loaded yet. It is an ordinary
+  default: a width the user has set wins, and the room of the title counts it as any other
+  (`dateColumnWidth.test.ts`, `useColumns.test.tsx`).
 - **The title needs two minimums, and the grid has one**: at least 260 px while it stretches, 120 px for the user's hand.
   So it stretches (`flex`) only where that gives it 260 px, and else has this width (`useDesktopColumns`).
   While it stretches its minimum is 260 px, and 120 px only once its own edge is pressed (`grabbed`): the edge of a column

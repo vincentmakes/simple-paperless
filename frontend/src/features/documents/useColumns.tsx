@@ -7,6 +7,7 @@ import { useFileTypeText } from "@/hooks/useFileTypeText";
 import { formatDate } from "@/lib/dates";
 import type { DocumentRow } from "@/types";
 import { FileTypeCell, FileTypeHeader, InboxCell, InboxHeader, TagsCell, TextCell, TitleCell } from "./cells";
+import { dateColumnWidth } from "./dateColumnWidth";
 import { INBOX_COLUMN } from "./inbox";
 import { MAX_COLUMN_WIDTH, type ColumnId, type DocumentPrefs, type SortChoice } from "./prefs";
 import { canServerSort } from "./views/viewOrder";
@@ -69,8 +70,9 @@ function useBaseColumns(serverSorted: boolean): Column[] {
       maxWidth: MAX_COLUMN_WIDTH,
       ...def,
     } as Column);
+    const dateWidth = dateColumnWidth();
     const date = (colId: ColumnId) =>
-      column(colId, { width: 120, valueFormatter: asDate, sortingOrder: NEWEST_FIRST });
+      column(colId, { width: dateWidth, valueFormatter: asDate, sortingOrder: NEWEST_FIRST });
     const columns = displayColumns(
       [
         column("file_type", {

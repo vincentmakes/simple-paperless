@@ -1,4 +1,6 @@
+import { act, waitFor } from "@testing-library/react";
 import { createGrid, type ColDef } from "ag-grid-community";
+import i18n from "@/i18n";
 import "@/lib/agGridSetup";
 import { renderWithProviders } from "@/test/render";
 import type { DocumentRow } from "@/types";
@@ -40,6 +42,39 @@ it("lets every column be made wider and narrower, up to the width that can be st
   // The title has none: the room on a very wide screen may be more.
   const limited = columns.filter(({ colId }) => colId !== "title");
   expect(new Set(limited.map(({ maxWidth }) => maxWidth))).toEqual(new Set([MAX_COLUMN_WIDTH]));
+});
+
+describe("the columns of dates", () => {
+  const DATES = ["created", "added", "modified"];
+  afterEach(() => act(async () => void (await i18n.changeLanguage("en"))));
+
+  it("are as wide as the dates of the language need, at once when it changes", async () => {
+    let columns: ColDef[] = [];
+    // The title has 260 px as long as the others leave it that much.
+    const space = { ...NOT_MEASURED, room: 854 + 260 };
+    function Probe() {
+      columns = useDesktopColumns(DEFAULT_PREFS, null, false, space, false);
+      return null;
+    }
+    renderWithProviders(<Probe />, { reference: REFERENCE });
+    const widths = () => columns.filter(({ colId }) => DATES.includes(colId!)).map(({ width }) => width);
+    const title = () => columns.find(({ colId }) => colId === "title")!;
+    expect(widths()).toEqual([120, 120, 120]);
+    expect(title().flex).toBe(1);
+
+    await act(async () => void (await i18n.changeLanguage("zh-CN")));
+    await waitFor(() => expect(widths()).toEqual([131, 131, 131]));
+    // What they need more is counted.
+    expect(title()).toMatchObject({ flex: null, width: 260 });
+  });
+
+  it("keep the width the user gave them", async () => {
+    await act(async () => void (await i18n.changeLanguage("zh-CN")));
+    const columns = columnsWith({ columnWidths: { created: 95 } });
+    const width = (id: string) => columns.find(({ colId }) => colId === id)!.width;
+    expect(width("created")).toBe(95);
+    expect(width("added")).toBe(131);
+  });
 });
 
 describe("the title", () => {

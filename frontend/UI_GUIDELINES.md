@@ -179,6 +179,8 @@ See section 8.
 | `layout.touchTarget` | 44 | Smallest control on a phone |
 | `layout.gridRowHeight` | 44 | Grid row |
 | `layout.gridRowHeightPhone` | 76 | Smallest document row on a phone |
+| `layout.gridFontSize` | 13.5 | Text in the cells of a grid |
+| `layout.gridCellPadding` | 12 | At each side of a cell |
 | `layout.gridGroupHeaderHeight` | 40 | Group header on larger screens |
 | `layout.treeIndent` | 20, phone 12 | One level of a tree. `max`: from the fifth level on, nothing moves in any further |
 
@@ -417,6 +419,7 @@ scrolls sideways, and the button's touch area reaches out of the chip to 44 × 4
   when all of it fits: a cut-off "PDF doc…" says less than the icon.
 - `Title` is the widest column and takes the remaining room (at least 260 px). `Modified`,
   `File name` and `Storage path` are hidden by default.
+- The columns of dates are 120 px wide at first, and wider in a language whose dates need it, such as Chinese (131 px).
 - **Every column can be resized**, up to 2000 px, and a double click on its edge fits it to its content. The title goes
   down to 120 px by its own edge; the edge of another column leaves it at least 260 px. A width is remembered; *Reset columns* forgets them all. After a column was resized, the title does not take
   up the slack at once: the edge stays where it was let go. The checkboxes are not a column in this sense.
