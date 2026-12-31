@@ -1,0 +1,34 @@
+{
+  "title": "Einstellungen",
+  "appearance": {
+    "title": "Erscheinungsbild",
+    "hint": "„System“ folgt der Einstellung Ihres Geräts.",
+    "light": "Hell",
+    "dark": "Dunkel",
+    "system": "System"
+  },
+  "language": {
+    "title": "Sprache",
+    "label": "Anzeigesprache"
+  },
+  "install": {
+    "title": "App installieren",
+    "hint": "Öffnet sich vom Startbildschirm oder Dock aus in einem eigenen Fenster.",
+    "action": "Installieren",
+    "iosShare": "Tippen Sie in der Symbolleiste des Browsers auf „Teilen“.",
+    "iosAdd": "Wählen Sie „Zum Home-Bildschirm“."
+  },
+  "about": {
+    "title": "Info",
+    "version": "App-Version",
+    "server": "Paperless-ngx-Server",
+    "serverVersion": "Paperless-ngx-Version",
+    "user": "Angemeldet als",
+    "unknown": "Unbekannt",
+    "licences": "Open-Source-Lizenzen"
+  },
+  "session": {
+    "title": "Sitzung",
+    "hint": "Meldet Sie auf diesem Gerät von dieser App ab."
+  }
+}

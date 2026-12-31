@@ -1,0 +1,110 @@
+{
+  "back": "Zurück zu den Dokumenten",
+  "loading": "Dokument wird geladen…",
+  "notFound": {
+    "title": "Dokument nicht gefunden",
+    "hint": "Vielleicht wurde es gelöscht, oder Sie können es nicht sehen."
+  },
+  "tabs": {
+    "label": "Dokumentansichten",
+    "preview": "Vorschau",
+    "details": "Details",
+    "text": "Text"
+  },
+  "actions": {
+    "download": "Herunterladen",
+    "downloadArchived": "Archiviertes PDF",
+    "downloadOriginal": "Originaldatei",
+    "downloadArchivedLong": "Archiviertes PDF herunterladen",
+    "downloadOriginalLong": "Originaldatei herunterladen",
+    "openInPaperless": "In Paperless-ngx öffnen",
+    "delete": "Dokument löschen",
+    "more": "Weitere Aktionen",
+    "save": "Speichern",
+    "discard": "Verwerfen",
+    "unsaved": "Nicht gespeichert",
+    "inInbox": "Im Posteingang",
+    "done": "Aus Posteingang entfernen",
+    "analyse": "Erneut analysieren",
+    "waiting": "Wartet auf Analyse"
+  },
+  "form": {
+    "title": "Titel",
+    "correspondent": "Korrespondent",
+    "documentType": "Dokumenttyp",
+    "storagePath": "Speicherpfad",
+    "storagePathHint": "Paperless-ngx verschiebt die Datei, wenn Sie dies ändern.",
+    "created": "Ausstellungsdatum",
+    "tags": "Tags",
+    "asn": "Archiv-Seriennummer",
+    "asnHint": "Die Nummer auf dem Papieroriginal, falls Sie es ablegen.",
+    "titleRequired": "Geben Sie einen Titel ein.",
+    "titleTooLong": "Höchstens {{max}} Zeichen.",
+    "createdRequired": "Geben Sie ein gültiges Datum ein.",
+    "asnInvalid": "Geben Sie eine ganze Zahl ein.",
+    "saved": "Änderungen gespeichert"
+  },
+  "done": {
+    "removed": "Aus dem Posteingang entfernt",
+    "removedWithBelow": "Aus dem Posteingang entfernt, ebenso: {{names}}",
+    "stillThere": "„{{title}}“ ist wegen eines seiner Tags noch im Posteingang.",
+    "analysisAsked": "Zur erneuten Analyse vorgemerkt"
+  },
+  "facts": {
+    "heading": "Datei",
+    "added": "Hinzugefügt",
+    "modified": "Geändert",
+    "fileName": "Dateiname",
+    "pages": "Seiten",
+    "fileType": "Dateityp",
+    "empty": "Nicht gesetzt"
+  },
+  "fileTypes": {
+    "pdf": "PDF-Dokument",
+    "image": "{{format}}-Bild",
+    "text": "Textdatei",
+    "office": "Office-Dokument",
+    "email": "E-Mail",
+    "unknown": "Unbekannter Dateityp"
+  },
+  "notes": {
+    "heading": "Notizen"
+  },
+  "text": {
+    "emptyTitle": "Kein Text",
+    "emptyHint": "Paperless-ngx hat in diesem Dokument keinen Text gefunden.",
+    "copy": "Text kopieren",
+    "copied": "Text kopiert",
+    "copyFailed": "Der Text konnte nicht kopiert werden. Markieren und kopieren Sie ihn selbst."
+  },
+  "delete": {
+    "title": "Dieses Dokument löschen?",
+    "body": "„{{title}}“ wird in den Papierkorb von Paperless-ngx verschoben und kann dort wiederhergestellt werden, bis der Papierkorb geleert wird.",
+    "done": "Dokument in den Papierkorb verschoben"
+  },
+  "unsaved": {
+    "title": "Änderungen verwerfen?",
+    "body": "Dieses Dokument hat Änderungen, die noch nicht gespeichert sind.",
+    "confirm": "Änderungen verwerfen"
+  },
+  "preview": {
+    "label": "Vorschau von „{{title}}“",
+    "loading": "Vorschau wird geladen…",
+    "toolbar": "Vorschau steuern",
+    "pageOf": "Seite {{page}} von {{count}}",
+    "pageOfShort": "{{page}} / {{count}}",
+    "pageLabel": "Seite {{page}}",
+    "pageFailed": "Seite {{page}} konnte nicht angezeigt werden.",
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern",
+    "fitWidth": "An Breite anpassen",
+    "rotateLeft": "Nach links drehen",
+    "rotateRight": "Nach rechts drehen",
+    "percent": "{{percent}} %",
+    "errorTitle": "Die Vorschau konnte nicht geladen werden",
+    "password": "Dieses PDF ist mit einem Kennwort geschützt. Laden Sie es herunter, um es zu öffnen.",
+    "damaged": "Die Datei konnte hier nicht gelesen werden. Sie können sie trotzdem herunterladen.",
+    "noneTitle": "Keine Vorschau für diesen Dateityp",
+    "noneHint": "Ihr Browser kann diese Art von Datei nicht anzeigen. Laden Sie sie herunter, um sie zu öffnen."
+  }
+}
