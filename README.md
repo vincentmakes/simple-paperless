@@ -181,6 +181,23 @@ also choose the parent of a tag.
 - **Giving a tag a parent changes its documents**: all of them get the parent too. **Deleting a tag deletes the tags
   below it.** *Manage* says how many documents and which tags before you confirm.
 
+### From the scanner to the archive
+
+A common way to work with Paperless-ngx, and the place of this app in it:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/workflow-dark.png">
+  <img src="docs/workflow.png" alt="Five steps from left to right. Without you: 1, the scanner saves the paper as a file in a network folder; 2, Paperless-ngx takes it in, reads the text and adds the inbox tag and the tag the AI tool waits for; 3, Paperless-AI fills in title, correspondent, type and tags and takes its own tag off. You, in Simple Paperless: 4, check and correct the document, or send it back with Analyse again; 5, remove it from the inbox. Below each step the same document as it is in Paperless-ngx then: first without details and with both tags, at the end with its details and without the inbox tag">
+</picture>
+
+The first three steps happen without you. They are set up in Paperless-ngx, which watches the folder and gives new
+documents their tags, and in the AI tool, here [Paperless-AI](https://github.com/clusterzx/paperless-ai). The tools do not
+talk to each other: a tag on the document hands it from one to the next, and the document stays in Paperless-ngx all the time.
+
+This app is for the last two: [working through the inbox](#working-through-the-inbox), and
+[Analyse again](#analyse-again-with-an-ai-tool) for a document the AI tool got wrong. It works the same without an AI tool;
+there is then more to fill in by hand.
+
 ### Working through the inbox
 
 Paperless-ngx puts its inbox tags on new documents. Filter the list by *Inbox*, open the first document, correct what is
@@ -507,7 +524,9 @@ Safari does not keep the session cookie of `make demo`, because the address is n
 
 The logo is defined in `frontend/src/components/logo.ts`. After a change to it or to the design tokens, run
 `npm run gen:app-icons` in `frontend/`, which draws the app icons and the logos in `docs/` again,
-`npm run gen:demo-button`, which does the same for the button "Try the demo" above, and with `make demo` running
+`npm run gen:demo-button`, which does the same for the button "Try the demo" above,
+`npm run gen:workflow`, which does it for the picture of [the way from the scanner to the archive](#from-the-scanner-to-the-archive),
+and with `make demo` running
 `npm run gen:social-preview`, which makes the picture for links to this project. GitHub does not take that one
 from the repository: upload `docs/social-preview.png` under *Settings → General → Social preview*.
 
