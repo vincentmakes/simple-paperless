@@ -1,0 +1,130 @@
+{
+  "tabs": {
+    "label": "管理内容",
+    "tags": "标签",
+    "correspondents": "往来方",
+    "documentTypes": "文档类型",
+    "storagePaths": "保存路径"
+  },
+  "noAccess": {
+    "title": "没有可管理的内容",
+    "hint": "你的账户无权查看标签、往来方、文档类型或保存路径。"
+  },
+  "search": {
+    "tags": "搜索标签",
+    "correspondents": "搜索往来方",
+    "documentTypes": "搜索文档类型",
+    "storagePaths": "搜索保存路径",
+    "clear": "清除搜索",
+    "empty": "没有与“{{query}}”匹配的结果"
+  },
+  "sort": {
+    "label": "排序",
+    "ascending": "升序",
+    "descending": "降序",
+    "reverse": "反转顺序"
+  },
+  "columns": {
+    "name": "名称",
+    "documents": "文档",
+    "lastCorrespondence": "最近往来",
+    "actions": "操作"
+  },
+  "never": "从未",
+  "documentCount_other": "{{count}} 个文档",
+  "showDocuments_other": "显示“{{name}}”的 {{count}} 个文档",
+  "showMore": "显示更多",
+  "inbox": "收件箱标签",
+  "inside": "位于 {{name}}",
+  "actions": {
+    "edit": "编辑 {{name}}",
+    "delete": "删除 {{name}}",
+    "more": "{{name}} 的操作",
+    "newHere": "在 {{name}} 中新建保存路径",
+    "renameFolder": "重命名文件夹 {{name}}",
+    "editShort": "编辑",
+    "deleteShort": "删除",
+    "newHereShort": "在此新建保存路径",
+    "renameFolderShort": "重命名文件夹"
+  },
+  "tags": {
+    "new": "新建标签",
+    "createTitle": "新建标签",
+    "editTitle": "编辑标签",
+    "emptyTitle": "还没有标签",
+    "emptyHint": "标签按主题整理文档。一个文档可以有任意多个标签。"
+  },
+  "correspondents": {
+    "new": "新建往来方",
+    "createTitle": "新建往来方",
+    "editTitle": "编辑往来方",
+    "emptyTitle": "还没有往来方",
+    "emptyHint": "往来方是文档的发件人或收件人，例如银行或雇主。"
+  },
+  "documentTypes": {
+    "new": "新建文档类型",
+    "createTitle": "新建文档类型",
+    "editTitle": "编辑文档类型",
+    "emptyTitle": "还没有文档类型",
+    "emptyHint": "文档类型说明文档是什么，例如发票或合同。"
+  },
+  "storagePaths": {
+    "new": "新建保存路径",
+    "createTitle": "新建保存路径",
+    "editTitle": "编辑保存路径",
+    "folderOnly": "仅文件夹",
+    "renameTitle": "重命名文件夹",
+    "emptyTitle": "还没有保存路径",
+    "emptyHint": "保存路径告诉 Paperless-ngx 将文档的文件保存在哪个文件夹、使用什么名称。"
+  },
+  "form": {
+    "name": "名称",
+    "nameRequired": "请输入名称。",
+    "nameTooLong": "最多 {{max}} 个字符。",
+    "nameTaken": "已有名为“{{name}}”的保存路径。",
+    "fullNameTooLong": "“{{name}}”过长。名称连同文件夹最多 {{max}} 个字符。",
+    "folder": "文件夹",
+    "folderHint": "留空则保存路径位于最上层。",
+    "folderIntoItself": "文件夹不能放入自身。",
+    "savedAs": "在 Paperless-ngx 中保存为“{{name}}”。",
+    "folderSavedAs": "在 Paperless-ngx 中，其中的名称将以“{{name}}/”开头。",
+    "insideMoves_other": "其中的 {{count}} 个保存路径也会重命名。",
+    "folderMoves_other": "将重命名 {{count}} 个保存路径。",
+    "insideStays_other": "你无权更改 {{names}}，其位置保持不变。",
+    "insideStaysAndMore_other": "你无权更改 {{names}} 及另外 {{count}} 个，其位置保持不变。",
+    "path": "路径模板",
+    "pathRequired": "请输入路径模板。",
+    "pathHint": "Paperless-ngx 保存文件的位置。更改后，文件会被移动。",
+    "placeholders": "Paperless-ngx 会填充占位符，例如",
+    "parentHint": "带有此标签的文档也会获得其父标签。",
+    "parentAdded_other": "{{count}} 个文档带有此标签，还将获得：{{names}}",
+    "color": "颜色",
+    "swatch": "颜色 {{color}}",
+    "customColor": "自定义颜色",
+    "pickColor": "选取颜色",
+    "colorInvalid": "请输入颜色，例如 {{example}}。",
+    "preview": "预览",
+    "previewName": "新标签",
+    "inbox": "收件箱标签",
+    "inboxHint": "Paperless-ngx 会为每个新文档添加此标签，直到你将其移除。",
+    "create": "创建",
+    "save": "保存"
+  },
+  "created": "已创建“{{name}}”",
+  "saved": "已保存“{{name}}”",
+  "renamed_other": "已重命名 {{count}} 个保存路径",
+  "renameStopped_other": "{{count}} 个保存路径中已重命名 {{done}} 个，在“{{name}}”处停止：{{reason}}",
+  "deleted": "已删除“{{name}}”",
+  "delete": {
+    "title": "删除“{{name}}”？",
+    "unused": "没有文档使用它。",
+    "below_other": "其下的 {{count}} 个子标签也会被删除：{{names}}。",
+    "belowAndMore_other": "其下的 {{total}} 个子标签也会被删除：{{names}} 及另外 {{count}} 个。",
+    "inside_other": "其中的 {{count}} 个保存路径会保留：{{names}}。",
+    "insideAndMore_other": "其中的 {{total}} 个保存路径会保留：{{names}} 及另外 {{count}} 个。",
+    "tags_other": "{{count}} 个文档将失去此标签。文档本身会保留。",
+    "correspondents_other": "{{count}} 个文档将没有往来方。文档本身会保留。",
+    "documentTypes_other": "{{count}} 个文档将没有文档类型。文档本身会保留。",
+    "storagePaths_other": "{{count}} 个文档将没有保存路径。文档会保留，其文件将移至默认位置。"
+  }
+}

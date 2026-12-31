@@ -100,8 +100,8 @@ an independent project, not affiliated with or endorsed by the Paperless-ngx pro
 - **Management** of tags, correspondents, document types and storage paths, with nested tags and virtual folders as a tree
 - **Single sign-on** through the identity provider of your Paperless-ngx, see [Single sign-on](https://simple-paperless.verdet.me/docs/configuration/single-sign-on/)
 - **Installable** on phones and computers, with a light and a dark theme
-
-The interface is in English. It is prepared for other languages.
+- **Several languages** for the interface, which follows your browser and can be switched in *Settings*. What a language
+  lacks is shown in English, see [Translating](https://simple-paperless.verdet.me/docs/development/translating/)
 
 ## From the scanner to the archive
 
@@ -147,8 +147,8 @@ All of it is at <https://simple-paperless.verdet.me/docs/>.
   [AI tool](https://simple-paperless.verdet.me/docs/configuration/ai-tool/) · [Reverse proxy](https://simple-paperless.verdet.me/docs/configuration/reverse-proxy/) ·
   [Running without https](https://simple-paperless.verdet.me/docs/configuration/without-https/)
 - **Sign-in and security**: [Sign-in and data](https://simple-paperless.verdet.me/docs/trust/sign-in-and-data/) · [Security](https://simple-paperless.verdet.me/docs/trust/security/)
-- **Development**: [Development](https://simple-paperless.verdet.me/docs/development/development/) · [Documentation](https://simple-paperless.verdet.me/docs/development/documentation/) ·
-  [Release notes](https://simple-paperless.verdet.me/docs/release-notes/)
+- **Development**: [Development](https://simple-paperless.verdet.me/docs/development/development/) · [Translating](https://simple-paperless.verdet.me/docs/development/translating/) ·
+  [Documentation](https://simple-paperless.verdet.me/docs/development/documentation/) · [Release notes](https://simple-paperless.verdet.me/docs/release-notes/)
 
 ## Licence
 

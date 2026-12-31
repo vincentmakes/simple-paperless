@@ -1,17 +1,15 @@
 import http from "node:http";
 import { buffer } from "node:stream/consumers";
 import type { Page } from "@playwright/test";
-import { expect, expectRenderedPdf, listReady, openList, startStandIn, test } from "./fixtures";
-
-/** Resolves once the service worker has stored the app shell and is active. */
-const shellStored = (page: Page) =>
-  page.evaluate(async () => {
-    const { active } = await navigator.serviceWorker.ready;
-    if (active?.state === "activated") return;
-    await new Promise<void>((resolve) =>
-      active?.addEventListener("statechange", () => active.state === "activated" && resolve()),
-    );
-  });
+import {
+  expect,
+  expectRenderedPdf,
+  listReady,
+  openList,
+  shellStored,
+  startStandIn,
+  test,
+} from "./fixtures";
 
 const cachedPaths = (page: Page) =>
   page.evaluate(async () => {

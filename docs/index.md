@@ -32,7 +32,7 @@ an independent project, not affiliated with or endorsed by the Paperless-ngx pro
 | [User Guide](user-guide/virtual-folders.md) | [Storage paths as virtual folders](user-guide/virtual-folders.md), [nested tags](user-guide/nested-tags.md), [the inbox](user-guide/inbox.md) and [saved views](user-guide/saved-views.md) |
 | [Configuration](configuration/settings.md) | The [settings](configuration/settings.md), [single sign-on](configuration/single-sign-on.md), [an AI tool](configuration/ai-tool.md), the [reverse proxy](configuration/reverse-proxy.md) and [running without https](configuration/without-https.md) |
 | [Sign-in and Security](trust/sign-in-and-data.md) | [Sign-in and data](trust/sign-in-and-data.md): what is kept where; [security](trust/security.md) |
-| [Development](development/development.md) | [Working on the app](development/development.md), and [how this site is built](development/documentation.md) |
+| [Development](development/development.md) | [Working on the app](development/development.md), [translating it](development/translating.md), and [how this site is built](development/documentation.md) |
 | [Release Notes](release-notes.md) | What changed in each version |
 
 The website is [simple-paperless.verdet.me](https://simple-paperless.verdet.me/), the source is on

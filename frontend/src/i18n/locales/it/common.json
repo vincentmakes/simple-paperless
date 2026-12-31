@@ -1,0 +1,122 @@
+{
+  "appName": "Simple Paperless",
+  "nav": {
+    "primary": "Navigazione principale",
+    "skipToContent": "Vai al contenuto",
+    "documents": "Documenti",
+    "manage": "Gestisci",
+    "settings": "Impostazioni",
+    "upload": "Carica",
+    "uploadDocuments": "Carica documenti"
+  },
+  "userMenu": {
+    "open": "Apri il menu utente di {{name}}",
+    "openPaperless": "Apri Paperless-ngx",
+    "signOut": "Esci",
+    "version": "Versione {{version}}"
+  },
+  "theme": {
+    "switchToDark": "Passa al tema scuro",
+    "switchToLight": "Passa al tema chiaro"
+  },
+  "actions": {
+    "cancel": "Annulla",
+    "close": "Chiudi",
+    "confirm": "Conferma",
+    "delete": "Elimina",
+    "reload": "Ricarica",
+    "retry": "Riprova",
+    "save": "Salva",
+    "signInAgain": "Accedi di nuovo"
+  },
+  "states": {
+    "loading": "Caricamento…",
+    "refreshing": "Aggiornamento…",
+    "errorTitle": "Qualcosa è andato storto"
+  },
+  "notFound": {
+    "title": "Pagina non trovata",
+    "hint": "L’indirizzo potrebbe essere errato, oppure la pagina è stata spostata.",
+    "action": "Vai ai documenti"
+  },
+  "crash": {
+    "title": "Questa pagina ha smesso di funzionare",
+    "hint": "Di solito basta ricaricarla. I tuoi documenti sono al sicuro sul server."
+  },
+  "tags": {
+    "label": "Tag",
+    "placeholder": "Aggiungi un tag",
+    "noOptions": "Nessun tag trovato",
+    "parent": "Tag genitore",
+    "alsoAdded_one": "Aggiunto anche il tag genitore: {{names}}",
+    "alsoAdded_many": "Aggiunti anche i tag genitori: {{names}}",
+    "alsoAdded_other": "Aggiunti anche i tag genitori: {{names}}",
+    "alsoRemoved_one": "Rimosso anche il tag figlio: {{names}}",
+    "alsoRemoved_many": "Rimossi anche i tag figli: {{names}}",
+    "alsoRemoved_other": "Rimossi anche i tag figli: {{names}}",
+    "alsoKept_one": "Mantenuto anche il tag genitore: {{names}}",
+    "alsoKept_many": "Mantenuti anche i tag genitori: {{names}}",
+    "alsoKept_other": "Mantenuti anche i tag genitori: {{names}}",
+    "more": "+{{count}}",
+    "moreLabel_one": "{{count}} altro tag: {{names}}",
+    "moreLabel_many": "{{count}} altri tag: {{names}}",
+    "moreLabel_other": "{{count}} altri tag: {{names}}"
+  },
+  "picker": {
+    "correspondents": {
+      "label": "Corrispondente",
+      "noOptions": "Nessun corrispondente trovato"
+    },
+    "documentTypes": {
+      "label": "Tipo di documento",
+      "noOptions": "Nessun tipo di documento trovato"
+    },
+    "storagePaths": {
+      "label": "Percorso di archiviazione",
+      "noOptions": "Nessun percorso di archiviazione trovato"
+    },
+    "none": "Nessuno",
+    "clear": "Svuota",
+    "open": "Mostra opzioni",
+    "create": "Crea “{{name}}”",
+    "created": "“{{name}}” creato",
+    "unknown": "Sconosciuto (#{{id}})",
+    "unknownName": "Sconosciuto",
+    "notVisible": "Non visibile per te",
+    "documentCount_one": "{{count}} documento",
+    "documentCount_many": "{{count}} di documenti",
+    "documentCount_other": "{{count}} documenti"
+  },
+  "errors": {
+    "validation_error": "Il server ha rifiutato questi valori.",
+    "validation_error_details": "Il server ha rifiutato questi valori: {{details}}",
+    "not_authenticated": "La sessione è terminata. Accedi di nuovo.",
+    "invalid_credentials": "Nome utente o password errati.",
+    "mfa_required": "Questo account richiede un codice monouso.",
+    "csrf_failed": "La richiesta è stata bloccata per motivi di sicurezza. Ricarica la pagina e riprova.",
+    "permission_denied": "Non hai l’autorizzazione per farlo.",
+    "not_found": "Questo elemento non esiste più, oppure non puoi vederlo.",
+    "file_too_large": "Il file è troppo grande.",
+    "invalid_request": "La richiesta non era valida.",
+    "method_not_allowed": "Il server non supporta questa azione.",
+    "internal_error": "Qualcosa è andato storto sul server. Riprova.",
+    "rate_limited": "Troppi tentativi. Attendi un minuto e riprova.",
+    "paperless_unreachable": "Il server Paperless-ngx non risponde.",
+    "paperless_error": "Il server Paperless-ngx ha segnalato un errore.",
+    "paperless_too_old": "Questa app richiede Paperless-ngx {{required}} o successivo. Questo server ha la versione {{version}}.",
+    "sso_unavailable": "Il Single Sign-On non è disponibile al momento. Accedi in un altro modo o chiedi a chi gestisce questa app.",
+    "network_error": "Impossibile raggiungere il server. Controlla la connessione.",
+    "http_error": "Il server ha risposto con un errore (HTTP {{status}}).",
+    "sign_on_required": "L’accesso che protegge questa app è scaduto.",
+    "unexpected": "Si è verificato un imprevisto. Riprova."
+  },
+  "signOn": {
+    "title": "Il tuo accesso è scaduto",
+    "body": "L’accesso che protegge questa app va rinnovato. Dopo tornerai a questa pagina.",
+    "again": "Accedi di nuovo",
+    "notNow": "Non ora"
+  },
+  "update": {
+    "available": "È disponibile una nuova versione."
+  }
+}

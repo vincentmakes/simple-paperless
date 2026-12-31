@@ -1,0 +1,60 @@
+{
+  "title": "문서 업로드",
+  "drop": {
+    "title": "여기에 파일을 놓으세요",
+    "hint": "또는 기기에서 선택하세요(파일당 최대 {{size}})",
+    "hintPhone": "파일당 최대 {{size}}",
+    "choose": "파일 선택",
+    "chooseMore": "파일 추가",
+    "photo": "사진 찍기",
+    "overlayTitle": "놓으면 업로드됩니다",
+    "overlayHint": "파일이 Paperless-ngx로 전송됩니다"
+  },
+  "files": {
+    "label": "선택한 파일",
+    "remove": "{{name}} 제거"
+  },
+  "rejected": {
+    "tooLarge": "“{{name}}” 파일은 {{size}}보다 커서 제외되었습니다.",
+    "empty": "“{{name}}” 파일은 비어 있어 제외되었습니다."
+  },
+  "details": {
+    "heading": "세부 사항",
+    "hintOne": "선택 사항입니다. 비워 둔 항목은 Paperless-ngx가 채웁니다.",
+    "hintMany": "선택 사항이며 모든 파일에 적용됩니다. 비워 둔 항목은 Paperless-ngx가 채웁니다.",
+    "title": "제목",
+    "created": "생성일",
+    "storagePathHint": "Paperless-ngx가 파일을 보관할 위치를 정합니다."
+  },
+  "actions": {
+    "upload_other": "파일 {{count}}개 업로드",
+    "background": "백그라운드에서 계속",
+    "more": "더 업로드",
+    "done": "완료",
+    "open": "열기",
+    "openFile": "{{name}} 열기",
+    "retry": "다시 시도",
+    "retryFile": "{{name}} 다시 시도",
+    "cancel": "{{name}} 취소"
+  },
+  "state": {
+    "queued": "대기 중",
+    "uploading": "업로드 중, {{percent}}%",
+    "processing": "Paperless-ngx에서 처리 중…",
+    "done": "문서에 추가됨",
+    "delayed": "전송되었습니다. Paperless-ngx에서 처리가 끝나면 목록에 나타납니다."
+  },
+  "failure": {
+    "unknown": "Paperless-ngx가 이 파일을 추가하지 못했습니다."
+  },
+  "panel": {
+    "label": "업로드",
+    "active_other": "파일 {{count}}개 업로드 중",
+    "processing_other": "파일 {{count}}개 처리 중",
+    "finished_other": "파일 {{count}}개 업로드됨",
+    "failed_other": "업로드 {{count}}개 실패",
+    "expand": "업로드 표시",
+    "collapse": "업로드 숨기기",
+    "dismiss": "닫기"
+  }
+}

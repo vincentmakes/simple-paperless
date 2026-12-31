@@ -1,0 +1,65 @@
+{
+  "title": "Dokumente hochladen",
+  "drop": {
+    "title": "Dateien hier ablegen",
+    "hint": "oder vom Gerät auswählen, jeweils bis {{size}}",
+    "hintPhone": "Bis {{size}} pro Datei",
+    "choose": "Dateien auswählen",
+    "chooseMore": "Dateien hinzufügen",
+    "photo": "Foto aufnehmen",
+    "overlayTitle": "Zum Hochladen ablegen",
+    "overlayHint": "Ihre Dateien gehen an Paperless-ngx"
+  },
+  "files": {
+    "label": "Ausgewählte Dateien",
+    "remove": "{{name}} entfernen"
+  },
+  "rejected": {
+    "tooLarge": "„{{name}}“ ist größer als {{size}} und wurde ausgelassen.",
+    "empty": "„{{name}}“ ist leer und wurde ausgelassen."
+  },
+  "details": {
+    "heading": "Details",
+    "hintOne": "Optional. Was Sie leer lassen, füllt Paperless-ngx aus.",
+    "hintMany": "Optional, gilt für alle Dateien. Was Sie leer lassen, füllt Paperless-ngx aus.",
+    "title": "Titel",
+    "created": "Ausstellungsdatum",
+    "storagePathHint": "Bestimmt, wo Paperless-ngx die Datei aufbewahrt."
+  },
+  "actions": {
+    "upload_one": "{{count}} Datei hochladen",
+    "upload_other": "{{count}} Dateien hochladen",
+    "background": "Im Hintergrund weiter",
+    "more": "Weitere hochladen",
+    "done": "Fertig",
+    "open": "Öffnen",
+    "openFile": "{{name}} öffnen",
+    "retry": "Erneut versuchen",
+    "retryFile": "{{name}} erneut versuchen",
+    "cancel": "{{name}} abbrechen"
+  },
+  "state": {
+    "queued": "Wartet",
+    "uploading": "Wird hochgeladen, {{percent}} %",
+    "processing": "Wird in Paperless-ngx verarbeitet…",
+    "done": "Zu Ihren Dokumenten hinzugefügt",
+    "delayed": "Gesendet. Erscheint in der Liste, sobald Paperless-ngx damit fertig ist."
+  },
+  "failure": {
+    "unknown": "Paperless-ngx konnte diese Datei nicht hinzufügen."
+  },
+  "panel": {
+    "label": "Uploads",
+    "active_one": "{{count}} Datei wird hochgeladen",
+    "active_other": "{{count}} Dateien werden hochgeladen",
+    "processing_one": "{{count}} Datei wird verarbeitet",
+    "processing_other": "{{count}} Dateien werden verarbeitet",
+    "finished_one": "{{count}} Datei hochgeladen",
+    "finished_other": "{{count}} Dateien hochgeladen",
+    "failed_one": "{{count}} Upload fehlgeschlagen",
+    "failed_other": "{{count}} Uploads fehlgeschlagen",
+    "expand": "Uploads anzeigen",
+    "collapse": "Uploads ausblenden",
+    "dismiss": "Schließen"
+  }
+}

@@ -131,7 +131,8 @@ it("keeps a message on screen when the language changes, and takes it along when
   );
   await user.click(await screen.findByRole("button", { name: "save" }));
   expect(await screen.findByText("Letter saved")).toBeInTheDocument();
-  // There is one language only. Choosing it again makes new texts all the same.
+  // Choosing the current language again counts as a change too, so useNotify() is made anew,
+  // while the texts that this test looks for stay English.
   await act(async () => void (await i18n.changeLanguage("en")));
   expect(seen.size).toBe(2);
   expect(screen.getByText("Letter saved")).toBeInTheDocument();

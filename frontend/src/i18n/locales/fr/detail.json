@@ -1,0 +1,110 @@
+{
+  "back": "Retour aux documents",
+  "loading": "Chargement du document…",
+  "notFound": {
+    "title": "Document introuvable",
+    "hint": "Il a peut-être été supprimé, ou vous ne pouvez pas le voir."
+  },
+  "tabs": {
+    "label": "Affichages du document",
+    "preview": "Aperçu",
+    "details": "Détails",
+    "text": "Texte"
+  },
+  "actions": {
+    "download": "Télécharger",
+    "downloadArchived": "PDF archivé",
+    "downloadOriginal": "Fichier original",
+    "downloadArchivedLong": "Télécharger le PDF archivé",
+    "downloadOriginalLong": "Télécharger le fichier original",
+    "openInPaperless": "Ouvrir dans Paperless-ngx",
+    "delete": "Supprimer le document",
+    "more": "Autres actions",
+    "save": "Enregistrer",
+    "discard": "Abandonner",
+    "unsaved": "Non enregistré",
+    "inInbox": "Dans la boîte",
+    "done": "Retirer de la boîte",
+    "analyse": "Réanalyser",
+    "waiting": "En attente d’analyse"
+  },
+  "form": {
+    "title": "Titre",
+    "correspondent": "Correspondant",
+    "documentType": "Type de document",
+    "storagePath": "Chemin de stockage",
+    "storagePathHint": "S’il change, Paperless-ngx déplace le fichier.",
+    "created": "Date de création",
+    "tags": "Étiquettes",
+    "asn": "Numéro de série d’archivage",
+    "asnHint": "Le numéro inscrit sur l’original papier, si vous le classez.",
+    "titleRequired": "Saisissez un titre.",
+    "titleTooLong": "Utilisez au maximum {{max}} caractères.",
+    "createdRequired": "Saisissez une date valide.",
+    "asnInvalid": "Saisissez un nombre entier.",
+    "saved": "Modifications enregistrées"
+  },
+  "done": {
+    "removed": "Retiré de la boîte de réception",
+    "removedWithBelow": "Retiré de la boîte de réception. Étiquettes retirées aussi : {{names}}",
+    "stillThere": "« {{title}} » est toujours dans la boîte de réception, à cause d’une de ses étiquettes.",
+    "analysisAsked": "Marqué pour une nouvelle analyse"
+  },
+  "facts": {
+    "heading": "Fichier",
+    "added": "Ajouté le",
+    "modified": "Modifié le",
+    "fileName": "Nom du fichier",
+    "pages": "Pages",
+    "fileType": "Type de fichier",
+    "empty": "Non défini"
+  },
+  "fileTypes": {
+    "pdf": "Document PDF",
+    "image": "Image {{format}}",
+    "text": "Fichier texte",
+    "office": "Document bureautique",
+    "email": "Courriel",
+    "unknown": "Type de fichier inconnu"
+  },
+  "notes": {
+    "heading": "Notes"
+  },
+  "text": {
+    "emptyTitle": "Aucun texte",
+    "emptyHint": "Paperless-ngx n’a trouvé aucun texte dans ce document.",
+    "copy": "Copier le texte",
+    "copied": "Texte copié",
+    "copyFailed": "Le texte n’a pas pu être copié. Sélectionnez-le et copiez-le vous-même."
+  },
+  "delete": {
+    "title": "Supprimer ce document ?",
+    "body": "« {{title}} » sera placé dans la corbeille de Paperless-ngx, d’où il peut être restauré tant qu’elle n’est pas vidée.",
+    "done": "Document placé dans la corbeille"
+  },
+  "unsaved": {
+    "title": "Abandonner vos modifications ?",
+    "body": "Ce document a des modifications qui ne sont pas encore enregistrées.",
+    "confirm": "Abandonner"
+  },
+  "preview": {
+    "label": "Aperçu de « {{title}} »",
+    "loading": "Chargement de l’aperçu…",
+    "toolbar": "Commandes de l’aperçu",
+    "pageOf": "Page {{page}} sur {{count}}",
+    "pageOfShort": "{{page}} / {{count}}",
+    "pageLabel": "Page {{page}}",
+    "pageFailed": "La page {{page}} n’a pas pu être affichée.",
+    "zoomIn": "Zoomer",
+    "zoomOut": "Dézoomer",
+    "fitWidth": "Ajuster à la largeur",
+    "rotateLeft": "Pivoter à gauche",
+    "rotateRight": "Pivoter à droite",
+    "percent": "{{percent}} %",
+    "errorTitle": "L’aperçu n’a pas pu être chargé",
+    "password": "Ce PDF est protégé par un mot de passe. Téléchargez-le pour l’ouvrir.",
+    "damaged": "Le fichier n’a pas pu être lu ici. Vous pouvez tout de même le télécharger.",
+    "noneTitle": "Pas d’aperçu pour ce type de fichier",
+    "noneHint": "Votre navigateur ne peut pas afficher ce type de fichier. Téléchargez-le pour l’ouvrir."
+  }
+}

@@ -32,6 +32,7 @@ Simple Paperless is a web client for an existing Paperless-ngx server (3.5 or la
 - [Running without https](https://simple-paperless.verdet.me/docs/configuration/without-https/): on a home network, and what it means
 - [Sign-in and data](https://simple-paperless.verdet.me/docs/trust/sign-in-and-data/): what is kept, and where
 - [Security](https://simple-paperless.verdet.me/docs/trust/security/): how the app protects the session and the server
+- [Translating](https://simple-paperless.verdet.me/docs/development/translating/): how to add a language or improve one
 - [Release notes](https://simple-paperless.verdet.me/docs/release-notes/): what changed
 
 ## Project

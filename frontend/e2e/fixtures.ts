@@ -42,6 +42,16 @@ export async function openList(page: Page, { user = "demo", search = "" } = {}):
   }
 }
 
+/** Resolves once the service worker has stored the app shell and is active. */
+export const shellStored = (page: Page) =>
+  page.evaluate(async () => {
+    const { active } = await navigator.serviceWorker.ready;
+    if (active?.state === "activated") return;
+    await new Promise<void>((resolve) =>
+      active?.addEventListener("statechange", () => active.state === "activated" && resolve()),
+    );
+  });
+
 type StandInHandler = (
   path: string,
   request: http.IncomingMessage,

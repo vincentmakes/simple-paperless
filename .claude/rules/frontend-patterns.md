@@ -56,8 +56,12 @@ convention.
 
 ## Providers
 
-`frontend/src/App.tsx` nests them: theme mode, error boundary, notifications, session, router.
-Reference data and uploads are mounted inside, for signed-in users only.
+`frontend/src/App.tsx` nests them: theme mode, waiting for the language, error boundary, notifications, session,
+router. Reference data and uploads are mounted inside, for signed-in users only.
+
+- **Whatever uses `useTranslation()` waits until the language has loaded**, which for all but English takes a
+  request. The `Suspense` around everything in `App.tsx` covers that, and its fallback uses no text: `LoadingState`
+  would wait itself and leave the page blank (`App.test.tsx`).
 
 - **`useAuth()`** loads `/bootstrap` once, StrictMode included, and offers `can(permission)`. Any
   answer with `not_authenticated` ends the session centrally; a component never handles it.
@@ -153,8 +157,10 @@ Every bulk edit goes through `useBulkEdit`. It answers with a `task_id`.
 - **It sends only the selected documents that are in the inbox**, by the rows of the list. Sent with the others, the message
   would count documents that never were in it, and the server would touch them for nothing. The others stay selected
   (`DocumentsPage.bulk.test.tsx`).
-- **The bar's widths depend on whether that action is there** (`bulk/barWidths.ts`). They are counted from its texts, so a
-  longer label or another action needs new ones.
+- **The bar's widths depend on whether that action is there** (`bulk/barWidths.ts`). They are measured with its texts, so a
+  longer label or another action needs new ones. There is one pair of numbers for all languages, set by the longest of them (the comment
+  there names it): sized for English, the bar with words would not fit in some windows in French, Spanish, Italian or Portuguese.
+  Before raising them for one long label, look for a shorter word.
 
 ### Rotating one document
 

@@ -1,0 +1,110 @@
+{
+  "back": "Torna ai documenti",
+  "loading": "Caricamento del documento…",
+  "notFound": {
+    "title": "Documento non trovato",
+    "hint": "Potrebbe essere stato eliminato, oppure non puoi vederlo."
+  },
+  "tabs": {
+    "label": "Sezioni del documento",
+    "preview": "Anteprima",
+    "details": "Dettagli",
+    "text": "Testo"
+  },
+  "actions": {
+    "download": "Scarica",
+    "downloadArchived": "PDF archiviato",
+    "downloadOriginal": "File originale",
+    "downloadArchivedLong": "Scarica PDF archiviato",
+    "downloadOriginalLong": "Scarica file originale",
+    "openInPaperless": "Apri in Paperless-ngx",
+    "delete": "Elimina documento",
+    "more": "Altre azioni",
+    "save": "Salva",
+    "discard": "Scarta",
+    "unsaved": "Modifiche non salvate",
+    "inInbox": "Nella posta in arrivo",
+    "done": "Togli da In arrivo",
+    "analyse": "Rianalizza",
+    "waiting": "In attesa di analisi"
+  },
+  "form": {
+    "title": "Titolo",
+    "correspondent": "Corrispondente",
+    "documentType": "Tipo di documento",
+    "storagePath": "Percorso di archiviazione",
+    "storagePathHint": "Se cambia, Paperless-ngx sposta il file.",
+    "created": "Data creazione",
+    "tags": "Tag",
+    "asn": "Numero seriale di archivio",
+    "asnHint": "Il numero sull’originale cartaceo, se lo conservi.",
+    "titleRequired": "Inserisci un titolo.",
+    "titleTooLong": "Usa al massimo {{max}} caratteri.",
+    "createdRequired": "Inserisci una data valida.",
+    "asnInvalid": "Inserisci un numero intero.",
+    "saved": "Modifiche salvate"
+  },
+  "done": {
+    "removed": "Tolto dalla posta in arrivo",
+    "removedWithBelow": "Tolto dalla posta in arrivo. Altri tag rimossi: {{names}}",
+    "stillThere": "“{{title}}” è ancora nella posta in arrivo, a causa di un suo tag.",
+    "analysisAsked": "Contrassegnato per una nuova analisi"
+  },
+  "facts": {
+    "heading": "File",
+    "added": "Aggiunto",
+    "modified": "Modificato",
+    "fileName": "Nome file",
+    "pages": "Pagine",
+    "fileType": "Tipo di file",
+    "empty": "Non impostato"
+  },
+  "fileTypes": {
+    "pdf": "Documento PDF",
+    "image": "Immagine {{format}}",
+    "text": "File di testo",
+    "office": "Documento Office",
+    "email": "Email",
+    "unknown": "Tipo di file sconosciuto"
+  },
+  "notes": {
+    "heading": "Note"
+  },
+  "text": {
+    "emptyTitle": "Nessun testo",
+    "emptyHint": "Paperless-ngx non ha trovato testo in questo documento.",
+    "copy": "Copia testo",
+    "copied": "Testo copiato",
+    "copyFailed": "Non è stato possibile copiare il testo. Selezionalo e copialo a mano."
+  },
+  "delete": {
+    "title": "Eliminare questo documento?",
+    "body": "“{{title}}” viene spostato nel cestino di Paperless-ngx, da cui si può ripristinare finché il cestino non viene svuotato.",
+    "done": "Documento spostato nel cestino"
+  },
+  "unsaved": {
+    "title": "Scartare le modifiche?",
+    "body": "Questo documento ha modifiche non ancora salvate.",
+    "confirm": "Scarta modifiche"
+  },
+  "preview": {
+    "label": "Anteprima di {{title}}",
+    "loading": "Caricamento dell’anteprima…",
+    "toolbar": "Controlli dell’anteprima",
+    "pageOf": "Pagina {{page}} di {{count}}",
+    "pageOfShort": "{{page}} / {{count}}",
+    "pageLabel": "Pagina {{page}}",
+    "pageFailed": "Impossibile mostrare la pagina {{page}}.",
+    "zoomIn": "Ingrandisci",
+    "zoomOut": "Riduci",
+    "fitWidth": "Adatta alla larghezza",
+    "rotateLeft": "Ruota a sinistra",
+    "rotateRight": "Ruota a destra",
+    "percent": "{{percent}}%",
+    "errorTitle": "Impossibile caricare l’anteprima",
+    "password": "Questo PDF è protetto da password. Scaricalo per aprirlo.",
+    "damaged": "Non è stato possibile leggere il file qui. Puoi comunque scaricarlo.",
+    "noneTitle": "Nessuna anteprima per questo tipo di file",
+    "noneHint": "Il tuo browser non può mostrare questo tipo di file. Scaricalo per aprirlo."
+  }
+}

@@ -147,6 +147,9 @@ export const layout = {
   touchTarget: 44,
   gridRowHeight: 44,
   gridRowHeightPhone: 76,
+  gridFontSize: 13.5,
+  /** At each side of a cell, the grid's transparent border of 1 px included. */
+  gridCellPadding: 12,
   gridGroupHeaderHeight: 40,
   /** How far each level of a tree is moved in; levels below `max` stay where that one is. */
   treeIndent: { phone: 12, desktop: 20, max: 4 },

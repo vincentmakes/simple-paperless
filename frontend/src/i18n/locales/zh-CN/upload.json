@@ -1,0 +1,60 @@
+{
+  "title": "上传文档",
+  "drop": {
+    "title": "将文件拖放到此处",
+    "hint": "或从设备中选择，每个文件最大 {{size}}",
+    "hintPhone": "每个文件最大 {{size}}",
+    "choose": "选择文件",
+    "chooseMore": "添加文件",
+    "photo": "拍照",
+    "overlayTitle": "松开即可上传",
+    "overlayHint": "文件将发送到 Paperless-ngx"
+  },
+  "files": {
+    "label": "已选文件",
+    "remove": "移除 {{name}}"
+  },
+  "rejected": {
+    "tooLarge": "“{{name}}”超过 {{size}}，已忽略。",
+    "empty": "“{{name}}”是空文件，已忽略。"
+  },
+  "details": {
+    "heading": "详细信息",
+    "hintOne": "可选。留空的内容由 Paperless-ngx 填写。",
+    "hintMany": "可选，应用于所有文件。留空的内容由 Paperless-ngx 填写。",
+    "title": "标题",
+    "created": "创建日期",
+    "storagePathHint": "决定 Paperless-ngx 将文件保存在哪里。"
+  },
+  "actions": {
+    "upload_other": "上传 {{count}} 个文件",
+    "background": "在后台继续",
+    "more": "继续上传",
+    "done": "完成",
+    "open": "打开",
+    "openFile": "打开 {{name}}",
+    "retry": "重试",
+    "retryFile": "重试 {{name}}",
+    "cancel": "取消 {{name}}"
+  },
+  "state": {
+    "queued": "等待中",
+    "uploading": "正在上传，{{percent}}%",
+    "processing": "Paperless-ngx 正在处理…",
+    "done": "已添加到你的文档",
+    "delayed": "已发送。Paperless-ngx 处理完成后，它会出现在列表中。"
+  },
+  "failure": {
+    "unknown": "Paperless-ngx 无法添加此文件。"
+  },
+  "panel": {
+    "label": "上传",
+    "active_other": "正在上传 {{count}} 个文件",
+    "processing_other": "正在处理 {{count}} 个文件",
+    "finished_other": "已上传 {{count}} 个文件",
+    "failed_other": "{{count}} 个文件上传失败",
+    "expand": "显示上传列表",
+    "collapse": "隐藏上传列表",
+    "dismiss": "关闭"
+  }
+}

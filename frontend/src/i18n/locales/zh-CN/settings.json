@@ -1,0 +1,34 @@
+{
+  "title": "设置",
+  "appearance": {
+    "title": "外观",
+    "hint": "“系统”会跟随设备的设置。",
+    "light": "浅色",
+    "dark": "深色",
+    "system": "系统"
+  },
+  "language": {
+    "title": "语言",
+    "label": "显示语言"
+  },
+  "install": {
+    "title": "安装应用",
+    "hint": "从主屏幕或程序坞打开，并在独立窗口中运行。",
+    "action": "安装",
+    "iosShare": "轻点浏览器工具栏中的“共享”。",
+    "iosAdd": "选择“添加到主屏幕”。"
+  },
+  "about": {
+    "title": "关于",
+    "version": "应用版本",
+    "server": "Paperless-ngx 服务器",
+    "serverVersion": "Paperless-ngx 版本",
+    "user": "当前用户",
+    "unknown": "未知",
+    "licences": "开源许可证"
+  },
+  "session": {
+    "title": "会话",
+    "hint": "在此设备上退出此应用的登录。"
+  }
+}

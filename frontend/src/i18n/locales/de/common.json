@@ -1,0 +1,117 @@
+{
+  "appName": "Simple Paperless",
+  "nav": {
+    "primary": "Hauptnavigation",
+    "skipToContent": "Zum Inhalt springen",
+    "documents": "Dokumente",
+    "manage": "Verwalten",
+    "settings": "Einstellungen",
+    "upload": "Hochladen",
+    "uploadDocuments": "Dokumente hochladen"
+  },
+  "userMenu": {
+    "open": "Benutzermenü für {{name}} öffnen",
+    "openPaperless": "Paperless-ngx öffnen",
+    "signOut": "Abmelden",
+    "version": "Version {{version}}"
+  },
+  "theme": {
+    "switchToDark": "Zum dunklen Design wechseln",
+    "switchToLight": "Zum hellen Design wechseln"
+  },
+  "actions": {
+    "cancel": "Abbrechen",
+    "close": "Schließen",
+    "confirm": "Bestätigen",
+    "delete": "Löschen",
+    "reload": "Neu laden",
+    "retry": "Erneut versuchen",
+    "save": "Speichern",
+    "signInAgain": "Erneut anmelden"
+  },
+  "states": {
+    "loading": "Wird geladen…",
+    "refreshing": "Wird aktualisiert…",
+    "errorTitle": "Etwas ist schiefgegangen"
+  },
+  "notFound": {
+    "title": "Seite nicht gefunden",
+    "hint": "Die Adresse ist vielleicht falsch geschrieben, oder die Seite wurde verschoben.",
+    "action": "Zu den Dokumenten"
+  },
+  "crash": {
+    "title": "Diese Seite funktioniert nicht mehr",
+    "hint": "Neu laden hilft meistens. Ihre Dokumente sind auf dem Server sicher."
+  },
+  "tags": {
+    "label": "Tags",
+    "placeholder": "Tag hinzufügen",
+    "noOptions": "Keine passenden Tags",
+    "parent": "Übergeordnetes Tag",
+    "alsoAdded_one": "Als übergeordnetes Tag ebenfalls hinzugefügt: {{names}}",
+    "alsoAdded_other": "Als übergeordnete Tags ebenfalls hinzugefügt: {{names}}",
+    "alsoRemoved_one": "Als untergeordnetes Tag ebenfalls entfernt: {{names}}",
+    "alsoRemoved_other": "Als untergeordnete Tags ebenfalls entfernt: {{names}}",
+    "alsoKept_one": "Als übergeordnetes Tag ebenfalls behalten: {{names}}",
+    "alsoKept_other": "Als übergeordnete Tags ebenfalls behalten: {{names}}",
+    "more": "+{{count}}",
+    "moreLabel_one": "{{count}} weiteres Tag: {{names}}",
+    "moreLabel_other": "{{count}} weitere Tags: {{names}}"
+  },
+  "picker": {
+    "correspondents": {
+      "label": "Korrespondent",
+      "noOptions": "Keine passenden Korrespondenten"
+    },
+    "documentTypes": {
+      "label": "Dokumenttyp",
+      "noOptions": "Keine passenden Dokumenttypen"
+    },
+    "storagePaths": {
+      "label": "Speicherpfad",
+      "noOptions": "Keine passenden Speicherpfade"
+    },
+    "none": "Ohne",
+    "clear": "Leeren",
+    "open": "Auswahl anzeigen",
+    "create": "„{{name}}“ erstellen",
+    "created": "„{{name}}“ erstellt",
+    "unknown": "Unbekannt (#{{id}})",
+    "unknownName": "Unbekannt",
+    "notVisible": "Für Sie nicht sichtbar",
+    "documentCount_one": "{{count}} Dokument",
+    "documentCount_other": "{{count}} Dokumente"
+  },
+  "errors": {
+    "validation_error": "Der Server hat diese Werte abgelehnt.",
+    "validation_error_details": "Der Server hat diese Werte abgelehnt: {{details}}",
+    "not_authenticated": "Ihre Sitzung ist beendet. Bitte melden Sie sich erneut an.",
+    "invalid_credentials": "Benutzername oder Kennwort ist falsch.",
+    "mfa_required": "Dieses Konto benötigt einen Einmalcode.",
+    "csrf_failed": "Die Anfrage wurde aus Sicherheitsgründen blockiert. Laden Sie die Seite neu und versuchen Sie es erneut.",
+    "permission_denied": "Dazu fehlt Ihnen die Berechtigung.",
+    "not_found": "Dieses Element gibt es nicht mehr, oder Sie können es nicht sehen.",
+    "file_too_large": "Die Datei ist zu groß.",
+    "invalid_request": "Die Anfrage war ungültig.",
+    "method_not_allowed": "Der Server unterstützt diese Aktion nicht.",
+    "internal_error": "Auf dem Server ist etwas schiefgegangen. Bitte versuchen Sie es erneut.",
+    "rate_limited": "Zu viele Versuche. Warten Sie eine Minute und versuchen Sie es erneut.",
+    "paperless_unreachable": "Der Paperless-ngx-Server antwortet nicht.",
+    "paperless_error": "Der Paperless-ngx-Server hat einen Fehler gemeldet.",
+    "paperless_too_old": "Diese App benötigt Paperless-ngx {{required}} oder neuer. Dieser Server hat Version {{version}}.",
+    "sso_unavailable": "Single Sign-on ist gerade nicht verfügbar. Melden Sie sich auf andere Weise an oder fragen Sie den Betreiber dieser App.",
+    "network_error": "Der Server ist nicht erreichbar. Prüfen Sie Ihre Verbindung.",
+    "http_error": "Der Server hat mit einem Fehler geantwortet (HTTP {{status}}).",
+    "sign_on_required": "Die Anmeldung, die dieser App vorgeschaltet ist, ist abgelaufen.",
+    "unexpected": "Etwas Unerwartetes ist passiert. Bitte versuchen Sie es erneut."
+  },
+  "signOn": {
+    "title": "Ihre Anmeldung ist abgelaufen",
+    "body": "Die Anmeldung, die dieser App vorgeschaltet ist, muss erneuert werden. Danach kehren Sie zu dieser Seite zurück.",
+    "again": "Erneut anmelden",
+    "notNow": "Nicht jetzt"
+  },
+  "update": {
+    "available": "Eine neue Version ist verfügbar."
+  }
+}

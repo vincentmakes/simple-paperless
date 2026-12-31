@@ -19,6 +19,9 @@
     "gen:social-preview": "node scripts/gen-social-preview.mjs",
     "gen:website": "node scripts/gen-website.mjs",
     "gen:workflow": "node scripts/gen-workflow.mjs",
+    "i18n:status": "node scripts/i18n.mjs status",
+    "i18n:prune": "node scripts/i18n.mjs prune",
+    "i18n:check": "node scripts/i18n.mjs check",
     "test:e2e": "npm run build && playwright test"
   },
   "dependencies": {

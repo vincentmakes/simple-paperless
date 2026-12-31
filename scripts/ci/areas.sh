@@ -14,6 +14,7 @@
 #   demo       Codespaces demo
 #   image      Docker image
 #   site       Website
+#   i18n       Translations
 #
 # A path that no rule below knows concerns all of them: a new file may cost time, but it can never
 # hide a failure. For the same reason a rule is only ever narrowed on purpose. A test that reads a
@@ -22,7 +23,7 @@
 # scripts/ci/areas.test.sh holds the examples; CI runs it before it trusts an answer from here.
 set -euo pipefail
 
-all=(backend frontend unit e2e demo image site)
+all=(backend frontend unit e2e demo image site i18n)
 wanted=" "
 
 want() {
@@ -53,10 +54,12 @@ while IFS= read -r path || [[ -n "$path" ]]; do
     # websiteTokens.test.ts compares the generated style sheet with the app's design tokens.
     website/css/tokens.css) want unit site ;;
 
-    # The website and the documentation, with the changelog as a page of it. Nothing of frontend/
-    # is read when they are built: what they take from there is generated and committed.
+    # The website and the documentation, with the changelog and the translation guide as pages of
+    # it. Nothing of frontend/ is read when they are built: what they take from there is generated and
+    # committed.
     # website/tools/check_site.py follows the links in README.md to these pages.
-    website/* | mkdocs.yml | docs/* | scripts/docs/* | README.md | CHANGELOG.md) want site ;;
+    website/* | mkdocs.yml | docs/* | scripts/docs/* | README.md | CHANGELOG.md | \
+      TRANSLATING.md) want site ;;
 
     backend/tests/*) want backend ;;
     # The fake is never in the image.
@@ -65,6 +68,17 @@ while IFS= read -r path || [[ -n "$path" ]]; do
 
     # Read by people only.
     frontend/UI_GUIDELINES.md) ;;
+
+    # The English texts are in the client, and every translation is compared with them.
+    frontend/src/i18n/locales/en/*) want frontend unit e2e demo image i18n ;;
+    # Every other language: narrowed on purpose. These files are data that the client loads when the
+    # language is chosen, no other test reads them, and "Translations" checks all that can be wrong
+    # with them.
+    frontend/src/i18n/locales/*) want i18n ;;
+    # The rules for translations and their tests, before the general rules below.
+    frontend/src/i18n/*.test.ts) want frontend unit i18n ;;
+    frontend/src/i18n/* | frontend/scripts/i18n*) want frontend unit e2e demo image i18n ;;
+
     # ESLint and the type check of "Frontend lint and build" cover the tests of both kinds.
     frontend/e2e/* | frontend/playwright.config.ts | frontend/tsconfig.e2e.json) want frontend e2e ;;
     frontend/src/test/* | frontend/src/*.test.ts | frontend/src/*.test.tsx | \

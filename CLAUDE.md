@@ -189,15 +189,23 @@ Detail → `.claude/rules/frontend-patterns.md`, `.claude/rules/frontend-grids.m
 - **Every string a user can read is a translation key**, `aria-label`s included. Use
   `useTranslation()` with the feature's namespace: `common`, `auth`, `settings`, `documents`,
   `detail`, `upload`, `manage`.
-- English is the only language today. Its files are in `frontend/src/i18n/locales/en/`.
+- **A language is a folder in `frontend/src/i18n/locales/`, and nothing else**: `<code>/language.json` with its
+  name, and any part of the English namespace files. `frontend/src/i18n/index.ts` finds the folders by itself, so
+  there is no list to edit, and loads a language when it is chosen; English is in the bundle. What a language
+  lacks, file, key or plural, is shown in English.
 - Values are interpolated with `{{name}}`. Anything that depends on a number needs both `_one` and
   `_other`. Never build a sentence by joining keys.
 - `frontend/src/i18n/keys.test.ts` fails when a key in the code has no English text, when a plural
   lacks one of its forms, and when a text is no longer used. It reads the source, so write keys out
   in full instead of building them at run time.
-- To add a language: copy `frontend/src/i18n/locales/en/` to a folder named after the locale,
-  translate the values, and register it in `SUPPORTED_LANGUAGES` and `resources` in
-  `frontend/src/i18n/index.ts`. Settings lists it by itself. A missing key falls back to English.
+- `frontend/src/i18n/locales.test.ts` checks every other language: only files and keys that English has, no
+  empty text, no broken or invisible character (no-break spaces and joiners are allowed), the same `{{placeholders}}`
+  (a plural may leave out the count), and of a plural all the forms that the language has, not only `_one` and
+  `_other`. A missing text never fails. The rules are in `frontend/src/i18n/tools.ts`, which `frontend/scripts/i18n.mjs`
+  uses too. Right-to-left languages are refused, because the layout cannot be mirrored.
+- **A pull request that changes an English text changes or removes that key in every other language**, because a
+  wrong translation is worse than an English text. `npm run i18n:prune` does the removing. A new key needs nothing.
+- How somebody outside the project adds or improves a language is in `TRANSLATING.md`, which the documentation shows as a page. Keep it true.
 - Dates and numbers are formatted with `Intl` for the current language, never by hand.
 
 ## Security requirements
@@ -276,21 +284,27 @@ make site      # builds and checks the website and the documentation; make site-
 cd frontend && npm run build        # type check + production build
 cd frontend && npm test             # vitest in watch mode
 cd backend && .venv/bin/python -m pytest tests/api/test_documents.py -q
+
+cd frontend && npm run i18n:status              # share translated; with "-- de", what German lacks
+cd frontend && npm run i18n:prune               # drop translations of English texts changed since origin/main
+cd frontend && npm run i18n:check -- --base origin/main   # what CI checks: did a changed text keep its translation?
 ```
 
 `make test-e2e` needs a browser once: `cd frontend && npx playwright install chromium`.
 
-CI (`.github/workflows/ci.yml`) has seven kinds of job: *Backend lint and tests*, *Frontend lint and build*,
-*Frontend tests* and *End-to-end tests* (three shards each, side by side), *Codespaces demo*, *Docker image*
-and *Website*. *Docker image* starts the image read-only and checks that it serves the app, for amd64 and,
-emulated, for arm64. *Website* does what `make site` does. Cloudflare Pages publishes the site from `main`;
-there is no deploy workflow.
+CI (`.github/workflows/ci.yml`) has eight kinds of job: *Backend lint and tests*, *Frontend lint and build*,
+*Frontend tests* and *End-to-end tests* (three shards each, side by side), *Codespaces demo*, *Docker image*,
+*Website* and *Translations*. *Docker image* starts the image read-only and checks that it serves the app, for
+amd64 and, emulated, for arm64. *Website* does what `make site` does. Cloudflare Pages publishes the site from
+`main`; there is no deploy workflow. *Translations* runs the tests in `frontend/src/i18n/` and `i18n:check`, and is
+the only job for a change of translations alone. From a fork, a pull request with translations may contain nothing
+else; removing with `i18n:prune` what an English text changed in the same pull request made stale does not count as one.
 
 **A pull request runs only the jobs that its files concern**; `main` runs all of them with every commit. Which
 files concern which job is decided by `scripts/ci/areas.sh`, whose examples are in `scripts/ci/areas.test.sh`.
 A path it does not know runs everything, so a new file needs no rule. What does need one, with its example:
 a test or a build that reads a file outside its own area, as the error-code tests read `dev/ARCHITECTURE.md`
-and the documentation includes `CHANGELOG.md`. Without it, a change to that file skips the test. A job that was skipped did not pass: say so in the pull request
+and the documentation includes `CHANGELOG.md` and `TRANSLATING.md`. Without it, a change to that file skips the test. A job that was skipped did not pass: say so in the pull request
 instead of counting it as green.
 
 On `main`, the job *Coverage* runs both suites once more with measuring (`make coverage` does the same), and
@@ -322,6 +336,8 @@ workflow.
   amd64 and arm64 to `ghcr.io/vincentmakes/simple-paperless`.
 - The Unraid template lives in `vincentmakes/unraid-templates` and names the settings and the port, so a renamed or
   removed setting needs a change there too.
+- **A pull request with nothing but translations has no bump and no changelog line**, so that it stays inside its
+  language folder. The next pull request that bumps names the new languages in its version.
 - Tests, CI, docs and tooling need neither a bump nor a changelog line. Nobody who runs the app can
   act on them.
 

@@ -32,6 +32,7 @@ jobs:
       demo: ${{ steps.areas.outputs.demo }}
       image: ${{ steps.areas.outputs.image }}
       site: ${{ steps.areas.outputs.site }}
+      i18n: ${{ steps.areas.outputs.i18n }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -281,6 +282,49 @@ jobs:
       - run: python -m unittest discover -s website/tools -p 'test_*.py'
       - run: bash website/build.sh
       - run: python website/tools/check_site.py website/_site
+
+  # The only job for a pull request that brings nothing but translations, so it has to find all that
+  # can be wrong with them. No build and no browser: its answer comes within minutes.
+  translations:
+    name: Translations
+    needs: changes
+    if: needs.changes.outputs.i18n == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # With the commit before the merge, as in "Changed areas".
+          fetch-depth: 2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx vitest run src/i18n
+      - name: The translations fit this change
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          THIS_REPO: ${{ github.repository }}
+        # From a fork, translations come alone: such a pull request runs none of the other jobs and
+        # is read by people who look at the texts. The project's own branches may mix a feature
+        # with its translations. A fork that has been deleted has no name and counts as one.
+        run: |
+          if [[ "$EVENT" == pull_request ]] && git rev-parse --quiet --verify HEAD^2 >/dev/null; then
+            args=(--base HEAD^1 --summary "$GITHUB_STEP_SUMMARY")
+            if [[ "$HEAD_REPO" != "$THIS_REPO" ]]; then
+              args+=(--outside)
+            fi
+            npm run i18n:check -- "${args[@]}"
+          else
+            npm run i18n:status
+          fi
 
   # How much of the code the two test suites reach, for the badges in the README. Not on a pull
   # request: measuring slows the tests down, and nobody waits for main. "make coverage" gives the

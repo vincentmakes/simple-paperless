@@ -147,8 +147,8 @@ describe("bulk actions", () => {
     });
 
     it("needs more room beside the preview, but only while it is there", async () => {
-      // The panel covers 624 px of it, which leaves 400.
-      vi.stubGlobal("innerWidth", 1024);
+      // The panel covers 624 px of it, which leaves 480: between the two numbers in `barWidths.ts`.
+      vi.stubGlobal("innerWidth", 1104);
       const { user } = await openPreview();
       const end = (name: string) => getComputedStyle(screen.getByRole("toolbar", { name }).parentElement!).right;
       await user.click(screen.getByRole("button", { name: "tick 2" }));

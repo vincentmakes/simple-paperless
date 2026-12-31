@@ -1,0 +1,110 @@
+{
+  "back": "Voltar aos documentos",
+  "loading": "A carregar o documento…",
+  "notFound": {
+    "title": "Documento não encontrado",
+    "hint": "Pode ter sido eliminado ou não o pode ver."
+  },
+  "tabs": {
+    "label": "Vistas do documento",
+    "preview": "Antevisão",
+    "details": "Detalhes",
+    "text": "Texto"
+  },
+  "actions": {
+    "download": "Transferir",
+    "downloadArchived": "PDF arquivado",
+    "downloadOriginal": "Ficheiro original",
+    "downloadArchivedLong": "Transferir PDF arquivado",
+    "downloadOriginalLong": "Transferir ficheiro original",
+    "openInPaperless": "Abrir no Paperless-ngx",
+    "delete": "Eliminar documento",
+    "more": "Mais ações",
+    "save": "Guardar",
+    "discard": "Descartar",
+    "unsaved": "Por guardar",
+    "inInbox": "Na caixa de entrada",
+    "done": "Retirar da entrada",
+    "analyse": "Analisar novamente",
+    "waiting": "A aguardar análise"
+  },
+  "form": {
+    "title": "Título",
+    "correspondent": "Correspondente",
+    "documentType": "Tipo de documento",
+    "storagePath": "Caminho de armazenamento",
+    "storagePathHint": "O Paperless-ngx move o ficheiro quando isto muda.",
+    "created": "Data de criação",
+    "tags": "Etiquetas",
+    "asn": "Número de série de arquivamento",
+    "asnHint": "O número no original em papel, se o arquivar.",
+    "titleRequired": "Introduza um título.",
+    "titleTooLong": "Utilize no máximo {{max}} caracteres.",
+    "createdRequired": "Introduza uma data válida.",
+    "asnInvalid": "Introduza um número inteiro.",
+    "saved": "Alterações guardadas"
+  },
+  "done": {
+    "removed": "Retirado da caixa de entrada",
+    "removedWithBelow": "Retirado da caixa de entrada. Também removido: {{names}}",
+    "stillThere": "“{{title}}” continua na caixa de entrada, devido a uma etiqueta que tem.",
+    "analysisAsked": "Marcado para nova análise"
+  },
+  "facts": {
+    "heading": "Ficheiro",
+    "added": "Adicionado",
+    "modified": "Modificado",
+    "fileName": "Nome do ficheiro",
+    "pages": "Páginas",
+    "fileType": "Tipo de ficheiro",
+    "empty": "Não definido"
+  },
+  "fileTypes": {
+    "pdf": "Documento PDF",
+    "image": "Imagem {{format}}",
+    "text": "Ficheiro de texto",
+    "office": "Documento do Office",
+    "email": "E-mail",
+    "unknown": "Tipo de ficheiro desconhecido"
+  },
+  "notes": {
+    "heading": "Notas"
+  },
+  "text": {
+    "emptyTitle": "Sem texto",
+    "emptyHint": "O Paperless-ngx não encontrou texto neste documento.",
+    "copy": "Copiar texto",
+    "copied": "Texto copiado",
+    "copyFailed": "Não foi possível copiar o texto. Selecione-o e copie-o manualmente."
+  },
+  "delete": {
+    "title": "Eliminar este documento?",
+    "body": "“{{title}}” vai para a reciclagem do Paperless-ngx, de onde pode ser restaurado até a reciclagem ser esvaziada.",
+    "done": "Documento movido para a reciclagem"
+  },
+  "unsaved": {
+    "title": "Descartar as suas alterações?",
+    "body": "Este documento tem alterações que ainda não foram guardadas.",
+    "confirm": "Descartar alterações"
+  },
+  "preview": {
+    "label": "Pré-visualização de {{title}}",
+    "loading": "A carregar a pré-visualização…",
+    "toolbar": "Controlos da pré-visualização",
+    "pageOf": "Página {{page}} de {{count}}",
+    "pageOfShort": "{{page}} / {{count}}",
+    "pageLabel": "Página {{page}}",
+    "pageFailed": "Não foi possível mostrar a página {{page}}.",
+    "zoomIn": "Ampliar",
+    "zoomOut": "Reduzir",
+    "fitWidth": "Ajustar à largura",
+    "rotateLeft": "Rodar para a esquerda",
+    "rotateRight": "Rodar para a direita",
+    "percent": "{{percent}}%",
+    "errorTitle": "Não foi possível carregar a pré-visualização",
+    "password": "Este PDF está protegido com uma palavra-passe. Transfira-o para o abrir.",
+    "damaged": "Não foi possível ler o ficheiro aqui. Pode, ainda assim, transferi-lo.",
+    "noneTitle": "Sem pré-visualização para este tipo de ficheiro",
+    "noneHint": "O seu navegador não consegue mostrar este tipo de ficheiro. Transfira-o para o abrir."
+  }
+}

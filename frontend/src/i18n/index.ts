@@ -2,6 +2,13 @@ import i18n from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
 
+import {
+  buildLanguages,
+  createLocaleBackend,
+  FALLBACK,
+  LANGUAGE_KEY,
+  languageOptions,
+} from "./languages";
 import auth from "./locales/en/auth.json";
 import common from "./locales/en/common.json";
 import detail from "./locales/en/detail.json";
@@ -11,12 +18,15 @@ import settings from "./locales/en/settings.json";
 import upload from "./locales/en/upload.json";
 
 /**
- * Languages the UI ships with, each named in its own language. To add one,
- * copy `locales/en`, translate it, and register it here and in `resources`.
+ * Languages the UI ships with, each named in its own language. A language is a folder in
+ * `locales/`, found by itself: see TRANSLATING.md.
  */
-export const SUPPORTED_LANGUAGES = [{ code: "en", label: "English" }] as const;
-
-const LANGUAGE_KEY = "simplepaperless.language";
+export const SUPPORTED_LANGUAGES = buildLanguages(
+  import.meta.glob<{ name: string }>("./locales/*/language.json", {
+    eager: true,
+    import: "default",
+  }),
+);
 
 const resources = {
   en: { common, auth, settings, documents, detail, upload, manage },
@@ -24,26 +34,22 @@ const resources = {
 
 void i18n
   .use(LanguageDetector)
+  .use(
+    createLocaleBackend(
+      import.meta.glob(["./locales/*/*.json", "!./locales/en/*", "!./locales/*/language.json"], {
+        import: "default",
+      }),
+    ),
+  )
   .use(initReactI18next)
   .init({
+    ...languageOptions(SUPPORTED_LANGUAGES),
     resources,
-    fallbackLng: "en",
-    supportedLngs: SUPPORTED_LANGUAGES.map((l) => l.code),
-    load: "languageOnly",
     ns: Object.keys(resources.en),
-    defaultNS: "common",
-    returnEmptyString: false,
-    interpolation: { escapeValue: false },
-    detection: {
-      order: ["localStorage", "navigator"],
-      lookupLocalStorage: LANGUAGE_KEY,
-      // A detected language is not a choice: only `setLanguage` stores one.
-      caches: [],
-    },
   });
 
 const syncDocumentLanguage = () => {
-  document.documentElement.lang = i18n.resolvedLanguage ?? "en";
+  document.documentElement.lang = i18n.resolvedLanguage ?? FALLBACK;
 };
 syncDocumentLanguage();
 i18n.on("languageChanged", syncDocumentLanguage);
