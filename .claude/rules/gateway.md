@@ -139,7 +139,7 @@ another file named, the tests are in `backend/tests/api/test_sso.py`.
 - **It cannot notice a scope that was never asked for.** If Paperless-ngx asks for `groups` and `SSO_SCOPE` does not, neither the ID
   token nor userinfo names groups, the sign-in goes on, and Paperless-ngx with group sync takes all groups from the user. That
   is a precondition the operator has to meet: the scopes that Paperless-ngx asks for, and the groups claim in the ID token. Keep
-  the warning beside `SSO_SCOPE` in `.env.example` and in `README.md`.
+  the warning beside `SSO_SCOPE` in `.env.example` and in `docs/configuration/single-sign-on.md`.
 - **What Paperless-ngx says about the provider is kept in memory** (`backend/app/services/sso_lookup.py`): 5 minutes, and 30 seconds for
   "none" and for an error, so that a server that comes back is noticed soon. The sign-in page asks without a session, and
   anybody could otherwise make the gateway send request after request. Those who ask at the same time share one
@@ -344,7 +344,8 @@ which becomes a `paperless_error` that names the reason. To move to another vers
 3. Go through `backend/app/services/mappers.py`: task states and the shape of the task list
    (a bare list in 9, a page in 10) are handled for both, other differences are not.
 4. Go through the shapes in `backend/app/services/upstream_errors.py`.
-5. Try it against a real server of that version, and update the requirement in `README.md`.
+5. Try it against a real server of that version, and update the requirement in `docs/getting-started/requirements.md`
+   and `README.md`.
 
 ## Errors
 

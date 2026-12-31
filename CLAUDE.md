@@ -45,6 +45,7 @@ or edited. Searching does not load it, so read the file before you plan a change
 | `.claude/rules/gateway.md` | Session, CSRF, upstream client, error mapping, file proxy, uploads, fake server |
 | `.claude/rules/frontend-grids.md` | Document grid, row grouping, selection, columns, phone rows |
 | `.claude/rules/frontend-patterns.md` | Request hooks, providers, pickers, dialogs, upload queue, preview, detail overlay |
+| `.claude/rules/website.md` | The website and the documentation pages: sources, generated files, page map, build |
 | `frontend/UI_GUIDELINES.md` | Design system: tokens, layout patterns, phone rules, accessibility |
 | `dev/ARCHITECTURE.md` | Reference: environment variables, error codes, the gateway API |
 
@@ -114,6 +115,8 @@ Paperless-ngx   PAPERLESS_URL, REST API version 9
 | `frontend/src/theme/` | Design tokens and the MUI theme |
 | `frontend/src/pwa/` | Install offer and update notice of the installable app |
 | `frontend/e2e/` | Browser tests of the production build |
+| `docs/` | The documentation pages (MkDocs, `mkdocs.yml`), and the pictures that the README, the pages and the website share |
+| `website/` | The marketing page at simple-paperless.verdet.me, and the build of it and of the documentation; never in the image |
 
 ## Backend conventions
 
@@ -266,8 +269,9 @@ make lint      # ruff format --check, ruff check, eslint
 make test      # pytest, vitest
 make coverage  # both again, with how much of the code they reach
 make format    # ruff format and import sorting for the backend
-make lock      # write the backend's lockfiles from pyproject.toml (needs uv)
+make lock      # write the lockfiles of the backend and the website (needs uv)
 make test-e2e  # production build, then Playwright against the fake server
+make site      # builds and checks the website and the documentation; make site-serve shows them
 
 cd frontend && npm run build        # type check + production build
 cd frontend && npm test             # vitest in watch mode
@@ -276,15 +280,17 @@ cd backend && .venv/bin/python -m pytest tests/api/test_documents.py -q
 
 `make test-e2e` needs a browser once: `cd frontend && npx playwright install chromium`.
 
-CI (`.github/workflows/ci.yml`) has six kinds of job: *Backend lint and tests*, *Frontend lint and build*,
-*Frontend tests* and *End-to-end tests* (three shards each, side by side), *Codespaces demo* and *Docker image*.
-The last one starts the image read-only and checks that it serves the app, for amd64 and, emulated, for arm64.
+CI (`.github/workflows/ci.yml`) has seven kinds of job: *Backend lint and tests*, *Frontend lint and build*,
+*Frontend tests* and *End-to-end tests* (three shards each, side by side), *Codespaces demo*, *Docker image*
+and *Website*. *Docker image* starts the image read-only and checks that it serves the app, for amd64 and,
+emulated, for arm64. *Website* does what `make site` does. Cloudflare Pages publishes the site from `main`;
+there is no deploy workflow.
 
 **A pull request runs only the jobs that its files concern**; `main` runs all of them with every commit. Which
 files concern which job is decided by `scripts/ci/areas.sh`, whose examples are in `scripts/ci/areas.test.sh`.
 A path it does not know runs everything, so a new file needs no rule. What does need one, with its example:
-a test that reads a file outside its own area, as the error-code tests read `dev/ARCHITECTURE.md`. Without
-it, a change to that file skips the test. A job that was skipped did not pass: say so in the pull request
+a test or a build that reads a file outside its own area, as the error-code tests read `dev/ARCHITECTURE.md`
+and the documentation includes `CHANGELOG.md`. Without it, a change to that file skips the test. A job that was skipped did not pass: say so in the pull request
 instead of counting it as green.
 
 On `main`, the job *Coverage* runs both suites once more with measuring (`make coverage` does the same), and
@@ -303,7 +309,7 @@ workflow.
 - `VERSION` is the only place to change a version. The backend reads it in `backend/app/config.py`,
   the frontend in `frontend/vite.config.ts`. `backend/pyproject.toml` and `frontend/package.json`
   keep the placeholder `0.0.0`.
-- **The README and the other docs name no version of the app that would need a bump, and say nothing about
+- **The README, the website and the other docs name no version of the app that would need a bump, and say nothing about
   how far it has been tested or how mature it is.** What a session did not verify is that session's own
   observation: it belongs in the pull request (*Not verified*), not in the documentation.
 - **Every change a user can notice gets a line in `CHANGELOG.md`** in the
@@ -330,4 +336,6 @@ workflow.
   choice made without asking, with the alternative.
 - Titles are under 72 characters and say what changes, not how.
 - Update the docs in the same pull request: `dev/ARCHITECTURE.md` for the API or configuration,
-  `frontend/UI_GUIDELINES.md` for tokens and patterns, `README.md` for what a user or operator sees.
+  `frontend/UI_GUIDELINES.md` for tokens and patterns, the page of its topic in `docs/<section>/` for what a
+  user or operator sees (page map in `.claude/rules/website.md`). `README.md` is the pitch, the features, the
+  quick start and links: change it only when one of these does.

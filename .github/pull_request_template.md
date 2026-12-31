@@ -41,6 +41,7 @@
 - [ ] CI: End-to-end tests (all three shards)
 - [ ] CI: Codespaces demo
 - [ ] CI: Docker image
+- [ ] CI: Website
 - [ ] Tests added or changed for every change in behaviour; a bug fix has one that failed before
 - [ ] Tried in a browser against the fake server
 - [ ] Tried against a real Paperless-ngx server (version: )
@@ -66,6 +67,6 @@
 ### Always
 
 - [ ] `VERSION` and `CHANGELOG.md` are updated if a user can notice the change
-- [ ] `README.md`, `dev/ARCHITECTURE.md`, `CLAUDE.md`, `.claude/rules/` and
+- [ ] `README.md`, the pages in `docs/`, `dev/ARCHITECTURE.md`, `CLAUDE.md`, `.claude/rules/` and
       `frontend/UI_GUIDELINES.md` still say what the code does
 - [ ] No guard test, lint rule or security header was weakened

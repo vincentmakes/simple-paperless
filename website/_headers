@@ -1,0 +1,21 @@
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+# The pages ask for the pictures under assets/ with ?v=<version>
+# (tools/stamp_assets.py, at build time): a changed picture gets a new address,
+# so a month in the cache never shows an old one. The font and the icons in
+# assets/brand/ are asked for without it: a change to one of them can take up to
+# a month to reach visitors.
+/assets/*
+  Cache-Control: public, max-age=2592000
+
+# Keep the Cloudflare Pages host names (project and preview addresses) out of
+# search results: they serve the same pages as simple-paperless.verdet.me.
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
+
+https://:version.:project.pages.dev/*
+  X-Robots-Tag: noindex
