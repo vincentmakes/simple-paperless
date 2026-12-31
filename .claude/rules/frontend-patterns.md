@@ -56,8 +56,12 @@ convention.
 
 ## Providers
 
-`frontend/src/App.tsx` nests them: theme mode, error boundary, notifications, session, router.
-Reference data and uploads are mounted inside, for signed-in users only.
+`frontend/src/App.tsx` nests them: theme mode, waiting for the language, error boundary, notifications, session,
+router. Reference data and uploads are mounted inside, for signed-in users only.
+
+- **Whatever uses `useTranslation()` waits until the language has loaded**, which for all but English takes a
+  request. The `Suspense` around everything in `App.tsx` covers that, and its fallback uses no text: `LoadingState`
+  would wait itself and leave the page blank (`App.test.tsx`).
 
 - **`useAuth()`** loads `/bootstrap` once, StrictMode included, and offers `can(permission)`. Any
   answer with `not_authenticated` ends the session centrally; a component never handles it.

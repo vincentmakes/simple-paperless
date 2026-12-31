@@ -10,11 +10,15 @@ const flatten = (node: Json, prefix = ""): string[] =>
     typeof value === "string" ? [prefix + key] : flatten(value, `${prefix}${key}.`),
   );
 const keys = new Set(
-  fs.readdirSync(dir).flatMap((file) =>
-    flatten(JSON.parse(fs.readFileSync(path.join(dir, file), "utf-8")) as Json).map(
-      (key) => `${path.basename(file, ".json")}:${key}`,
+  fs
+    .readdirSync(dir)
+    // The name of the language, not a namespace.
+    .filter((file) => file !== "language.json")
+    .flatMap((file) =>
+      flatten(JSON.parse(fs.readFileSync(path.join(dir, file), "utf-8")) as Json).map(
+        (key) => `${path.basename(file, ".json")}:${key}`,
+      ),
     ),
-  ),
 );
 
 /** `namespace:key` for each static `t("…")` / `i18nKey="…"`, with the namespaces it may mean. */
