@@ -42,6 +42,7 @@
 - [ ] CI: Codespaces demo
 - [ ] CI: Docker image
 - [ ] CI: Website
+- [ ] CI: Translations
 - [ ] Tests added or changed for every change in behaviour; a bug fix has one that failed before
 - [ ] Tried in a browser against the fake server
 - [ ] Tried against a real Paperless-ngx server (version: )
