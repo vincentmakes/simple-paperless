@@ -136,6 +136,23 @@ async def test_login_is_rate_limited_per_client(gateway, upstream):
     assert len(upstream.requests) == seen
 
 
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [(LOGIN, {"username": "demo", "password": "demo"}), ("/api/v1/auth/sso/start", {})],
+)
+async def test_a_forged_request_uses_up_no_attempt(gateway, path, body):
+    """Or a page of another site could keep its visitors from signing in."""
+    client = await gateway(login_rate_limit="2/minute", sso_provider_id="fake-sso")
+    own = {"Origin": "https://gateway.test"}
+    for headers in ({**own, "X-Requested-With": ""}, {"Origin": "https://evil.example"}):
+        for _ in range(3):
+            assert_error(await client.post(path, json=body, headers=headers), 403, "csrf_failed")
+    for _ in range(2):
+        assert (await client.post(path, json=body, headers=own)).status_code == 200
+    # The limit was there all the time.
+    assert_error(await client.post(path, json=body, headers=own), 429, "rate_limited")
+
+
 async def test_login_is_rate_limited_per_ipv6_network(upstream):
     """A client has all addresses of its /64, and could use another one for every attempt."""
     bad = {"username": "demo", "password": "wrong"}

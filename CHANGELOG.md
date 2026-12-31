@@ -4,6 +4,12 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.15.0] - 2026-12-31
+
+### Added
+
+- With `SSO_PROVIDER_ID` set, the sign-in page has a second button that signs you in through the identity provider (OpenID Connect) of your Paperless-ngx.
+
 ## [0.14.0] - 2026-12-30
 
 ### Added

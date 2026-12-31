@@ -211,6 +211,21 @@ describe("with other tabs", () => {
     expect(tab.heard.slice(1)).toEqual([{ type: "signedOut", reason: "signedOut" }]);
   });
 
+  it("announces a sign-in that came by navigation when it is asked to", async () => {
+    const result = await mountSignedIn();
+    const tab = openTab();
+    expect(tab.heard).toEqual([]);
+    act(() => result.current.announceSignIn());
+    expect(tab.heard).toEqual([{ type: "signedIn", userId: 3 }]);
+  });
+
+  it("has no sign-in to announce while signed out", async () => {
+    const result = await mountSignedOut();
+    const tab = openTab();
+    act(() => result.current.announceSignIn());
+    expect(tab.heard).toEqual([]);
+  });
+
   it("announces a session that ended, once", async () => {
     const result = await mountSignedIn();
     const tab = openTab();

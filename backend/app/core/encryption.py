@@ -1,4 +1,4 @@
-"""Authenticated encryption for values that leave the server (the session cookie)."""
+"""Authenticated encryption for values that leave the server (the cookies)."""
 
 from __future__ import annotations
 

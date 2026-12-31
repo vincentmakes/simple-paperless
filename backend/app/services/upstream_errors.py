@@ -26,10 +26,10 @@ _FIELD_NAMES = {"document": "file", "filter_rules": "filters", "sort_field": "or
 
 
 def json_body(response: httpx.Response) -> Any:
-    """The parsed body, or ``None`` when it is not JSON."""
+    """The parsed body, or ``None`` when it is not JSON, or nested too deeply to be read."""
     try:
         return response.json()
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
 
 

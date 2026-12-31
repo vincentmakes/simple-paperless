@@ -20,6 +20,7 @@ import httpx
 
 from app.config import Settings
 from app.core.errors import ApiError, not_found, paperless_error
+from app.schemas.auth import API_TOKEN_PATTERN, MAX_API_TOKEN_LENGTH
 from app.schemas.documents import DocumentCounts, DocumentDetail, DocumentPage, Task
 from app.schemas.metadata import Correspondent, DocumentType, StoragePath, Tag
 from app.schemas.saved_views import SavedView, ViewDisplay, ViewFilters
@@ -48,6 +49,11 @@ _MAX_IDLE_CONNECTIONS = 20
 # The oldest Paperless-ngx this app works with; anything older is refused at sign-in.
 MIN_SERVER_VERSION = (3, 5)
 _ACCEPT_JSON = f"application/json; version={API_VERSION}"
+
+# The API of django-allauth for other apps. It has no versions, unlike the REST API.
+_HEADLESS = "/api/auth/headless/app/v1"
+_HEADLESS_HEADERS = {"Accept": "application/json"}
+_END_SESSION_SECONDS = 5
 
 # What a grid row needs. `content` (the full text) is by far the largest field and stays out.
 _ROW_FIELDS = (
@@ -145,6 +151,135 @@ async def obtain_token(
     if not isinstance(token, str) or not token:
         raise paperless_error("Paperless-ngx did not return a token.")
     return token
+
+
+@dataclass(frozen=True, slots=True)
+class SsoProvider:
+    """An identity provider that Paperless-ngx signs people in with (OpenID Connect)."""
+
+    id: str
+    name: str
+    client_id: str
+    discovery_url: str
+
+
+class SsoRefusal(StrEnum):
+    """Why Paperless-ngx does not sign in somebody whom the identity provider has vouched for."""
+
+    NO_ACCOUNT = "no_account"
+    CODE_NEEDED = "code_needed"
+
+
+class SsoRefusedError(Exception):
+    def __init__(self, reason: SsoRefusal) -> None:
+        super().__init__(reason.value)
+        self.reason = reason
+
+
+# The steps of a sign-in that can be left open, by the names of django-allauth.
+_OPEN_STEPS = {
+    "mfa_authenticate": SsoRefusal.CODE_NEEDED,
+    "provider_signup": SsoRefusal.NO_ACCOUNT,
+}
+
+
+async def sso_provider(http: httpx.AsyncClient, provider_id: str) -> SsoProvider | None:
+    """The provider with this id, or ``None`` when the server does not offer it to other apps."""
+    request = http.build_request("GET", f"{_HEADLESS}/config", headers=_HEADLESS_HEADERS)
+    response = await _send(http, request)
+    if response.status_code in (400, 401, 403, 404):
+        # A server without this API, or a proxy that keeps it to itself. None of it is about a user,
+        # which is what these statuses mean everywhere else.
+        return None
+    body = json_body(_checked(response))
+    for key in ("data", "socialaccount", "providers"):
+        body = body.get(key) if isinstance(body, dict) else None
+    for entry in body if isinstance(body, list) else []:
+        if not isinstance(entry, dict) or entry.get("id") != provider_id:
+            continue
+        flows, name = entry.get("flows"), entry.get("name")
+        client_id, url = entry.get("client_id"), entry.get("openid_configuration_url")
+        usable = isinstance(client_id, str) and client_id and isinstance(url, str) and url
+        if usable and isinstance(flows, list) and "provider_token" in flows:
+            name = name if isinstance(name, str) and name else provider_id
+            return SsoProvider(provider_id, name, client_id, url)
+    return None
+
+
+async def exchange_id_token(
+    http: httpx.AsyncClient, provider_id: str, client_id: str, id_token: str
+) -> str:
+    """Swap an ID token for the API token of the user it is about.
+
+    Never twice with the same ID token: Paperless-ngx accepts each one once.
+    """
+    body = {
+        "provider": provider_id,
+        "process": "login",
+        "token": {"client_id": client_id, "id_token": id_token},
+    }
+    url = f"{_HEADLESS}/auth/provider/token"
+    response = await _send(
+        http, http.build_request("POST", url, json=body, headers=_HEADLESS_HEADERS)
+    )
+    answer = json_body(response)
+    answer = answer if isinstance(answer, dict) else {}
+    meta = answer.get("meta")
+    meta = meta if isinstance(meta, dict) else {}
+    # The gateway has no use for the session that comes with the token, or with a step left open.
+    await _end_headless_session(http, meta.get("session_token"))
+
+    if response.status_code == 403:
+        # Nobody may sign up, and only somebody without an account would have to.
+        raise SsoRefusedError(SsoRefusal.NO_ACCOUNT)
+    if response.status_code == 401:
+        for step in _pending_steps(answer):
+            if step in _OPEN_STEPS:
+                raise SsoRefusedError(_OPEN_STEPS[step])
+    if response.status_code in (400, 401):
+        # Not `error_from`: neither is about the input or the session of whoever is signing in.
+        logger.warning(
+            "Single sign-on: Paperless-ngx refused the ID token (HTTP %s)", response.status_code
+        )
+        raise paperless_error("Paperless-ngx refused the sign-in.")
+    _checked(response)
+    token = meta.get("access_token")
+    if not _is_header_safe(token):
+        raise paperless_error("Paperless-ngx did not return a token.")
+    return token
+
+
+def _pending_steps(answer: dict[str, Any]) -> list[str]:
+    data = answer.get("data")
+    flows = data.get("flows") if isinstance(data, dict) else None
+    return [
+        flow["id"]
+        for flow in (flows if isinstance(flows, list) else [])
+        if isinstance(flow, dict) and flow.get("is_pending") and isinstance(flow.get("id"), str)
+    ]
+
+
+def _is_header_safe(token: Any) -> bool:
+    return (
+        isinstance(token, str)
+        and len(token) <= MAX_API_TOKEN_LENGTH
+        and re.fullmatch(API_TOKEN_PATTERN, token) is not None
+    )
+
+
+async def _end_headless_session(http: httpx.AsyncClient, session_token: Any) -> None:
+    """Best effort: an abandoned session is untidy, not a reason to fail a sign-in or to keep
+    somebody waiting. The answer to a success is 401, since nobody is signed in any more."""
+    if not _is_header_safe(session_token):
+        return
+    try:
+        await http.delete(
+            f"{_HEADLESS}/auth/session",
+            headers={**_HEADLESS_HEADERS, "X-Session-Token": session_token},
+            timeout=_END_SESSION_SECONDS,
+        )
+    except httpx.RequestError as exc:
+        logger.debug("The session of a single sign-on was not ended: %s", type(exc).__name__)
 
 
 class PaperlessClient:

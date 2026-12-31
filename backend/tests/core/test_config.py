@@ -1,9 +1,19 @@
 from __future__ import annotations
 
+import datetime as dt
+import ssl
+
+import httpx
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives.asymmetric.ec import SECP256R1, generate_private_key
+from cryptography.hazmat.primitives.hashes import SHA256
+from cryptography.hazmat.primitives.serialization import Encoding
 from pydantic import ValidationError
 
 from app.config import APP_VERSION, load_settings
+from app.services.oidc import create_idp_client
+from app.services.paperless_client import create_http_client
 from tests.conftest import SECRET_KEY, make_settings
 
 
@@ -18,6 +28,9 @@ def test_defaults_match_the_documented_ones():
     assert settings.public_url == settings.paperless_url
     assert settings.extra_origins == ()
     assert settings.rescan_tag == ""
+    assert (settings.sso_provider_id, settings.sso_client_secret) == ("", "")
+    assert settings.sso_token_auth_method == ""
+    assert settings.sso_scope == "openid profile email"
 
 
 @pytest.mark.parametrize(
@@ -94,3 +107,121 @@ def test_reads_the_environment_and_treats_empty_as_unset(monkeypatch):
     assert settings.public_url == "http://paperless:8000"
     assert settings.extra_origins == ("https://a.example", "https://b.example")
     assert SECRET_KEY not in repr(settings)
+
+
+@pytest.mark.parametrize("provider_id", ["fake-sso", "Authentik_2.x", "a" * 64])
+def test_an_id_of_a_provider(provider_id):
+    settings = make_settings(sso_provider_id=provider_id, sso_client_secret="hush")
+    assert settings.sso_provider_id == provider_id
+    assert "hush" not in repr(settings)
+
+
+@pytest.mark.parametrize("provider_id", ["a" * 65, "my sso", "sso/../x", "sso\n", "é"])
+def test_refuses_an_id_no_provider_has(provider_id):
+    with pytest.raises(ValidationError):
+        make_settings(sso_provider_id=provider_id)
+
+
+def test_a_secret_without_a_provider_stops_the_start_and_is_not_shown(monkeypatch):
+    monkeypatch.setenv("PAPERLESS_URL", "http://paperless:8000")
+    monkeypatch.setenv("SECRET_KEY", SECRET_KEY)
+    monkeypatch.setenv("SSO_CLIENT_SECRET", "hush-hush")
+    with pytest.raises(SystemExit) as error:
+        load_settings()
+    assert "SSO_CLIENT_SECRET needs SSO_PROVIDER_ID" in str(error.value)
+    assert "hush-hush" not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    ("value", "scope"),
+    [
+        ("openid", "openid"),
+        ("  openid   groups ", "openid groups"),
+        ("groups openid https://idp.example/x:y", "groups openid https://idp.example/x:y"),
+        ("openid " + "x" * 249, "openid " + "x" * 249),
+    ],
+)
+def test_the_scope_is_normalised(value, scope):
+    assert make_settings(sso_scope=value).sso_scope == scope
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["", "profile email", "openidx", 'openid "x"', "openid a\\b", "openid é",
+     "openid " + "x" * 250],
+)  # fmt: skip
+def test_refuses_a_scope_that_is_none_or_lacks_openid(value):
+    with pytest.raises(ValidationError):
+        make_settings(sso_scope=value)
+
+
+@pytest.fixture
+def ca_bundle(tmp_path):
+    """A private CA, made up for this test."""
+    key = generate_private_key(SECP256R1())
+    name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "Invented CA")])
+    now = dt.datetime.now(dt.UTC)
+    certificate = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now)
+        .not_valid_after(now + dt.timedelta(days=1))
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+        .sign(key, SHA256())
+    )
+    path = tmp_path / "ca.pem"
+    path.write_bytes(certificate.public_bytes(Encoding.PEM))
+    return path
+
+
+def _subjects(context: ssl.SSLContext) -> set[str]:
+    return {str(ca["subject"]) for ca in context.get_ca_certs()}
+
+
+def test_the_ca_bundle_is_all_for_paperless_and_one_more_for_the_identity_provider(
+    ca_bundle, monkeypatch
+):
+    settings = make_settings(paperless_ca_bundle=ca_bundle)
+    private = _subjects(settings.tls_verify())
+    assert len(private) == 1 and "Invented CA" in str(private)
+
+    public = _subjects(httpx.create_ssl_context(trust_env=False))
+    # The clients do not go by the environment, and neither does this.
+    monkeypatch.setenv("SSL_CERT_FILE", str(ca_bundle))
+    context = settings.idp_tls_verify()
+    assert len(public) > 1 and _subjects(context) == public | private
+    assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname
+
+    settings = make_settings()
+    assert settings.tls_verify() is True and settings.idp_tls_verify() is True
+
+
+def test_each_client_gets_its_own_trust(ca_bundle, monkeypatch):
+    """Swapped, one of them would refuse a server that is set up well."""
+    given = []
+
+    class Client(httpx.AsyncClient):
+        def __init__(self, **options):
+            given.append(options["verify"])
+            super().__init__(**options)
+
+    monkeypatch.setattr(httpx, "AsyncClient", Client)
+    settings = make_settings(paperless_ca_bundle=ca_bundle)
+    create_http_client(settings)
+    create_idp_client(settings)
+    paperless, idp = (len(context.get_ca_certs()) for context in given)
+    assert paperless == 1 and idp > 1
+
+
+def test_how_the_client_secret_is_sent():
+    for method in ("client_secret_basic", "client_secret_post"):
+        # Without a secret it has nothing to say, which is no mistake.
+        settings = make_settings(sso_provider_id="x", sso_token_auth_method=method)
+        assert settings.sso_token_auth_method == method
+        with pytest.raises(ValidationError, match="SSO_TOKEN_AUTH_METHOD needs SSO_PROVIDER_ID"):
+            make_settings(sso_token_auth_method=method)
+    with pytest.raises(ValidationError):
+        make_settings(sso_provider_id="x", sso_token_auth_method="private_key_jwt")

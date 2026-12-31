@@ -135,6 +135,7 @@ open it. "Open in Paperless-ngx" leads nowhere here, because there is no real se
 - **Full page** for a document, with a preview of PDFs and images and the extracted text
 - **Upload** by button, drag and drop, or phone camera
 - **Management** of tags, correspondents, document types and storage paths, with nested tags and folders as a tree
+- **Single sign-on** through the identity provider of your Paperless-ngx, see [below](#single-sign-on)
 - **Installable** on phones and computers, with a light and a dark theme
 
 The interface is in English. It is prepared for other languages.
@@ -292,7 +293,76 @@ The most common settings of `.env`. The complete list is in
 | `MAX_UPLOAD_MB` | `100` | Largest file for upload |
 | `MAX_DOCUMENTS` | `10000` | Up to this many documents, the list is loaded whole; a longer one loads while you scroll |
 | `RESCAN_TAG` | none | Tag for the button *Analyse again*, see [below](#analyse-again-with-an-ai-tool) |
+| `SSO_PROVIDER_ID` | none | Provider for [single sign-on](#single-sign-on) |
+| `SSO_CLIENT_SECRET` | none | Secret of its client, if it has one |
+| `SSO_TOKEN_AUTH_METHOD` | as Paperless-ngx | How that secret is sent, if Paperless-ngx has a `token_auth_method` for the provider |
+| `SSO_SCOPE` | `openid profile email` | What the identity provider is asked for; **if Paperless-ngx syncs groups, the same as there** |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Address of your reverse proxy |
+
+### Single sign-on
+
+If people sign in to Paperless-ngx through an identity provider (OpenID Connect), such as Authentik, Authelia or
+Keycloak, they can do the same here. The sign-in page then has a second button, *Sign in with …*, with the name the
+provider has in Paperless-ngx. Password and API token go on working.
+
+1. At the identity provider, open **the client that Paperless-ngx uses** and add one more redirect URI. Do not
+   create a client for this app: Paperless-ngx accepts a sign-in for its own client only.
+
+   ```text
+   https://<address of this app>/api/v1/auth/sso/callback
+   ```
+
+2. Set these in `.env` and start the app again. `SSO_PROVIDER_ID` is the `provider_id` in
+   `PAPERLESS_SOCIALACCOUNT_PROVIDERS` of Paperless-ngx. Leave out the secret if the client has none.
+
+   ```ini
+   SSO_PROVIDER_ID=authentik
+   SSO_CLIENT_SECRET=<the secret of that client, as in Paperless-ngx>
+   ```
+
+   If the provider has a `token_auth_method` there, set `SSO_TOKEN_AUTH_METHOD` to the same value
+   (`client_secret_basic` or `client_secret_post`).
+
+3. **If Paperless-ngx syncs groups** (`PAPERLESS_SOCIAL_ACCOUNT_SYNC_GROUPS`, or superuser or staff by group), set `SSO_SCOPE` to
+   the scopes that Paperless-ngx asks for, for example `openid profile email groups`, and make sure that the ID token has the
+   groups claim. Otherwise a sign-in through this app can take all groups from a user in Paperless-ngx. The app notices when
+   the ID token and *userinfo* name different groups, but not a scope that it never asked for.
+
+The app learns the rest from Paperless-ngx, and has to reach the identity provider itself, at the address that
+Paperless-ngx has for it. If the button does not appear although `SSO_PROVIDER_ID` is set, Paperless-ngx does not answer
+or has no OpenID Connect provider with this id.
+
+If the button is there but pressing it says *Single sign-on is not available right now*, the app could not use the
+identity provider's discovery document. The commonest cause is a provider behind a TLS proxy that it does not know of:
+asked over https, it names `http://` addresses all the same, and the app refuses those, since the client secret would
+travel in clear. Correct that at the provider, in its external address or in how it takes the proxy's forwarded headers.
+
+What to know before you turn it on:
+
+- **One provider, and only OpenID Connect.** Other kinds that Paperless-ngx knows, such as a sign-in with GitHub, are
+  not offered.
+- **An account with a one-time code in Paperless-ngx cannot sign in this way**, even if the identity provider has already
+  asked for a second factor: `PAPERLESS_SOCIAL_ACCOUNT_MFA_TRUSTED_AMR` has no effect here. Such an account uses username,
+  password and code, or an API token.
+- **Paperless-ngx decides who has an account.** Whoever has none is refused, unless `PAPERLESS_SOCIAL_AUTO_SIGNUP` is
+  on: then Paperless-ngx may create the account. It does so from the ID token alone, while in a sign-in of its own it
+  prefers *userinfo*. If your provider names `preferred_username` and `email` in userinfo only, the new account gets a
+  made-up user name and no e-mail address. So have people sign in at Paperless-ngx itself the first time, or put
+  those claims into the ID token.
+- **Groups have to be the same in the ID token and in *userinfo***, the two places where an identity provider names them. In
+  a sign-in through this app, Paperless-ngx sees the ID token alone. If it takes groups from the provider
+  (`PAPERLESS_SOCIAL_ACCOUNT_SYNC_GROUPS`, or superuser and staff by group), it would give people other groups than in a
+  sign-in of its own, or take groups away. So the app refuses when userinfo has groups and the ID token has different ones
+  or none.
+  - The sign-in page then says *Single sign-on is not set up completely for this app*, and the log says why.
+  - The app cannot see whether your Paperless-ngx uses the groups at all, so it refuses also when it does not.
+  - Have the provider put the same `groups` claim into the ID token. If it does that for a scope, ask for it with
+    `SSO_SCOPE`, for example `openid profile email groups`.
+  - If your groups are in a claim of another name (`PAPERLESS_SOCIAL_ACCOUNT_SYNC_GROUPS_CLAIM`), the app does not compare
+    them, and you have to check this yourself.
+
+This is not the same as [a sign-on in front](#reverse-proxy) of the app. That one decides who can open the page at all, and
+people still sign in to Paperless-ngx on it. You can use both.
 
 ### Analyse again with an AI tool
 
@@ -348,7 +418,7 @@ reached directly. The app needs a host name of its own; it cannot run under a pa
 version. The app sends it with `Cache-Control: no-store`. If you have a rule that overrides the headers of the
 app, exempt this file from it, and purge a copy that was stored earlier once.
 
-**A sign-on in front** (an authenticating proxy) protects the app only if it is the only way in: set
+**A sign-on in front** (an authenticating proxy, not the same as [single sign-on](#single-sign-on)) protects the app only if it is the only way in: set
 `BIND_ADDRESS` as above, or close the port with a firewall that also covers the ports Docker publishes. It
 needs no other setting. When it expires while the app is open,
 the app says so and offers **Sign on again**, which leads through your sign-on and back to the page you were on.
@@ -377,20 +447,27 @@ cache, so opened documents and thumbnails can stay on the device for up to a day
 You sign in with your Paperless-ngx account. The app exchanges the password for your API token, and from
 then on acts as you: you see and change what Paperless-ngx allows you, and nothing else.
 
+With [single sign-on](#single-sign-on) you enter no password here. You sign in at the identity provider, which confirms it to
+the app with an *ID token*, and the app exchanges that for the same API token.
+
 | What | Where |
 | --- | --- |
 | Password | Nowhere; it is used once, to get the token |
+| ID token of a single sign-on | Nowhere; it is used once, to get the token |
+| A single sign-on that has begun | In a cookie, encrypted, for ten minutes at most |
 | API token | In a cookie, encrypted with `SECRET_KEY`; scripts in the browser cannot read it |
 | View settings (theme, columns, grouping) | In your browser; those of a saved view in your Paperless-ngx settings |
 | Documents, tags and everything else | In Paperless-ngx only |
 
 Signing out deletes the cookie on that device, and over HTTPS also the files the browser has cached. The
 token stays valid, because Paperless-ngx has one per user and your other apps share it. If a device is
-lost, delete or renew the token in Paperless-ngx; that ends every session of that user.
+lost, delete or renew the token in Paperless-ngx; that ends every session of that user. Signing out here does not sign
+you out at the identity provider: on a shared device, sign out there too.
 
 ## Security
 
-- The server address is fixed in the configuration. A browser cannot make the app call another one.
+- The server address is fixed in the configuration. A browser cannot make the app call another one. The address of an
+  identity provider comes from Paperless-ngx, and its client secret stays in the configuration of the app.
 - The session cookie travels over HTTPS only, unless you [turn that off](#running-without-https).
 - Changes need a header and an origin that other sites cannot send.
 - The page loads nothing from other servers, enforced by a Content Security Policy.
@@ -412,7 +489,8 @@ make dev-backend     # terminal 2: gateway on :8000
 make dev-frontend    # terminal 3: web client on :5173
 ```
 
-Open <http://localhost:5173> and sign in as `demo` / `demo`.
+Open <http://localhost:5173> and sign in as `demo` / `demo`, or with *Sign in with Fake SSO*: the simulated server is an
+identity provider as well.
 
 | Command | Does |
 | --- | --- |

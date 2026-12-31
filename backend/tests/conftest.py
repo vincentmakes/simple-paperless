@@ -31,6 +31,14 @@ class Clock:
         return self.now
 
 
+def as_sent(response: httpx.Response) -> httpx.Response:
+    """A response made from its content counts as read already. This one is as it comes from a
+    network, so that the bytes on the wire can be read."""
+    if not response.is_stream_consumed:
+        return response
+    return httpx.Response(response.status_code, headers=response.headers, stream=response.stream)
+
+
 class Upstream(httpx.AsyncBaseTransport):
     """The network behind the gateway: records requests, and can answer in the fake's place."""
 
@@ -43,7 +51,7 @@ class Upstream(httpx.AsyncBaseTransport):
         await request.aread()
         self.requests.append(request)
         if self.override and (response := self.override(request)) is not None:
-            return response
+            return as_sent(response)
         return await self._fake.handle_async_request(request)
 
     def respond(self, *args: Any, **kwargs: Any) -> None:

@@ -16,11 +16,14 @@ from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from fake_paperless.common import StoreDep, UpstreamError, get_store
 from fake_paperless.files import archived_file, original_file, thumbnail
 from fake_paperless.seed import Document, SavedView
+from fake_paperless.sso import add_sso_routes
 from fake_paperless.store import (
     REFERENCES,
     SERVER_VERSION,
+    SSO_GROUPS_MODES,
     USERS,
     BulkEditTask,
     ConsumeTask,
@@ -39,14 +42,6 @@ _PERMISSION_MODEL = {
     "document_types": "documenttype",
     "storage_paths": "storagepath",
 }
-
-
-class UpstreamError(Exception):
-    """An error answer in one of the shapes the real server uses."""
-
-    def __init__(self, status_code: int, body: Any) -> None:
-        self.status_code = status_code
-        self.body = body
 
 
 def create_app(store: Store | None = None) -> FastAPI:
@@ -107,6 +102,14 @@ def create_app(store: Store | None = None) -> FastAPI:
         app.state.store.bulk_async = mode == "async"
         return {"bulk": mode}
 
+    @app.post("/__fake__/sso-groups/{mode}")
+    async def set_sso_groups(mode: str) -> dict[str, str]:
+        """Where the identity provider names groups: `both`, `userinfo` only, or `none`."""
+        if mode not in SSO_GROUPS_MODES:
+            raise HTTPException(404)
+        app.state.store.sso_groups = mode
+        return {"sso_groups": mode}
+
     @app.post("/__fake__/documents/{document_id}/versions", status_code=201)
     async def add_version(document_id: int, request: Request) -> dict[str, int]:
         """Give a document an old version, which goes when the document is deleted.
@@ -126,6 +129,7 @@ def create_app(store: Store | None = None) -> FastAPI:
         return {"id": store.add_version(document, values).id}
 
     _add_session_routes(app)
+    add_sso_routes(app)
     _add_document_routes(app)
     _add_task_routes(app)
     for collection in _PERMISSION_MODEL:
@@ -155,20 +159,15 @@ class _BrokenConnection(Response):
 # ── Users ────────────────────────────────────────────────────────────────────
 
 
-def _get_store(request: Request) -> Store:
-    return request.app.state.store
-
-
 def _get_user(request: Request) -> User:
     header = request.headers.get("authorization", "")
-    revoked = _get_store(request).trouble == "revoked"
+    revoked = get_store(request).trouble == "revoked"
     for user in USERS:
         if header == f"Token {user.token}" and not revoked:
             return user
     raise UpstreamError(401, {"detail": "Invalid token."})
 
 
-StoreDep = Annotated[Store, Depends(_get_store)]
 UserDep = Annotated[User, Depends(_get_user)]
 
 

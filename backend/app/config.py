@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import re
 import ssl
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
+import httpx
 from limits import parse as parse_rate_limit
 from pydantic import Field, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -63,6 +65,12 @@ class Settings(BaseSettings):
     paperless_ca_bundle: Path | None = None
     # The name of a tag. 128 characters is the length of that column in Paperless-ngx.
     rescan_tag: str = Field(default="", max_length=128)
+    # Empty: no single sign-on. The id is the one Paperless-ngx has for the provider.
+    sso_provider_id: str = Field(default="", pattern=r"^[A-Za-z0-9._-]{0,64}$")
+    sso_client_secret: str = Field(default="", repr=False)
+    # Empty: as discovery has it. The names are those of OpenID Connect, and of allauth's setting.
+    sso_token_auth_method: Literal["", "client_secret_basic", "client_secret_post"] = ""
+    sso_scope: str = "openid profile email"
     static_dir: Path = Path("/app/static")
 
     @field_validator("paperless_url")
@@ -96,10 +104,29 @@ class Settings(BaseSettings):
             raise ValueError('must be a rate such as "10/minute"') from None
         return value
 
+    @field_validator("sso_scope")
+    @classmethod
+    def _check_sso_scope(cls, value: str) -> str:
+        scopes = value.split()
+        value = " ".join(scopes)
+        # What a scope may consist of: RFC 6749, 3.3.
+        if len(value) > 256 or not all(re.fullmatch(r"[!#-\[\]-~]+", scope) for scope in scopes):
+            raise ValueError("must be scopes separated by spaces, at most 256 characters")
+        if "openid" not in scopes:
+            raise ValueError('must contain the scope "openid"')
+        return value
+
     @model_validator(mode="after")
     def _check_ca_bundle(self) -> Settings:
         if self.paperless_ca_bundle and not self.paperless_ca_bundle.is_file():
             raise ValueError(f"PAPERLESS_CA_BUNDLE: no such file: {self.paperless_ca_bundle}")
+        return self
+
+    @model_validator(mode="after")
+    def _check_sso(self) -> Settings:
+        for name in ("sso_client_secret", "sso_token_auth_method"):
+            if getattr(self, name) and not self.sso_provider_id:
+                raise ValueError(f"{name.upper()} needs SSO_PROVIDER_ID")
         return self
 
     @property
@@ -136,6 +163,19 @@ class Settings(BaseSettings):
         if self.paperless_ca_bundle is None:
             return True
         return ssl.create_default_context(cafile=str(self.paperless_ca_bundle))
+
+    def idp_tls_verify(self) -> ssl.SSLContext | bool:
+        """The same for the identity provider: the default trust store, and the CA bundle as well.
+
+        The bundle alone is right for Paperless-ngx, the one server it is for. The identity
+        provider may be behind the same private CA, or be a public service.
+        """
+        if self.paperless_ca_bundle is None:
+            return True
+        # No `SSL_CERT_FILE` and the like, just as without a bundle: the clients ignore them.
+        context = httpx.create_ssl_context(trust_env=False)
+        context.load_verify_locations(cafile=str(self.paperless_ca_bundle))
+        return context
 
 
 def load_settings() -> Settings:

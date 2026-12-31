@@ -3,7 +3,7 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from app.services.upstream_errors import error_from
+from app.services.upstream_errors import error_from, json_body
 
 
 @pytest.mark.parametrize(
@@ -64,3 +64,10 @@ def test_no_error_body_needs_to_be_json(status, expected):
     error = error_from(httpx.Response(status, text="<h1>Secret internals</h1>"))
     assert (error.status_code, error.code) == expected
     assert "Secret internals" not in error.message
+
+
+@pytest.mark.parametrize(
+    "content", [b"", b"<html>", b"\xff\xfe", b"[" * 100_000, b'{"a":' * 100_000]
+)
+def test_a_body_that_cannot_be_read_is_none(content):
+    assert json_body(httpx.Response(200, content=content)) is None

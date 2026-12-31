@@ -71,6 +71,10 @@ def paperless_error(message: str) -> ApiError:
     return ApiError(502, "paperless_error", message)
 
 
+def sso_unavailable(message: str) -> ApiError:
+    return ApiError(502, "sso_unavailable", message)
+
+
 def first_validation_message(errors: Sequence[Mapping[str, Any]]) -> str:
     """One sentence out of Pydantic's error list.
 

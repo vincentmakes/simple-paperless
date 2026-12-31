@@ -45,13 +45,18 @@ def create_limiter() -> Limiter:
     return Limiter(key_func=_key_of_request)
 
 
-async def limit_login(request: Request) -> None:
-    """Dependency for ``POST /auth/login``; counts failed and successful attempts alike.
-
-    A dependency instead of slowapi's decorator, so that the limit comes from this
-    application's settings and not from a module-level global.
-    """
+def count_sign_in(request: Request) -> None:
+    """Count one attempt to sign in, whichever way it is made and however it ends, or refuse it."""
     limiter: Limiter = request.app.state.limiter
     limit = parse(request.app.state.settings.login_rate_limit)
     if not limiter.limiter.hit(limit, "login", _key_of_request(request)):
         raise ApiError(429, "rate_limited", "Too many sign-in attempts. Please try again later.")
+
+
+async def limit_login(request: Request) -> None:
+    """The same as a dependency of a route.
+
+    A dependency instead of slowapi's decorator, so that the limit comes from this
+    application's settings and not from a module-level global.
+    """
+    count_sign_in(request)

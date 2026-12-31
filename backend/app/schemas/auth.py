@@ -8,6 +8,10 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from app.schemas.common import RequestModel
 
+# The pattern keeps line breaks and other header syntax out of `Authorization`.
+API_TOKEN_PATTERN = r"^[A-Za-z0-9._~+/=-]+$"
+MAX_API_TOKEN_LENGTH = 512
+
 
 class PasswordLogin(RequestModel):
     username: str = Field(min_length=1, max_length=150)
@@ -16,11 +20,30 @@ class PasswordLogin(RequestModel):
 
 
 class TokenLogin(RequestModel):
-    # The pattern keeps line breaks and other header syntax out of `Authorization`.
     token: Annotated[
         str,
-        StringConstraints(strip_whitespace=True, max_length=512, pattern=r"^[A-Za-z0-9._~+/=-]+$"),
+        StringConstraints(
+            strip_whitespace=True, max_length=MAX_API_TOKEN_LENGTH, pattern=API_TOKEN_PATTERN
+        ),
     ] = Field(repr=False)
+
+
+class SsoProviderInfo(BaseModel):
+    name: str
+
+
+class SsoInfo(BaseModel):
+    # None: single sign-on is off, or cannot be offered now.
+    provider: SsoProviderInfo | None
+
+
+class SsoStartRequest(RequestModel):
+    # Where to go after the sign-in. One that cannot be used is left out, not refused.
+    next: str | None = None
+
+
+class SsoStart(BaseModel):
+    url: str
 
 
 class User(BaseModel):

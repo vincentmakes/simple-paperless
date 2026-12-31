@@ -127,6 +127,11 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [check, show]);
 
+  const announceSignIn = useCallback(() => {
+    const { bootstrap } = latest.current;
+    if (bootstrap) channel.current?.announce({ type: "signedIn", userId: bootstrap.user.id });
+  }, []);
+
   const login = useCallback(async (credentials: LoginRequest) => {
     await api.post("/auth/login", credentials);
     // A browser drops a Secure cookie that came over plain http, and says
@@ -137,8 +142,8 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     });
     generation.current += 1;
     show(signedIn(bootstrap));
-    channel.current?.announce({ type: "signedIn", userId: bootstrap.user.id });
-  }, [show]);
+    announceSignIn();
+  }, [show, announceSignIn]);
 
   const logout = useCallback(async () => {
     try {
@@ -156,10 +161,11 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       ...state,
       login,
       logout,
+      announceSignIn,
       retry: () => void check(),
       can: (permission: Permission) => state.bootstrap?.permissions.includes(permission) ?? false,
     }),
-    [state, login, logout, check],
+    [state, login, logout, announceSignIn, check],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

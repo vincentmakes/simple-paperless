@@ -63,6 +63,94 @@ Enforced by `backend/tests/core/test_session.py` and `backend/tests/api/test_aut
 Enforced by `test_csrf_header_is_required`, `test_origin_check` and
 `test_tls_proxy_that_does_not_announce_itself` in `backend/tests/api/test_security.py`.
 
+## Single sign-on
+
+The flow, its results and the settings are in `dev/ARCHITECTURE.md`; the routes are in `backend/app/api/v1/sso.py`. Without
+another file named, the tests are in `backend/tests/api/test_sso.py`.
+
+- **The gateway is an OpenID Connect client with Paperless-ngx's own client id.** The session of a sign-on in Paperless-ngx is a
+  cookie on its origin. The only thing it hands to another origin is its token exchange (`exchange_id_token`, the headless API of
+  django-allauth), and that takes an ID token issued to its own client. The result is the user's own API token, the one under
+  *My Profile*, which is not renewed for this; from there on `open_session` in `auth.py` does what it does after a password
+  (`test_signing_in`, `test_it_gives_the_same_session_as_a_password`).
+- **Only `backend/app/services/oidc.py` talks to the identity provider**, with an `httpx.AsyncClient` of its own, so that nothing
+  set for Paperless-ngx can go to another server. As there: no proxy variables, no cookies, and no redirects, which would
+  take the client secret to an address nobody configured. Answers above 256 KiB are refused, counted on the wire,
+  and so are compressed ones, which could become far more (`test_discovery_that_cannot_be_used`,
+  `test_a_token_answer_that_cannot_be_used`, `test_a_compressed_answer_is_not_unpacked` in `test_oidc.py`).
+- **It trusts the public CAs and `PAPERLESS_CA_BUNDLE`** (`Settings.idp_tls_verify()`); the client for Paperless-ngx trusts the bundle
+  alone. The bundle is made for that one server, while the identity provider may be behind the same private CA or be a
+  public service (`test_the_ca_bundle_is_all_for_paperless_and_one_more_for_the_identity_provider`,
+  `test_each_client_gets_its_own_trust` in `test_config.py`).
+- **The provider's address comes from Paperless-ngx**, and the endpoints from the discovery document it names. Never from a request,
+  or a browser could send the gateway anywhere. Each has to be a plain http(s) address (`test_no_endpoint` in `test_oidc.py`),
+  and https if the document was read over https: a provider that does not know of its proxy names http ones, and the client
+  secret would go out in clear (`test_discovery_that_cannot_be_used`, `test_a_provider_without_https`).
+- **The client secret goes to the token endpoint and nowhere else**: not into the state cookie, an address or a log line. Without
+  a secret, the client id alone (`test_a_public_client_sends_no_secret`, `test_nothing_secret_gets_anywhere_else`).
+- **At the token endpoint the gateway does what django-allauth does, not what the specifications say**
+  (`choose_client_auth`, `redeem`). It uses the client of Paperless-ngx, and a provider may accept only one way from a client: what works
+  there has to work here. HTTP Basic only if discovery offers `client_secret_basic` and not `client_secret_post`, otherwise the
+  body; Basic credentials are not form-encoded, against RFC 6749, 2.3.1. `SSO_TOKEN_AUTH_METHOD` is for the operator who has set
+  `token_auth_method` in Paperless-ngx, which the gateway cannot see. Before a change, read `oauth2/client.py` and
+  `openid_connect/views.py` of allauth (`test_how_the_client_authenticates`, `test_the_token_request` in `test_oidc.py`,
+  `test_how_the_secret_reaches_the_token_endpoint`).
+- **What the way back has to fit is in the state cookie** (`backend/app/core/sso_state.py`), encrypted with a purpose of its own. It
+  binds the attempt to the browser that began it (`test_the_way_back_needs_the_browser_that_began`). The ten minutes are
+  checked on the server (`test_expires_after_ten_minutes` in `test_sso_state.py`), and the callback deletes it once
+  the attempt has come back, whatever comes of it (`test_the_way_back_works_once`).
+- **A return whose `state` does not match leaves the cookie.** Any page can send a browser to the callback, and an older tab can come
+  back late; deleting it then would end the sign-in that is under way. Nor does such a return count as an attempt
+  (`test_a_way_back_that_is_not_this_ones_leaves_it_alone`, `test_a_tab_from_before_does_not_end_the_newer_attempt`,
+  `test_the_way_back_counts_as_an_attempt_to_sign_in`). A cookie that cannot be read, or is too old, is deleted.
+- **It is `SameSite=Lax`, not `Strict` as the session is.** The way back is a navigation that another site starts, and a browser
+  leaves `Strict` cookies out of that. Take its name from `sso_cookie_name()`: like the session's, it follows `Secure`
+  (`test_the_state_cookie`, `frontend/e2e/sso.spec.ts`).
+- **The redirect URI is made from the `Origin` that `csrf_protect` has accepted** (`browser_origin`), never from `Host` or a
+  forwarded header, which anything in between can get wrong: the browser alone knows the address it uses. Without an
+  `Origin` it is a 422 (`test_the_way_back_is_the_address_the_browser_uses`,
+  `test_a_forwarded_host_is_not_where_the_way_back_leads`, `test_start_refuses_what_does_not_come_from_the_app`).
+- **The callback always redirects to `/login?sso=…` and never answers JSON**, because a person is looking at that address. So it
+  reads its parameters by hand, since FastAPI answers a declared one that does not fit with a 422, and it catches every exception
+  (`test_answers_of_the_identity_provider_that_are_no_good`, `test_an_error_nobody_thought_of`).
+- **`next` is passed on, never redirected to.** `safe_return_path` (`backend/app/core/return_path.py`) checks it at the start, and
+  `safeReturnPath` of the client once more before it goes there. The gateway is the stricter one: 1024 characters
+  against 2048, and nothing under `/login/`. A new rule belongs in both. One that is no good is left out,
+  not refused (`test_another_page_to_return_to_is_dropped`, `test_return_path.py`).
+- **The nonce is the gateway's to check, the signature is Paperless-ngx's.** The ID token comes straight from the token endpoint, and
+  the verdict that counts is that of Paperless-ngx, which checks signature, issuer and audience before it hands out a token.
+  The nonce it does not check, and without it an ID token of another sign-in would do
+  (`test_an_id_token_of_another_sign_in`).
+- **Never send an ID token twice.** Paperless-ngx accepts each one once, so a retry of the exchange can only fail
+  (`test_a_token_is_accepted_once` in `test_fake_sso.py`).
+- **The exchange opens a session in Paperless-ngx, which is ended again**, also when a step is left open. Best effort: a failure
+  stops nobody (`test_the_exchange`, `test_a_session_that_cannot_be_ended_does_not_matter`).
+- **An account with a one-time code in Paperless-ngx is refused** (`code_needed`), whatever the identity provider has checked:
+  `PAPERLESS_SOCIAL_ACCOUNT_MFA_TRUSTED_AMR` has no effect on the exchange. That is the maintainer's decision; such an account
+  uses its password and code, or an API token (`test_a_step_that_is_still_open`).
+- **Different groups in userinfo and in the ID token are refused** (`misconfigured`, `_would_sync_other_groups`). In the exchange
+  Paperless-ngx sees the ID token only, in a sign-in of its own userinfo first. With `PAPERLESS_SOCIAL_ACCOUNT_SYNC_GROUPS`, or
+  superuser and staff by group, the user would lose the groups that are missing in the ID token and get those that only it
+  names. Whether that is on cannot be seen from here, so people are refused also where it is off. The check has to come before
+  the exchange, which syncs (`test_groups_in_userinfo_only`, `test_other_groups_in_userinfo`).
+- **That check fails open**: with no groups in userinfo, or a userinfo that cannot be read, the sign-in goes on. It is a
+  courtesy for a mistake that can be seen, not a control. It knows the claim `groups` only
+  (`test_userinfo_that_cannot_be_read_stops_nobody`, `test_no_groups_anywhere`).
+- **It cannot notice a scope that was never asked for.** If Paperless-ngx asks for `groups` and `SSO_SCOPE` does not, neither the ID
+  token nor userinfo names groups, the sign-in goes on, and Paperless-ngx with group sync takes all groups from the user. That
+  is a precondition the operator has to meet: the scopes that Paperless-ngx asks for, and the groups claim in the ID token. Keep
+  the warning beside `SSO_SCOPE` in `.env.example` and in `README.md`.
+- **What Paperless-ngx says about the provider is kept in memory** (`backend/app/services/sso_lookup.py`): 5 minutes, and 30 seconds for
+  "none" and for an error, so that a server that comes back is noticed soon. The sign-in page asks without a session, and
+  anybody could otherwise make the gateway send request after request. Those who ask at the same time share one
+  (`test_the_answer_is_kept_for_a_while`, `test_many_who_ask_at_once_are_one_request`).
+- **`GET /auth/sso` is never an error for what is wrong upstream**: no provider, no button (`test_a_server_that_is_in_trouble`).
+- **Never log a code, a state, a nonce, a token, a claim or the identity provider's error text**, not even the value of `error`:
+  anybody can write that parameter. Log a sentence of our own, an HTTP status or the type of an exception
+  (`test_nothing_secret_gets_anywhere_else`, `test_groups_in_userinfo_only`).
+- **The results are a fixed list**, `SsoResult`, which the sign-in page translates by value. A new one needs its text there and
+  its row in `dev/ARCHITECTURE.md`; until then the page shows it as `failed`.
+
 ## Middleware
 
 - **Middleware is plain ASGI, not `BaseHTTPMiddleware`**, which puts a queue between the route and
@@ -79,7 +167,8 @@ Enforced by `test_csrf_header_is_required`, `test_origin_check` and
 
 ## Talking to Paperless-ngx
 
-- **Only `backend/app/services/paperless_client.py` does.** Paths are written out there; callers
+- **Only `backend/app/services/paperless_client.py` does**, the token exchange of a single sign-on included. The one other server the
+  gateway asks is the identity provider, in `oidc.py` (see "Single sign-on"). Paths are written out there; callers
   pass typed ids and allow-listed parameters.
 - **One shared `httpx.AsyncClient` serves all users, so it must not remember anything about one.**
   Its cookie jar refuses every cookie; otherwise the Paperless-ngx session cookie of one user would
@@ -326,13 +415,21 @@ which becomes a `paperless_error` that names the reason. To move to another vers
 ## Rate limit
 
 Only sign-in is limited, by client address, in the memory of one process. All attempts count, not
-only failures. Run one worker: a second one has counters of its own. Behind a proxy that is not in
+only failures, and all ways to sign in share one count (`count_sign_in`). Run one worker: a second one has counters of its own. Behind a proxy that is not in
 `FORWARDED_ALLOW_IPS`, everybody shares one bucket.
+
+**A request that fails the CSRF check does not count**, because that check is a dependency of the whole router and runs first.
+Otherwise a page of another site could keep its visitors from signing in (`test_a_forged_request_uses_up_no_attempt`).
 
 **An IPv6 address counts as its /64 network** (`client_key` in `backend/app/core/rate_limit.py`). A client usually
 has a whole one, and would get a fresh allowance with every address
 (`test_login_is_rate_limited_per_ipv6_network`). An IPv4 address in IPv6 form (`::ffff:…`) counts as the IPv4
 address, or all of them would share one count (`test_client_key`).
+
+**A single sign-on counts twice**, when it begins and when it comes back, since both make the gateway ask other servers. The way
+back counts only after its state has matched: any page can send a browser to that address, and could otherwise use up the
+attempts of whoever looks at it (`test_start_counts_as_an_attempt_to_sign_in`,
+`test_the_way_back_counts_as_an_attempt_to_sign_in`). `GET /auth/sso` does not count, since its answer is kept.
 
 ## Fake Paperless-ngx
 
@@ -347,6 +444,9 @@ button "Try the demo" in `README.md`). It is not in the image.
   `backend/fake_paperless/app.py` with the names and shapes of the real API. Check them against the
   documentation or source of Paperless-ngx, not against what the gateway expects: a fake that
   agrees with a wrong gateway proves nothing.
+- **Its single sign-on follows django-allauth 65.21.1**, which Paperless-ngx pins, and was written from the source, not from what
+  the gateway expects (`backend/fake_paperless/sso.py`, `test_fake_sso.py`). It is its own identity provider under
+  `/__fake__/idp/`. The accounts and the switch for the groups are in `dev/ARCHITECTURE.md`.
 - **It never gives an id twice**, like a database (`Store.next_id`). The browser tests share one fake and
   create and delete side by side: with a reused id, one test's clean-up deletes another's tag
   (`test_an_id_is_never_given_twice`).

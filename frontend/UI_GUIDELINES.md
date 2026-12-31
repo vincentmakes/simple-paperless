@@ -642,6 +642,15 @@ it, the two steps in words on iOS.
 A card of at most 420 px in the middle of the page. Password or API token; the field for a one-time
 code appears only once the server has asked for it.
 
+- **Single sign-on comes last and is `outlined`**, below a `Divider` with "or". The form keeps the one `contained` button, and
+  Enter. Both are `large` and as wide as the card. The button is there only when the gateway names a provider; nothing holds
+  its place before.
+- While one way of signing in is under way, the buttons of both are disabled, and the one that was pressed shows the
+  spinner.
+- **One message at a time, in an `Alert` above the fields**: the error of this attempt, or else how a single sign-on ended,
+  or else that the session has ended. A sign-on that was cancelled is `info`, one that went wrong `error`. Each says what to
+  do next, and if somebody else has to do it, who.
+
 ---
 
 ## 7. Phone
