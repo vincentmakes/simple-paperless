@@ -11,6 +11,10 @@ All notable changes to Simple Paperless are listed here. The format follows
 - The app is available in French, German, Italian, Spanish, Portuguese, Simplified Chinese and Korean beside English. It follows the language of your browser, and you can choose another in *Settings*.
 - Whatever a language does not have yet is shown in English.
 
+### Changed
+
+- The bar for selected documents now shows icons without words up to a slightly wider window, so that it fits in every language.
+
 ## [0.15.0] - 2026-12-31
 
 ### Added

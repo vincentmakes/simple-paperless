@@ -34,6 +34,9 @@ Change the texts in its folder, or add those that are missing: look for keys tha
 Please call things as Paperless-ngx does in your language where it has a word for them: correspondent,
 document type, storage path, tag, archive serial number. People use both side by side.
 
+Keep buttons and column titles about as short as in English. The tightest spot is the bar that appears when documents are
+selected: `bulk` in `documents.json`, from `selected` to `delete`.
+
 ## Rules
 
 A check looks at every pull request. It wants:

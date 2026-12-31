@@ -157,8 +157,10 @@ Every bulk edit goes through `useBulkEdit`. It answers with a `task_id`.
 - **It sends only the selected documents that are in the inbox**, by the rows of the list. Sent with the others, the message
   would count documents that never were in it, and the server would touch them for nothing. The others stay selected
   (`DocumentsPage.bulk.test.tsx`).
-- **The bar's widths depend on whether that action is there** (`bulk/barWidths.ts`). They are counted from its texts, so a
-  longer label or another action needs new ones.
+- **The bar's widths depend on whether that action is there** (`bulk/barWidths.ts`). They are measured with its texts, so a
+  longer label or another action needs new ones. There is one pair of numbers for all languages, set by the longest of them (the comment
+  there names it): sized for English, the bar with words would not fit in some windows in French, Spanish, Italian or Portuguese.
+  Before raising them for one long label, look for a shorter word.
 
 ### Rotating one document
 

@@ -481,8 +481,8 @@ level would mean nothing. Tags keep the pill in their own colour. All else is th
 ### 5.6 Bulk actions
 
 From the first selected document a bar floats 16 px above the lower edge of the grid: number
-selected, Out of inbox, Tags, Correspondent, Type, Storage path, Delete, clear selection. Up to 700 px of room its buttons have
-icons only, up to 830 px while *Out of inbox* is among them (`bulk/barWidths.ts`). On phones it is docked at the bottom, with actions at least 48 px high and as wide as their words need.
+selected, Out of inbox, Tags, Correspondent, Type, Storage path, Delete, clear selection. Up to 757 px of room its buttons have
+icons only, up to 907 px while *Out of inbox* is among them (`bulk/barWidths.ts`). On phones it is docked at the bottom, with actions at least 48 px high and as wide as their words need.
 
 - The list gets extra room at its end, so that the bar never covers the last row for good.
 - A message appears 8 px above the bar while the bar is there, on a phone too, so that it never hides the count and the
@@ -546,7 +546,7 @@ icons only, up to 830 px while *Out of inbox* is among them (`bulk/barWidths.ts`
 - The title changes at once, the file 150 ms later, so that going through the rows does not download each one.
 - The row shown has a primary tint and a bar of 3 px at its left edge. The bar tells it from a selected
   row, whose tint is much the same. Under several tags it is marked in each group.
-- The bulk bar moves into the part of the grid that is free. With less than 340 px there, or 464 px while it
+- The bulk bar moves into the part of the grid that is free. With less than 461 px there, or 505 px while it
   has *Out of inbox*, it floats over the panel, which keeps room for it at its lower edge.
 - An open document takes its place. Going back shows it again as it was, page and zoom included.
 - Escape closes the panel; in a field or an open picker it only closes or restores that. When another filter takes the
