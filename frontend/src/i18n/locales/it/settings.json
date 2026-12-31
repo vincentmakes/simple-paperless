@@ -1,0 +1,34 @@
+{
+  "title": "Impostazioni",
+  "appearance": {
+    "title": "Aspetto",
+    "hint": "“Sistema” segue l’impostazione del dispositivo.",
+    "light": "Chiaro",
+    "dark": "Scuro",
+    "system": "Sistema"
+  },
+  "language": {
+    "title": "Lingua",
+    "label": "Lingua dell’interfaccia"
+  },
+  "install": {
+    "title": "Installa app",
+    "hint": "Si apre dalla schermata Home o dal dock, in una finestra propria.",
+    "action": "Installa",
+    "iosShare": "Tocca “Condividi” nella barra degli strumenti del browser.",
+    "iosAdd": "Scegli “Aggiungi alla schermata Home”."
+  },
+  "about": {
+    "title": "Informazioni",
+    "version": "Versione dell’app",
+    "server": "Server Paperless-ngx",
+    "serverVersion": "Versione di Paperless-ngx",
+    "user": "Accesso eseguito come",
+    "unknown": "Sconosciuta",
+    "licences": "Licenze open source"
+  },
+  "session": {
+    "title": "Sessione",
+    "hint": "Ti disconnette da questa app su questo dispositivo."
+  }
+}

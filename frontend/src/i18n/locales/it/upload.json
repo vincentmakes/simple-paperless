@@ -1,0 +1,70 @@
+{
+  "title": "Carica documenti",
+  "drop": {
+    "title": "Trascina qui i file",
+    "hint": "oppure sceglili dal dispositivo, fino a {{size}} ciascuno",
+    "hintPhone": "Fino a {{size}} per file",
+    "choose": "Scegli file",
+    "chooseMore": "Aggiungi file",
+    "photo": "Scatta una foto",
+    "overlayTitle": "Rilascia per caricare",
+    "overlayHint": "I tuoi file vanno in Paperless-ngx"
+  },
+  "files": {
+    "label": "File scelti",
+    "remove": "Rimuovi {{name}}"
+  },
+  "rejected": {
+    "tooLarge": "“{{name}}” supera {{size}} ed è stato escluso.",
+    "empty": "“{{name}}” è vuoto ed è stato escluso."
+  },
+  "details": {
+    "heading": "Dettagli",
+    "hintOne": "Facoltativi. Paperless-ngx compila ciò che lasci vuoto.",
+    "hintMany": "Facoltativi e applicati a tutti i file. Paperless-ngx compila ciò che lasci vuoto.",
+    "title": "Titolo",
+    "created": "Data creazione",
+    "storagePathHint": "Stabilisce dove Paperless-ngx conserva il file."
+  },
+  "actions": {
+    "upload_one": "Carica {{count}} file",
+    "upload_many": "Carica {{count}} di file",
+    "upload_other": "Carica {{count}} file",
+    "background": "Continua in background",
+    "more": "Carica altri",
+    "done": "Fine",
+    "open": "Apri",
+    "openFile": "Apri {{name}}",
+    "retry": "Riprova",
+    "retryFile": "Riprova con {{name}}",
+    "cancel": "Annulla il caricamento di {{name}}"
+  },
+  "state": {
+    "queued": "In attesa",
+    "uploading": "Caricamento, {{percent}}%",
+    "processing": "Elaborazione in Paperless-ngx…",
+    "done": "Aggiunto ai tuoi documenti",
+    "delayed": "Inviato. Comparirà nell’elenco quando Paperless-ngx avrà finito di elaborarlo."
+  },
+  "failure": {
+    "unknown": "Paperless-ngx non è riuscito ad aggiungere questo file."
+  },
+  "panel": {
+    "label": "Caricamenti",
+    "active_one": "Caricamento di {{count}} file",
+    "active_many": "Caricamento di {{count}} di file",
+    "active_other": "Caricamento di {{count}} file",
+    "processing_one": "Elaborazione di {{count}} file",
+    "processing_many": "Elaborazione di {{count}} di file",
+    "processing_other": "Elaborazione di {{count}} file",
+    "finished_one": "{{count}} file caricato",
+    "finished_many": "{{count}} di file caricati",
+    "finished_other": "{{count}} file caricati",
+    "failed_one": "{{count}} caricamento non riuscito",
+    "failed_many": "{{count}} di caricamenti non riusciti",
+    "failed_other": "{{count}} caricamenti non riusciti",
+    "expand": "Mostra caricamenti",
+    "collapse": "Nascondi caricamenti",
+    "dismiss": "Chiudi"
+  }
+}
