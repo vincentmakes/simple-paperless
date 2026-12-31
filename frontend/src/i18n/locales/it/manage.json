@@ -66,14 +66,14 @@
     "emptyHint": "Un corrispondente è il mittente o il destinatario di un documento, come una banca o un datore di lavoro."
   },
   "documentTypes": {
-    "new": "Nuovo tipo di documento",
+    "new": "Nuovo tipo",
     "createTitle": "Nuovo tipo di documento",
     "editTitle": "Modifica tipo di documento",
     "emptyTitle": "Ancora nessun tipo di documento",
     "emptyHint": "Un tipo di documento dice che cos’è un documento, come una fattura o un contratto."
   },
   "storagePaths": {
-    "new": "Nuovo percorso di archiviazione",
+    "new": "Nuovo percorso",
     "createTitle": "Nuovo percorso di archiviazione",
     "editTitle": "Modifica percorso di archiviazione",
     "folderOnly": "Solo cartella",
