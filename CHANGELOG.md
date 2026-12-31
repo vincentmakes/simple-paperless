@@ -4,6 +4,13 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.16.0] - 2026-12-31
+
+### Added
+
+- The app is available in French, German, Italian, Spanish, Portuguese, Simplified Chinese and Korean beside English. It follows the language of your browser, and you can choose another in *Settings*.
+- Whatever a language does not have yet is shown in English.
+
 ## [0.15.0] - 2026-12-31
 
 ### Added
