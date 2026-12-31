@@ -13,7 +13,7 @@ import type { DocumentRow } from "@/types";
 import DocumentsLayout from "./DocumentsLayout";
 import { NextDocumentContext, type NextAfter } from "./nextDocumentContext";
 import { makePage, makeRow, REFERENCE } from "./testRows";
-import { useNextDocument, type NoteOpened } from "./useNextDocument";
+import { useNextDocument, type NextDocument, type NoteOpened } from "./useNextDocument";
 
 // The list, the document over it and what is between them. The document page alone is in
 // DocumentDetailPage.test.tsx.
@@ -253,6 +253,7 @@ describe("the order that counts", () => {
   /** Those the user may not change. */
   let readOnly: number[];
   let nextAfter: NextAfter;
+  let hook: () => NextDocument;
   const node = (rowIndex: number) => {
     const id = order[rowIndex];
     if (id === undefined) return undefined;
@@ -265,7 +266,7 @@ describe("the order that counts", () => {
     getDisplayedRowAtIndex: node,
     getDisplayedRowCount: () => order.length,
   } as unknown as GridApi;
-  const openFrom = (id: number, known?: Parameters<NoteOpened>[1]) => {
+  const mount = () => {
     const auth = makeAuth();
     const referenceData = makeReferenceData(REFERENCE);
     const provide = (source: NextAfter) => {
@@ -282,8 +283,13 @@ describe("the order that counts", () => {
         </Providers>
       ),
     });
+    hook = () => result.current;
+    return rerender;
+  };
+  const openFrom = (id: number, known?: Parameters<NoteOpened>[1]) => {
+    const rerender = mount();
     // As the page does it: the row is noted, and then the document opens.
-    result.current(at(id), known);
+    hook().noteOpened(at(id), known);
     rerender({ open: true });
     return { close: () => rerender({ open: false }), reopen: () => rerender({ open: true }) };
   };
@@ -385,5 +391,71 @@ describe("the order that counts", () => {
   it("can be asked again after a request that failed, and goes on from the answer", () => {
     openFrom(1);
     expect([nextAfter(1), nextAfter(1), nextAfter(2), nextAfter(3), nextAfter(4)]).toEqual([2, 2, 3, 4, null]);
+  });
+
+  describe("for the preview", () => {
+    /** The button is pressed: the panel is at this row, and Next would lead to `next`. */
+    const press = (id: number, next: number | null, through: number[] = [], changed = false) =>
+      hook().noteLeaving(at(id), { next: next === null ? null : at(next), changed }, through);
+    /** The answer is there. */
+    const answer = (id: number, through: number[] = []) => hook().rowAfter(id, [...through, id])?.id ?? null;
+    beforeEach(() => {
+      mount();
+    });
+
+    it("is the next one below in the inbox, else the first from the top, and none at the end", () => {
+      outside = [2];
+      press(1, 2);
+      expect(answer(1)).toBe(3);
+      press(4, null);
+      expect(answer(4)).toBe(1);
+      outside = [1, 2, 3];
+      press(4, null);
+      expect(answer(4)).toBeNull();
+    });
+
+    it("answers with the row, as the grid has it", () => {
+      press(1, 2);
+      expect(hook().rowAfter(1, [1])).toEqual(node(1)!.data);
+    });
+
+    it("passes over what the user may not change, and what it has been through", () => {
+      readOnly = [1];
+      press(3, 4, [2]);
+      expect(answer(3, [2])).toBe(4);
+      press(4, null, [2, 3]);
+      expect(answer(4, [2, 3])).toBeNull();
+    });
+
+    it("is the one from before the request, wherever the rows have moved since", () => {
+      press(1, 2);
+      order = [3, 2, 1, 4];
+      change(1);
+      expect(answer(1)).toBe(2);
+    });
+
+    it("is asked for again when the one that was named has left the inbox, or the list", () => {
+      press(1, 2);
+      outside = [2];
+      change(1);
+      expect(answer(1)).toBe(3);
+      outside = [];
+      press(1, 2);
+      order = [1, 3, 4];
+      expect(answer(1)).toBe(3);
+    });
+
+    it("does not mix up two that are on their way, and knows none that was not noted", () => {
+      press(1, 2);
+      press(3, 4);
+      expect([answer(1), answer(3), answer(3)]).toEqual([2, 4, null]);
+    });
+
+    it("leaves the run of the open document alone", () => {
+      openFrom(1);
+      press(3, 4);
+      expect(answer(3)).toBe(4);
+      expect(nextAfter(1)).toBe(2);
+    });
   });
 });

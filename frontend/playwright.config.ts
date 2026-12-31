@@ -13,6 +13,8 @@ const FAKE = 8113;
 const STRICT_GATEWAY = 8104;
 /** One that calls the archive a long list, which loads while scrolling; see e2e/long-list.spec.ts. */
 const LONG_LIST_GATEWAY = 8105;
+/** One with single sign-on, whose identity provider is on another site; see e2e/sso.spec.ts. */
+const SSO_GATEWAY = 8106;
 
 const root = path.resolve(import.meta.dirname, "..");
 const venv = path.join(root, "backend/.venv/bin/python");
@@ -66,6 +68,15 @@ export default defineConfig({
       MAX_DOCUMENTS: "150",
       // A tag of the archive, for the test of the button that sets it.
       RESCAN_TAG: "To do",
+    }),
+    gateway(SSO_GATEWAY, {
+      SESSION_COOKIE_SECURE: "false",
+      // The same fake by another name, from which it makes the addresses of its identity provider. To the
+      // browser that one is then another site than `localhost`, as in production, and the way back
+      // from there shows which cookies come along.
+      PAPERLESS_URL: `http://127.0.0.1:${FAKE}`,
+      SSO_PROVIDER_ID: "fake-sso",
+      SSO_CLIENT_SECRET: "fake-sso-secret",
     }),
   ],
 });

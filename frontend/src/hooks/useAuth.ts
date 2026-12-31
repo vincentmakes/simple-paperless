@@ -35,6 +35,11 @@ export interface AuthValue {
   login: (credentials: LoginRequest) => Promise<void>;
   /** Rejects when the gateway could not be told: the session still exists. */
   logout: () => Promise<void>;
+  /**
+   * Tells the other tabs of a sign-in that came by navigation, where `login` was never called.
+   * Does nothing unless signed in.
+   */
+  announceSignIn: () => void;
   /** Check the session again after an `error`. */
   retry: () => void;
   can: (permission: Permission) => boolean;

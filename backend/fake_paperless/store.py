@@ -117,8 +117,22 @@ class BulkEditTask:
     result: str | None = None
 
 
+@dataclass(frozen=True)
+class AuthorizationCode:
+    """A code of the fake identity provider, and what has to match when it is redeemed."""
+
+    client_id: str
+    redirect_uri: str
+    code_challenge: str
+    nonce: str | None
+    subject: str
+    expires_at: float
+
+
 # The version whose rules it follows.
 SERVER_VERSION = "3.6.3"
+
+SSO_GROUPS_MODES = ("both", "userinfo", "none")
 
 
 @dataclass
@@ -142,10 +156,23 @@ class Store:
     # By user id: whatever the clients of that user have stored.
     ui_settings: dict[int, dict[str, Any]] = field(default_factory=dict)
     tasks: dict[str, ConsumeTask | BulkEditTask] = field(default_factory=dict)
+    # Codes the fake identity provider gave out and nobody has redeemed.
+    authorization_codes: dict[str, AuthorizationCode] = field(default_factory=dict)
+    # The `jti` of every ID token that was accepted: allauth accepts each once.
+    used_id_tokens: set[str] = field(default_factory=set)
+    # Sessions the token exchange opened and nobody has ended: session token to the user it is for.
+    sso_sessions: dict[str, str] = field(default_factory=dict)
+    # Access tokens of the fake identity provider, by the account they are for.
+    access_tokens: dict[str, str] = field(default_factory=dict)
+    # Where that names the groups of an account: `both` (ID token and userinfo), `userinfo`, `none`.
+    sso_groups: str = "both"
     name_conflicts: int = 0
     _last_ids: dict[str, int] = field(default_factory=dict)
+    # Unix time when `clock` stood at 0.
+    _epoch: float = field(init=False, default=0.0)
 
     def __post_init__(self) -> None:
+        self._epoch = time.time() - self.clock()
         tag_ids = {name: number for number, (name, _) in enumerate(seed.TAGS, start=1)}
         self.items = {
             "tags": {
@@ -192,6 +219,11 @@ class Store:
         return dt.datetime.combine(seed.TODAY, dt.time(22, 0), dt.UTC) + dt.timedelta(
             minutes=len(self.tasks)
         )
+
+    def unix_time(self) -> float:
+        """The real time, for ID tokens: whoever checks one compares it with a clock of their own.
+        It moves with ``clock``, so that a test can let a token expire."""
+        return self._epoch + self.clock()
 
     def documents_with(self, collection: str, item_id: int) -> list[Document]:
         """What the relation of the item leads to: the documents, and their old versions."""

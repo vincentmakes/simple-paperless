@@ -20,6 +20,7 @@ export function makeAuth(overrides: Partial<AuthValue> = {}): AuthValue {
     sessionSignal: new AbortController().signal,
     login: vi.fn(async () => {}),
     logout: vi.fn(async () => {}),
+    announceSignIn: vi.fn(),
     retry: vi.fn(),
     can: (permission) => bootstrap?.permissions.includes(permission) ?? false,
     ...overrides,

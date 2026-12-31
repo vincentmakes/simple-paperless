@@ -1,5 +1,6 @@
 import type { GridApi } from "ag-grid-community";
 import { useCallback, useContext, useEffect, useRef } from "react";
+import type { GroupedRow } from "@/components/grid/rowGrouping";
 import {
   displayedNode,
   firstDisplayed,
@@ -28,8 +29,31 @@ interface Place {
   through: readonly number[];
 }
 
+/** Where to go on from a row, for a caller that knows better than the row itself. */
+type Known = Pick<Place, "next" | "changed">;
+
 /** Notes the row a document is opened from. `known`: where to go on from there, if not from the row. */
-export type NoteOpened = (row: RowPosition, known?: Pick<Place, "next" | "changed">) => void;
+export type NoteOpened = (row: RowPosition, known?: Known) => void;
+
+export interface NextDocument {
+  noteOpened: NoteOpened;
+  /**
+   * The preview asks as "Remove from inbox" is pressed, since the row may be gone afterwards. `through`:
+   * the documents it has just been through, which the caller keeps. A run of the preview is its own.
+   */
+  noteLeaving: (row: RowPosition, known: Known, through: readonly number[]) => void;
+  /**
+   * What the preview shows after a document that has left the inbox, or `null` if the list has no other.
+   * The very row, not only its document: that can be in several groups. `through` includes `id`.
+   */
+  rowAfter: (id: number, through: readonly number[]) => GroupedRow<DocumentRow> | null;
+}
+
+interface Leaving {
+  place: Place;
+  /** What came next as it was pressed. */
+  next: RowPosition | null;
+}
 
 type Wanted = (row: DocumentRow) => boolean;
 
@@ -45,16 +69,18 @@ function following(api: GridApi, place: Place, wanted: Wanted) {
 }
 
 /**
- * Tells the open document which one of the inbox comes after it: the next one below its row that the
+ * Tells the open document, and the preview, which one of the inbox comes after it: the next one below its row that the
  * user may change, or else the first such one of the list. The order is that of the grid at the moment it is asked; only after a change
  * to the document itself it is the one from before, since whoever works through a list goes on where
  * they were. `open`: a document is open over the list.
  */
-export function useNextDocument(api: GridApi | null, open: boolean): NoteOpened {
+export function useNextDocument(api: GridApi | null, open: boolean): NextDocument {
   const { provide } = useContext(NextDocumentContext);
   const inboxTagIds = useInboxTagIds();
   /** The row that was opened, and the one named as the next after it. */
   const places = useRef<Place[]>([]);
+  /** By document: the user may press the button of the next one before the first answer is there. */
+  const leaving = useRef(new Map<number, Leaving>());
   // A run ends with the way back to the list. The browser's Forward would find what was true in it:
   // a document that has come back to the inbox since would be passed over. A new place is noted
   // before its document opens, and one document replaces another without closing: both stay.
@@ -83,13 +109,22 @@ export function useNextDocument(api: GridApi | null, open: boolean): NoteOpened 
     [api, eligibleWithout],
   );
 
+  /** The rule: the next wanted row below, else the first one from the top. */
+  const after = useCallback(
+    (place: Place | undefined, through: readonly number[]) => {
+      if (!api || api.isDestroyed()) return null;
+      const wanted = eligibleWithout(through);
+      return ((place && following(api, place, wanted)) ?? firstDisplayed(api, wanted))?.data ?? null;
+    },
+    [api, eligibleWithout],
+  );
+
   const nextAfter = useCallback<NextAfter>(
     (id) => {
       if (!api || api.isDestroyed()) return null;
       const place = places.current.find(({ row }) => row.id === id);
       const through = [...(place?.through ?? []), id];
-      const wanted = eligibleWithout(through);
-      const next = ((place && following(api, place, wanted)) ?? firstDisplayed(api, wanted))?.data;
+      const next = after(place, through);
       // Asked again after a request that failed, the first of the two is still the open one.
       places.current = [
         ...(place ? [place] : []),
@@ -97,18 +132,42 @@ export function useNextDocument(api: GridApi | null, open: boolean): NoteOpened 
       ];
       return next?.id ?? null;
     },
-    [api, eligibleWithout, placeOf],
+    [api, after, placeOf],
   );
   useEffect(() => provide(nextAfter), [provide, nextAfter]);
 
   useAppEvent("documentsChanged", ({ ids }) => {
-    for (const place of places.current) if (ids?.includes(place.row.id)) place.changed = true;
+    const left = [...leaving.current.values()].map(({ place }) => place);
+    for (const place of [...places.current, ...left]) if (ids?.includes(place.row.id)) place.changed = true;
   });
 
-  return useCallback(
+  const noteOpened = useCallback<NoteOpened>(
     (row, known) => {
       places.current = [{ ...placeOf(row, []), ...known }];
     },
     [placeOf],
   );
+
+  const noteLeaving = useCallback<NextDocument["noteLeaving"]>(
+    (row, known, through) => {
+      const place = { row, ...known, through };
+      const next = after(place, [...through, row.id]);
+      leaving.current.set(row.id, { place, next: next && positionOf(next) });
+    },
+    [after],
+  );
+
+  const rowAfter = useCallback<NextDocument["rowAfter"]>(
+    (id, through) => {
+      const left = leaving.current.get(id);
+      leaving.current.delete(id);
+      if (!left || !api || api.isDestroyed()) return null;
+      const named = left.next && displayedNode<DocumentRow>(api, left.next)?.data;
+      // It may be gone by now, or have left the inbox itself: ask again then, from the same place.
+      return named && eligibleWithout(through)(named) ? named : after(left.place, through);
+    },
+    [api, after, eligibleWithout],
+  );
+
+  return { noteOpened, noteLeaving, rowAfter };
 }

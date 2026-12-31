@@ -33,6 +33,7 @@ it.each([
   "/sign-on",
   "/sign-on?to=%2Fdocuments",
   "/api/v1/documents",
+  "/api/v1/auth/sso/callback?code=x&state=y",
   "/licences.txt",
   "/oauth2/callback?code=1",
   "/outpost.goauthentik.io/callback",

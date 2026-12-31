@@ -30,6 +30,7 @@ PROTECTED = [
 UNSAFE = [route for route in PROTECTED if route[0] != "GET"] + [
     ("POST", "/auth/login"),
     ("POST", "/auth/logout"),
+    ("POST", "/auth/sso/start"),
 ]
 
 
@@ -46,7 +47,14 @@ def test_the_lists_above_are_complete(anonymous):
     from tests.conftest import make_settings
 
     schema = create_app(make_settings()).openapi()["paths"]
-    public = {("GET", "/health"), ("POST", "/auth/login"), ("POST", "/auth/logout")}
+    public = {
+        ("GET", "/health"),
+        ("POST", "/auth/login"),
+        ("POST", "/auth/logout"),
+        ("GET", "/auth/sso"),
+        ("POST", "/auth/sso/start"),
+        ("GET", "/auth/sso/callback"),
+    }
     known = {(method, path.replace("/1", "/{id}")) for method, path in PROTECTED} | public
     declared = set()
     for path, methods in schema.items():

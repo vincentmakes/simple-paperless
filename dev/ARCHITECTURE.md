@@ -45,10 +45,14 @@ An empty value means the default. A wrong one stops the gateway at start with a 
 | `MAX_UPLOAD_MB` | `100` | Largest file the gateway forwards. A reverse proxy in front needs the same limit. |
 | `MAX_DOCUMENTS` | `10000` | Up to this many documents, the list is loaded whole and sorted and grouped in the browser. A longer list loads while scrolling and is sorted by Paperless-ngx; grouped, it covers the first this-many. |
 | `ALLOWED_ORIGINS` | empty | Extra origins accepted by the CSRF origin check (comma-separated). The request's own host is always accepted, so this is needed only when a proxy changes `Host` without sending `X-Forwarded-Host`. |
-| `LOGIN_RATE_LIMIT` | `10/minute` | Per-client limit on `POST /auth/login`. |
-| `PAPERLESS_TIMEOUT_SECONDS` | `30` | Upstream request timeout. |
-| `PAPERLESS_CA_BUNDLE` | empty | Path to a CA bundle for a Paperless-ngx server with a private certificate. |
+| `LOGIN_RATE_LIMIT` | `10/minute` | Per-client limit on sign-in attempts. A single sign-on counts twice: when it begins and when it comes back. |
+| `PAPERLESS_TIMEOUT_SECONDS` | `30` | Upstream request timeout, for the identity provider too. |
+| `PAPERLESS_CA_BUNDLE` | empty | Path to a CA bundle for a Paperless-ngx server with a private certificate. For this server it replaces the public CAs; for the identity provider it is added to them. |
 | `RESCAN_TAG` | empty | Name of the tag that the button *Analyse again* gives to a document, for an AI tool that reacts to it. At most 128 characters. Empty: no such button. The gateway only hands the name out, it does not check it and never talks to the AI tool. |
+| `SSO_PROVIDER_ID` | empty | Id of the OpenID Connect provider, as Paperless-ngx has it; letters, digits, `.`, `_`, `-`, at most 64. Empty: no single sign-on. See [Single sign-on](#single-sign-on). |
+| `SSO_CLIENT_SECRET` | empty | Secret of the client that Paperless-ngx has at the identity provider. Empty for a public client. Refused without `SSO_PROVIDER_ID`. |
+| `SSO_TOKEN_AUTH_METHOD` | empty | `client_secret_basic` or `client_secret_post`: how the secret goes to the token endpoint. Empty: by the rule of Paperless-ngx, see [Single sign-on](#single-sign-on). For a provider with `token_auth_method` in `PAPERLESS_SOCIALACCOUNT_PROVIDERS`, the same value. Refused without `SSO_PROVIDER_ID`, without effect when there is no secret. |
+| `SSO_SCOPE` | `openid profile email` | Scopes asked of the identity provider, separated by spaces, at most 256 characters. Needs `openid`. If Paperless-ngx syncs groups, it has to be the scopes that Paperless-ngx asks for. |
 | `STATIC_DIR` | `/app/static` | Where the built SPA lives; when the directory is absent the gateway serves the API only. |
 
 Three more variables are read by the tools around the gateway, not by its own settings:
@@ -59,7 +63,7 @@ Three more variables are read by the tools around the gateway, not by its own se
 | `PORT` | `8989` | Docker Compose | Port on the host. In the container it is always 8000. |
 | `BIND_ADDRESS` | empty | Docker Compose | Address of the host on which `PORT` is open. Empty means every interface, IPv6 included. `127.0.0.1` keeps clients from going past a reverse proxy or sign-on on the same host. |
 
-Requests to Paperless-ngx ignore proxy variables such as `HTTPS_PROXY`, follow no redirects, and
+Requests to Paperless-ngx and to the identity provider ignore proxy variables such as `HTTPS_PROXY`, follow no redirects, and
 neither store nor send cookies: one connection pool serves all users.
 
 ## Session
@@ -92,6 +96,58 @@ neither store nor send cookies: one connection pool serves all users.
 - **Rate limit**: `LOGIN_RATE_LIMIT` counts every sign-in attempt per client address, in the memory of
   the one process. An IPv6 address counts as its /64 network, since a client usually has all of its addresses.
   Behind a proxy that is not in `FORWARDED_ALLOW_IPS`, all users share one count.
+
+## Single sign-on
+
+With `SSO_PROVIDER_ID`, people sign in through the identity provider (IdP) that Paperless-ngx uses. The session of
+Paperless-ngx is a cookie on its own origin and cannot be shared, so the gateway runs the OpenID Connect code flow
+itself, **with the same client**, and swaps the ID token at Paperless-ngx for the user's own API token (headless API
+of django-allauth). From then on it is the session described above. The redirect URI to register at the IdP is
+`https://<this app>/api/v1/auth/sso/callback`.
+
+```text
+POST /auth/sso/start      Paperless-ngx: which client, which discovery document   → IdP: discovery
+                          → { url }, and state, nonce and PKCE verifier in the state cookie
+browser → IdP →           GET /auth/sso/callback?code&state
+                          IdP: code → ID token; userinfo, for its groups only
+                          Paperless-ngx: ID token → API token; ends the session it opened for that
+                          → 303 /login?sso=done, and the session cookie
+```
+
+- **State cookie** `__Host-sp_sso` (`sp_sso` without `Secure`): encrypted with a key of its own, `HttpOnly`,
+  `Path=/`, 10 minutes, checked on the server. `SameSite=Lax`, because the way back is a navigation from another site,
+  which a `Strict` cookie does not go along with. One browser has one attempt at a time. When it comes back, the callback deletes
+  the cookie whatever comes of it, and also one that is too old or not readable. A return with another `state` or none
+  leaves the cookie, since the attempt it belongs to may still come back.
+- **The redirect URI** is made from the `Origin` of the start request, which the CSRF check has accepted. No forwarded
+  header is read for it. An origin in `ALLOWED_ORIGINS` gets a redirect URI of its own.
+- **The IdP's answers** are refused above 256 KiB, when they are compressed, and when a discovery document read over https
+  names an endpoint without it. Such a provider usually does not know of the proxy in front of it.
+- **The client secret** goes to the token endpoint only, in the way in which Paperless-ngx (django-allauth) sends it, since
+  a provider may accept only one from a client: by HTTP Basic if discovery offers `client_secret_basic` and not
+  `client_secret_post`, otherwise in the body. `SSO_TOKEN_AUTH_METHOD` overrides that. Basic credentials are not form-encoded.
+- **The ID token** is verified by Paperless-ngx (signature, issuer, audience, one use). The gateway compares the nonce,
+  which Paperless-ngx does not.
+- **Groups**: here Paperless-ngx sees the ID token only, while in a sign-in of its own it takes the groups from userinfo
+  first. With `PAPERLESS_SOCIAL_ACCOUNT_SYNC_GROUPS`, other groups in the ID token would be taken from or given to the
+  user. So the gateway asks userinfo, and refuses if there are `groups` and they are not the same as in the ID token.
+  The order does not matter. If userinfo names none or cannot be read, the sign-in goes on.
+  **It cannot notice a scope that `SSO_SCOPE` lacks**: then neither of the two names groups, and Paperless-ngx takes all of them
+  from the user.
+- **A new account**, with `PAPERLESS_SOCIAL_AUTO_SIGNUP`, is made from the claims of the ID token alone, while a sign-in of
+  Paperless-ngx's own prefers userinfo. Without `preferred_username` and `email` in the ID token it gets a made-up user name
+  and no e-mail address.
+- **The provider** that Paperless-ngx names is kept in memory for 5 minutes, "none" and an error for 30 seconds.
+
+| `sso` | When |
+| --- | --- |
+| `done` | Signed in. |
+| `cancelled` | The IdP reports `access_denied`. |
+| `expired` | The state cookie is missing, older than 10 minutes or not readable, or belongs to another attempt. |
+| `no_account` | Paperless-ngx has no account for this person and would have them sign up, or does not allow that. |
+| `code_needed` | Paperless-ngx wants its own one-time code. It does for every account that has one, whatever the IdP has checked. |
+| `misconfigured` | The IdP names different groups in userinfo and in the ID token. The log says what to do. |
+| `failed` | Anything else. The log has the reason, never a code, a token or the IdP's text. |
 
 ## Content Security Policy
 
@@ -143,6 +199,7 @@ translated sentence has room for. The frontend translates by `code` and falls ba
 | 502 | `paperless_unreachable` | The Paperless-ngx server did not answer. |
 | 502 | `paperless_error` | The Paperless-ngx server answered with an unexpected error, a redirect, or does not support the API version. |
 | 502 | `paperless_too_old` | The Paperless-ngx server says that it is older than 3.5. `params` has `required` and `version`. |
+| 502 | `sso_unavailable` | Single sign-on is switched on, but Paperless-ngx does not list the provider, or the identity provider could not be asked. |
 
 The web client adds codes of its own, for answers that are not the gateway's (`frontend/src/api/client.ts`):
 
@@ -155,7 +212,7 @@ The web client adds codes of its own, for answers that are not the gateway's (`f
 ## Gateway API — `/api/v1`
 
 All ids are integers. Dates are `YYYY-MM-DD`; timestamps are ISO 8601 in UTC and end in
-`Z`. Everything except `POST /auth/login`, `POST /auth/logout` and `GET /health` needs a session. An
+`Z`. Everything except `/auth/login`, `/auth/logout`, `/auth/sso`, `/auth/sso/…` and `GET /health` needs a session. An
 unknown field in a request body is refused with 422.
 
 ### Auth and bootstrap
@@ -164,6 +221,18 @@ unknown field in a request body is refused with 422.
 200 → the `Bootstrap` object below, and sets the cookie.
 
 `POST /auth/logout` → 204, clears the cookie and the browser's HTTP cache.
+
+`GET /auth/sso` → 200 `{ "provider": { "name": "…" } | null }`. `null` when single sign-on is off, Paperless-ngx does not
+offer the provider, or it does not answer. Never an error for one of these.
+
+`POST /auth/sso/start` with `{ "next"?: "/documents/41" }` → 200 `{ "url": "https://idp.example.com/…" }`, where the browser
+has to go, and sets the state cookie. `next` is a path of the app to return to; one that is not, or that has more than 1024
+characters, is left out. 404 `not_found` when single sign-on is off, 422 without an `Origin`. 502 `sso_unavailable` when
+Paperless-ngx does not offer the provider or the IdP cannot be asked, `paperless_unreachable` or `paperless_error` when
+Paperless-ngx itself fails.
+
+`GET /auth/sso/callback` → always 303 to `/login?sso=<result>`, with `&next=<path>` if there is one, never JSON. For the
+browser on its way back from the IdP, not for the client. The results are in [Single sign-on](#single-sign-on).
 
 `GET /bootstrap` → 200
 
@@ -491,7 +560,7 @@ is in `backend/app/services/view_rules.py`:
 | `/documents/{id}` | A document, over the list; keeps the list's query string |
 | `/manage/tags`, `/manage/correspondents`, `/manage/document-types`, `/manage/storage-paths` | Manage |
 | `/settings` | Settings |
-| `/login?next=…` | Sign-in; `next` accepts a path inside the app only |
+| `/login?next=…` | Sign-in; `next` accepts a path inside the app only. `sso=…` says how a [single sign-on](#single-sign-on) ended |
 | `/sign-on?to=…` | Way back from a sign-on in front of the app; goes on to `to`, a path inside the app only |
 
 The installed app answers `/` and these addresses from its store (`frontend/src/pwa/appAddresses.ts`), except
@@ -661,6 +730,30 @@ is deleted.
 
 **Rotating** always takes two tasks of 1.5 seconds each, as on the real server: the first is finished when it is read, and
 queues the second, after which the document has a new version with the turned file.
+
+**Single sign-on**: the fake answers the part of the headless API of django-allauth that Paperless-ngx has at
+`/api/auth/headless/`, and is its own OpenID Connect identity provider. Provider `fake-sso` ("Fake SSO"), client
+`simple-paperless-fake`, client secret `fake-sso-secret`; any http(s) address may be the redirect URI.
+
+| Address | Answers |
+| --- | --- |
+| `GET /api/auth/headless/app/v1/config` | The one provider, with its client id and the address of its discovery document |
+| `POST /api/auth/headless/app/v1/auth/provider/token` | The user's API token and a session token, for an ID token |
+| `DELETE /api/auth/headless/app/v1/auth/session` | 401 once the session of `X-Session-Token` is ended, 410 when it is unknown |
+| `GET /__fake__/idp/.well-known/openid-configuration` | Discovery; the issuer is `/__fake__/idp` on the host that was asked |
+| `GET /__fake__/idp/authorize` | A page with a link for each account and "Cancel"; `login_hint=<account>` skips it. PKCE (S256) is required |
+| `POST /__fake__/idp/token` | An ID token (RS256, 5 minutes) for a code, which works once and for a minute |
+| `GET /__fake__/idp/userinfo` | The account and its groups, for the access token (`fake-idp-access-…`) as `Bearer`; 401 without one |
+| `GET /__fake__/idp/jwks` | The key, another one after each start |
+
+| Account | At Paperless-ngx |
+| --- | --- |
+| `demo`, `reader` | Is signed in |
+| `mfa` | 401: the one-time code is still to be entered (`mfa_authenticate`) |
+| `stranger` | 401: has no account and would have to sign up (`provider_signup`) |
+
+Where the groups of an account are named: `curl -X POST http://localhost:8010/__fake__/sso-groups/<mode>`, with `both` (ID token
+and userinfo, the default), `userinfo` or `none`.
 
 **A server that is too old**: start the fake with `FAKE_VERSION=3.4.2`. It says so and is otherwise the same.
 

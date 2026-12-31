@@ -35,8 +35,8 @@ paths:
   `signal` on every method; the only change that uses it is an upload the user cancels.
 - An abort is not a failure. `isAbortError()` tells them apart, and `notify.apiError()` ignores it.
 
-- **`api` sends `redirect: "manual"`.** The gateway never redirects under `/api`, but a sign-on in front of the app
-  does once it has expired, to a login page on another origin. Followed, that fails in `fetch` exactly like a dead
+- **`api` sends `redirect: "manual"`.** The gateway redirects nothing that is fetched: its one redirect under `/api` is
+  `/auth/sso/callback`, which the browser navigates to and `api` never asks for. But a sign-on in front of the app redirects once it has expired, to a login page on another origin. Followed, that fails in `fetch` exactly like a dead
   connection, and the user is told to check it. Held back, it is `sign_on_required`, as is an HTML
   page in place of JSON (`client.test.ts`). A 401 without the gateway's `detail.code` is not: a proxy that replaces the
   gateway's error bodies sends the same without any sign-on, and a visitor would be told to renew one that is not there
@@ -72,6 +72,10 @@ Reference data and uploads are mounted inside, for signed-in users only.
   below `RequireAuth`, and the address with its search. State that knows a user's data belongs below it, not into a module
   (`AuthProvider.test.tsx`, `RequireAuth.test.tsx`, `sessionChannel.test.ts`, "signs out the other tabs too" in
   `frontend/e2e/session.spec.ts`).
+- **A sign-in that came by navigation is announced with `announceSignIn()`**, because `login()` was never called. Only the sign-in
+  page does it, only when it was opened with `?sso=done`, and only for the session it arrived with: a session that comes later
+  is one `login()` announces or another tab has told of ("tells the other tabs once" and "does not pass on a session it was
+  told of" in `LoginPage.test.tsx`, `AuthProvider.test.tsx`).
 - **Work of several requests that goes on when its page is left stops with the session it was started in**, or the rest is
   sent as the next user. `sessionSignal` of `useAuth()` is aborted at that moment, before the page goes. Take it when the work
   starts and ask `aborted` before each request, each message and each app event; do not hand it to a change, which may
@@ -334,8 +338,21 @@ action. A `persistent` one stays until it is answered, and lets others pass.
 - Only the latest change offers Undo. The message has a `key`, so that the next one replaces it.
 - **"Remove from inbox" (`finish`) goes through the same queue, with `patch` in place of the changed fields**: the flag alone. What it says
   and what Undo puts back come from the answer, not from what was expected: inbox tags and those below them that are gone.
-  A tag that someone else has removed meanwhile is not put back. The panel stays on the document, since Undo
-  belongs to it.
+  A tag that someone else has removed meanwhile is not put back.
+- **Once the document is out of the inbox, the panel goes on to the next one**, by the rule of the document page (see "Documents and the list
+  below"). Not at the press: after a failure, or when a workflow keeps the document in the inbox, the user has to see it.
+  - `DocumentsPage` notes the place at the press (`onLeavingInbox`) and shows the row at the answer (`onLeftInbox`). The row that was
+    named may be gone by then, so the rule is asked again from the same place.
+  - **Only if the user is still there**: the panel is open, not covered, on that document, and nothing else was changed in it since.
+    When there is no other document, it stays, and so does Undo.
+  - **The message goes along, unlike any other** (`leftBehind` in `useQuickEdit.ts`). Its Undo would be gone before anybody has seen it. Undo says
+    "Change undone" at the other document and does not lead back. The next edit in the panel takes the offer away as always.
+  - The documents the panel has been through are passed over until their rows say that they are out (`through` in `DocumentsPage`): the
+    list hears of it a moment later. A row, Previous, Next or closing the panel ends the run.
+  - **The button is not disabled meanwhile and not taken away**, only `aria-disabled`, and it is the same element at the next document: the focus stays on it.
+    A held Enter does nothing, or it would empty the inbox. Neither does a click of a double click whose click before was for another document:
+    nobody has looked at the one that is there now. The click after it counts, so that whoever clicks fast is not ignored for good.
+    When the button goes, the focus it had moves to Next, or to Open without a next one.
 - **"Analyse again" adds one tag through the same queue**, as "Add tag" does, with words of its own. Undo takes away what it added and
   nothing else, and sends nothing if the AI tool has removed the tag by then. The focus goes to "Waiting for analysis" and not to a
   button, where one more Enter would leave the document (`PreviewPanel.test.tsx`).
@@ -379,7 +396,8 @@ open. The document is an overlay, a child route of the list.
   the document**, once the list has asked the server, and the browser would drop the focus on the page with it. So
   `DocumentsLayout` watches until the focus has moved on (`DocumentsLayout.test.tsx`). Escape closes, except from a field or an open dialog.
 - **`NextDocumentContext` tells the open document which one of the inbox comes after it.** `DocumentsLayout` provides it,
-  `DocumentsPage` fills it with `useNextDocument`, and `DocumentView` asks `nextAfter(id)` for "Remove from inbox". The context has a file of its own
+  `DocumentsPage` fills it with `useNextDocument`, and `DocumentView` asks `nextAfter(id)` for "Remove from inbox". **The preview goes by the same rule**, through `noteLeaving`
+  and `rowAfter` of the same hook: they answer with the row, as a document can be in several groups, and leave the places of the open document alone. The context has a file of its own
   without imports from the grid, which must not come along with a document's page.
   - **The next one is always in the inbox, and one the user may change** (`user_can_change`), both by its row: the next below in
     the list, else the first from the top of the list, else `null`, which means the list. Whoever works through the
@@ -519,6 +537,29 @@ worker, `frontend/e2e/pwa.spec.ts`.
   (`frontend/src/lib/returnPath.ts`). It accepts paths inside the app only; do not read `next`
   anywhere else (`returnPath.test.ts`). `/sign-on?to=…` does the same with `to` (`SignOnReturn.tsx`, `routes.test.tsx`), and `signOnPath()` makes that address.
 - Each page sets its title with `usePageTitle()`.
+
+### Single sign-on on the sign-in page
+
+`frontend/src/features/auth/LoginPage.tsx`. The gateway does the work; its side is in `.claude/rules/gateway.md`. Without
+another file named, the tests are in `LoginPage.test.tsx`.
+
+- **The button depends on `GET /auth/sso`, and a failure of that is silent**: no button and no message, because the other
+  ways to sign in do not depend on it ("is left out without a word"). It is asked only while signed out.
+- **Leave with `window.location.assign()`, and only for what `absoluteHttpUrl()` returned**, never for the raw answer: a
+  `javascript:` address would run on this origin ("does not go to", `absoluteHttpUrl.test.ts`).
+- **The page stays busy while it leaves, and `pageshow` frees it.** Going back from the identity provider, a browser may show the
+  page from its back/forward cache exactly as it was left ("can be used again").
+- **`?sso=` is a fixed list**, the gateway's `SsoResult`: `done`, `cancelled`, `expired`, `no_account`, `code_needed`,
+  `misconfigured`, `failed`. Each has its key written out, and an unknown value reads as `failed`. Never show the value itself:
+  whoever makes a link can write it ("says how it ended").
+- **`done` without a session means that the browser did not keep the cookie**, and says so as after a password ("says why
+  nobody is signed in after all").
+- **`expired` over plain http does not say "start again"**: there the browser may have dropped the cookie of the
+  sign-on, and another attempt would end the same way ("says why it has to be started again").
+- A new attempt takes `sso` out of the address and keeps `next` ("drops the message").
+- The callback is no address of the app, so the service worker leaves it to the network (`appAddresses.test.ts`).
+
+`frontend/e2e/sso.spec.ts` goes the whole way in a browser, with the identity provider on another site.
 
 ## Tests
 

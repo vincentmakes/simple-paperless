@@ -523,8 +523,9 @@ icons only, up to 830 px while *Out of inbox* is among them (`bulk/barWidths.ts`
   Previous and Next follow the order on screen and are disabled at its ends.
 - **Remove from inbox** is a round green `outbox` button (4.4), as large as the others, for a document that is in the inbox and
   may be changed. Its tooltip and accessible name are the words of the button on the document page.
-  The panel stays on the document, with *Undo* in the message, and the focus goes to Next. The button is the first of the
-  row, so that the others do not move when it goes.
+  While the document is on its way, a spinner takes the place of the icon, in the same size and colour, and a press does nothing. Then the panel
+  shows the next document of the inbox, as the document page does, with the focus still on the button and *Undo* in the message. After the last one it stays
+  on that document, and the focus goes to Next, or to Open. The button is the first of the row, so that the others do not move when it goes.
 - **Analyse again** (4.4) is before it, if `RESCAN_TAG` is set, with *Undo* in the message. "Waiting for analysis" stands below the title, as
   the row of buttons has no room for words.
 - **Details, to be edited in place**: tags as chips, each with its own × and a dashed "Add tag" after the last, then
@@ -641,6 +642,15 @@ it, the two steps in words on iOS.
 
 A card of at most 420 px in the middle of the page. Password or API token; the field for a one-time
 code appears only once the server has asked for it.
+
+- **Single sign-on comes last and is `outlined`**, below a `Divider` with "or". The form keeps the one `contained` button, and
+  Enter. Both are `large` and as wide as the card. The button is there only when the gateway names a provider; nothing holds
+  its place before.
+- While one way of signing in is under way, the buttons of both are disabled, and the one that was pressed shows the
+  spinner.
+- **One message at a time, in an `Alert` above the fields**: the error of this attempt, or else how a single sign-on ended,
+  or else that the session has ended. A sign-on that was cancelled is `info`, one that went wrong `error`. Each says what to
+  do next, and if somebody else has to do it, who.
 
 ---
 

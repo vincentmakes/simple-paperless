@@ -40,6 +40,16 @@ export type LoginRequest =
   | { username: string; password: string; code?: string }
   | { token: string };
 
+/** `/auth/sso`, which needs no session. `null`: there is no single sign-on to offer. */
+export interface SsoInfo {
+  provider: { name: string } | null;
+}
+
+/** Where the browser has to go to sign in: an address of the identity provider. */
+export interface SsoStart {
+  url: string;
+}
+
 // ── Errors ───────────────────────────────────────────────────────────────
 
 /** The gateway's codes; `lib/apiErrorMessage.test.ts` compares them with its documentation. */
@@ -59,6 +69,7 @@ export const GATEWAY_ERROR_CODES = [
   "paperless_unreachable",
   "paperless_error",
   "paperless_too_old",
+  "sso_unavailable",
 ] as const;
 
 export type ApiErrorCode =

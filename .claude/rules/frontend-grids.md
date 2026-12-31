@@ -147,7 +147,7 @@ Enforced by `DocumentGrid.test.tsx`, `cells.test.tsx` and `frontend/e2e/document
 - It closes when its document is not listed any more *and* the load is settled (`idle`, not `stale`), or at
   once when the document is deleted. **Not after an edit in the panel itself** (`editedIn`): that must not take the
   document from under the user's hands. `useRowNeighbours` remembers the neighbours of a row that is gone or that an
-  edit has moved, so Previous and Next go on from there.
+  edit has moved, so Previous and Next go on from there. "Remove from inbox" is the exception: it goes on to the next document of the inbox.
 - **The previewed row is an instance, and another grouping has other instances.** `DocumentsPage` notes the order of the list
   its `rowId` belongs to, and when that changes takes the instance shown now (`instanceOf`): with an old id, an edit would
   leave no place to go on from.

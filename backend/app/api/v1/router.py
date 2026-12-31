@@ -13,6 +13,7 @@ from app.api.v1 import (
     files,
     health,
     saved_views,
+    sso,
     storage_paths,
     tags,
     uploads,
@@ -23,6 +24,7 @@ api_router = APIRouter(prefix="/api/v1", dependencies=[Depends(csrf_protect)])
 
 api_router.include_router(health.router)
 api_router.include_router(auth.router)
+api_router.include_router(sso.router)
 api_router.include_router(bootstrap.router)
 api_router.include_router(uploads.router)
 api_router.include_router(documents.router)

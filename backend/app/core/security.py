@@ -90,6 +90,22 @@ async def csrf_protect(request: Request) -> None:
         raise ApiError(403, "csrf_failed", "The request comes from another origin.")
 
 
+def browser_origin(request: Request) -> str | None:
+    """The address at which the browser has this app open, or ``None`` when it does not say.
+
+    Only for a route of an unsafe method: there ``csrf_protect`` has found the ``Origin`` to be
+    this app's own or in ``ALLOWED_ORIGINS``. It is put together anew from the parts that were
+    compared, so that nothing else in the header gets any further.
+    """
+    origin = _split_origin(request.headers.get("origin", ""))
+    if origin is None:
+        return None
+    scheme, host, port = origin
+    if ":" in host:
+        host = f"[{host}]"
+    return f"{scheme}://{host}" + ("" if port == _DEFAULT_PORTS[scheme] else f":{port}")
+
+
 # ── Response headers ─────────────────────────────────────────────────────────
 
 # `data:` images are the icons in AG Grid's style sheet, and `unsafe-inline` styles are those that

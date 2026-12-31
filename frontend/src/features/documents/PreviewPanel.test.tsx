@@ -28,6 +28,8 @@ const actions = {
   onOpen: vi.fn(),
   onClose: vi.fn(),
   onSaved: vi.fn(),
+  onLeavingInbox: vi.fn(),
+  onLeftInbox: vi.fn((_id: number) => false),
   onDetailsOpenChange: vi.fn(),
 };
 const get = vi.mocked(api.get);
@@ -400,13 +402,14 @@ describe("Remove from inbox", () => {
   const NAME = "Remove from inbox";
   const done = () => within(panel()).queryByRole("button", { name: NAME });
 
-  it("takes the document out of the inbox and leaves it in the panel, with Next at hand", async () => {
+  it("takes the document out of the inbox, and leaves the last one in the panel with Next at hand", async () => {
     const { user } = await setup();
     patch.mockResolvedValue({ ...BILL, tags: [3] } as never);
     await user.click(done()!);
     expect(sent()).toEqual([["/documents/1", { remove_inbox_tags: true }]]);
     expect(await screen.findByRole("button", { name: "Undo" })).toBeInTheDocument();
-    expect(done()).not.toBeInTheDocument();
+    expect(actions.onLeftInbox.mock.calls).toEqual([[1]]);
+    await waitFor(() => expect(done()).not.toBeInTheDocument());
     expect(within(panel()).getByRole("heading", { name: "Water bill" })).toBeInTheDocument();
     expect(button("Next document")).toHaveFocus();
     expect(actions.onNext).not.toHaveBeenCalled();
@@ -424,8 +427,104 @@ describe("Remove from inbox", () => {
 
   it("keeps the focus in the panel at the last document too", async () => {
     const { user } = await setup({ onNext: undefined });
+    patch.mockResolvedValue({ ...BILL, tags: [3] } as never);
     await user.click(done()!);
-    expect(button("Open")).toHaveFocus();
+    await waitFor(() => expect(button("Open")).toHaveFocus());
+    expect(done()).not.toBeInTheDocument();
+  });
+
+  /** The answer to the request comes when the test says so. */
+  const hold = () => {
+    let settle!: { ok: () => Promise<void>; fail: () => Promise<void> };
+    patch.mockImplementation(
+      (path) =>
+        new Promise((resolve, reject) => {
+          const document = stored.get(Number(path.split("/").at(-1)))!;
+          settle = {
+            ok: () => act(async () => resolve({ ...document, tags: [3] } as never)),
+            fail: () => act(async () => reject(new ApiError(403, "permission_denied", "No"))),
+          };
+        }),
+    );
+    return { ok: () => settle.ok(), fail: () => settle.fail() };
+  };
+
+  it("is busy while the document is on its way, keeps the focus and ignores a second press", async () => {
+    const answer = hold();
+    const { user } = await setup();
+    act(() => done()!.focus());
+    await user.keyboard("{Enter}");
+    expect(done()).toHaveAttribute("aria-disabled", "true");
+    expect(done()).toHaveAttribute("aria-busy", "true");
+    expect(within(done()!).getByRole("progressbar")).toBeInTheDocument();
+    expect(done()).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await user.click(done()!);
+    expect(sent()).toHaveLength(1);
+    expect(actions.onLeavingInbox).toHaveBeenCalledTimes(1);
+    expect(actions.onLeavingInbox.mock.invocationCallOrder[0]).toBeLessThan(patch.mock.invocationCallOrder[0]);
+    await answer.fail();
+    expect(done()).toHaveAttribute("aria-disabled", "false");
+    expect(done()).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(sent()).toHaveLength(2);
+  });
+
+  it("is the same button at the next document, with the focus, and ignores Enter that is still held down", async () => {
+    const answer = hold();
+    const { user, setRow, wasRead } = await setup();
+    actions.onLeftInbox.mockImplementationOnce(() => {
+      setRow(makeRow(2, { title: "Reminder", tags: [1] }));
+      return true;
+    });
+    const before = done();
+    await user.click(before!);
+    await answer.ok();
+    expect(within(panel()).getByRole("heading", { name: "Reminder" })).toBeInTheDocument();
+    expect(done()).toBe(before);
+    expect(before).toHaveFocus();
+    expect(before).toHaveAttribute("aria-busy", "false");
+    await wasRead(2);
+    expect(fireEvent.keyDown(before!, { key: "Enter", repeat: true })).toBe(false);
+    expect(sent()).toHaveLength(1);
+    await user.keyboard("{Enter}");
+    expect(sent().at(-1)).toEqual(["/documents/2", { remove_inbox_tags: true }]);
+  });
+
+  it("ignores the second half of a double click once the panel has gone on, but not the click after it", async () => {
+    const answer = hold();
+    const { setRow, wasRead } = await setup();
+    actions.onLeftInbox.mockImplementationOnce(() => {
+      setRow(makeRow(2, { title: "Reminder", tags: [1] }));
+      return true;
+    });
+    fireEvent.click(done()!, { detail: 1 });
+    await answer.ok();
+    expect(within(panel()).getByRole("heading", { name: "Reminder" })).toBeInTheDocument();
+    await wasRead(2);
+    fireEvent.click(done()!, { detail: 2 });
+    expect(sent()).toHaveLength(1);
+    fireEvent.click(done()!, { detail: 3 });
+    await waitFor(() => expect(sent().at(-1)).toEqual(["/documents/2", { remove_inbox_tags: true }]));
+  });
+
+  it("takes a fast second click for the same document after the first has failed", async () => {
+    const answer = hold();
+    await setup();
+    fireEvent.click(done()!, { detail: 1 });
+    await answer.fail();
+    fireEvent.click(done()!, { detail: 2 });
+    await waitFor(() => expect(sent()).toHaveLength(2));
+  });
+
+  it("does not take the focus from where the user has moved it", async () => {
+    const answer = hold();
+    const { user } = await setup();
+    await user.click(done()!);
+    act(() => button("Close preview").focus());
+    await answer.ok();
+    expect(done()).not.toBeInTheDocument();
+    expect(button("Close preview")).toHaveFocus();
   });
 
   it("is only there for a document in the inbox", async () => {

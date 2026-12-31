@@ -13,7 +13,9 @@ endif
 DEV_ENV := ENVIRONMENT=development \
 	PAPERLESS_URL=http://localhost:8010 \
 	SECRET_KEY=local-development-only-not-a-secret \
-	ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173$(CODESPACE_ORIGIN)
+	ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173$(CODESPACE_ORIGIN) \
+	SSO_PROVIDER_ID=fake-sso \
+	SSO_CLIENT_SECRET=fake-sso-secret
 
 # --universal: one file for every platform and for every Python from 3.11 (requires-python) on.
 LOCK := uv pip compile --quiet --universal --python-version 3.11 --generate-hashes \

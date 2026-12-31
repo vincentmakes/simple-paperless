@@ -159,7 +159,8 @@ async function request<T>(
       credentials: "same-origin",
       // The gateway says so too, but its header may not survive what stands in front of it.
       cache: "no-store",
-      // The gateway never redirects. A sign-on in front does, to another origin,
+      // The gateway redirects nothing that is fetched: its one redirect, at the end of a single
+      // sign-on, is navigated to. A sign-on in front does, to another origin,
       // where following it could only fail like a dead connection.
       redirect: "manual",
       headers: {

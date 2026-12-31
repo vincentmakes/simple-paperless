@@ -30,7 +30,8 @@ make dev-frontend   # Vite on :5173, proxies /api to :8000
 ```
 
 Open <http://localhost:5173> and sign in as `demo` / `demo`. `reader` / `reader` may only look;
-`mfa` / `mfa` needs the code `123456`. `make demo` serves the built client as in production on :8989; the
+`mfa` / `mfa` needs the code `123456`. *Sign in with Fake SSO* uses the fake's own identity provider.
+`make demo` serves the built client as in production on :8989, without that button; the
 dev container (`.devcontainer/`, the button "Try the demo" in `README.md`) starts the same demo by itself.
 
 ## How these instructions are organised
@@ -68,8 +69,9 @@ test that enforces it. It comes here only if it applies to every change. Keep th
   or a stored preference: a client-chosen address would turn the gateway into a proxy into the
   network it runs in.
 - **No generic pass-through.** Every endpoint is a typed route with allow-listed parameters and a
-  shaped response. Only `backend/app/services/paperless_client.py` builds upstream URLs. A route
-  that forwards unknown parameters, headers or bodies is a defect even when it is convenient.
+  shaped response. Only `backend/app/services/paperless_client.py` builds upstream URLs;
+  `oidc.py` beside it asks the identity provider of a single sign-on, at the addresses that
+  Paperless-ngx leads to. A route that forwards unknown parameters, headers or bodies is a defect even when it is convenient.
 - **No database, and no server-side state that has to survive a restart.** The session lives in an
   encrypted cookie, preferences live in the browser, everything else lives in Paperless-ngx. A
   feature that seems to need storage is a design decision to raise with the maintainer first.
@@ -119,8 +121,8 @@ Paperless-ngx   PAPERLESS_URL, REST API version 9
   `backend/app/api/v1/router.py`. A handler stays thin: validate, call one client method, return a
   model.
 - **A route gets its upstream client from the `PaperlessDep` dependency** and in no other way. It
-  requires a valid session, so a route that uses it cannot forget to. Only sign-in, sign-out and
-  health work without. A new route must be added to the lists in
+  requires a valid session, so a route that uses it cannot forget to. Only sign-in (single
+  sign-on included), sign-out and health work without. A new route must be added to the lists in
   `backend/tests/api/test_security.py`; `test_the_lists_above_are_complete` fails until it is.
 - **Raise `ApiError`** (`backend/app/core/errors.py`) with a machine-readable `code`; the frontend
   translates by code. A new code needs an entry in `dev/ARCHITECTURE.md`, in `GATEWAY_ERROR_CODES`
@@ -202,6 +204,7 @@ Detail → `.claude/rules/frontend-patterns.md`, `.claude/rules/frontend-grids.m
   HSTS and `Cross-Origin-Opener-Policy` are dropped only with `SESSION_COOKIE_SECURE=false`, which
   `ENVIRONMENT=development` implies.
   Never decide it from the request: a TLS proxy that does not announce itself looks like plain http.
+  A single sign-on that has begun has a cookie of its own, encrypted, ten minutes long and `SameSite=Lax`.
 - **CSRF**: every unsafe method needs `X-Requested-With: SimplePaperless` and an accepted `Origin`.
   The check is a dependency of the whole API router; do not mount a router beside it.
 - **Files**: only PDF and raster images are ever shown inline. Everything else, SVG and HTML
@@ -247,8 +250,8 @@ Detail → `.claude/rules/frontend-patterns.md`, `.claude/rules/frontend-grids.m
   `findBy*` or inside `waitFor`, never with a `getBy*` straight after: that passes on a fast machine
   and fails on a slow one.
 - **The end-to-end tests** (`make test-e2e`) build the client, then start gateways and a fake server of
-  their own on ports 8103, 8104, 8105 (`MAX_DOCUMENTS=150`, for the long list) and 8113. They are
-  for what only a real browser shows: the CSP, pdf.js, the service worker, the grid's layout. There
+  their own on ports 8103, 8104, 8105 (`MAX_DOCUMENTS=150`, for the long list), 8106
+  (single sign-on) and 8113. They are for what only a real browser shows: the CSP, pdf.js, the service worker, the grid's layout. There
   are no retries: a test that passes at the second attempt hides a problem. Everything else belongs
   into a faster test.
 - Query by role and accessible name. A control that a test cannot find that way is one a screen

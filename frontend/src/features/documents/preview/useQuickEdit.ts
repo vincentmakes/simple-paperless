@@ -49,6 +49,8 @@ interface Change {
   said: (before: DocumentRow, saved: DocumentRow) => string | { info: string };
   /** The way back from here, given what was stored before and since. Absent for an Undo. */
   revert?: (before: DocumentRow, saved: DocumentRow) => Change["apply"] | undefined;
+  /** "Remove from inbox": the panel may go on to another document after it. */
+  leavesInbox?: boolean;
 }
 
 interface Entry {
@@ -111,6 +113,8 @@ export interface QuickEdit {
   analyseAgain: (tag: number) => void;
   /** Take the document out of the inbox. */
   finish: () => void;
+  /** That is on its way. */
+  finishing: boolean;
   /** The field is back to what is stored. */
   clearError: (field: QuickField) => void;
 }
@@ -124,11 +128,14 @@ export interface QuickEdit {
  * The tags are sent as a whole list, so one built on an old row would remove what was added since.
  * What someone changes between that read and the request is still lost, as it is in the web
  * interface of Paperless-ngx: its API has no way to say "only if nothing changed".
+ *
+ * `onLeftInbox` is told of a document that "Remove from inbox" has taken out while the user was looking at
+ * it, and says whether the panel shows another one now.
  */
 export function useQuickEdit(
   row: DocumentRow | null,
   onSaved: (document: DocumentRow) => void,
-  { open, covered }: { open: boolean; covered: boolean },
+  { open, covered, onLeftInbox }: { open: boolean; covered: boolean; onLeftInbox: (id: number) => boolean },
 ): QuickEdit | null {
   const { t } = useTranslation("documents");
   const notify = useNotify();
@@ -143,10 +150,12 @@ export function useQuickEdit(
   const [, render] = useReducer((n: number) => n + 1, 0);
   const [errors, setErrors] = useState<{ id?: number; fields: Errors }>({ fields: {} });
   const lastChange = useRef<Change | null>(null);
+  /** The removal after which the panel has gone on, or its Undo. What is said of it is said at another document. */
+  const leftBehind = useRef<Change | null>(null);
   const id = row?.id;
 
   const visible = open && !covered;
-  const latest = useRef({ id, visible, onSaved, nameOf, doneText });
+  const latest = useRef({ id, visible, onSaved, onLeftInbox, nameOf, doneText, inboxTagIds });
   const entryOf = useCallback(
     (document: DocumentRow) => {
       let entry = entries.get(document.id);
@@ -159,7 +168,7 @@ export function useQuickEdit(
     [entries],
   );
   useLayoutEffect(() => {
-    latest.current = { id, visible, onSaved, nameOf, doneText };
+    latest.current = { id, visible, onSaved, onLeftInbox, nameOf, doneText, inboxTagIds };
     if (row) entryOf(row).row = row;
   });
   useLayoutEffect(
@@ -169,11 +178,12 @@ export function useQuickEdit(
     [],
   );
 
-  // What is said about one document must not be read as being about the next.
+  // What is said about one document must not be read as being about the next. Only a removal after which
+  // the panel has gone on by itself is still talked about there: its Undo would be gone before anybody has seen it.
   useEffect(
     () => () => {
       setErrors({ fields: {} });
-      notify.dismiss(MESSAGE);
+      if (!leftBehind.current || leftBehind.current !== lastChange.current) notify.dismiss(MESSAGE);
     },
     [id, notify],
   );
@@ -257,6 +267,17 @@ export function useQuickEdit(
   );
 
   /**
+   * On to the next document, if the user is still at this one: whoever has gone elsewhere meanwhile
+   * stays there, and so does whoever has changed something else in it.
+   */
+  const goOn = useCallback((change: Change, document: DocumentRow) => {
+    const { id: shown, visible: seen, inboxTagIds: inbox, onLeftInbox: next } = latest.current;
+    if (!change.leavesInbox || lastChange.current !== change) return;
+    if (!seen || shown !== document.id || isInInbox(document.tags, inbox)) return;
+    if (next(document.id)) leftBehind.current = change;
+  }, []);
+
+  /**
    * Read one document if need be, and send what is waiting for it, one after the other. It goes on
    * when the panel closes, but not after the session: the rest would be sent as the next user.
    */
@@ -278,6 +299,8 @@ export function useQuickEdit(
         };
         if (Object.keys(changes).length === 0) {
           done();
+          // Somebody else was faster, and it is out all the same.
+          goOn(change, before);
           continue;
         }
         let saved: DocumentRow;
@@ -299,7 +322,8 @@ export function useQuickEdit(
         done();
         latest.current.onSaved(saved);
         emit({ ids: [saved.id] });
-        if (latest.current.id !== saved.id || lastChange.current !== change) continue;
+        if (lastChange.current !== change) continue;
+        if (latest.current.id !== saved.id && leftBehind.current !== change) continue;
         const revert = change.revert?.(before, saved);
         const said = change.said(before, saved);
         const [say, text] =
@@ -311,18 +335,22 @@ export function useQuickEdit(
             onClick: () => {
               // The button is still there while its message fades out.
               if (lastChange.current !== change) return;
-              enqueue(entry, {
+              const undo: Change = {
                 field: change.field,
                 apply: revert,
                 said: () => t("preview.undone"),
-              });
+              };
+              if (leftBehind.current === change) leftBehind.current = undo;
+              enqueue(entry, undo);
             },
           },
         });
+        // After the message, which is about this document.
+        goOn(change, saved);
       }
       entry.busy = false;
     },
-    [emit, fail, notify, read, sessionSignal, t],
+    [emit, fail, goOn, notify, read, sessionSignal, t],
   );
 
   const enqueue = useCallback(
@@ -469,6 +497,7 @@ export function useQuickEdit(
         apply: (stored) => ({ ...stored, tags: tree.change(stored.tags, { remove: inboxTagIds }) }),
         // No list of tags: Paperless-ngx takes them off what the document has at that moment.
         patch: { remove_inbox_tags: true },
+        leavesInbox: true,
         said: (before, saved) => {
           const { text, left } = latest.current.doneText(before.tags, saved);
           return left ? text : { info: text };
@@ -485,5 +514,10 @@ export function useQuickEdit(
 
   if (!row || !actions) return null;
   const entry = entries.get(row.id);
-  return { document: entry ? shownOf({ ...entry, row }) : row, errors: errors.id === row.id ? errors.fields : {}, ...actions };
+  return {
+    document: entry ? shownOf({ ...entry, row }) : row,
+    errors: errors.id === row.id ? errors.fields : {},
+    finishing: entry?.waiting.some(({ leavesInbox }) => leavesInbox) ?? false,
+    ...actions,
+  };
 }

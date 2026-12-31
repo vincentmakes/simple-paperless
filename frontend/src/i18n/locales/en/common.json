@@ -99,6 +99,7 @@
     "paperless_unreachable": "The Paperless-ngx server is not answering.",
     "paperless_error": "The Paperless-ngx server reported an error.",
     "paperless_too_old": "This app needs Paperless-ngx {{required}} or later. This server has version {{version}}.",
+    "sso_unavailable": "Single sign-on is not available right now. Sign in another way, or ask whoever runs this app.",
     "network_error": "The server cannot be reached. Check your connection.",
     "http_error": "The server answered with an error (HTTP {{status}}).",
     "sign_on_required": "The sign-on in front of this app has expired.",
