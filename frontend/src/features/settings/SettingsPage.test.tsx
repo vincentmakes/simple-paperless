@@ -1,5 +1,6 @@
-import { screen } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { ApiError } from "@/api/client";
+import i18n, { setLanguage, SUPPORTED_LANGUAGES } from "@/i18n";
 import { makeBootstrap } from "@/test/fixtures";
 import { renderWithProviders } from "@/test/render";
 import SettingsPage from "./SettingsPage";
@@ -30,6 +31,35 @@ it("lists the versions, the server and the user", () => {
   );
   expect(screen.getByRole("combobox", { name: "Display language" })).toHaveTextContent("English");
   expect(document.title).toBe("Settings · Simple Paperless");
+});
+
+describe("the language", () => {
+  afterEach(() => act(() => setLanguage("en")));
+
+  // Names come from the language files: a pull request that adds or renames a language does not run
+  // this test, so it may not depend on them.
+  it("can be any that the app has, English first, each by its own name", async () => {
+    const { user } = renderWithProviders(<SettingsPage />);
+    await user.click(screen.getByRole("combobox", { name: "Display language" }));
+    const options = within(await screen.findByRole("listbox")).getAllByRole("option");
+    expect(options.map((o) => o.textContent)).toEqual(SUPPORTED_LANGUAGES.map((l) => l.label));
+    expect(options[0]).toHaveTextContent("English");
+    expect(SUPPORTED_LANGUAGES.map((l) => l.code)).toEqual(
+      expect.arrayContaining(["en", "fr", "de", "it", "es", "pt", "zh-CN", "ko"]),
+    );
+  });
+
+  it("changes at once, and is remembered", async () => {
+    const german = SUPPORTED_LANGUAGES.find((l) => l.code === "de")!.label;
+    const { user } = renderWithProviders(<SettingsPage />);
+    await user.click(screen.getByRole("combobox", { name: "Display language" }));
+    await user.click(await screen.findByRole("option", { name: german }));
+    // By any name: its label is German then.
+    await waitFor(() => expect(screen.getByRole("combobox")).toHaveTextContent(german));
+    expect(i18n.resolvedLanguage).toBe("de");
+    expect(document.documentElement.lang).toBe("de");
+    expect(localStorage.getItem("simplepaperless.language")).toBe("de");
+  });
 });
 
 it("copes with an unknown server version", () => {
