@@ -30,7 +30,7 @@
     "upload_one": "Carregar {{count}} ficheiro",
     "upload_many": "Carregar {{count}} de ficheiros",
     "upload_other": "Carregar {{count}} ficheiros",
-    "background": "Continuar em segundo plano",
+    "background": "Em segundo plano",
     "more": "Carregar mais",
     "done": "Concluído",
     "open": "Abrir",

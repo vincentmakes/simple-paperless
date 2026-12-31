@@ -48,7 +48,7 @@
     "renameFolder": "Mudar o nome da pasta {{name}}",
     "editShort": "Editar",
     "deleteShort": "Eliminar",
-    "newHereShort": "Novo caminho de armazenamento aqui",
+    "newHereShort": "Novo caminho aqui",
     "renameFolderShort": "Mudar o nome da pasta"
   },
   "tags": {
@@ -66,14 +66,14 @@
     "emptyHint": "Um correspondente é quem envia ou recebe um documento, como um banco ou uma entidade patronal."
   },
   "documentTypes": {
-    "new": "Novo tipo de documento",
+    "new": "Novo tipo",
     "createTitle": "Novo tipo de documento",
     "editTitle": "Editar tipo de documento",
     "emptyTitle": "Ainda não há tipos de documento",
     "emptyHint": "Um tipo de documento diz o que um documento é, como uma fatura ou um contrato."
   },
   "storagePaths": {
-    "new": "Novo caminho de armazenamento",
+    "new": "Novo caminho",
     "createTitle": "Novo caminho de armazenamento",
     "editTitle": "Editar caminho de armazenamento",
     "folderOnly": "Só pasta",

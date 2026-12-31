@@ -7,7 +7,7 @@
   },
   "tabs": {
     "label": "Vistas do documento",
-    "preview": "Pré-visualização",
+    "preview": "Antevisão",
     "details": "Detalhes",
     "text": "Texto"
   },
@@ -22,9 +22,9 @@
     "more": "Mais ações",
     "save": "Guardar",
     "discard": "Descartar",
-    "unsaved": "Alterações por guardar",
+    "unsaved": "Por guardar",
     "inInbox": "Na caixa de entrada",
-    "done": "Retirar da caixa de entrada",
+    "done": "Retirar da entrada",
     "analyse": "Analisar novamente",
     "waiting": "A aguardar análise"
   },
