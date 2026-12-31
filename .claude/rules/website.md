@@ -47,6 +47,7 @@ same. "The check" below is `website/tools/check_site.py`.
 | What is stored where, sessions, permissions | `trust/sign-in-and-data.md` |
 | What protects the documents and the account | `trust/security.md` |
 | Development, codespace, the generators of the pictures | `development/development.md` |
+| Adding or improving a language: `TRANSLATING.md`, included | `development/translating.md` |
 | Building and publishing the two sites | `development/documentation.md` |
 | Changes per version: `CHANGELOG.md`, included | `release-notes.md` |
 

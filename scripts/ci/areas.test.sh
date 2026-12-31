@@ -81,6 +81,7 @@ expect "site" docs/screenshots/grid.png docs/fonts/inter-latin-wght-normal.woff2
 expect "site" scripts/docs/llms_txt.py
 expect "site" README.md
 expect "site" CHANGELOG.md
+expect "site" TRANSLATING.md
 # Their build reads what the generator wrote, not the generator or the tokens.
 expect "frontend unit e2e demo image" frontend/src/theme/tokens.ts
 expect "frontend unit e2e demo image" frontend/scripts/gen-website.mjs frontend/scripts/website-tokens.ts

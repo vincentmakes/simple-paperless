@@ -20,7 +20,7 @@ address. Both are built from the repository, and published together.
 | `website/` | The website, and the build of both |
 
 A new page must be added to `nav` in `mkdocs.yml`; the build fails otherwise. The [release notes](../release-notes.md)
-are `CHANGELOG.md`, included when the site is built, so change them there.
+are `CHANGELOG.md` and [Translating](translating.md) is `TRANSLATING.md`, included when the site is built, so change them there.
 
 ## Build it on your computer
 
@@ -60,6 +60,7 @@ broken link or anchor, a missing picture or a page that is not in `nav` fails th
 | Document | For |
 | --- | --- |
 | [`CLAUDE.md`](https://github.com/vincentmakes/simple-paperless/blob/main/CLAUDE.md) | Conventions for every change; start here |
+| [`TRANSLATING.md`](https://github.com/vincentmakes/simple-paperless/blob/main/TRANSLATING.md) | Adding a language or improving one; no programming needed |
 | [`dev/ARCHITECTURE.md`](https://github.com/vincentmakes/simple-paperless/blob/main/dev/ARCHITECTURE.md) | Configuration, errors and API of the gateway |
 | [`frontend/UI_GUIDELINES.md`](https://github.com/vincentmakes/simple-paperless/blob/main/frontend/UI_GUIDELINES.md) | Design system |
 | [`CHANGELOG.md`](https://github.com/vincentmakes/simple-paperless/blob/main/CHANGELOG.md) | What changed |

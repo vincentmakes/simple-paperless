@@ -54,10 +54,12 @@ while IFS= read -r path || [[ -n "$path" ]]; do
     # websiteTokens.test.ts compares the generated style sheet with the app's design tokens.
     website/css/tokens.css) want unit site ;;
 
-    # The website and the documentation, with the changelog as a page of it. Nothing of frontend/
-    # is read when they are built: what they take from there is generated and committed.
+    # The website and the documentation, with the changelog and the translation guide as pages of
+    # it. Nothing of frontend/ is read when they are built: what they take from there is generated and
+    # committed.
     # website/tools/check_site.py follows the links in README.md to these pages.
-    website/* | mkdocs.yml | docs/* | scripts/docs/* | README.md | CHANGELOG.md) want site ;;
+    website/* | mkdocs.yml | docs/* | scripts/docs/* | README.md | CHANGELOG.md | \
+      TRANSLATING.md) want site ;;
 
     backend/tests/*) want backend ;;
     # The fake is never in the image.

@@ -205,7 +205,7 @@ Detail → `.claude/rules/frontend-patterns.md`, `.claude/rules/frontend-grids.m
   uses too. Right-to-left languages are refused, because the layout cannot be mirrored.
 - **A pull request that changes an English text changes or removes that key in every other language**, because a
   wrong translation is worse than an English text. `npm run i18n:prune` does the removing. A new key needs nothing.
-- How somebody outside the project adds or improves a language is in `TRANSLATING.md`. Keep it true.
+- How somebody outside the project adds or improves a language is in `TRANSLATING.md`, which the documentation shows as a page. Keep it true.
 - Dates and numbers are formatted with `Intl` for the current language, never by hand.
 
 ## Security requirements
@@ -304,7 +304,7 @@ else; removing with `i18n:prune` what an English text changed in the same pull r
 files concern which job is decided by `scripts/ci/areas.sh`, whose examples are in `scripts/ci/areas.test.sh`.
 A path it does not know runs everything, so a new file needs no rule. What does need one, with its example:
 a test or a build that reads a file outside its own area, as the error-code tests read `dev/ARCHITECTURE.md`
-and the documentation includes `CHANGELOG.md`. Without it, a change to that file skips the test. A job that was skipped did not pass: say so in the pull request
+and the documentation includes `CHANGELOG.md` and `TRANSLATING.md`. Without it, a change to that file skips the test. A job that was skipped did not pass: say so in the pull request
 instead of counting it as green.
 
 On `main`, the job *Coverage* runs both suites once more with measuring (`make coverage` does the same), and

@@ -48,7 +48,7 @@ markdown_extensions:
   - pymdownx.highlight:
       anchor_linenums: true
   - pymdownx.inlinehilite
-  # The changelog is shown straight from the repository; a missing file fails the build.
+  # The changelog and TRANSLATING.md are shown straight from the repository; a missing file fails the build.
   - pymdownx.snippets:
       base_path: ["."]
       check_paths: true
@@ -96,5 +96,6 @@ nav:
     - Security: trust/security.md
   - Development:
     - Development: development/development.md
+    - Translating: development/translating.md
     - Documentation: development/documentation.md
   - Release Notes: release-notes.md

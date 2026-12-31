@@ -5,8 +5,9 @@ are in plain files that GitHub's web editor can change.
 
 ## How it works
 
-Each language is one folder in [`frontend/src/i18n/locales/`](frontend/src/i18n/locales/), named after its
-[language tag](https://en.wikipedia.org/wiki/IETF_language_tag), such as `nl` or `pt-BR`:
+Each language is one folder in
+[`frontend/src/i18n/locales/`](https://github.com/vincentmakes/simple-paperless/tree/main/frontend/src/i18n/locales/),
+named after its [language tag](https://en.wikipedia.org/wiki/IETF_language_tag), such as `nl` or `pt-BR`:
 
 ```text
 frontend/src/i18n/locales/
@@ -22,8 +23,8 @@ English**, whether it is one text or a whole file. So you can translate as much 
 ## Add a language
 
 1. Create `frontend/src/i18n/locales/<code>/language.json` with the name of the language in itself.
-2. Copy a file from [`en/`](frontend/src/i18n/locales/en/) into your folder. `common.json` and `documents.json`
-   hold what people see most.
+2. Copy a file from [`en/`](https://github.com/vincentmakes/simple-paperless/tree/main/frontend/src/i18n/locales/en/)
+   into your folder. `common.json` and `documents.json` hold what people see most.
 3. Translate the texts to the right of the colons, and leave the keys to the left as they are. Remove the
    lines you do not translate; do not leave them empty or in English, or nobody can tell that they are missing.
 
@@ -44,17 +45,18 @@ A check looks at every pull request. It wants:
 - **Placeholders as they are.** In `"Version {{version}}"`, the app puts the number in place of `{{version}}`. Move it
   to where your language needs it, but do not translate or remove it. The same goes for `{{count, number}}`.
 - **Plurals with all the forms of your language.** A text that depends on a number has one key for each form. In
-  English there are two:
+    English there are two:
 
-  ```json
-  "documentCount_one": "{{count}} document",
-  "documentCount_other": "{{count}} documents"
-  ```
+    ```json
+    "documentCount_one": "{{count}} document",
+    "documentCount_other": "{{count}} documents"
+    ```
 
-  German has the same two. French, Italian, Spanish and Portuguese need `documentCount_many` as well, for round
-  millions, which mostly reads like `_other`. Chinese and Korean have `documentCount_other` only. Translate all
-  forms of a text or none; the check names the ones that are missing. A plural may leave out the number, as in
-  "One document", but every other placeholder stays.
+    German has the same two. French, Italian, Spanish and Portuguese need `documentCount_many` as well, for round
+    millions, which mostly reads like `_other`. Chinese and Korean have `documentCount_other` only. Translate all
+    forms of a text or none; the check names the ones that are missing. A plural may leave out the number, as in
+    "One document", but every other placeholder stays.
+
 - **Only files and keys that English has**, and no empty texts.
 - **No broken or invisible characters**, such as line breaks, marks for the direction of writing, or the `�` that a file
   not saved as UTF-8 leaves behind. The check names them by number, as in `U+202E`. No-break spaces are fine.
@@ -75,7 +77,8 @@ npm run i18n:status -- nl     # what is missing, with the English texts
 npx vitest run src/i18n       # the rules above
 ```
 
-To see your texts in the app, start it as described under [Development](README.md#development).
+To see your texts in the app, start it as described under
+[Development](https://simple-paperless.verdet.me/docs/development/development/).
 
 ## Open the pull request
 
@@ -86,8 +89,8 @@ this one; put the name of your branch in place of `YOUR-BRANCH`:
 https://github.com/vincentmakes/simple-paperless/compare/main...YOUR-BRANCH?expand=1&template=translation.md
 ```
 
-If you work in a fork, which GitHub creates for you when you edit a file here, your user name goes in front of the
-branch: `main...USER:YOUR-BRANCH`.
+If you work in a fork, which GitHub creates for you when you edit a file of this project, your user name goes in
+front of the branch: `main...USER:YOUR-BRANCH`.
 
 **Such a pull request contains translations and nothing else**: no other files, no `VERSION`, no `CHANGELOG.md`. The
 check refuses a mix. Found a mistake in an English text, or a text that cannot be translated well? Open an issue or
