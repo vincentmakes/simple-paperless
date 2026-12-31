@@ -1,0 +1,34 @@
+{
+  "title": "Ajustes",
+  "appearance": {
+    "title": "Apariencia",
+    "hint": "«Sistema» sigue el ajuste de su dispositivo.",
+    "light": "Claro",
+    "dark": "Oscuro",
+    "system": "Sistema"
+  },
+  "language": {
+    "title": "Idioma",
+    "label": "Idioma de la interfaz"
+  },
+  "install": {
+    "title": "Instalar aplicación",
+    "hint": "Se abre desde la pantalla de inicio o el dock, en su propia ventana.",
+    "action": "Instalar",
+    "iosShare": "Toque Compartir en la barra de herramientas del navegador.",
+    "iosAdd": "Elija «Añadir a pantalla de inicio»."
+  },
+  "about": {
+    "title": "Acerca de",
+    "version": "Versión de la aplicación",
+    "server": "Servidor de Paperless-ngx",
+    "serverVersion": "Versión de Paperless-ngx",
+    "user": "Sesión iniciada como",
+    "unknown": "Desconocida",
+    "licences": "Licencias de código abierto"
+  },
+  "session": {
+    "title": "Sesión",
+    "hint": "Cierra su sesión de esta aplicación en este dispositivo."
+  }
+}

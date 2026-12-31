@@ -1,0 +1,122 @@
+{
+  "appName": "Simple Paperless",
+  "nav": {
+    "primary": "Navegación principal",
+    "skipToContent": "Ir al contenido",
+    "documents": "Documentos",
+    "manage": "Organizar",
+    "settings": "Ajustes",
+    "upload": "Subir",
+    "uploadDocuments": "Subir documentos"
+  },
+  "userMenu": {
+    "open": "Abrir el menú de usuario de {{name}}",
+    "openPaperless": "Abrir Paperless-ngx",
+    "signOut": "Cerrar sesión",
+    "version": "Versión {{version}}"
+  },
+  "theme": {
+    "switchToDark": "Cambiar al tema oscuro",
+    "switchToLight": "Cambiar al tema claro"
+  },
+  "actions": {
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "confirm": "Confirmar",
+    "delete": "Eliminar",
+    "reload": "Recargar",
+    "retry": "Reintentar",
+    "save": "Guardar",
+    "signInAgain": "Volver a iniciar sesión"
+  },
+  "states": {
+    "loading": "Cargando…",
+    "refreshing": "Actualizando…",
+    "errorTitle": "Algo ha fallado"
+  },
+  "notFound": {
+    "title": "Página no encontrada",
+    "hint": "Puede que la dirección esté mal escrita o que la página haya cambiado de sitio.",
+    "action": "Ir a los documentos"
+  },
+  "crash": {
+    "title": "Esta página ha dejado de funcionar",
+    "hint": "Recargar suele solucionarlo. Sus documentos están a salvo en el servidor."
+  },
+  "tags": {
+    "label": "Etiquetas",
+    "placeholder": "Añadir etiqueta",
+    "noOptions": "Ninguna etiqueta coincide",
+    "parent": "Etiqueta superior",
+    "alsoAdded_one": "También se añade la etiqueta superior: {{names}}",
+    "alsoAdded_many": "También se añaden las etiquetas superiores: {{names}}",
+    "alsoAdded_other": "También se añaden las etiquetas superiores: {{names}}",
+    "alsoRemoved_one": "También se quita la etiqueta inferior: {{names}}",
+    "alsoRemoved_many": "También se quitan las etiquetas inferiores: {{names}}",
+    "alsoRemoved_other": "También se quitan las etiquetas inferiores: {{names}}",
+    "alsoKept_one": "También se conserva la etiqueta superior: {{names}}",
+    "alsoKept_many": "También se conservan las etiquetas superiores: {{names}}",
+    "alsoKept_other": "También se conservan las etiquetas superiores: {{names}}",
+    "more": "+{{count}}",
+    "moreLabel_one": "{{count}} etiqueta más: {{names}}",
+    "moreLabel_many": "{{count}} de etiquetas más: {{names}}",
+    "moreLabel_other": "{{count}} etiquetas más: {{names}}"
+  },
+  "picker": {
+    "correspondents": {
+      "label": "Interlocutor",
+      "noOptions": "Ningún interlocutor coincide"
+    },
+    "documentTypes": {
+      "label": "Tipo de documento",
+      "noOptions": "Ningún tipo de documento coincide"
+    },
+    "storagePaths": {
+      "label": "Ruta de almacenamiento",
+      "noOptions": "Ninguna ruta de almacenamiento coincide"
+    },
+    "none": "Sin asignar",
+    "clear": "Limpiar",
+    "open": "Mostrar opciones",
+    "create": "Crear «{{name}}»",
+    "created": "Se ha creado «{{name}}»",
+    "unknown": "Desconocido (n.º {{id}})",
+    "unknownName": "Desconocida",
+    "notVisible": "No visible para usted",
+    "documentCount_one": "{{count}} documento",
+    "documentCount_many": "{{count}} de documentos",
+    "documentCount_other": "{{count}} documentos"
+  },
+  "errors": {
+    "validation_error": "El servidor rechazó estos valores.",
+    "validation_error_details": "El servidor rechazó estos valores: {{details}}",
+    "not_authenticated": "Su sesión ha terminado. Vuelva a iniciar sesión.",
+    "invalid_credentials": "El nombre de usuario o la contraseña no son correctos.",
+    "mfa_required": "Esta cuenta necesita un código de un solo uso.",
+    "csrf_failed": "La solicitud se bloqueó por motivos de seguridad. Recargue la página y vuelva a intentarlo.",
+    "permission_denied": "No tiene permiso para hacer esto.",
+    "not_found": "Este elemento ya no existe o usted no puede verlo.",
+    "file_too_large": "El archivo es demasiado grande.",
+    "invalid_request": "La solicitud no era válida.",
+    "method_not_allowed": "El servidor no admite esta acción.",
+    "internal_error": "Algo ha fallado en el servidor. Vuelva a intentarlo.",
+    "rate_limited": "Demasiados intentos. Espere un minuto y vuelva a intentarlo.",
+    "paperless_unreachable": "El servidor de Paperless-ngx no responde.",
+    "paperless_error": "El servidor de Paperless-ngx informó de un error.",
+    "paperless_too_old": "Esta aplicación necesita Paperless-ngx {{required}} o posterior. Este servidor tiene la versión {{version}}.",
+    "sso_unavailable": "El inicio de sesión único no está disponible en este momento. Inicie sesión de otra forma o consulte a quien administra esta aplicación.",
+    "network_error": "No se puede conectar con el servidor. Compruebe su conexión.",
+    "http_error": "El servidor respondió con un error (HTTP {{status}}).",
+    "sign_on_required": "El acceso que protege esta aplicación ha caducado.",
+    "unexpected": "Ha ocurrido algo inesperado. Vuelva a intentarlo."
+  },
+  "signOn": {
+    "title": "Su acceso ha caducado",
+    "body": "Hay que renovar el acceso que protege esta aplicación. Después volverá a esta página.",
+    "again": "Renovar acceso",
+    "notNow": "Ahora no"
+  },
+  "update": {
+    "available": "Hay una nueva versión disponible."
+  }
+}

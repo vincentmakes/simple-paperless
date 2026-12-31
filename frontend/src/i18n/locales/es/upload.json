@@ -1,0 +1,70 @@
+{
+  "title": "Subir documentos",
+  "drop": {
+    "title": "Suelte los archivos aquí",
+    "hint": "o elíjalos en su dispositivo, hasta {{size}} cada uno",
+    "hintPhone": "Hasta {{size}} por archivo",
+    "choose": "Elegir archivos",
+    "chooseMore": "Añadir archivos",
+    "photo": "Tomar una foto",
+    "overlayTitle": "Suelte para subir",
+    "overlayHint": "Sus archivos se envían a Paperless-ngx"
+  },
+  "files": {
+    "label": "Archivos elegidos",
+    "remove": "Quitar {{name}}"
+  },
+  "rejected": {
+    "tooLarge": "«{{name}}» supera los {{size}} y se ha omitido.",
+    "empty": "«{{name}}» está vacío y se ha omitido."
+  },
+  "details": {
+    "heading": "Detalles",
+    "hintOne": "Opcional. Paperless-ngx completa lo que deje vacío.",
+    "hintMany": "Opcional; se aplica a todos los archivos. Paperless-ngx completa lo que deje vacío.",
+    "title": "Título",
+    "created": "Fecha de creación",
+    "storagePathHint": "Determina dónde guarda Paperless-ngx el archivo."
+  },
+  "actions": {
+    "upload_one": "Subir {{count}} archivo",
+    "upload_many": "Subir {{count}} de archivos",
+    "upload_other": "Subir {{count}} archivos",
+    "background": "Seguir en segundo plano",
+    "more": "Subir más",
+    "done": "Listo",
+    "open": "Abrir",
+    "openFile": "Abrir {{name}}",
+    "retry": "Reintentar",
+    "retryFile": "Reintentar con {{name}}",
+    "cancel": "Cancelar {{name}}"
+  },
+  "state": {
+    "queued": "En espera",
+    "uploading": "Subiendo, {{percent}} %",
+    "processing": "Procesando en Paperless-ngx…",
+    "done": "Añadido a sus documentos",
+    "delayed": "Enviado. Aparecerá en la lista cuando Paperless-ngx termine de procesarlo."
+  },
+  "failure": {
+    "unknown": "Paperless-ngx no pudo añadir este archivo."
+  },
+  "panel": {
+    "label": "Subidas",
+    "active_one": "Subiendo {{count}} archivo",
+    "active_many": "Subiendo {{count}} de archivos",
+    "active_other": "Subiendo {{count}} archivos",
+    "processing_one": "Procesando {{count}} archivo",
+    "processing_many": "Procesando {{count}} de archivos",
+    "processing_other": "Procesando {{count}} archivos",
+    "finished_one": "{{count}} archivo subido",
+    "finished_many": "{{count}} de archivos subidos",
+    "finished_other": "{{count}} archivos subidos",
+    "failed_one": "{{count}} subida fallida",
+    "failed_many": "{{count}} de subidas fallidas",
+    "failed_other": "{{count}} subidas fallidas",
+    "expand": "Mostrar subidas",
+    "collapse": "Ocultar subidas",
+    "dismiss": "Cerrar"
+  }
+}

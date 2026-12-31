@@ -1,0 +1,110 @@
+{
+  "back": "Volver a los documentos",
+  "loading": "Cargando documento…",
+  "notFound": {
+    "title": "Documento no encontrado",
+    "hint": "Puede que se haya eliminado o que usted no pueda verlo."
+  },
+  "tabs": {
+    "label": "Vistas del documento",
+    "preview": "Vista previa",
+    "details": "Detalles",
+    "text": "Texto"
+  },
+  "actions": {
+    "download": "Descargar",
+    "downloadArchived": "PDF archivado",
+    "downloadOriginal": "Archivo original",
+    "downloadArchivedLong": "Descargar PDF archivado",
+    "downloadOriginalLong": "Descargar archivo original",
+    "openInPaperless": "Abrir en Paperless-ngx",
+    "delete": "Eliminar documento",
+    "more": "Más acciones",
+    "save": "Guardar",
+    "discard": "Descartar",
+    "unsaved": "Cambios sin guardar",
+    "inInbox": "En la bandeja de entrada",
+    "done": "Quitar de la bandeja",
+    "analyse": "Volver a analizar",
+    "waiting": "Pendiente de análisis"
+  },
+  "form": {
+    "title": "Título",
+    "correspondent": "Interlocutor",
+    "documentType": "Tipo de documento",
+    "storagePath": "Ruta de almacenamiento",
+    "storagePathHint": "Si la cambia, Paperless-ngx mueve el archivo.",
+    "created": "Fecha de creación",
+    "tags": "Etiquetas",
+    "asn": "Número de serie del archivo",
+    "asnHint": "El número del original en papel, si lo archiva.",
+    "titleRequired": "Introduzca un título.",
+    "titleTooLong": "Use como máximo {{max}} caracteres.",
+    "createdRequired": "Introduzca una fecha válida.",
+    "asnInvalid": "Introduzca un número entero.",
+    "saved": "Cambios guardados"
+  },
+  "done": {
+    "removed": "Quitado de la bandeja de entrada",
+    "removedWithBelow": "Quitado de la bandeja de entrada, junto con: {{names}}",
+    "stillThere": "«{{title}}» sigue en la bandeja de entrada por una de sus etiquetas.",
+    "analysisAsked": "Marcado para volver a analizarse"
+  },
+  "facts": {
+    "heading": "Archivo",
+    "added": "Añadido",
+    "modified": "Modificado",
+    "fileName": "Nombre de archivo",
+    "pages": "Páginas",
+    "fileType": "Tipo de archivo",
+    "empty": "Sin asignar"
+  },
+  "fileTypes": {
+    "pdf": "Documento PDF",
+    "image": "Imagen {{format}}",
+    "text": "Archivo de texto",
+    "office": "Documento de Office",
+    "email": "Correo electrónico",
+    "unknown": "Tipo de archivo desconocido"
+  },
+  "notes": {
+    "heading": "Notas"
+  },
+  "text": {
+    "emptyTitle": "Sin texto",
+    "emptyHint": "Paperless-ngx no encontró texto en este documento.",
+    "copy": "Copiar texto",
+    "copied": "Texto copiado",
+    "copyFailed": "No se pudo copiar el texto. Selecciónelo y cópielo usted."
+  },
+  "delete": {
+    "title": "¿Eliminar este documento?",
+    "body": "«{{title}}» se mueve a la papelera de Paperless-ngx, donde se puede restaurar hasta que se vacíe.",
+    "done": "Documento movido a la papelera"
+  },
+  "unsaved": {
+    "title": "¿Descartar los cambios?",
+    "body": "Este documento tiene cambios que aún no se han guardado.",
+    "confirm": "Descartar cambios"
+  },
+  "preview": {
+    "label": "Vista previa de {{title}}",
+    "loading": "Cargando vista previa…",
+    "toolbar": "Controles de la vista previa",
+    "pageOf": "Página {{page}} de {{count}}",
+    "pageOfShort": "{{page}} / {{count}}",
+    "pageLabel": "Página {{page}}",
+    "pageFailed": "No se pudo mostrar la página {{page}}.",
+    "zoomIn": "Acercar",
+    "zoomOut": "Alejar",
+    "fitWidth": "Ajustar al ancho",
+    "rotateLeft": "Rotar a la izquierda",
+    "rotateRight": "Rotar a la derecha",
+    "percent": "{{percent}} %",
+    "errorTitle": "No se pudo cargar la vista previa",
+    "password": "Este PDF está protegido con contraseña. Descárguelo para abrirlo.",
+    "damaged": "No se pudo leer el archivo aquí. Aun así, puede descargarlo.",
+    "noneTitle": "No hay vista previa para este tipo de archivo",
+    "noneHint": "Su navegador no puede mostrar este tipo de archivo. Descárguelo para abrirlo."
+  }
+}
