@@ -12,11 +12,16 @@ export type Files = Record<string, Json>;
 export const LANGUAGE_FILE = "language.json";
 
 const PLURAL = /_(zero|one|two|few|many|other)$/;
+/** `{{count}}`, with or without a format. */
+const COUNT = /^\{\{count(,.*)?\}\}$/;
 const FORMS = ["zero", "one", "two", "few", "many", "other"];
 const RIGHT_TO_LEFT = new Set(["Arab", "Hebr", "Syrc", "Thaa", "Nkoo", "Adlm", "Rohg", "Mand"]);
 
 const isObject = (value: unknown): value is Json =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The files with texts. */
+const namespaces = (files: Files) => Object.keys(files).filter((file) => file !== LANGUAGE_FILE);
 
 /** Every value with its path, `tags.label`. */
 export function flatten(node: Json, prefix = ""): Map<string, unknown> {
@@ -145,12 +150,16 @@ function textProblems(
     }
 
     const own = placeholders(text);
-    // "One document" may leave the number out, so a plural only must not bring in others.
+    // "One document" may leave the number out. Anything else has to be there, as in the English
+    // form that is closest: _one for _one, _other for all the rest.
     const allowed = isPlural
       ? [`${name}_one`, `${name}_other`].flatMap((k) => placeholders(english.get(k)))
       : placeholders(english.get(key));
     const extra = own.filter((p) => !allowed.includes(p));
-    const lost = isPlural ? [] : allowed.filter((p) => !own.includes(p));
+    const needed = isPlural
+      ? placeholders(english.get(key.endsWith("_one") ? key : `${name}_other`)).filter((p) => !COUNT.test(p))
+      : allowed;
+    const lost = needed.filter((p) => !own.includes(p));
     if (extra.length) problems.push(`${key}: ${extra.join(", ")} is not in the English text`);
     if (lost.length) problems.push(`${key}: ${lost.join(", ")} is missing`);
   }
@@ -198,7 +207,7 @@ export interface Versions {
 
 /** The keys whose English text has changed while the translation stayed as it was, by file. */
 export function staleKeys(english: Versions, language: Versions): { file: string; key: string }[] {
-  return Object.keys(language.after).flatMap((file) => {
+  return namespaces(language.after).flatMap((file) => {
     const plurals = pluralsOf(file, english.before, english.after);
     const [englishBefore, englishAfter, before, after] = [
       english.before,
@@ -273,10 +282,10 @@ export function coverage(code: string, language: Files, english: Files): Coverag
   const forms = pluralForms(code);
   const missing: Coverage["missing"] = [];
   let total = 0;
-  for (const [file, content] of Object.entries(english)) {
+  for (const file of namespaces(english)) {
     const plurals = pluralsOf(file, english);
     const texts = flatten(language[file] ?? {});
-    for (const [key, originals] of units(content, plurals)) {
+    for (const [key, originals] of units(english[file], plurals)) {
       total += 1;
       const needed = plurals.has(key) ? forms.map((form) => `${key}_${form}`) : [key];
       if (!needed.every((name) => texts.has(name))) {

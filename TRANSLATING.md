@@ -51,7 +51,7 @@ A check looks at every pull request. It wants:
   German has the same two. French, Italian, Spanish and Portuguese need `documentCount_many` as well, for round
   millions, which mostly reads like `_other`. Chinese and Korean have `documentCount_other` only. Translate all
   forms of a text or none; the check names the ones that are missing. A plural may leave out the number, as in
-  "One document".
+  "One document", but every other placeholder stays.
 - **Only files and keys that English has**, and no empty texts.
 - **No languages written from right to left yet**, such as Arabic or Hebrew: the layout of the app cannot be mirrored,
   and the texts alone would make it hard to use.

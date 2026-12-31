@@ -60,6 +60,11 @@ describe("coverage", () => {
     expect(percent(result)).toBe("25%");
   });
 
+  it("does not count the name of the language", () => {
+    const named = { ...english, "language.json": { name: "English" } };
+    expect(coverage("fr", french, named)).toEqual({ translated: 4, total: 4, missing: [] });
+  });
+
   it("says 100% only when nothing is missing", () => {
     expect(percent({ translated: 999, total: 1000, missing: [] })).toBe("99%");
     expect(percent({ translated: 1000, total: 1000, missing: [] })).toBe("100%");
@@ -80,6 +85,11 @@ describe("a changed English text", () => {
     expect(staleKeys(changed, { before: french, after: without })).toEqual([]);
     expect(staleKeys(changed, { before: without, after: french })).toEqual([]);
     expect(staleKeys(changed, { before: french, after: {} })).toEqual([]);
+  });
+
+  it("does not concern the name of the language", () => {
+    const named = (name: string) => ({ ...english, "language.json": { name } });
+    expect(staleKeys({ before: named("English"), after: named("English (UK)") }, unchanged)).toEqual([]);
   });
 
   it("takes a plural as one, whatever forms the language has", () => {

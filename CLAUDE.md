@@ -199,7 +199,7 @@ Detail → `.claude/rules/frontend-patterns.md`, `.claude/rules/frontend-grids.m
   lacks one of its forms, and when a text is no longer used. It reads the source, so write keys out
   in full instead of building them at run time.
 - `frontend/src/i18n/locales.test.ts` checks every other language: only files and keys that English has, no
-  empty text, the same `{{placeholders}}`, and of a plural all the forms that the language has, not only `_one` and
+  empty text, the same `{{placeholders}}` (a plural may leave out the count), and of a plural all the forms that the language has, not only `_one` and
   `_other`. A missing text never fails. The rules are in `frontend/src/i18n/tools.ts`, which `frontend/scripts/i18n.mjs`
   uses too. Right-to-left languages are refused, because the layout cannot be mirrored.
 - **A pull request that changes an English text changes or removes that key in every other language**, because a

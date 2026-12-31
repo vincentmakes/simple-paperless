@@ -79,8 +79,13 @@ describe("the rules", () => {
     ["a broken placeholder", { tags: { hello: "H {name}" } }, ["tags.hello: {{name}} is missing"]],
     [
       "a renamed placeholder in a plural",
-      { tags: { more_one: "{{anzahl}}", more_other: "{{count}}" } },
+      { tags: { more_one: "{{anzahl}} {{names}}", more_other: "{{names}}" } },
       ["tags.more_one: {{anzahl}} is not in the English text"],
+    ],
+    [
+      "a plural that loses more than the number",
+      { tags: { more_one: "Eins", more_other: "{{count}}" } },
+      ["tags.more_one: {{names}} is missing", "tags.more_other: {{names}} is missing"],
     ],
     [
       "a plural that English does not have",
@@ -95,10 +100,13 @@ describe("the rules", () => {
   });
 
   it("want every plural form of the language, and no other", () => {
-    const [one, many, other] = ["more_one", "more_many", "more_other"].map((k) => ({ [k]: "{{count}}" }));
+    const [one, many, other] = ["more_one", "more_many", "more_other"].map((k) => ({ [k]: "{{names}}" }));
     expect(problems("fr", { tags: { ...one, ...many, ...other } })).toEqual([]);
     expect(problems("fr", { tags: { ...one, ...other } })).toEqual([
       "fr/common.json: tags.more: the plural needs _many as well",
+    ]);
+    expect(problems("fr", { tags: { ...one, more_many: "{{count}}", ...other } })).toEqual([
+      "fr/common.json: tags.more_many: {{names}} is missing",
     ]);
     expect(problems("de", { tags: { ...one, ...many, ...other } })).toEqual([
       "de/common.json: tags.more_many: this language has no plural form _many",
@@ -109,6 +117,19 @@ describe("the rules", () => {
         `${code}/common.json: tags.more_one: this language has no plural form _one`,
       ]);
     }
+  });
+
+  it("compare each form with the English one that is closest, and let the number go in any format", () => {
+    const english: Files = {
+      "common.json": { x_one: "{{a}}", x_other: "{{count, number}} {{b}}" },
+    };
+    const check = (x: object) =>
+      languageProblems("fr", { "language.json": '{"name": "F"}', "common.json": JSON.stringify(x) }, english);
+    expect(check({ x_one: "{{a}}", x_many: "{{b}}", x_other: "{{b}}" })).toEqual([]);
+    expect(check({ x_one: "{{b}}", x_many: "{{a}}", x_other: "{{b}}" })).toEqual([
+      "fr/common.json: x_one: {{a}} is missing",
+      "fr/common.json: x_many: {{b}} is missing",
+    ]);
   });
 
   it("refuse a file that English does not have", () => {
