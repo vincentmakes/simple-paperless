@@ -1,0 +1,34 @@
+{
+  "title": "Paramètres",
+  "appearance": {
+    "title": "Affichage",
+    "hint": "« Système » suit le réglage de votre appareil.",
+    "light": "Clair",
+    "dark": "Sombre",
+    "system": "Système"
+  },
+  "language": {
+    "title": "Langue",
+    "label": "Langue d’affichage"
+  },
+  "install": {
+    "title": "Installer l’application",
+    "hint": "S’ouvre depuis votre écran d’accueil ou le dock, dans sa propre fenêtre.",
+    "action": "Installer",
+    "iosShare": "Touchez Partager dans la barre d’outils du navigateur.",
+    "iosAdd": "Choisissez « Sur l’écran d’accueil »."
+  },
+  "about": {
+    "title": "À propos",
+    "version": "Version de l’application",
+    "server": "Serveur Paperless-ngx",
+    "serverVersion": "Version de Paperless-ngx",
+    "user": "Compte connecté",
+    "unknown": "Inconnu",
+    "licences": "Licences open source"
+  },
+  "session": {
+    "title": "Session",
+    "hint": "Vous déconnecte de cette application sur cet appareil."
+  }
+}

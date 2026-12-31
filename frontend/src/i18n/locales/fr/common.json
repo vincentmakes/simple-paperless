@@ -1,0 +1,122 @@
+{
+  "appName": "Simple Paperless",
+  "nav": {
+    "primary": "Navigation principale",
+    "skipToContent": "Aller au contenu",
+    "documents": "Documents",
+    "manage": "Gestion",
+    "settings": "Paramètres",
+    "upload": "Téléverser",
+    "uploadDocuments": "Téléverser des documents"
+  },
+  "userMenu": {
+    "open": "Ouvrir le menu utilisateur de {{name}}",
+    "openPaperless": "Ouvrir Paperless-ngx",
+    "signOut": "Se déconnecter",
+    "version": "Version {{version}}"
+  },
+  "theme": {
+    "switchToDark": "Passer au thème sombre",
+    "switchToLight": "Passer au thème clair"
+  },
+  "actions": {
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "confirm": "Confirmer",
+    "delete": "Supprimer",
+    "reload": "Recharger",
+    "retry": "Réessayer",
+    "save": "Enregistrer",
+    "signInAgain": "Se reconnecter"
+  },
+  "states": {
+    "loading": "Chargement…",
+    "refreshing": "Actualisation…",
+    "errorTitle": "Une erreur s’est produite"
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "hint": "L’adresse est peut-être mal saisie, ou la page a été déplacée.",
+    "action": "Aller aux documents"
+  },
+  "crash": {
+    "title": "Cette page a cessé de fonctionner",
+    "hint": "La recharger suffit généralement. Vos documents sont en sécurité sur le serveur."
+  },
+  "tags": {
+    "label": "Étiquettes",
+    "placeholder": "Ajouter une étiquette",
+    "noOptions": "Aucune étiquette correspondante",
+    "parent": "Parent",
+    "alsoAdded_one": "Étiquette parente ajoutée aussi : {{names}}",
+    "alsoAdded_many": "Étiquettes parentes ajoutées aussi : {{names}}",
+    "alsoAdded_other": "Étiquettes parentes ajoutées aussi : {{names}}",
+    "alsoRemoved_one": "Sous-étiquette retirée aussi : {{names}}",
+    "alsoRemoved_many": "Sous-étiquettes retirées aussi : {{names}}",
+    "alsoRemoved_other": "Sous-étiquettes retirées aussi : {{names}}",
+    "alsoKept_one": "Étiquette parente conservée aussi : {{names}}",
+    "alsoKept_many": "Étiquettes parentes conservées aussi : {{names}}",
+    "alsoKept_other": "Étiquettes parentes conservées aussi : {{names}}",
+    "more": "+{{count}}",
+    "moreLabel_one": "{{count}} autre étiquette : {{names}}",
+    "moreLabel_many": "{{count}} d’autres étiquettes : {{names}}",
+    "moreLabel_other": "{{count}} autres étiquettes : {{names}}"
+  },
+  "picker": {
+    "correspondents": {
+      "label": "Correspondant",
+      "noOptions": "Aucun correspondant trouvé"
+    },
+    "documentTypes": {
+      "label": "Type de document",
+      "noOptions": "Aucun type de document trouvé"
+    },
+    "storagePaths": {
+      "label": "Chemin de stockage",
+      "noOptions": "Aucun chemin de stockage trouvé"
+    },
+    "none": "Aucun",
+    "clear": "Effacer",
+    "open": "Afficher les options",
+    "create": "Créer « {{name}} »",
+    "created": "Création réussie : « {{name}} »",
+    "unknown": "Inconnu (n° {{id}})",
+    "unknownName": "Inconnu",
+    "notVisible": "Non visible pour vous",
+    "documentCount_one": "{{count}} document",
+    "documentCount_many": "{{count}} de documents",
+    "documentCount_other": "{{count}} documents"
+  },
+  "errors": {
+    "validation_error": "Le serveur a refusé ces valeurs.",
+    "validation_error_details": "Le serveur a refusé ces valeurs : {{details}}",
+    "not_authenticated": "Votre session est terminée. Veuillez vous reconnecter.",
+    "invalid_credentials": "Le nom d’utilisateur ou le mot de passe est incorrect.",
+    "mfa_required": "Ce compte demande un code à usage unique.",
+    "csrf_failed": "La requête a été bloquée pour des raisons de sécurité. Rechargez la page et réessayez.",
+    "permission_denied": "Vous n’avez pas le droit de faire cela.",
+    "not_found": "Cet élément n’existe plus, ou vous ne pouvez pas le voir.",
+    "file_too_large": "Le fichier est trop volumineux.",
+    "invalid_request": "La requête n’était pas valide.",
+    "method_not_allowed": "Le serveur ne prend pas en charge cette action.",
+    "internal_error": "Une erreur s’est produite sur le serveur. Veuillez réessayer.",
+    "rate_limited": "Trop de tentatives. Attendez une minute et réessayez.",
+    "paperless_unreachable": "Le serveur Paperless-ngx ne répond pas.",
+    "paperless_error": "Le serveur Paperless-ngx a signalé une erreur.",
+    "paperless_too_old": "Cette application nécessite Paperless-ngx {{required}} ou une version ultérieure. Ce serveur a la version {{version}}.",
+    "sso_unavailable": "L’authentification unique n’est pas disponible pour le moment. Connectez-vous autrement, ou adressez-vous à la personne qui gère cette application.",
+    "network_error": "Le serveur est injoignable. Vérifiez votre connexion.",
+    "http_error": "Le serveur a répondu par une erreur (HTTP {{status}}).",
+    "sign_on_required": "L’authentification placée devant cette application a expiré.",
+    "unexpected": "Une erreur inattendue s’est produite. Veuillez réessayer."
+  },
+  "signOn": {
+    "title": "Votre authentification a expiré",
+    "body": "L’authentification placée devant cette application doit être renouvelée. Vous reviendrez ensuite à cette page.",
+    "again": "S’authentifier",
+    "notNow": "Pas maintenant"
+  },
+  "update": {
+    "available": "Une nouvelle version est disponible."
+  }
+}

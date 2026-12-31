@@ -1,0 +1,70 @@
+{
+  "title": "Téléverser des documents",
+  "drop": {
+    "title": "Déposez des fichiers ici",
+    "hint": "ou choisissez-les sur votre appareil, jusqu’à {{size}} chacun",
+    "hintPhone": "Jusqu’à {{size}} par fichier",
+    "choose": "Choisir des fichiers",
+    "chooseMore": "Ajouter des fichiers",
+    "photo": "Prendre une photo",
+    "overlayTitle": "Déposez pour téléverser",
+    "overlayHint": "Vos fichiers seront envoyés à Paperless-ngx"
+  },
+  "files": {
+    "label": "Fichiers choisis",
+    "remove": "Retirer {{name}}"
+  },
+  "rejected": {
+    "tooLarge": "« {{name}} » dépasse {{size}} et a été écarté.",
+    "empty": "« {{name}} » est vide et a été écarté."
+  },
+  "details": {
+    "heading": "Détails",
+    "hintOne": "Facultatif. Paperless-ngx complète ce que vous laissez vide.",
+    "hintMany": "Facultatif, et appliqué à tous les fichiers. Paperless-ngx complète ce que vous laissez vide.",
+    "title": "Titre",
+    "created": "Date de création",
+    "storagePathHint": "Détermine où Paperless-ngx conserve le fichier."
+  },
+  "actions": {
+    "upload_one": "Téléverser {{count}} fichier",
+    "upload_many": "Téléverser {{count}} de fichiers",
+    "upload_other": "Téléverser {{count}} fichiers",
+    "background": "Continuer en arrière-plan",
+    "more": "En téléverser d’autres",
+    "done": "Terminé",
+    "open": "Ouvrir",
+    "openFile": "Ouvrir {{name}}",
+    "retry": "Réessayer",
+    "retryFile": "Réessayer avec {{name}}",
+    "cancel": "Annuler {{name}}"
+  },
+  "state": {
+    "queued": "En attente",
+    "uploading": "Téléversement, {{percent}} %",
+    "processing": "Traitement dans Paperless-ngx…",
+    "done": "Ajouté à vos documents",
+    "delayed": "Envoyé. Il apparaîtra dans la liste dès que Paperless-ngx l’aura traité."
+  },
+  "failure": {
+    "unknown": "Paperless-ngx n’a pas pu ajouter ce fichier."
+  },
+  "panel": {
+    "label": "Téléversements",
+    "active_one": "Téléversement de {{count}} fichier",
+    "active_many": "Téléversement de {{count}} de fichiers",
+    "active_other": "Téléversement de {{count}} fichiers",
+    "processing_one": "Traitement de {{count}} fichier",
+    "processing_many": "Traitement de {{count}} de fichiers",
+    "processing_other": "Traitement de {{count}} fichiers",
+    "finished_one": "{{count}} fichier téléversé",
+    "finished_many": "{{count}} de fichiers téléversés",
+    "finished_other": "{{count}} fichiers téléversés",
+    "failed_one": "{{count}} téléversement échoué",
+    "failed_many": "{{count}} de téléversements échoués",
+    "failed_other": "{{count}} téléversements échoués",
+    "expand": "Afficher les téléversements",
+    "collapse": "Masquer les téléversements",
+    "dismiss": "Fermer"
+  }
+}
