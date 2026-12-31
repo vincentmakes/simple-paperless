@@ -99,6 +99,41 @@ describe("the rules", () => {
     expect(problems("de", common)).toEqual(expected.map((p) => `de/common.json: ${p}`));
   });
 
+  it.each([
+    ["broken bytes", "\uFFFD", "U+FFFD"],
+    ["a line break", "\n", "U+000A"],
+    ["a control character", "\u0000", "U+0000"],
+    ["a control character above ASCII", "\u0085", "U+0085"],
+    ["a mark for the direction", "\u200E", "U+200E"],
+    ["an Arabic mark for the direction", "\u061C", "U+061C"],
+    ["an override of the direction", "\u202E", "U+202E"],
+    ["an isolate", "\u2066", "U+2066"],
+    ["a byte order mark", "\uFEFF", "U+FEFF"],
+    ["a space without a width", "\u200B", "U+200B"],
+  ])("refuse %s, and name it", (_, character, name) => {
+    const problem = `contains ${name}, which is broken or cannot be seen`;
+    expect(problems("de", { save: `Spei${character}chern` })).toEqual([
+      `de/common.json: save: ${problem}`,
+    ]);
+    const file = JSON.stringify({ name: `Deu${character}tsch` });
+    expect(problems("de", {}, { "language.json": file })).toEqual([
+      `de/language.json: "name" ${problem}`,
+    ]);
+  });
+
+  it("name each hidden character once", () => {
+    expect(problems("de", { save: "\u202ES\u200B\u202E" })).toEqual([
+      "de/common.json: save: contains U+202E, U+200B, which is broken or cannot be seen",
+    ]);
+  });
+
+  it.each([
+    ["no-break spaces", "Enregistrer\u00A0? Oui\u202F!"],
+    ["joiners", "\u0915\u094D\u200D\u0937 \u200C"],
+  ])("accept %s", (_, save) => {
+    expect(problems("fr", { save })).toEqual([]);
+  });
+
   it("want every plural form of the language, and no other", () => {
     const [one, many, other] = ["more_one", "more_many", "more_other"].map((k) => ({ [k]: "{{names}}" }));
     expect(problems("fr", { tags: { ...one, ...many, ...other } })).toEqual([]);

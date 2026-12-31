@@ -15,6 +15,12 @@ const PLURAL = /_(zero|one|two|few|many|other)$/;
 /** `{{count}}`, with or without a format. */
 const COUNT = /^\{\{count(,.*)?\}\}$/;
 const FORMS = ["zero", "one", "two", "few", "many", "other"];
+/**
+ * What nobody sees in a review: control characters, marks that turn the direction of writing, spaces
+ * without a width, and U+FFFD, which stands for broken bytes. Not refused are the no-break spaces of
+ * French (U+00A0, U+202F) and the joiners that some scripts need (U+200C, U+200D).
+ */
+const HIDDEN = /[\p{Cc}\u061C\u200B\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF\uFFFD]/gu;
 const RIGHT_TO_LEFT = new Set(["Arab", "Hebr", "Syrc", "Thaa", "Nkoo", "Adlm", "Rohg", "Mand"]);
 
 const isObject = (value: unknown): value is Json =>
@@ -55,6 +61,14 @@ export function pluralForms(code: string): string[] {
 export function placeholders(text: unknown): string[] {
   const found = String(text).match(/\{\{.+?\}\}|\$t\(.*?\)/g) ?? [];
   return [...new Set(found.map((p) => p.replace(/\s+/g, "").replace(",", ", ")))].sort();
+}
+
+/** What is wrong with the characters of a text, by code point because they cannot be seen, or null. */
+function characterProblem(text: string): string | null {
+  const found = [...new Set(text.match(HIDDEN))].map(
+    (c) => `U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`,
+  );
+  return found.length ? `contains ${found.join(", ")}, which is broken or cannot be seen` : null;
 }
 
 /** The reason why no language can have this folder name, or null. */
@@ -107,6 +121,10 @@ export function languageProblems(
     } else if (file === LANGUAGE_FILE) {
       const { name } = content;
       if (typeof name !== "string" || !name.trim()) report('"name" has to be the language\'s name');
+      else {
+        const hidden = characterProblem(name);
+        if (hidden) report(`"name" ${hidden}`);
+      }
     } else {
       textProblems(code, flatten(content), flatten(english[file])).forEach(report);
     }
@@ -148,6 +166,8 @@ function textProblems(
       problems.push(`${key}: is empty; leave the key out to show the English text`);
       continue;
     }
+    const hidden = characterProblem(text);
+    if (hidden) problems.push(`${key}: ${hidden}`);
 
     const own = placeholders(text);
     // "One document" may leave the number out. Anything else has to be there, as in the English

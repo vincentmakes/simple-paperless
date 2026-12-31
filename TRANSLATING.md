@@ -53,6 +53,8 @@ A check looks at every pull request. It wants:
   forms of a text or none; the check names the ones that are missing. A plural may leave out the number, as in
   "One document", but every other placeholder stays.
 - **Only files and keys that English has**, and no empty texts.
+- **No broken or invisible characters**, such as line breaks, marks for the direction of writing, or the `�` that a file
+  not saved as UTF-8 leaves behind. The check names them by number, as in `U+202E`. No-break spaces are fine.
 - **No languages written from right to left yet**, such as Arabic or Hebrew: the layout of the app cannot be mirrored,
   and the texts alone would make it hard to use.
 
