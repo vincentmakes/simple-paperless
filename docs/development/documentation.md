@@ -16,6 +16,7 @@ address. Both are built from the repository, and published together.
 | `docs/stylesheets/extra.css` | The colours and the font of the documentation |
 | `mkdocs.yml` | The settings of the documentation, and its navigation |
 | `scripts/docs/` | The build hooks: `llms.txt`, a name for the search box, and no request to GitHub from the pages |
+| `scripts/docs/overrides/404.html` | The page for unknown addresses under `/docs/`; the website has its own, `website/404.html` |
 | `website/` | The website, and the build of both |
 
 A new page must be added to `nav` in `mkdocs.yml`; the build fails otherwise. The [release notes](../release-notes.md)

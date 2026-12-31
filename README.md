@@ -131,7 +131,9 @@ docker compose up -d
 `SECRET_KEY` must be random: `openssl rand -base64 48` makes one. Open <http://localhost:8989> and sign in with your
 Paperless-ngx account. From another device, use HTTPS or read
 [Running without https](https://simple-paperless.verdet.me/docs/configuration/without-https/) first. The [Quick start](https://simple-paperless.verdet.me/docs/getting-started/quick-start/) has the
-details, and [Unraid](https://simple-paperless.verdet.me/docs/getting-started/unraid/) has a page of its own.
+details.
+
+On **Unraid**, install it from [Community Applications](https://ca.unraid.net/apps/simple-paperless-1e2jwyj1j5to53), see [Unraid](https://simple-paperless.verdet.me/docs/getting-started/unraid/).
 
 ## Documentation
 

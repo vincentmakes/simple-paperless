@@ -1,5 +1,6 @@
 /* What the page does beyond HTML and CSS. All of it is optional: without this
-   file the menu is a row of links, and a screenshot is a link to its picture. */
+   file the menu is a row of links, a screenshot is a link to its picture, and the
+   ways to install stand one below the other. */
 
 (function () {
   "use strict";
@@ -41,6 +42,34 @@
   bar.addEventListener("focusout", (event) => {
     if (event.relatedTarget && !bar.contains(event.relatedTarget)) setMenu(false);
   });
+
+  // ── Tabs: the ways to install ──────────────────────────────────────────
+
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  const panelOf = (tab) => document.getElementById(tab.getAttribute("aria-controls"));
+
+  function choose(chosen) {
+    for (const tab of tabs) {
+      tab.setAttribute("aria-selected", String(tab === chosen));
+      // One stop for Tab; the arrow keys go from one tab to the other.
+      tab.tabIndex = tab === chosen ? 0 : -1;
+      panelOf(tab).classList.toggle("chosen", tab === chosen);
+    }
+  }
+  for (const [index, tab] of tabs.entries()) {
+    // Set here, because without this script there are no tabs to be the panel of.
+    panelOf(tab).setAttribute("role", "tabpanel");
+    panelOf(tab).setAttribute("aria-labelledby", tab.id);
+    tab.addEventListener("click", () => choose(tab));
+    tab.addEventListener("keydown", (event) => {
+      const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      const target = tabs.at(next % tabs.length);
+      choose(target);
+      target.focus();
+    });
+  }
 
   // ── Copy buttons ───────────────────────────────────────────────────────
 

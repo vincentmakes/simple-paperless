@@ -10,6 +10,8 @@ docs_dir: docs
 
 theme:
   name: material
+  # The page for unknown addresses. Outside docs/, where it would be taken for a page.
+  custom_dir: scripts/docs/overrides
   logo: logo-mark.svg
   favicon: favicon.svg
   # Inter comes from docs/fonts (stylesheets/extra.css), not from Google.

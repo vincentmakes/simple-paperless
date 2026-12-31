@@ -6,6 +6,7 @@ Simple Paperless is a web client for an existing Paperless-ngx server (3.5 or la
 
 - It runs beside Paperless-ngx, uses its accounts and permissions, and stores no documents of its own.
 - It is a Docker image, `ghcr.io/vincentmakes/simple-paperless`, for amd64 and arm64.
+- It is installed with Docker Compose, or on Unraid from Community Applications (https://ca.unraid.net/apps/simple-paperless-1e2jwyj1j5to53).
 - Open source under the MIT licence. An independent project, not affiliated with or endorsed by the Paperless-ngx project.
 - Made by Vincent Verdet (https://cv.verdet.me).
 
@@ -19,7 +20,7 @@ Simple Paperless is a web client for an existing Paperless-ngx server (3.5 or la
 - [Try the demo](https://simple-paperless.verdet.me/docs/getting-started/demo/): in GitHub Codespaces, with a simulated server and invented documents
 - [Requirements](https://simple-paperless.verdet.me/docs/getting-started/requirements/): what the app needs to run
 - [Quick start](https://simple-paperless.verdet.me/docs/getting-started/quick-start/): installation with Docker Compose, and updates
-- [Unraid](https://simple-paperless.verdet.me/docs/getting-started/unraid/): the template and its fields
+- [Unraid](https://simple-paperless.verdet.me/docs/getting-started/unraid/): installation from Community Applications, and the fields of the template
 - [Storage paths as virtual folders](https://simple-paperless.verdet.me/docs/user-guide/virtual-folders/): made from the names of the storage paths
 - [Nested tags](https://simple-paperless.verdet.me/docs/user-guide/nested-tags/): tags inside their parents
 - [Inbox](https://simple-paperless.verdet.me/docs/user-guide/inbox/): from the scanner to the archive

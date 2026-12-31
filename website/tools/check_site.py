@@ -7,6 +7,7 @@ Usage: python3 website/tools/check_site.py website/_site
 - Nothing is loaded from another host, by a page or by a style sheet
 - Every page has a title, a description, one <h1> and its own canonical address;
   "noindex" is on the pages for unknown addresses and nowhere else
+- The two pages for unknown addresses have a title of their own and no relative address
 - Every <img> of the marketing page has alt, width and height, in the ratio of the file
 - sitemap.xml has every page once; robots.txt names it; the links in llms.txt exist
 - The structured data parses, and the icons of site.webmanifest exist
@@ -27,6 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pages import (  # noqa: E402
+    NOT_FOUND,
     SITE_URL,
     Page,
     html_pages,
@@ -67,6 +69,17 @@ def loads(tag) -> list[str]:
     return []
 
 
+def addresses(tag) -> list[str]:
+    """Every address a tag has, whether it is loaded or followed."""
+    refs = [tag.attrs.get("href", ""), tag.attrs.get("src", ""), *srcset(tag.attrs.get("srcset", ""))]
+    return [ref for ref in refs if ref]
+
+
+def page_title(parsed: Page) -> str:
+    # <title> is also an element of SVG, which comes later in the page.
+    return next((text for tag in parsed.named("title") if (text := tag.text.strip())), "")
+
+
 def png_size(file: Path) -> tuple[int, int] | None:
     head = file.read_bytes()[:24]
     return struct.unpack(">II", head[16:24]) if head[:8] == b"\x89PNG\r\n\x1a\n" else None
@@ -94,7 +107,9 @@ class Checker:
             self.check_head(page, parsed)
             self.check_structured_data(page, parsed)
             self.check_repo_facts(page, parsed)
-        for name in ("index.html", "404.html"):
+        if self.site / "docs" / NOT_FOUND not in self.pages:
+            self.problem(f"docs/{NOT_FOUND}", "missing")
+        for name in ("index.html", NOT_FOUND):
             page = self.site / name
             if page in self.pages:
                 self.check_images(page, self.pages[page])
@@ -114,8 +129,7 @@ class Checker:
             for ref in filter(None, loads(tag)):
                 if not ref.startswith("data:") and local_target(self.site, page, ref) is None:
                     self.problem(page, f"{where}loads {ref} from another host")
-            refs = [tag.attrs.get("href", ""), tag.attrs.get("src", ""), *srcset(tag.attrs.get("srcset", ""))]
-            for ref in filter(None, refs):
+            for ref in addresses(tag):
                 if fault := self.address_fault(page, ref):
                     self.problem(page, f"{where}{ref}{fault}")
 
@@ -139,23 +153,31 @@ class Checker:
 
     def check_head(self, page: Path, parsed: Page) -> None:
         noindex = any("noindex" in value for value in parsed.meta("robots"))
+        if not page_title(parsed):
+            self.problem(page, "has no title")
+        if (count := len(parsed.named("h1"))) != 1:
+            self.problem(page, f"has {count} <h1>")
         if is_not_found_page(page):
-            # The one of MkDocs has no head of its own to speak of; its status is 404 as well.
-            if page.parent == self.site and not noindex:
+            if not noindex:
                 self.problem(page, "is not marked noindex")
+            home = self.pages.get(page.with_name("index.html"))
+            if home and page_title(parsed) == page_title(home):
+                self.problem(page, "has the title of the home page")
+            self.check_absolute(page, parsed)
             return
         if noindex:
             self.problem(page, "is marked noindex")
-        # <title> is also an element of SVG.
-        titles = [tag for tag in parsed.named("title") if tag.text.strip()]
-        if not titles:
-            self.problem(page, "has no title")
         if [bool(text.strip()) for text in parsed.meta("description")] != [True]:
             self.problem(page, "does not have one description")
-        if (count := len(parsed.named("h1"))) != 1:
-            self.problem(page, f"has {count} <h1>")
         if parsed.links("canonical") != [page_url(self.site, page)]:
             self.problem(page, f"canonical is {parsed.links('canonical')}, not its own address")
+
+    def check_absolute(self, page: Path, parsed: Page) -> None:
+        """The host answers with this page at any depth, where a relative address leads elsewhere."""
+        for tag in parsed.tags:
+            for ref in addresses(tag):
+                if not re.match(r"/|#|[a-z][a-z0-9+.-]*:", ref):
+                    self.problem(page, f"line {tag.line}: {ref} is relative: it has to start with a slash")
 
     def check_structured_data(self, page: Path, parsed: Page) -> None:
         kinds = []
