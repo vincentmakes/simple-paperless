@@ -52,7 +52,8 @@ const desktop = await photograph({
     for (const folder of ["Work", "Work/Clients", "Work/Clients/Meridian Publishing", "Work/Clients/Meridian Publishing/Invoices"]) {
       await page.getByRole("button", { name: `Expand ${folder}`, exact: true }).click();
     }
-    await page.locator(".ag-body-viewport").evaluate((list) => list.scrollTo(0, 0));
+    // The one element that scrolls: `SCROLLER` in src/components/grid/agGridDom.ts.
+    await page.locator(".ag-grid-viewport").evaluate((list) => list.scrollTo(0, 0));
   },
 });
 const phone = await photograph({

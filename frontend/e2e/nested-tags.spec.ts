@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, listReady, makePdf, openList, test, touchSize, unique } from "./fixtures";
+import { documentRows, groupHeaderOf, groupHeaders, rowOf } from "./grid";
 
 /**
  * Parent ─ Child ─ Grandchild, with a document that has only Parent and one in each branch. They
@@ -70,7 +71,7 @@ const show = async (page: Page, { ids }: Family) => {
 };
 /** "level name count" of the headers, in the order in which they are drawn. */
 const headers = (page: Page) =>
-  page.locator(".ag-full-width-row").evaluateAll((rows) =>
+  groupHeaders(page).evaluateAll((rows) =>
     rows
       .sort((a, b) => Number(a.getAttribute("row-index")) - Number(b.getAttribute("row-index")))
       .map((row) => {
@@ -88,7 +89,7 @@ const lines = ({ parent, child, grandchild }: Family) => [
 ];
 /** Where a row begins, by what is first in it. */
 const start = async (page: Page, group: number, document: number, what: string) => {
-  const row = page.locator(`.ag-row[row-id="/${group}:${document}"]`);
+  const row = rowOf(page, `/${group}:${document}`);
   return (await row.locator(what).first().boundingBox())!.x;
 };
 const previewOf = (page: Page) => page.getByRole("complementary", { name: "Document preview" });
@@ -99,14 +100,14 @@ test("groups by nested tags as it does by folders", async ({ page }) => {
     const { ids, documents, parent, child } = family;
     await show(page, family);
     const eye = 'button[aria-pressed="false"]';
-    const plain = (await page.locator(".ag-row").first().locator(eye).boundingBox())!.x;
+    const plain = (await documentRows(page).first().locator(eye).boundingBox())!.x;
     await page.getByRole("button", { name: "Group by" }).click();
     await page.getByRole("menuitemradio", { name: "Tags" }).click();
     await expect.poll(() => headers(page)).toEqual(lines(family));
     // 20 px a level, one more than the header has.
     expect(await start(page, ids.parent, documents.top, eye)).toBe(plain + 20);
     expect(await start(page, ids.grandchild, documents.deep, eye)).toBe(plain + 60);
-    await expect(page.locator(`.ag-row[row-id="/${ids.parent}:${documents.deep}"]`)).toHaveCount(0);
+    await expect(rowOf(page, `/${ids.parent}:${documents.deep}`)).toHaveCount(0);
 
     // A tick on the parent takes everything below it.
     await page.getByRole("checkbox", { name: `Select all in ${parent}`, exact: true }).click();
@@ -114,7 +115,7 @@ test("groups by nested tags as it does by folders", async ({ page }) => {
     await page.keyboard.press("Escape");
 
     // The arrow keys close and open it, and what is closed stays closed.
-    const middle = page.locator(`.ag-full-width-row[row-id$=":/${ids.child}"]`);
+    const middle = groupHeaderOf(page, `/${ids.child}`);
     await middle.click({ position: { x: 700, y: 20 } });
     if ((await middle.getAttribute("aria-expanded")) === "true") await page.keyboard.press("ArrowLeft");
     await expect.poll(() => headers(page)).toEqual(lines(family).slice(0, 2));
@@ -141,7 +142,7 @@ test("brings the parents of a tag along in the preview, and takes its children a
     const stored = async () =>
       new Set((await (await page.request.get(`/api/v1/documents/${documents.top}`)).json()).tags);
     await show(page, family);
-    await page.locator(`.ag-row[row-id="${documents.top}"]`).getByRole("button", { name: "Preview" }).click();
+    await rowOf(page, documents.top).getByRole("button", { name: "Preview" }).click();
     const panel = previewOf(page);
     const chip = (name: string) => panel.getByRole("button", { name: `Remove tag ${name}` });
     await panel.getByRole("button", { name: "Add tag" }).click();

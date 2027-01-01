@@ -34,7 +34,7 @@ beside these files in the built client, below `assets/pdfjs/`.
 | [React Router](https://github.com/remix-run/react-router) (`react-router`) | MIT |
 | [MUI](https://mui.com/material-ui/) (`@mui/material`, `@mui/utils`) | MIT |
 | [Emotion](https://github.com/emotion-js/emotion) (`@emotion/react`, `@emotion/styled`) | MIT |
-| [AG Grid Community](https://www.ag-grid.com/) (`ag-grid-community`, `ag-grid-react`) | MIT |
+| [AG Grid Community](https://www.ag-grid.com/) (`ag-grid-community`, `ag-grid-react`, `ag-stack`) | MIT |
 | [i18next](https://www.i18next.com) (`i18next`, `react-i18next`, `i18next-browser-languagedetector`) | MIT |
 | [Workbox](https://github.com/GoogleChrome/workbox), in the service worker, and [vite-plugin-pwa](https://github.com/vite-pwa/vite-plugin-pwa), which registers it | MIT |
 

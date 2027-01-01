@@ -4,7 +4,13 @@ import { expect, test as base, type Locator, type Page } from "@playwright/test"
 
 export { expect };
 
-/** Every test also fails on an uncaught error and on a Content-Security-Policy violation. */
+/** What AG Grid says itself. In a production build this is the number of an error and a link. */
+const GRID_MESSAGE = /^AG Grid\b/;
+
+/**
+ * Every test also fails on an uncaught error, on a Content-Security-Policy violation and on any message
+ * of AG Grid, which goes on after an unknown option or a module that is missing, without what was asked for.
+ */
 export const test = base.extend<{ problems: string[] }>({
   problems: [
     async ({ context }, use) => {
@@ -12,6 +18,7 @@ export const test = base.extend<{ problems: string[] }>({
       context.on("weberror", (error) => problems.push(`uncaught: ${error.error().stack}`));
       context.on("console", (message) => {
         if (/content security policy/i.test(message.text())) problems.push(message.text());
+        if (GRID_MESSAGE.test(message.text())) problems.push(message.text());
       });
       await use(problems);
       expect(problems).toEqual([]);
@@ -90,6 +97,26 @@ export const unique = (name: string) =>
 export async function touchSize(control: Locator): Promise<number> {
   const { width, height } = (await control.boundingBox())!;
   return Math.round(Math.min(width, height) * 10) / 10;
+}
+
+/** Left out of the pictures `colourOf` takes: the open preview lies over the right half of the list. */
+const WITHOUT_PANEL = '[aria-label="Document preview"] { visibility: hidden !important; }';
+
+/**
+ * The colour a part of a row has on the screen, whichever of the layers over and under it paints it.
+ * It is taken near the top left corner, where there is neither text nor a border.
+ */
+export async function colourOf(page: Page, part: Locator): Promise<string> {
+  const { x, y } = (await part.boundingBox())!;
+  const clip = { x: Math.round(x) + 6, y: Math.round(y) + 4, width: 1, height: 1 };
+  const png = (await page.screenshot({ clip, style: WITHOUT_PANEL })).toString("base64");
+  return page.evaluate(async (data) => {
+    const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
+    const picture = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const context = new OffscreenCanvas(1, 1).getContext("2d")!;
+    context.drawImage(picture, 0, 0);
+    return context.getImageData(0, 0, 1, 1).data.slice(0, 3).join(" ");
+  }, png);
 }
 
 /** A one-page PDF that says `text`. */

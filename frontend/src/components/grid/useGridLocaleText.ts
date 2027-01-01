@@ -17,6 +17,9 @@ export function useGridLocaleText(): Record<string, string> {
       ariaChecked: t("grid.checked"),
       ariaUnchecked: t("grid.unchecked"),
       ariaSortableColumn: t("grid.sortHint"),
+      // The grid fills in its own placeholders.
+      ariaLabelWithState: t("grid.labelWithState", { label: "${label}", state: "${state}" }),
+      ariaAnnouncementSeparator: t("grid.hintSeparator"),
     }),
     [t],
   );

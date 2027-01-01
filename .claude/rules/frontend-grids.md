@@ -3,6 +3,7 @@ paths:
   - "frontend/src/components/grid/**"
   - "frontend/src/features/documents/**"
   - "frontend/src/lib/agGridSetup.ts"
+  - "frontend/e2e/grid.ts"
 ---
 
 # Document grid
@@ -16,6 +17,19 @@ The Enterprise features (row grouping, column menu, set filter, status bar) are 
 need a licence. Do not import from `ag-grid-enterprise`. Modules and themes are registered once, in
 `frontend/src/lib/agGridSetup.ts`, which only page code may import: it pulls the whole library into
 the chunk that imports it.
+
+**The grid's DOM is not a public interface, and much here hangs on it**: the pinned headers, the room of the title, the marks on
+rows. A selector that matches nothing fails without a word, so:
+
+- **Every class, private variable and id prefix of the grid is a constant in `frontend/src/components/grid/agGridDom.ts`**, with
+  what goes wrong without it. `agGridDom.test.ts` beside it fails for a name that is anywhere else under `src/`, and for one that
+  the installed package does not contain. It cannot tell whether a name still means the same.
+- **`frontend/e2e/grid.ts` is the one place for AG Grid's selectors in the browser tests.** They measure what the names are for.
+- `agGridSetup.ts` turns on the grid's own checks in the development build. A production build says no more than the number of an
+  error, and goes on without what was asked for: `e2e/fixtures.ts` fails every browser test in which the grid says anything.
+
+The parts from the outside in, and what each is to us: one element scrolls in both directions (`SCROLLER`). The column header is in it, stuck to
+its top. Below that is a layer as tall as all rows (`ROWS_LAYER`), and **a row is one element**, whose pinned cells are a part of it that sticks to the edge.
 
 ## Row grouping
 
@@ -105,6 +119,8 @@ Enforced by `nestedGrouping.test.ts` and `nestedGrid.test.tsx` in `frontend/src/
   `stopPropagation` in the cell comes too late, since the grid listens below React's root. Tab, Enter and the
   space bar additionally need `suppressKeyboardEvent` on the column (`useColumns.tsx`), or the
   grid moves on or selects the row.
+- **A click on the header of a group gives its row the focus**, so that the arrow keys go on from there. For this the real header is
+  above the bar that covers it, although it is transparent ("gives a header the focus" in `frontend/e2e/storage-paths.spec.ts`).
 - `rowNeighbours.ts` finds the previous and next row. It relies on nothing but displayed rows without
   `__group`, and starts from the exact instance (`RowPosition`), not from the first row with that id.
   `neighbour` and `firstDisplayed` take a predicate on the row for a caller that skips more, as `useNextDocument.ts` does
@@ -141,9 +157,10 @@ Enforced by `DocumentGrid.test.tsx`, `cells.test.tsx` and `frontend/e2e/document
   as long as nothing around the list makes a stacking context (a `zIndex`, a `transform`).
 - Which document it shows is component state: neither in the URL nor in the preferences.
 - The eye reaches the page through `PreviewContext`. **The row is marked by CSS**, with
-  `.ag-row:has(button[aria-pressed="true"])` in `DocumentGrid.tsx`. That marks every instance and needs no refresh
-  of the grid. A second toggle button in a row would break it. The part of the row in the pinned column has no eye, so its cell
-  says `data-previewed`; the bar at the left edge is for the part with the eye only.
+  `:has(button[aria-pressed="true"])` on the row in `DocumentGrid.tsx`. That marks every instance and needs no refresh
+  of the grid. A second toggle button in a row would break it. The grid takes cells out of the DOM when they are scrolled out of
+  sight sideways, the one with the eye too, and the mark would go with it. So the inbox cell, which always stays, says
+  `data-previewed` ("keeps the mark" in `frontend/e2e/documents.spec.ts`). The bar at the left edge needs the eye.
 - It closes when its document is not listed any more *and* the load is settled (`idle`, not `stale`), or at
   once when the document is deleted. **Not after an edit in the panel itself** (`editedIn`): that must not take the
   document from under the user's hands. `useRowNeighbours` remembers the neighbours of a row that is gone or that an
@@ -160,29 +177,55 @@ Enforced by `DocumentsPage.preview.test.tsx`, `DocumentsPage.previewEdits.test.t
 
 `frontend/src/components/grid/StickyGroupBars.tsx` keeps the header of the current group at the top.
 AG Grid places rows absolutely, so a row cannot stick. Each group gets a box as tall as the group in
-the grid's own full-width layer, and inside it a bar with `position: sticky`. There is no scroll
+the grid's own layer of rows, and inside it a bar with `position: sticky`. There is no scroll
 handler that could lag behind.
 
 - The bar covers the real header row, which is made transparent but stays focusable and readable.
+  It shows itself only while the keyboard is in it, for the ring. A click gives it the focus too, and would move everything by a pixel.
   The bar is hidden from assistive technology.
+- **The bars are in an element of ours inside `ROWS_LAYER`**, where `rowTop` counts from. Its `z-index` is 3: the grid puts selected
+  rows at 2, and they would show through the bar. The real headers are at 4, see "Activating a row". All of this stays below
+  the column header, because the layer is a stacking context of its own.
+- **A bar sticks in two directions.** At the top it stops below the column header (`STUCK_HEIGHT`), which is in the same scroller: with 0
+  it would be behind it. It sticks to the left edge as well and is as wide as what is seen (`VISIBLE_WIDTH`), since the layer
+  is as wide as all columns. Both are variables that the grid sets on the scroller, and follow when a scroll bar comes or goes.
 - **The grid guesses row heights until a row comes near**, and moves the rows below when it knows better. It says
   so only through `viewportChanged`, which is why the bars are measured again then. Without it they lie on
   documents of another group, far off on a phone (`frontend/e2e/storage-paths.spec.ts`).
-- **This depends on AG Grid's DOM**, which is not a public interface. When you upgrade to another
-  major version, check by hand, on a desktop and on a phone, in both themes:
-  1. `.ag-full-width-container` and `.ag-full-width-row` still exist, and the first scrolls with
-     the rows.
-  2. `rowTop` and `rowHeight` of a row node still are pixel positions.
-  3. The bar covers its header exactly, the next group pushes it out, and there is no double header
-     while scrolling fast.
-  4. Collapsing from the pinned bar leaves the bar where it is.
-  5. The selectors in `useRowGrouping.tsx`, `DocumentGrid.tsx` and `useTitleSpace.ts` that start with `.ag-`.
-  6. The selection event sources in `selection.ts`; the type check catches renamed ones.
-  7. The mark of the previewed row, also while it is selected and hovered: the grid paints both in
-     `.ag-row::before`, and the bar is in `::after`.
-  8. The grid still moves the focus before it reports the key (`onKeyboardFocus`).
-  9. The pinned inbox column: `.ag-center-cols-viewport` is still measured beside it, `.ag-full-width-container` still goes across
-     it, and hovering, selection and the mark of the previewed row are in both parts of a row.
+- **The grid writes `role="grid"` back whenever the columns change**, also where `StickyGroupBars` has made it a `treegrid`. An
+  observer claims it again (`nestedGrid.test.tsx`, "stays a tree" in `frontend/e2e/storage-paths.spec.ts`).
+
+Enforced by `frontend/e2e/storage-paths.spec.ts` ("lies on the header at rest, and below the column header").
+
+## Upgrading AG Grid to another major version
+
+`agGridDom.test.ts` names what is gone, and the browser tests measure most of the rest. Neither sees everything. Check by hand, on
+a desktop and on a phone, in both themes, and **with scroll bars that take up room**: the browser of the tests hides them.
+
+1. Each constant in `agGridDom.ts` still is what its comment says, and `rowTop` and `rowHeight` of a row node are pixel
+   positions in `ROWS_LAYER`.
+2. The bar covers its header exactly, the next group pushes it out, and there is no double header
+   while scrolling fast, neither over selected rows nor scrolled sideways.
+3. Collapsing from the pinned bar leaves the bar where it is.
+4. A click on a header that is not pinned gives it the focus.
+5. The selection event sources in `selection.ts`; the type check catches renamed ones.
+6. **Space selects from every cell**, in groups too, with Shift up to there, and the list does not scroll. What it does
+   outside the checkbox column has changed once already, without an error.
+7. The mark of the previewed row, also while it is selected or hovered, and scrolled sideways. The grid paints hovering in `::before` of each
+   part of a row, which is opaque; our bar is in `::after` of the row.
+8. Focus rings are in `::before` of a cell. A click leaves none, a key does, and no second one comes from our theme.
+9. The grid still moves the focus before it reports the key (`onKeyboardFocus`).
+10. The role is a `treegrid` while groups are nested, after a sort and after a column has been hidden.
+11. **The scroll bar is one that the grid draws over the scroller and sizes by the rows alone.** So the room after the last row
+    (`paddingBottom`) is given to both, `SCROLLER` and `SCROLL_BAR_CONTENT`. Drag it to the end with documents selected: the last row is
+    above the bulk bar. Without the second, dragging stops short of it.
+    Known and accepted: where the rows fit but rows and room together do not, the list scrolls without a scroll bar.
+12. **Cells that are far out of sight sideways are not in the DOM**, and a row looked up by what is in one of them is not found.
+    Only pinned cells and the one with the focus stay.
+13. The title takes all the room beside the inbox column, with and without a vertical scroll bar.
+14. The grid's messages in the console of `make dev-frontend`, and texts it has that we do not (`useRowGrouping.test.tsx`).
+15. `frontend/scripts/gen-social-preview.mjs` scrolls the list by the class of the scroller, which it names itself. No test covers
+    it: run it, and look at the picture of the desktop.
 
 ## Selection
 
@@ -193,9 +236,13 @@ handler that could lag behind.
   while its group is collapsed.
 - Only events that come from the user change the store (`isUserSelection`). The grid also reports
   its own changes when it gets new rows; taking those would clear the selection.
+- **Space selects from every cell, and not because the grid does it.** To the grid it is the same as a click, and a click does not select
+  here (`enableClickSelection: false`), so it only acts in the checkbox column. Elsewhere `onCellKeyDown` clicks the checkbox of the
+  row. It is a click and not a change of the store, because the grid then also does what Shift means and remembers where the
+  next range begins. Only while the checkboxes are scrolled out of sight does it go to the store.
 - Documents the user may not change cannot be selected, and a group's checkbox leaves them out.
 
-Enforced by `selection.test.ts` and `useRowGrouping.test.tsx`.
+Enforced by `selection.test.ts`, `useRowGrouping.test.tsx` and "selects with the space bar" in `frontend/e2e/documents.spec.ts`.
 
 ## Columns
 
@@ -244,12 +291,15 @@ Enforced by `selection.test.ts` and `useRowGrouping.test.tsx`.
 - **The filter alone decides whether it is there**: `filtersOnInbox()` in `filters.ts`, asked once in `DocumentsPage` together with
   the permission. It is not in `COLUMN_IDS`, so it cannot be stored, hidden, moved, resized or sorted by. Whatever writes
   preferences from a grid event has to pass the column's id through `isColumnId`.
-- **A pinned column is a container of its own**, so each row is two elements with the same `row-id`. The grid marks hovering and
-  selection on both. A selector for something in one part does not reach the other.
+- **Its cell is in the row like all others**, in a part that sticks to the edge while the others scroll below it. A colour on the row is
+  seen through both parts, and hovering is painted by each part for itself (`ROW_PARTS`).
 - **`lockPinned` is on every column** (`defaultColDef`). Without it, a header that is dragged onto this column, or held at the edge
   of the grid, is pinned too, and nothing in the app takes that back.
-- **Do not take its width off the room of the title.** `useTitleSpace` measures the viewport of the other columns, which the grid
-  has made narrower already.
+- **The room of the title leaves its width out, and nobody has to know it.** No element of the grid is as wide as that room: the
+  scroller's own width includes the pinned columns and the scroll bar. So `useTitleSpace` puts an invisible element into the scroller whose
+  width is made of the grid's own variables (`UNPINNED_WIDTH`), and measures that. A scroll bar or the column
+  that comes or goes changes it, which no event of the grid reports (`useTitleSpace.test.ts`, "stays at the right edge" in
+  `frontend/e2e/documents.spec.ts`).
 - Which rows have a button is asked with `canLeaveInbox()` (`inbox.ts`), as is which document comes next after an open one.
 - The button is not a toggle: no `aria-pressed`, see "Preview panel". While its document is on its way it stays the same element, so
   that it keeps the focus. A held Enter counts once, or it would empty the inbox.
@@ -271,6 +321,9 @@ Enforced by `DocumentsPage.inboxColumn.test.tsx`, `useInboxColumnFocus.test.tsx`
 AG Grid brings English texts of its own, here only for screen readers. `useGridLocaleText.ts` in
 `frontend/src/components/grid/` puts ours in their place. A grid feature that is turned on may need more
 of them; `useRowGrouping.test.tsx` fails for a text the grid asked for and we do not have.
+
+Two are no texts but how the grid puts them together: `labelWithState` and `hintSeparator`. The grid fills `${label}` and `${state}`
+in itself, so they are handed over as they are, in the place of our own placeholders.
 
 ## No column filters
 

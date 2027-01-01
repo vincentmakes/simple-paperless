@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ColDef } from "ag-grid-community";
 import { AgGridReact } from "ag-grid-react";
 import { useMemo, useState } from "react";
 import "@/lib/agGridSetup";
@@ -33,14 +34,17 @@ const AXIS: GroupAxis<Row> = {
     { key: "utilities", label: "Utilities", parent: "home" },
   ],
 };
+/** The same groups, but side by side. */
+const FLAT_AXIS: GroupAxis<Row> = { ...AXIS, nested: false };
+const COLUMNS: ColDef<Row>[] = [{ field: "title" }];
 const store = createSelectionStore();
 
-function Harness() {
+function Harness({ axis = AXIS, columns = COLUMNS }: { axis?: GroupAxis<Row>; columns?: ColDef<Row>[] }) {
   const [keys, setKeys] = useState<string[]>([]);
   const collapsed = useMemo(() => new Set(keys), [keys]);
   const grouping = useRowGrouping<Row>({
     rows: ROWS,
-    axis: AXIS,
+    axis,
     collapsed,
     onCollapsedChange: (next) => setKeys([...next]),
     selection: store,
@@ -52,17 +56,22 @@ function Harness() {
     <GroupHeaderContext.Provider value={grouping.headerActions}>
       <button onClick={grouping.collapseAll}>collapse all</button>
       <button onClick={grouping.expandAll}>expand all</button>
-      <AgGridReact<Row> {...grouping.gridProps} columnDefs={[{ field: "title" }]} domLayout="print" ensureDomOrder />
+      <AgGridReact<Row> {...grouping.gridProps} columnDefs={columns} domLayout="print" ensureDomOrder />
+      {grouping.stickyBars}
     </GroupHeaderContext.Provider>
   );
 }
-async function setup() {
+async function open() {
   store.clear();
-  render(<Harness />);
+  const view = render(<Harness />);
   await screen.findByText("Power bill");
   await screen.findByRole("button", { name: "Collapse Home" });
-  return userEvent.setup();
+  return view;
 }
+const setup = async () => {
+  await open();
+  return userEvent.setup();
+};
 const headerRow = (key: string) => document.querySelector<HTMLElement>(`.ag-row[row-id="header:place:${key}"]`)!;
 const order = () =>
   [...document.querySelectorAll(".ag-row")]
@@ -76,6 +85,30 @@ it("tells assistive technology the level and the state of each folder", async ()
   expect(headerRow("home")).toHaveAttribute("aria-expanded", "true");
   await user.click(screen.getByRole("button", { name: "Collapse Home" }));
   await waitFor(() => expect(headerRow("home")).toHaveAttribute("aria-expanded", "false"));
+});
+
+it("stays a treegrid when the columns change, and is a grid again without nesting", async () => {
+  const { rerender } = await open();
+  const root = screen.getByRole("treegrid");
+  const written: (string | null)[] = [];
+  const setAttribute = root.setAttribute.bind(root);
+  vi.spyOn(root, "setAttribute").mockImplementation((name, value) => {
+    if (name === "role") written.push(value);
+    setAttribute(name, value);
+  });
+  rerender(<Harness columns={[...COLUMNS, { field: "place" }]} />);
+  // With the one of the checkboxes.
+  await waitFor(() => expect(root).toHaveAttribute("aria-colcount", "3"));
+  // The grid has put its own there, or this test would show nothing.
+  expect(written).toContain("grid");
+  await waitFor(() => expect(root).toHaveAttribute("role", "treegrid"));
+
+  rerender(<Harness axis={FLAT_AXIS} />);
+  await waitFor(() => expect(root).toHaveAttribute("role", "grid"));
+  await waitFor(() => expect(root).toHaveAttribute("aria-colcount", "2"));
+  rerender(<Harness axis={FLAT_AXIS} columns={[...COLUMNS, { field: "place" }]} />);
+  await waitFor(() => expect(root).toHaveAttribute("aria-colcount", "3"));
+  expect(root).toHaveAttribute("role", "grid");
 });
 
 it("collapses with the left arrow and expands with the right one", async () => {

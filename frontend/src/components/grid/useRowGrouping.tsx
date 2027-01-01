@@ -13,6 +13,7 @@ import type {
   SelectionChangedEvent,
 } from "ag-grid-community";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { FULL_WIDTH_ROW, OWN_COLUMN_PREFIX, ROW, SELECTION_CHECKBOX } from "./agGridDom";
 import { CHECKBOX_COLUMN_WIDTH, GroupHeaderRow } from "./GroupHeader";
 import type { GroupHeaderActions } from "./groupHeaderContext";
 import {
@@ -62,15 +63,20 @@ export interface RowGroupingOptions<T extends { id: number }> {
 /**
  * The pinned bar covers the header row it belongs to, pixel for pixel, so the
  * row need not paint: seeing both for a frame would look like a double header.
- * It stays focusable and readable, and shows itself while it has the focus.
+ * It stays focusable and readable, and shows itself while the keyboard is in it:
+ * with its border it is a pixel off, and after a click there is no ring to show.
+ *
+ * It is above the bar all the same, so that a click on it reaches the row: that
+ * gives it the focus, and the arrow keys go on from there. The bar gets the
+ * clicks once it has left the row.
  */
 const sx = {
   position: "relative",
-  [`&:has(.${STICKY_RANGE_CLASS}) .ag-full-width-row:not(:focus-visible, :focus-within)`]: { opacity: 0 },
-  "& .ag-full-width-row:is(:focus-visible, :focus-within)": { zIndex: 2 },
+  [`&:has(.${STICKY_RANGE_CLASS}) ${FULL_WIDTH_ROW}:not(:focus-visible, :has(:focus-visible))`]: { opacity: 0 },
+  [`& ${FULL_WIDTH_ROW}`]: { zIndex: 4 },
 } as const;
 
-const isOwnColumn = (colId: string) => colId.startsWith("ag-Grid-");
+const isOwnColumn = (colId: string) => colId.startsWith(OWN_COLUMN_PREFIX);
 const selectEveryRow = () => true;
 
 const MOVES_FOCUS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"]);
@@ -81,6 +87,13 @@ const MOVES_FOCUS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home
  */
 const isOnControl = (event: Event | null | undefined) =>
   event?.target instanceof Element && event.target.closest("button, a, input") !== null;
+
+/**
+ * The checkbox in the row of a cell, or `null` while it is scrolled out of sight sideways.
+ * Clicking it, and not the store, keeps what Shift and the grid's memory of the last row do.
+ */
+const checkboxBeside = ({ target }: Event) =>
+  target instanceof Element ? (target.closest(ROW)?.querySelector<HTMLElement>(SELECTION_CHECKBOX) ?? null) : null;
 
 /**
  * Grouping, selection and row activation for an AG Grid Community instance:
@@ -177,7 +190,8 @@ export function useRowGrouping<T extends { id: number }>(options: RowGroupingOpt
       onCellDoubleClicked: ({ column, data, event }: CellDoubleClickedEvent<GroupedRow<T>>) => {
         if (!isOwnColumn(column.getColId()) && !isOnControl(event)) activate(data, "doubleClick");
       },
-      onCellKeyDown: ({ api, data, event }: CellKeyDownEvent | FullWidthCellKeyDownEvent) => {
+      onCellKeyDown: (cell: CellKeyDownEvent | FullWidthCellKeyDownEvent) => {
+        const { api, node, data, event } = cell;
         if (!(event instanceof KeyboardEvent)) return;
         if (MOVES_FOCUS.has(event.key)) {
           reportFocus(api);
@@ -188,6 +202,14 @@ export function useRowGrouping<T extends { id: number }>(options: RowGroupingOpt
         const info = (data as GroupedRow<T> | undefined)?.__group;
         if (!info) {
           if (event.key === "Enter") activate(data, "enter");
+          // In the checkbox column the grid does this. Elsewhere Space is the same as a click to it, and
+          // a click does not select here.
+          else if (event.key === " " && !event.repeat && node.selectable && "column" in cell && !isOwnColumn(cell.column.getColId())) {
+            const { shiftKey, ctrlKey, metaKey } = event;
+            const box = checkboxBeside(event);
+            if (box) box.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey, ctrlKey, metaKey }));
+            else latest.current.selection?.toggle([data!.id], !node.isSelected());
+          }
           return;
         }
         const { selection: store } = latest.current;

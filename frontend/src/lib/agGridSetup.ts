@@ -3,13 +3,18 @@
  *
  * Import this from the file that renders `<AgGridReact>`, and only from code
  * that loads with a page: an eager import would put the grid into the bundle
- * of every page. Row grouping lives in `components/grid/`; it relies on the
- * DOM of this major version (`.ag-full-width-container`), so check it in a
- * browser when the major changes.
+ * of every page.
+ *
+ * Row grouping, the room of the title and the marks on rows hang on the DOM of
+ * this major version: one element that scrolls both ways, with the column header
+ * in it, and one element per row. The names are in `components/grid/agGridDom.ts`.
+ * None of this is a public interface, and 36 replaced all of it, so check it in a
+ * browser when the major changes: a selector that matches nothing says nothing.
  */
 import {
   AllCommunityModule,
   ModuleRegistry,
+  enableDevValidations,
   provideGlobalGridOptions,
   themeQuartz,
 } from "ag-grid-community";
@@ -24,6 +29,11 @@ import {
 } from "@/theme/tokens";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
+
+// Without this the grid ignores an unknown or conflicting option in silence, and its messages are bare
+// numbers. On the console only: its panel would lie over the rows and be found by tests. A production
+// build drops it.
+if (import.meta.env.DEV) enableDevValidations({ showOverlayOn: [] });
 
 // Popups open in <body>, outside the grid's own scrolling and stacking.
 provideGlobalGridOptions({

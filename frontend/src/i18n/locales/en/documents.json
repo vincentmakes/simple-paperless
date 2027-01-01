@@ -43,7 +43,9 @@
     "deselectRow": "Press Space to take this document out of the selection",
     "checked": "selected",
     "unchecked": "not selected",
-    "sortHint": "Press Enter to sort"
+    "sortHint": "Press Enter to sort",
+    "labelWithState": "{{label}} ({{state}})",
+    "hintSeparator": ". "
   },
   "nesting": {
     "tags": "Show nested",

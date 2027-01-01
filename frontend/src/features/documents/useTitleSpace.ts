@@ -1,10 +1,11 @@
 import type { GridApi } from "ag-grid-community";
 import { useCallback, useLayoutEffect, useMemo, useState, type PointerEvent, type RefObject } from "react";
+import { HEADER_CELL, HEADER_EDGE, SCROLLER, UNPINNED_WIDTH } from "@/components/grid/agGridDom";
 import { CHECKBOX_COLUMN_WIDTH } from "@/components/grid/GroupHeader";
 import type { DocumentPrefs } from "./prefs";
 import type { TitleSpace } from "./useColumns";
 
-const TITLE_EDGE = '.ag-header-cell[col-id="title"] .ag-header-cell-resize';
+const TITLE_EDGE = `${HEADER_CELL}[col-id="title"] ${HEADER_EDGE}`;
 
 type Arrangement = Pick<DocumentPrefs, "columnOrder" | "columnWidths" | "hiddenColumns">;
 
@@ -26,14 +27,21 @@ export function useTitleSpace(
 } {
   const [width, setWidth] = useState<number | null>(null);
   useLayoutEffect(() => {
-    // Without the scroll bar, which the grid's own event about its size includes.
-    const viewport = api && grid.current?.querySelector(".ag-center-cols-viewport");
-    if (!viewport) return;
-    const measure = () => setWidth(viewport.clientWidth || null);
+    const scroller = api && grid.current?.querySelector(SCROLLER);
+    if (!scroller) return;
+    // The grid has no element that leaves out both the scroll bar and the pinned columns, and no event
+    // for when one of them comes or goes. So there is one of ours, which takes the grid's own numbers.
+    const room = document.createElement("div");
+    room.style.cssText = `position:absolute;height:0;visibility:hidden;width:${UNPINNED_WIDTH};`;
+    scroller.appendChild(room);
+    const measure = () => setWidth(room.clientWidth || null);
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(viewport);
-    return () => observer.disconnect();
+    observer.observe(room);
+    return () => {
+      observer.disconnect();
+      room.remove();
+    };
   }, [api, grid]);
 
   const [holding, setHolding] = useState<(Arrangement & { title: number; width: number | null }) | null>(null);

@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, openList, test } from "./fixtures";
+import { documentRows, scrollTop } from "./grid";
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -22,11 +23,10 @@ async function drag(page: Page, from: number, to: number, hold?: () => Promise<v
 }
 
 const isList = (url: string) => /\/api\/v1\/documents\?/.test(url);
-const scrolled = (page: Page) => page.locator(".ag-body-viewport").evaluate((viewport) => viewport.scrollTop);
 
 test("refreshes the list when it is pulled down from its top", async ({ page }) => {
   await openList(page);
-  const rows = page.locator(".ag-center-cols-container [role=row]");
+  const rows = documentRows(page);
   await expect(rows.first()).toBeVisible();
 
   // The answer waits until the mark has been seen at work.
@@ -48,16 +48,16 @@ test("refreshes the list when it is pulled down from its top", async ({ page }) 
 
 test("scrolls, and does not refresh, when the list is not at its top", async ({ page }) => {
   await openList(page);
-  await expect(page.locator(".ag-center-cols-container [role=row]").first()).toBeVisible();
+  await expect(documentRows(page).first()).toBeVisible();
   // A finger moving up scrolls down.
   await drag(page, 600, 300);
-  await expect.poll(() => scrolled(page)).toBeGreaterThan(100);
-  const before = await scrolled(page);
+  await expect.poll(() => scrollTop(page)).toBeGreaterThan(100);
+  const before = await scrollTop(page);
 
   const requests: string[] = [];
   page.on("request", (request) => requests.push(request.url()));
   await drag(page, 300, 520);
-  await expect.poll(() => scrolled(page)).toBeLessThan(before);
+  await expect.poll(() => scrollTop(page)).toBeLessThan(before);
   expect(requests.filter(isList)).toEqual([]);
   await expect(page.getByRole("progressbar", { name: "Refreshing…" })).toHaveCount(0);
 });

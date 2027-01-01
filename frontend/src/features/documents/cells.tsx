@@ -176,7 +176,7 @@ export function InboxCell({ data }: CellParams) {
   if (!data) return null;
   return (
     <Box
-      // The mark of the previewed row, see `DocumentGrid`: the eye is in the other part of the row.
+      // The mark of the previewed row, see `DocumentGrid`: the eye may have been scrolled out of sight.
       data-previewed={shownId === data.id || undefined}
       sx={{ display: "flex", alignItems: "center", height: "100%" }}
     >
