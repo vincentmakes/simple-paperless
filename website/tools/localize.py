@@ -78,7 +78,7 @@ FILTERS = {"html": None, "attribute": "text", "title": "text", "json": "json"}
 # The rule by which the app chooses, matchLanguage() in frontend/src/i18n/languages.ts. Whoever
 # comes from a page of this site has chosen, even if the browser does not let us store it.
 REDIRECT = """\
-<!-- Once, to the page in the visitor's language: the one chosen in the menu, or else the browser's. -->
+<!-- To the page in the language chosen in the menu, or else, for whoever comes from outside this site, in the browser's. -->
 <script>(function (pages) {
   var codes = Object.keys(pages), stored, wanted;
   function match(tag) {

@@ -18,9 +18,9 @@
 ## Checklist
 
 - [ ] Only files under `frontend/src/i18n/locales/<code>/` are changed
-- [ ] The `{{placeholders}}` are unchanged and not translated
+- [ ] The `{{placeholders}}` are unchanged and not translated, and so are the tags, such as `<em>` and `<a …>`
 - [ ] Terms follow Paperless-ngx's own translation where it has one (correspondent, document type,
       storage path, tag, archive serial number)
-- [ ] CI: Translations passed
+- [ ] CI: Translations passed, and Website if a `website.json` or a `language.json` is changed
 
 `VERSION` and `CHANGELOG.md` stay as they are: the maintainer adds the language to the next version.

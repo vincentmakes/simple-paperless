@@ -45,7 +45,7 @@ or edited. Searching does not load it, so read the file before you plan a change
 | `.claude/rules/gateway.md` | Session, CSRF, upstream client, error mapping, file proxy, uploads, fake server |
 | `.claude/rules/frontend-grids.md` | Document grid, row grouping, selection, columns, phone rows |
 | `.claude/rules/frontend-patterns.md` | Request hooks, providers, pickers, dialogs, upload queue, preview, detail overlay |
-| `.claude/rules/website.md` | The website and the documentation pages: sources, generated files, page map, build |
+| `.claude/rules/website.md` | The website and the documentation pages: sources, themes, languages, generated files, page map, build |
 | `frontend/UI_GUIDELINES.md` | Design system: tokens, layout patterns, phone rules, accessibility |
 | `dev/ARCHITECTURE.md` | Reference: environment variables, error codes, the gateway API |
 
@@ -116,7 +116,7 @@ Paperless-ngx   PAPERLESS_URL, REST API version 9
 | `frontend/src/pwa/` | Install offer and update notice of the installable app |
 | `frontend/e2e/` | Browser tests of the production build |
 | `docs/` | The documentation pages (MkDocs, `mkdocs.yml`), and the pictures that the README, the pages and the website share |
-| `website/` | The marketing page at simple-paperless.verdet.me, and the build of it and of the documentation; never in the image |
+| `website/` | The marketing page at simple-paperless.verdet.me, as templates whose texts are in `frontend/src/i18n/locales/`, and the build of it and of the documentation; never in the image |
 
 ## Backend conventions
 
@@ -193,6 +193,8 @@ Detail → `.claude/rules/frontend-patterns.md`, `.claude/rules/frontend-grids.m
   name, and any part of the English namespace files. `frontend/src/i18n/index.ts` finds the folders by itself, so
   there is no list to edit, and loads a language when it is chosen; English is in the bundle. What a language
   lacks, file, key or plural, is shown in English.
+- **`website.json` in these folders holds the texts of the marketing page**, not of the app. The client does not ship it, and the
+  website's build checks its keys instead of `keys.test.ts`. What is said below about translations holds for it too. Detail → `.claude/rules/website.md`
 - Values are interpolated with `{{name}}`. Anything that depends on a number needs both `_one` and
   `_other`. Never build a sentence by joining keys.
 - `frontend/src/i18n/keys.test.ts` fails when a key in the code has no English text, when a plural
@@ -201,8 +203,8 @@ Detail → `.claude/rules/frontend-patterns.md`, `.claude/rules/frontend-grids.m
 - `frontend/src/i18n/locales.test.ts` checks every other language: only files and keys that English has, no
   empty text, no broken or invisible character (no-break spaces and joiners are allowed), the same `{{placeholders}}`
   (a plural may leave out the count), and of a plural all the forms that the language has, not only `_one` and
-  `_other`. A missing text never fails. The rules are in `frontend/src/i18n/tools.ts`, which `frontend/scripts/i18n.mjs`
-  uses too. Right-to-left languages are refused, because the layout cannot be mirrored.
+  `_other`. A translation has exactly the tags of its English text (`<em>`, `<a …>`). A missing text never fails.
+  The rules are in `frontend/src/i18n/tools.ts`, which `frontend/scripts/i18n.mjs` uses too. Right-to-left languages are refused, because the layout cannot be mirrored.
 - **A pull request that changes an English text changes or removes that key in every other language**, because a
   wrong translation is worse than an English text. `npm run i18n:prune` does the removing. A new key needs nothing.
 - How somebody outside the project adds or improves a language is in `TRANSLATING.md`, which the documentation shows as a page. Keep it true.
@@ -297,8 +299,8 @@ CI (`.github/workflows/ci.yml`) has eight kinds of job: *Backend lint and tests*
 *Website* and *Translations*. *Docker image* starts the image read-only and checks that it serves the app, for
 amd64 and, emulated, for arm64. *Website* does what `make site` does. Cloudflare Pages publishes the site from
 `main`; there is no deploy workflow. *Translations* runs the tests in `frontend/src/i18n/` and `i18n:check`, and is
-the only job for a change of translations alone. From a fork, a pull request with translations may contain nothing
-else; removing with `i18n:prune` what an English text changed in the same pull request made stale does not count as one.
+the only job for a change of the app's translations alone; a `website.json` or a `language.json` concerns *Website* too,
+whose build reads them. From a fork, a pull request with translations may contain nothing else; removing with `i18n:prune` what an English text changed in the same pull request made stale does not count as one.
 
 **A pull request runs only the jobs that its files concern**; `main` runs all of them with every commit. Which
 files concern which job is decided by `scripts/ci/areas.sh`, whose examples are in `scripts/ci/areas.test.sh`.
