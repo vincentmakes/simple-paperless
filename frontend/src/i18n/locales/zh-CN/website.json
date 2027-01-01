@@ -1,0 +1,388 @@
+{
+  "meta": {
+    "title": "Simple Paperless | 用虚拟文件夹浏览 Paperless-ngx 归档",
+    "shareTitle": "Simple Paperless：用虚拟文件夹浏览你的 Paperless-ngx 归档",
+    "description": "简洁、适合手机使用的网页客户端，以虚拟文件夹显示你现有的 Paperless-ngx 归档，支持快速预览、编辑、已保存的视图和上传。",
+    "imageAlt": "Simple Paperless 标志，旁边是电脑和手机上的文档列表"
+  },
+  "bar": {
+    "skip": "跳到内容",
+    "label": "主导航",
+    "features": "功能",
+    "screenshots": "截图",
+    "howItWorks": "工作流程",
+    "install": "安装",
+    "docs": "文档",
+    "tryDemo": "试用演示",
+    "language": "语言",
+    "toDark": "切换到深色主题",
+    "toLight": "切换到浅色主题",
+    "menu": "菜单"
+  },
+  "app": {
+    "storagePath": "保存路径",
+    "tag": "标签",
+    "tags": "标签",
+    "correspondent": "往来方",
+    "type": "类型",
+    "year": "年",
+    "month": "月",
+    "searchDocuments": "搜索文档",
+    "username": "用户名",
+    "password": "密码",
+    "signInWith": "使用 … 登录"
+  },
+  "example": {
+    "document": "2026年第四季度宽带账单",
+    "date": "2026年12月11日",
+    "month": "2026年12月",
+    "inbox": "收件箱",
+    "home": "家庭",
+    "utilities": "生活缴费",
+    "internet": "宽带",
+    "invoice": "发票",
+    "finance": "财务",
+    "bank": "银行",
+    "taxes": "税务",
+    "money": "收支",
+    "tax2025": "2025年税务",
+    "waterStatement": "水费账单",
+    "internetBill": "宽带账单",
+    "advanceTax": "预缴税款"
+  },
+  "hero": {
+    "tag": "开源，配合你现有的服务器使用",
+    "title": "用<span class=\"nb\">虚拟文件夹</span>浏览你的 Paperless-ngx 归档",
+    "lead": "简洁、适合手机使用的网页客户端。虚拟文件夹是一种查看方式，而不是存放位置，它根据 Paperless-ngx 中已有的文档信息生成。",
+    "getStarted": "开始使用",
+    "note": "演示在 GitHub Codespaces 中运行。请使用 <code>demo</code> / <code>demo</code> 登录。",
+    "desktopAlt": "电脑上的文档列表，按保存路径分组：虚拟文件夹 Work、Clients、Meridian Publishing 和 Invoices 逐层展开，直到其中的文档",
+    "phoneAlt": "手机上的同一归档，采用深色主题，以列表显示缩略图和标签"
+  },
+  "facts": {
+    "label": "概要",
+    "beside": { "title": "与 Paperless-ngx 并行运行", "text": "使用你现有的服务器，3.5 或更高版本" },
+    "accounts": { "title": "沿用其账户和权限", "text": "你只会看到它允许你查看的内容" },
+    "nothing": { "title": "不存储文档", "text": "没有数据库，也没有数据文件夹" },
+    "image": { "title": "Docker Compose 或 Unraid", "text": "同一个镜像，支持 amd64 和 arm64" },
+    "openSource": { "title": "开源", "text": "MIT 许可证" }
+  },
+  "folders": {
+    "name": "虚拟文件夹",
+    "title": "虚拟文件夹是一种查看方式，而不是存放位置",
+    "lead": "一个文档可以同时出现在多个虚拟文件夹中，例如出现在它的每个标签下。你可以根据要找的内容选择合适的层级。",
+    "document": "示例文档",
+    "oneDocument": "一个文档",
+    "views": "可以出现在任意多个虚拟文件夹中",
+    "caption": "保存路径显示为层层嵌套的虚拟文件夹",
+    "alt": "文档按保存路径分组，显示为层层嵌套的虚拟文件夹：Finance 中的 Taxes 已展开，其中有 2024 和 2025，2025 中有 Receipts，各自的文档缩进显示在下方；筛选侧边栏中是同样的树形结构",
+    "names": {
+      "title": "根据名称生成",
+      "text": "名为 <code>财务/税务</code> 的保存路径会显示为<em>财务</em>中的<em>税务</em>。只需一个 <code>/</code>，就能形成虚拟文件夹。"
+    },
+    "branches": {
+      "title": "展开、收起、筛选",
+      "text": "在列表中展开或收起整个分支，也可以在侧边栏中用同样的保存路径树或标签树进行筛选。"
+    },
+    "unchanged": {
+      "title": "不做任何改动",
+      "text": "不会在服务器上创建文件夹，也不会移动或复制文件。标签、保存路径和权限均按原样使用。"
+    }
+  },
+  "shots": {
+    "title": "查找、阅读、更正",
+    "lead": "应用截图，其中的归档为虚构。点击图片可放大查看。",
+    "tags": {
+      "name": "嵌套标签",
+      "title": "标签树，最多五层",
+      "text": "在 Paperless-ngx 中，标签可以有父标签。无论是在列表中、筛选中、选择标签时，还是在<em>管理</em>中，此应用都按这种层级显示标签。",
+      "counted": "文档列在它所带的最深层标签下，在每个父标签中只计一次。",
+      "parents": "添加标签时会一并添加其父标签，与 Paperless-ngx 的规则一致。应用会立即显示这一变化并给出提示。",
+      "sideBySide": "如果你希望所有标签并列显示，请关闭<em>按层级显示</em>。",
+      "more": "进一步了解嵌套标签",
+      "caption": "以树形显示的嵌套标签",
+      "alt": "文档按嵌套标签分组，共四层：Money 下的 Taxes 中的 Tax 2025 已展开，显示它自己的文档以及其中 Deductions 的文档；旁边的筛选中是同样的树形结构"
+    },
+    "preview": {
+      "name": "快速预览",
+      "title": "不离开列表即可阅读和更正",
+      "text": "预览在列表旁打开，并随着你点击或用方向键在各行间移动而切换。",
+      "saved": "标题、标签和其他详细信息在更改时即会保存，并可<em>撤销</em>。",
+      "inbox": "<em>移出收件箱</em>会打开收件箱中的下一个文档。",
+      "rotate": "旋转 PDF 后，Paperless-ngx 中的文件也会随之旋转。",
+      "more": "处理收件箱",
+      "caption": "在列表旁预览和编辑",
+      "alt": "文档列表右侧的面板中显示一张发票的预览，文件上方是可编辑的标题、标签和详细信息"
+    },
+    "views": {
+      "name": "已保存的视图",
+      "title": "常用的搜索，一键打开",
+      "text": "视图会保存搜索、筛选条件和排序。它就是 Paperless-ngx 中真正的已保存视图，仅你可见，并可在每台设备上使用。",
+      "remembered": "分组和列会随视图一起保留，仅对你个人生效。",
+      "differs": "当列表与打开的视图不同时，应用会提供<em>更新</em>和<em>重置</em>。",
+      "partly": "如果视图包含此应用无法识别的规则，会标记为<em>部分显示</em>，这些规则会保留。",
+      "more": "进一步了解已保存的视图",
+      "alt": "侧边栏中显示已保存视图的标签页；列表与打开的视图不同，因此提供 Update 和 Reset"
+    },
+    "page": {
+      "title": "每个文档都有自己的页面",
+      "text": "包含预览、可编辑的详细信息和提取的文本。",
+      "caption": "文档及其详细信息",
+      "alt": "一个文档，左侧是预览，右侧是可编辑的详细信息"
+    },
+    "upload": {
+      "name": "上传",
+      "text": "可通过按钮、拖放或手机相机上传。详细信息可选填。",
+      "alt": "上传对话框，其中有两个文件和可选填的详细信息"
+    },
+    "sideBySide": {
+      "title": "并列显示标签",
+      "text": "带有多个标签的文档会出现在每个标签的分组中。",
+      "caption": "按标签分组，不按层级显示",
+      "alt": "按标签分组的文档列表，左侧是筛选侧边栏"
+    }
+  },
+  "phone": {
+    "name": "在手机上",
+    "title": "整个归档，随身携带",
+    "lead": "手机上的虚拟文件夹、筛选和文档与电脑上相同。",
+    "open": "逐层展开虚拟文件夹，直到找到文档，列表中显示缩略图和标签。",
+    "filter": "保存路径以虚拟文件夹树显示，可用于筛选。",
+    "upload": "使用手机相机上传。",
+    "install": "通过 HTTPS 访问时，可以安装应用。",
+    "filtersCaption": "手机：筛选",
+    "filtersAlt": "手机上的筛选面板，保存路径显示为虚拟文件夹树，另有一个用于显示 375 个文档的按钮",
+    "documentsCaption": "手机：文档",
+    "documentsAlt": "手机上的文档列表，按保存路径分组：虚拟文件夹 Work、Clients、Meridian Publishing 和 Invoices 逐层展开，直到其中的文档"
+  },
+  "dark": {
+    "name": "深色主题",
+    "title": "浅色与深色",
+    "lead": "应用本身提供浅色和深色主题，电脑和手机上均可使用。",
+    "alt": "深色主题下的文档列表"
+  },
+  "how": {
+    "title": "从扫描仪到归档",
+    "lead": "这是使用 Paperless-ngx 的一种常见方式，以及此应用在其中的位置。前三步无需你参与，各工具之间通过标签交接文档。",
+    "alt": "从左到右共五个步骤。无需你参与：1，扫描仪将纸质文件保存到网络文件夹；2，Paperless-ngx 接收文件，读取文本，并添加收件箱标签和 AI 工具所等待的标签；3，Paperless-AI 填写标题、往来方、类型和标签，并移除它自己的标签。由你在 Simple Paperless 中完成：4，检查并更正文档，或用“重新分析”将其退回；5，将文档移出收件箱。",
+    "scanner": "扫描仪",
+    "you": "你",
+    "scan": { "title": "扫描", "text": "扫描仪将纸质文件保存到网络文件夹。" },
+    "takeIn": {
+      "title": "接收",
+      "text": "读取文本并添加两个标签：收件箱标签，以及 AI 工具所等待的标签。"
+    },
+    "analyse": {
+      "title": "分析",
+      "text": "填写标题、往来方、类型和标签，然后移除它自己的标签。"
+    },
+    "check": {
+      "title": "检查和更正",
+      "text": "按<em>收件箱</em>筛选，在列表旁查看预览，更正有误之处。"
+    },
+    "remove": {
+      "title": "移出收件箱",
+      "text": "只需一个按钮。文档移出收件箱，并打开下一个文档。",
+      "detail": "更正有误之处，然后按一个按钮：文档移出收件箱，并打开下一个文档，直到全部处理完。"
+    },
+    "again": {
+      "title": "重新分析",
+      "text": "如果 AI 工具对某个文档分析有误，按一个按钮即可将其退回。没有 AI 工具时，应用的使用方式不变，只是需要手动填写的内容更多。",
+      "more": "设置 AI 工具"
+    }
+  },
+  "features": {
+    "title": "全部功能",
+    "storagePaths": {
+      "title": "保存路径显示为虚拟文件夹",
+      "text": "在列表和筛选中层层嵌套，根据保存路径的名称生成。"
+    },
+    "list": { "title": "文档列表", "text": "列可以排序、移动、调整宽度和隐藏。" },
+    "thumbnail": {
+      "title": "缩略图",
+      "text": "将鼠标指向标题或旁边的眼睛图标时，会显示文档的小图。"
+    },
+    "tags": "在列表中、筛选中以及选择标签时，标签都显示在其父标签下。",
+    "preview": "显示在列表旁，并随着你点击或用方向键在各行间移动而切换。",
+    "editing": "在预览中编辑",
+    "search": {
+      "title": "搜索和筛选",
+      "text": "搜索和筛选条件包含在网址中，因此可以加入书签。"
+    },
+    "many": {
+      "title": "批量处理文档",
+      "text": "在列表中选择多个文档，一起编辑。"
+    },
+    "views": "保存搜索、筛选条件和排序，与 Paperless-ngx 共用。",
+    "grouping": {
+      "title": "分组",
+      "text": "按标签、往来方、文档类型、保存路径、年或月分组。带有多个标签的文档会出现在每个标签的分组中。"
+    },
+    "page": { "title": "完整页面", "text": "PDF 和图片的预览，以及提取的文本。" },
+    "upload": "可通过按钮、拖放或手机相机上传。",
+    "remove": "只需一个按钮，随后会打开收件箱中的下一个文档。在快速预览中也可使用。",
+    "rotate": {
+      "title": "旋转 PDF",
+      "text": "在预览中旋转，Paperless-ngx 中的文件也会随之旋转。仅文档所有者可以旋转；没有所有者的文档也可旋转。"
+    },
+    "again": "只需一个按钮，适用于 Paperless-AI 等 AI 工具。",
+    "signOn": {
+      "title": "单点登录",
+      "text": "通过你的 Paperless-ngx 所用的 OpenID Connect 提供方登录。"
+    },
+    "manage": {
+      "title": "管理",
+      "text": "管理标签、往来方、文档类型和保存路径，嵌套标签和虚拟文件夹以树形显示。"
+    },
+    "installable": {
+      "title": "可安装",
+      "text": "可安装在手机和电脑上，提供浅色和深色主题。"
+    }
+  },
+  "install": {
+    "title": "填好两项设置即可启动",
+    "lead": "使用 Docker Compose，或在 Unraid 上通过 Community Applications 安装。",
+    "ways": "安装方式",
+    "copy": "复制",
+    "copied": "已复制",
+    "docker": {
+      "lead": "在<a href=\"https://github.com/vincentmakes/simple-paperless\" target=\"_blank\" rel=\"noopener\">代码仓库</a>的副本中：",
+      "create": "创建你的设置",
+      "secretComment": "用作 SECRET_KEY 的值",
+      "set": "在 <code>.env</code> 中设置两个值",
+      "generatedValue": "生成的值",
+      "start": "启动，然后打开 <code>http://localhost:8989</code>",
+      "signIn": "使用你的 Paperless-ngx 账户登录。如果从其他设备访问，请使用 HTTPS，或先阅读<a href=\"/docs/configuration/without-https/\">不使用 https 运行</a>。"
+    },
+    "unraid": {
+      "install": "从 Community Applications 安装",
+      "search": "在其中搜索 <em>Simple Paperless</em>，或打开它的页面：",
+      "open": "在 Community Apps 中打开",
+      "fields": "填写两个必填字段",
+      "address": "<em>Paperless-ngx Address</em>：容器访问 Paperless-ngx 所用的地址，请填写服务器的地址和端口，不要使用 <code>localhost</code>。",
+      "secret": "<em>Secret Key</em>：在 Unraid 的终端中生成。",
+      "start": "启动并登录",
+      "signIn": "使用你的 Paperless-ngx 账户。",
+      "http": "如果通过未加密的 <code>http://</code> 地址（例如 <code>http://tower:8989</code>）打开应用，需要将字段 <em>HTTPS Only</em> 设为 <code>false</code> 才能登录。其影响请参阅<a href=\"/docs/configuration/without-https/\">不使用 https 运行</a>。",
+      "appdata": "应用不存储任何内容，因此没有 appdata 文件夹。",
+      "guide": "Unraid 指南",
+      "template": "GitHub 上的模板"
+    },
+    "need": {
+      "label": "开始之前",
+      "title": "你需要",
+      "version": "Paperless-ngx 3.5 或更高版本",
+      "docker": "Docker 及 Compose，或 Unraid",
+      "https": "HTTPS；在可信的家庭网络中，不使用也可以运行",
+      "more": "运行要求"
+    },
+    "demo": {
+      "title": "只想看看？",
+      "text": "演示中有约 375 个虚构的文档。你需要一个 GitHub 账户。"
+    }
+  },
+  "data": {
+    "name": "你的数据",
+    "title": "以你的身份操作，自身不留存数据",
+    "lead": "你使用自己的 Paperless-ngx 账户登录。此后应用以你的身份操作：你只能查看和更改 Paperless-ngx 允许你访问的内容。",
+    "kept": {
+      "title": "保存哪些内容，保存在哪里",
+      "password": "不保存。仅使用一次，用于获取令牌。",
+      "tokenName": "API 令牌",
+      "token": "保存在 Cookie 中，并用你的 <code>SECRET_KEY</code> 加密。浏览器中的脚本无法读取。",
+      "viewName": "显示设置",
+      "view": "保存在你的浏览器中。已保存视图的显示设置则保存在你的 Paperless-ngx 设置中。",
+      "restName": "文档、标签和其他所有内容",
+      "rest": "仅保存在 Paperless-ngx 中。",
+      "more": "登录与数据"
+    },
+    "protection": {
+      "title": "如何保护",
+      "address": "服务器地址在配置中固定。浏览器无法让应用访问其他地址。",
+      "requests": "页面不从其他服务器加载任何内容，由内容安全策略（Content Security Policy）强制执行。",
+      "cookie": "会话 Cookie 仅通过 HTTPS 传输，除非你关闭此限制。",
+      "origin": "更改操作需要特定的请求头和来源，其他网站无法发送。",
+      "files": "浏览器中只显示 PDF 和图片。其他文件类型一律只能下载。",
+      "attempts": "按客户端地址限制登录尝试次数。",
+      "container": "容器以非 root 用户运行，使用只读文件系统，并且不写访问日志。"
+    },
+    "security": "安全"
+  },
+  "faq": {
+    "name": "常见问题",
+    "title": "使用须知",
+    "lead": "其他内容请参阅<a href=\"/docs/\">使用文档</a>。",
+    "replace": {
+      "question": "它会取代 Paperless-ngx 吗？",
+      "answer": "不会。它是一个网页客户端，配合你现有的 Paperless-ngx 服务器使用，并与其并行运行。它需要 Paperless-ngx 3.5 或更高版本，使用其账户和权限，自身不存储任何文档。"
+    },
+    "server": {
+      "question": "它会更改我服务器上的内容吗？",
+      "answer": "虚拟文件夹不会带来任何更改：不会在服务器上创建文件夹，也不会移动或复制文件。你在应用中编辑的内容，例如标题或标签，会在 Paperless-ngx 中更改，但以你在其中的权限为限。如果你为文档设置其他保存路径，Paperless-ngx 则会移动文件。"
+    },
+    "database": {
+      "question": "它需要数据库吗？",
+      "answer": "不需要。应用不存储任何内容，因此也没有需要备份的数据文件夹。你的文档、标签和其他所有内容都只保存在 Paperless-ngx 中。"
+    },
+    "unraid": {
+      "question": "它能在 Unraid 上运行吗？",
+      "answer": "可以。它已收录在 Unraid 的 <a href=\"https://ca.unraid.net/apps/simple-paperless-1e2jwyj1j5to53\" target=\"_blank\" rel=\"noopener\">Community Applications</a> 中，在其中搜索 <em>Simple Paperless</em> 即可。有两个必填字段：你的 Paperless-ngx 服务器地址和一个密钥。应用不存储任何内容，因此没有 appdata 文件夹。请参阅 <a href=\"/docs/getting-started/unraid/\">Unraid 指南</a>。"
+    },
+    "demo": {
+      "question": "没有服务器也能试用吗？",
+      "answer": "可以。<a href=\"https://codespaces.new/vincentmakes/simple-paperless\" target=\"_blank\" rel=\"noopener\">演示</a>会在 GitHub Codespaces 中打开应用，其中有一个模拟的 Paperless-ngx 服务器和约 375 个虚构文档组成的归档。你需要一个 GitHub 账户，使用时间会计入该账户的 Codespaces 配额。请使用 <code>demo</code> / <code>demo</code> 登录。"
+    },
+    "phone": {
+      "question": "它能在手机上使用吗？",
+      "answer": "可以。列表、虚拟文件夹、筛选、预览和上传在手机上和电脑上都可使用。通过 HTTPS 访问时可以安装应用，你还可以使用手机相机上传。"
+    },
+    "ai": {
+      "question": "它可以配合哪些 AI 工具使用？",
+      "answer": "任何在文档获得特定标签时进行分析的工具都可以，例如 Paperless-AI。<em>重新分析</em>按钮会为文档添加此标签；应用本身不与 AI 工具通信。没有 AI 工具时，应用的使用方式不变。<a href=\"/docs/configuration/ai-tool/\">如何设置</a>。"
+    },
+    "signOn": {
+      "question": "用户可以通过我们的身份提供方登录吗？",
+      "answer": "可以，前提是他们通过 OpenID Connect 登录 Paperless-ngx，例如使用 Authentik、Authelia 或 Keycloak。此时登录页面会多出一个按钮。密码和 API 令牌仍可使用。<a href=\"/docs/configuration/single-sign-on/\">启用前须知</a>。"
+    },
+    "https": {
+      "question": "它需要 HTTPS 吗？",
+      "answer": "请使用 HTTPS。在所有设备都可信的家庭网络中，更改一项设置后，不使用 HTTPS 也可以运行。但此时所有传输均不加密，也无法安装应用。<a href=\"/docs/configuration/without-https/\">这意味着什么</a>。"
+    },
+    "languages": {
+      "question": "它支持哪些语言？",
+      "answer": "支持英语，以及已有翻译的语言，其中包括法语、德语、意大利语、西班牙语、葡萄牙语、简体中文和韩语。应用会跟随浏览器的语言，你也可以在<em>设置</em>中选择其他语言。尚未翻译的内容以英语显示。<a href=\"/docs/development/translating/\">如何添加或改进语言</a>。"
+    }
+  },
+  "about": {
+    "name": "关于",
+    "title": "由 {{author}} 开发",
+    "text": "<strong>Simple Paperless</strong> 是 {{author}} 的开源项目，采用 MIT 许可证。这是一个独立项目，与 Paperless-ngx 项目没有关联，也未获得其认可。",
+    "source": "源代码、使用文档和本网站都在 <a href=\"https://github.com/vincentmakes/simple-paperless\" target=\"_blank\" rel=\"noopener\">GitHub</a> 上。",
+    "photo": "{{author}} 的简历"
+  },
+  "footer": {
+    "tagline": "用虚拟文件夹浏览你的 Paperless-ngx 归档。",
+    "label": "页脚",
+    "thisPage": "本页",
+    "documentation": "使用文档",
+    "quickStart": "快速开始",
+    "settings": "设置",
+    "releaseNotes": "版本说明",
+    "project": "项目",
+    "licence": "许可证：MIT",
+    "thirdParty": "第三方许可证",
+    "independent": "独立项目，与 Paperless-ngx 项目没有关联，也未获得其认可。"
+  },
+  "lightbox": {
+    "previous": "上一张图片",
+    "next": "下一张图片",
+    "close": "关闭"
+  },
+  "notFound": {
+    "metaTitle": "找不到页面 | Simple Paperless",
+    "description": "此地址没有对应的 Simple Paperless 页面。请前往主页或使用文档。",
+    "title": "找不到页面",
+    "lead": "这个地址不在我们的任何虚拟文件夹中。",
+    "home": "前往主页"
+  }
+}
