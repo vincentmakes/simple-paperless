@@ -10,17 +10,30 @@ docs_dir: docs
 
 theme:
   name: material
-  # The page for unknown addresses. Outside docs/, where it would be taken for a page.
+  # The page for unknown addresses, and the script that lets the scheme follow the system.
+  # Outside docs/, where they would be taken for pages.
   custom_dir: scripts/docs/overrides
   logo: logo-mark.svg
   favicon: favicon.svg
   # Inter comes from docs/fonts (stylesheets/extra.css), not from Google.
   font: false
-  # One theme, light, whatever the system is set to.
+  # As the system is set, until a visitor uses the switch. Light is first and dark is second:
+  # scripts/docs/overrides/main.html counts on it. The colours are in docs/stylesheets/extra.css.
   palette:
-    scheme: default
-    primary: custom
-    accent: custom
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark theme
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light theme
   features:
     - navigation.tabs
     - navigation.sections

@@ -1,6 +1,7 @@
-/* The website's look, in the colours of docs/social-preview.png. One theme.
-   Colours, radii and shadows come from tokens.css, which is generated from the
-   app's own design tokens; no colour is written here. */
+/* The website's look, in the colours of docs/social-preview.png, in a light and a dark
+   theme. Colours, radii and shadows come from tokens.css, which is generated from the
+   app's own design tokens; no colour is written here. Which theme it is, is decided
+   there too: it gives the same names other values, so a rule here is for both. */
 
 @font-face {
   font-family: "Inter Variable";
@@ -12,19 +13,18 @@
 /* A band in the brand's colour. Its text is white: the light teal reaches only 3:1
    on it, which is enough for an icon or a line, and not for words. */
 .teal {
-  --ground: var(--brand);
+  --ground: var(--band);
   --text: var(--ink-light);
   --muted: var(--ink-light);
   --accent: var(--ink-light);
+  --on-accent: var(--band);
   --line: color-mix(in srgb, var(--ink-light) 24%, transparent);
 }
 
 :root {
-  color-scheme: light;
-  --accent: var(--brand);
   /* A deeper step of the teal, for what has to stand out from a teal band. */
   --deep: color-mix(in srgb, var(--brand) 42%, var(--ink-dark));
-  --glow: color-mix(in srgb, var(--brand-light) 48%, transparent);
+  --glow: color-mix(in srgb, var(--band-glow) 48%, transparent);
   --bar: 72px;
   --radius-card: calc(var(--radius-surface) * 1.5);
   --gap: clamp(20px, 2.4vw, 32px);
@@ -65,7 +65,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .skip-link {
   position: fixed; left: 16px; top: -80px; z-index: 100;
   padding: 12px 20px; border-radius: var(--radius-control);
-  background: var(--accent); color: var(--ink-light); font-weight: 600;
+  background: var(--accent); color: var(--on-accent); font-weight: 600;
 }
 .skip-link:focus { top: 12px; }
 
@@ -82,7 +82,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .btn .icon { width: 22px; height: 22px; }
 .btn-light { background: var(--ink-light); color: var(--brand); box-shadow: var(--shadow-mid); }
 .btn-light:hover { box-shadow: var(--shadow-high); }
-/* The same weight on a light ground. */
+/* The same weight on paper. */
 .btn-brand { background: var(--brand); color: var(--ink-light); }
 .btn-brand:hover { box-shadow: var(--shadow-mid); }
 .btn-glass {
@@ -124,7 +124,16 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .bar-nav .icon { width: 20px; height: 20px; }
 .bar-nav .btn { margin-inline: 8px 4px; }
 .bar .icon-btn { color: var(--ink-light); }
-.menu-toggle { display: none; }
+.menu-toggle, .theme-toggle { display: none; }
+.js .theme-toggle { display: grid; }
+/* The sign of the theme that the switch leads to. Two rules, as in tokens.css. */
+.to-light { display: none; }
+:root[data-theme="dark"] .to-dark { display: none; }
+:root[data-theme="dark"] .to-light { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .to-dark { display: none; }
+  :root:not([data-theme="light"]) .to-light { display: block; }
+}
 .bar :focus-visible, .hero :focus-visible, .side-brand :focus-visible, .code :focus-visible { outline-color: var(--ink-light); }
 
 @media (max-width: 1099px) {
@@ -145,7 +154,9 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 
 /* ── Frames around pictures ──────────────────────────────────────────────── */
 
+/* Light in the dark theme too, like the pictures in them: a dark title bar would look pasted on. */
 .window {
+  --ground: var(--window); --line: var(--window-line); --paper: var(--ink-light);
   display: block; position: relative; overflow: hidden;
   border-radius: var(--radius-card); background: var(--paper);
   box-shadow: 0 0 0 1px var(--line), var(--shadow-high);
@@ -185,10 +196,10 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
   padding: calc(var(--bar) + clamp(40px, 7vw, 88px)) 0 clamp(150px, 15vw, 200px);
   background:
     /* Plain teal behind the bar, where the glow would be too light for white words. */
-    linear-gradient(var(--brand) 50px, transparent 170px),
-    radial-gradient(min(1000px, 56vw) 700px at 90% 30%, color-mix(in srgb, var(--brand-light) 64%, transparent), transparent),
+    linear-gradient(var(--band) 50px, transparent 170px),
+    radial-gradient(min(1000px, 56vw) 700px at 90% 30%, color-mix(in srgb, var(--band-glow) 64%, transparent), transparent),
     radial-gradient(700px 520px at 0% 110%, color-mix(in srgb, var(--ink-dark) 34%, transparent), transparent),
-    var(--brand);
+    var(--band);
 }
 /* A grid of points that fades out towards the edges. */
 .hero::before {
@@ -214,7 +225,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .hero-note { margin-top: 20px; font-size: 0.9375rem; }
 .hero-media { position: relative; }
 /* Wider than its column: it runs out of the picture at the right edge. */
-.hero-window { width: 900px; --line: color-mix(in srgb, var(--ink-dark) 14%, transparent); --paper: var(--ink-light); box-shadow: 0 0 0 1px var(--line), 0 32px 90px color-mix(in srgb, var(--ink-dark) 42%, transparent); }
+.hero-window { width: 900px; --line: color-mix(in srgb, var(--ink-dark) 14%, transparent); box-shadow: 0 0 0 1px var(--line), 0 32px 90px color-mix(in srgb, var(--ink-dark) 42%, transparent); }
 .hero-window::before { display: none !important; }
 .hero-phone { position: absolute; right: -8px; bottom: -84px; width: 254px; }
 
@@ -314,7 +325,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .tile { display: flex; flex-direction: column; overflow: hidden; border-radius: var(--radius-card); background: var(--brand-wash); }
 .tile-text { padding: 28px 28px 24px; flex: 1; }
 .tile h3 { display: flex; align-items: center; gap: 10px; }
-.tile h3 .icon { color: var(--brand); }
+.tile h3 .icon { color: var(--accent); }
 .tile p { margin-top: 8px; }
 /* Cut on purpose: the part that the text is about, at a size at which it can be read. */
 .tile .shot { aspect-ratio: 5 / 4; margin-left: 28px; border-radius: var(--radius-surface) 0 0 0; box-shadow: 0 0 0 1px var(--line), var(--shadow-mid); }
@@ -338,7 +349,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
   background:
     radial-gradient(900px 520px at 50% 88%, var(--glow), transparent),
     radial-gradient(700px 420px at 100% 0, color-mix(in srgb, var(--ink-dark) 26%, transparent), transparent),
-    var(--brand);
+    var(--band);
 }
 .dark-band .eyebrow .icon { color: var(--brand-light); }
 /* Its title bar has the dark theme too, or the picture would look pasted in. */
@@ -378,7 +389,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .card.linked:hover { transform: translateY(-3px); box-shadow: 0 0 0 1px var(--hue), var(--shadow-mid); }
 /* The little pictures are in the brand's colour; only tags have colours of their own. */
 .mini {
-  --hue: var(--brand);
+  --hue: var(--accent);
   flex: 0 0 46%; align-self: stretch; display: grid; align-content: center; gap: 10px; margin: -24px -24px -24px 0; padding: 20px;
   background: var(--brand-wash); font-size: 0.875rem; font-weight: 600; line-height: 1.4;
 }
@@ -399,7 +410,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .mini-queue .done { color: var(--muted); font-weight: 400; box-shadow: none; background: none; }
 .mini-queue .on { justify-content: space-between; box-shadow: 0 0 0 2px var(--hue), var(--shadow-mid); }
 .mini-queue b { display: grid; place-items: center; width: 30px; height: 30px; margin: -4px -6px -4px 0; border-radius: var(--radius-pill); background: var(--hue); }
-.mini-queue b .icon { color: var(--ink-light); }
+.mini-queue b .icon { color: var(--on-accent); }
 .mini-sign .go { justify-content: center; box-shadow: 0 0 0 2px var(--hue); }
 
 /* ── Install ─────────────────────────────────────────────────────────────── */
@@ -413,7 +424,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 }
 .tab .icon { color: var(--accent); }
 .tab:hover { background: var(--brand-wash); }
-.tab[aria-selected="true"] { background: var(--accent); color: var(--ink-light); }
+.tab[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
 .tab[aria-selected="true"] .icon { color: inherit; }
 /* The tab says it already. Without tabs, the two ways need a title and a distance. */
 .js .way-title, .js .way:not(.chosen) { display: none; }
@@ -429,7 +440,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .install-steps > li { position: relative; padding-left: 64px; counter-increment: step; }
 .install-steps > li::before {
   content: counter(step); position: absolute; left: 0; top: -6px; display: grid; place-items: center; width: 42px; height: 42px;
-  border-radius: var(--radius-pill); background: var(--accent); color: var(--ink-light); font-weight: 700;
+  border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent); font-weight: 700;
 }
 .install-steps > li:not(:last-child)::after { content: ""; position: absolute; left: 20px; top: 48px; bottom: -22px; width: 2px; background: var(--line); }
 .install-steps h3 { overflow-wrap: anywhere; }
@@ -449,7 +460,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .side-card { padding: 26px; border-radius: var(--radius-card); background: var(--ground); box-shadow: inset 0 0 0 1px var(--line); }
 .side-card h3 { margin-bottom: 14px; }
 .side-card .more { margin-top: 10px; margin-bottom: -8px; }
-.side-brand { color: var(--ink-light); box-shadow: none; background: radial-gradient(200px 160px at 100% 100%, var(--glow), transparent), var(--brand); }
+.side-brand { color: var(--ink-light); box-shadow: none; background: radial-gradient(200px 160px at 100% 100%, var(--glow), transparent), var(--band); }
 .side-brand .btn { margin-top: 20px; }
 
 /* ── Data, questions, about ──────────────────────────────────────────────── */
@@ -490,7 +501,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 
 .footer {
   padding: clamp(48px, 6vw, 80px) 0 32px; color: var(--text); font-size: 0.9375rem;
-  background: linear-gradient(transparent, color-mix(in srgb, var(--ink-dark) 30%, transparent)), var(--brand);
+  background: linear-gradient(transparent, color-mix(in srgb, var(--ink-dark) 30%, transparent)), var(--band);
 }
 .footer-top { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 48px; }
 .footer-logo { display: inline-block; }
@@ -535,7 +546,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 
 /* 404 */
 .notfound {
-  --glow: color-mix(in srgb, var(--brand-light) 24%, transparent); min-height: 72vh; display: grid; align-items: center; padding-bottom: 88px; }
+  --glow: color-mix(in srgb, var(--band-glow) 24%, transparent); min-height: 72vh; display: grid; align-items: center; padding-bottom: 88px; }
 
 /* ── Narrower ────────────────────────────────────────────────────────────── */
 
@@ -552,7 +563,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
   .hero-grid, .row, .row-rev, .phones-grid, .install, .trust, .questions, .footer-top { grid-template-columns: minmax(0, 1fr); }
   .row-rev .row-text { order: 0; }
   /* The light part of the ground lies behind the pictures, not behind the text. */
-  .hero { padding-bottom: 130px; background: radial-gradient(70% 420px at 72% 84%, var(--glow), transparent), var(--brand); }
+  .hero { padding-bottom: 130px; background: radial-gradient(70% 420px at 72% 84%, var(--glow), transparent), var(--band); }
   .hero-media { margin-top: 12px; }
   .hero-window { width: 112%; }
   .hero-phone { width: 36%; bottom: -56px; right: 0; border-width: 5px; border-radius: 26px; }
@@ -600,7 +611,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
   .steps li { position: relative; display: grid; grid-template-columns: 48px 1fr; gap: 18px; padding-bottom: 28px; }
   .steps li:not(:last-child)::before { content: ""; position: absolute; left: 23px; top: 48px; bottom: 0; width: 2px; background: var(--line); }
   .step-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--radius-pill); background: var(--ground); box-shadow: inset 0 0 0 1px var(--line); }
-  .mine .step-icon { background: var(--accent); color: var(--ink-light); box-shadow: none; }
+  .mine .step-icon { background: var(--accent); color: var(--on-accent); box-shadow: none; }
   .steps small { color: var(--muted); font-size: 0.875rem; font-weight: 600; }
   .steps .mine small { color: var(--accent); }
   .steps p { margin-top: 4px; color: var(--muted); }

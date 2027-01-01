@@ -106,6 +106,37 @@ class SiteTest(unittest.TestCase):
         return check_site.Checker(self.site, self.readme).run()
 
 
+class Themes(unittest.TestCase):
+    """What the pages have to write out themselves, because it is read before or without the style sheet."""
+
+    website = Path(__file__).resolve().parents[1]
+
+    def pages(self) -> list[str]:
+        return [(self.website / name).read_text(encoding="utf-8") for name in ("index.html", "404.html")]
+
+    def test_the_browser_gets_the_colour_of_the_bar(self):
+        tokens = (self.website / "css" / "tokens.css").read_text(encoding="utf-8")
+        light, *dark = re.findall(r"--band: (#\w+);", tokens)
+        self.assertEqual(len(set(dark)), 1)
+        for html in self.pages():
+            found = {
+                tag.attrs.get("media"): tag.attrs["content"]
+                for tag in Page(html).named("meta")
+                if tag.attrs.get("name") == "theme-color"
+            }
+            self.assertEqual(
+                found, {"(prefers-color-scheme: light)": light, "(prefers-color-scheme: dark)": dark[0]}
+            )
+        # The bar of the documentation is the same one.
+        docs = (self.website.parent / "docs" / "stylesheets" / "extra.css").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"--md-primary-fg-color: (#\w+);", docs), [light, dark[0]])
+
+    def test_both_pages_choose_the_theme_in_the_same_way(self):
+        scripts = [re.findall(r"<script>(.+)</script>", html) for html in self.pages()]
+        self.assertEqual(len(scripts[0]), 1)
+        self.assertEqual(scripts[0], scripts[1])
+
+
 class BuildPages(SiteTest):
     def test_structured_data_repeats_the_visible_questions(self):
         build_pages.build(self.site)

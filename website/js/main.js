@@ -1,6 +1,6 @@
 /* What the page does beyond HTML and CSS. All of it is optional: without this
-   file the menu is a row of links, a screenshot is a link to its picture, and the
-   ways to install stand one below the other. */
+   file the menu is a row of links, a screenshot is a link to its picture, the ways to
+   install stand one below the other, and the theme is that of the system. */
 
 (function () {
   "use strict";
@@ -42,6 +42,35 @@
   bar.addEventListener("focusout", (event) => {
     if (event.relatedTarget && !bar.contains(event.relatedTarget)) setMenu(false);
   });
+
+  // ── Light and dark ─────────────────────────────────────────────────────
+
+  // The script in the <head> reads the same key, before the first paint.
+  const THEME_KEY = "simplepaperless.site.theme";
+  const root = document.documentElement;
+  const themeButton = document.getElementById("theme-toggle");
+  const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+
+  function showTheme() {
+    const dark = root.dataset.theme ? root.dataset.theme === "dark" : systemDark.matches;
+    themeButton.setAttribute("aria-label", dark ? themeButton.dataset.toLight : themeButton.dataset.toDark);
+    // Until somebody chooses, the two tags follow the system by themselves.
+    if (!root.dataset.theme) return dark;
+    const band = getComputedStyle(root).getPropertyValue("--band").trim();
+    for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.content = band;
+    return dark;
+  }
+  themeButton.addEventListener("click", () => {
+    root.dataset.theme = showTheme() ? "light" : "dark";
+    showTheme();
+    try {
+      localStorage.setItem(THEME_KEY, root.dataset.theme);
+    } catch {
+      // Storage is blocked: the choice holds for this page.
+    }
+  });
+  systemDark.addEventListener("change", showTheme);
+  showTheme();
 
   // ── Tabs: the ways to install ──────────────────────────────────────────
 

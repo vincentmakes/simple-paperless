@@ -2,7 +2,8 @@
 description: Documentation of Simple Paperless, a clean, mobile-friendly web client that shows your Paperless-ngx archive in virtual folders.
 ---
 
-![Simple Paperless](logo.svg){ width="320" }
+![Simple Paperless](logo.svg#only-light){ width="320" }
+![Simple Paperless](logo-dark.svg#only-dark){ width="320" }
 
 # Simple Paperless
 
