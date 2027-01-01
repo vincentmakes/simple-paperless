@@ -224,6 +224,8 @@ a desktop and on a phone, in both themes, and **with scroll bars that take up ro
     Only pinned cells and the one with the focus stay.
 13. The title takes all the room beside the inbox column, with and without a vertical scroll bar.
 14. The grid's messages in the console of `make dev-frontend`, and texts it has that we do not (`useRowGrouping.test.tsx`).
+15. `frontend/scripts/gen-social-preview.mjs` scrolls the list by the class of the scroller, which it names itself. No test covers
+    it: run it, and look at the picture of the desktop.
 
 ## Selection
 
