@@ -9,6 +9,18 @@ import type {
 } from "ag-grid-community";
 import { AgGridReact } from "ag-grid-react";
 import { useContext, useEffect, useMemo, useRef } from "react";
+import {
+  CELL,
+  CELL_CONTENT,
+  FOCUSED_CELL,
+  HEADER,
+  HEADER_TEXT,
+  HOVERED_ROW,
+  ROW,
+  ROW_PARTS,
+  SCROLL_BAR_CONTENT,
+  SCROLLER,
+} from "@/components/grid/agGridDom";
 import { GroupHeaderContext } from "@/components/grid/groupHeaderContext";
 import { useGridLocaleText } from "@/components/grid/useGridLocaleText";
 import type { useRowGrouping } from "@/components/grid/useRowGrouping";
@@ -49,8 +61,8 @@ export interface DocumentGridProps {
 const isColumnId = (id: string): id is ColumnId => (COLUMN_IDS as readonly string[]).includes(id);
 
 const PRESSED_EYE = 'button[aria-pressed="true"]';
-/** With the inbox column a row is two elements, and only one of them has the eye. */
-const PREVIEWED_ROW = `& .ag-row:has(${PRESSED_EYE}, [data-previewed])`;
+/** The grid takes cells that are out of sight sideways out of the page, the one with the eye too. The inbox column stays. */
+const PREVIEWED_ROW = `& ${ROW}:has(${PRESSED_EYE}, [data-previewed])`;
 
 /**
  * `lockPinned`: a header that is dragged to the edge, or onto the inbox column, would be pinned there.
@@ -161,18 +173,24 @@ export default function DocumentGrid(props: DocumentGridProps) {
         sx={[
           ({ palette }) => ({
             height: "100%",
-            "& .ag-row": { cursor: "pointer" },
+            [`& ${ROW}`]: { cursor: "pointer" },
             // A click is no reason for a ring around the cell; the keyboard is.
-            "& .ag-cell.ag-cell-focus:not(:focus-visible)": { borderColor: "transparent" },
+            [`& ${CELL}${FOCUSED_CELL}:not(:focus-visible)::before`]: { borderColor: "transparent" },
+            // The grid draws the ring, and would have a second one around it from the theme.
+            [`& :where(${CELL}):focus-visible`]: { outline: "none" },
             "& .sp-number": { fontVariantNumeric: "tabular-nums", color: "text.secondary" },
-            "& .ag-header-cell-text": { letterSpacing: "0.01em" },
-            "& .ag-cell.sp-phone-cell": { p: 0, border: 0, lineHeight: "inherit", whiteSpace: "normal" },
-            "& .sp-phone-cell .ag-cell-wrapper, & .sp-phone-cell .ag-cell-value": { height: "100%" },
-            "& .ag-body-viewport": { pb: `${paddingBottom}px`, overscrollBehavior: "contain" },
+            // The ring of a heading with the focus is wider than the header, and would go over the first row.
+            [`& ${HEADER}`]: { overflow: "clip" },
+            [`& ${HEADER_TEXT}`]: { letterSpacing: "0.01em" },
+            [`& ${CELL}.sp-phone-cell`]: { p: 0, border: 0, lineHeight: "inherit", whiteSpace: "normal" },
+            [`& .sp-phone-cell ${CELL_CONTENT}`]: { height: "100%" },
+            [`& ${SCROLLER}`]: { pb: `${paddingBottom}px`, overscrollBehavior: "contain" },
+            // The grid sizes its own scroll bar by the rows alone.
+            [`& ${SCROLL_BAR_CONTENT}`]: { boxSizing: "content-box", pb: `${paddingBottom}px` },
             // The document in the preview, in each group it is in. The bar tells it
             // from a selected row, whose tint is much the same.
             [PREVIEWED_ROW]: { backgroundColor: washOn(palette.primary.main, palette.mode) },
-            [`& .ag-row:has(${PRESSED_EYE})::after`]: {
+            [`& ${ROW}:has(${PRESSED_EYE})::after`]: {
               content: '""',
               position: "absolute",
               insetBlock: 0,
@@ -182,7 +200,7 @@ export default function DocumentGrid(props: DocumentGridProps) {
               pointerEvents: "none",
             },
             // The grid paints hovering as an opaque layer over the row.
-            [`${PREVIEWED_ROW}.ag-row-hover::before`]: { backgroundColor: "transparent" },
+            [`${PREVIEWED_ROW}${HOVERED_ROW} ${ROW_PARTS}::before`]: { backgroundColor: "transparent" },
           }),
           grouping.sx,
         ]}

@@ -2,6 +2,7 @@ import Box from "@mui/material/Box";
 import type { GridApi } from "ag-grid-community";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ROWS_LAYER, STUCK_HEIGHT, VISIBLE_WIDTH } from "./agGridDom";
 import GroupHeader from "./GroupHeader";
 import { GroupHeaderContext } from "./groupHeaderContext";
 import { headerRowId, type GroupInfo } from "./rowGrouping";
@@ -54,10 +55,11 @@ const sameRanges = (a: readonly Range[], b: readonly Range[]) =>
  * Keeps the header of the group you are scrolled into at the top of the grid.
  *
  * The grid places rows absolutely, so a row cannot stick by itself. Instead
- * each group gets a bar inside the grid's own full-width row layer, in a box
- * exactly as tall as the group, where plain `position: sticky` does the rest:
- * pinning, the next group pushing the bar out, momentum and overscroll, with
- * no scroll handler that could lag behind.
+ * each group gets a bar inside the grid's own layer of rows, in a box exactly
+ * as tall as the group, where plain `position: sticky` does the rest: pinning,
+ * the next group pushing the bar out, momentum and overscroll, with no scroll
+ * handler that could lag behind. One element scrolls both ways and has the
+ * column header in it, so a bar sticks below that, and to the left edge as well.
  */
 export default function StickyGroupBars({ api, groups }: { api: GridApi; groups: readonly GroupInfo[] }) {
   const probe = useRef<HTMLDivElement>(null);
@@ -68,10 +70,12 @@ export default function StickyGroupBars({ api, groups }: { api: GridApi; groups:
   const nested = groups.some((group) => group.ancestors);
 
   useEffect(() => {
-    const layer = probe.current?.parentElement?.querySelector(".ag-full-width-container");
+    const layer = probe.current?.parentElement?.querySelector(ROWS_LAYER);
     if (!layer) return;
     const element = document.createElement("div");
-    element.style.cssText = "position:absolute;inset:0;pointer-events:none;";
+    // Above the selected rows, which the grid puts at 2, and below a header that has the focus. The
+    // layer is a stacking context of its own, so the column header stays above all of it.
+    element.style.cssText = "position:absolute;inset:0;z-index:3;pointer-events:none;";
     layer.appendChild(element);
     setHost(element);
     return () => {
@@ -122,12 +126,20 @@ export default function StickyGroupBars({ api, groups }: { api: GridApi; groups:
   }, [api, ranges, nested]);
 
   // Levels mean something in a treegrid only, and the grid calls itself one just
-  // for the grouping of its paid edition.
+  // for the grouping of its paid edition. It writes its own role again whenever the columns change.
   useEffect(() => {
-    if (!nested) return;
-    const root = probe.current?.parentElement?.querySelector('[role="grid"]');
-    root?.setAttribute("role", "treegrid");
-    return () => root?.setAttribute("role", "grid");
+    const root = nested && probe.current?.parentElement?.querySelector('[role="grid"]');
+    if (!root) return;
+    const claim = () => {
+      if (root.getAttribute("role") !== "treegrid") root.setAttribute("role", "treegrid");
+    };
+    claim();
+    const observer = new MutationObserver(claim);
+    observer.observe(root, { attributeFilter: ["role"] });
+    return () => {
+      observer.disconnect();
+      root.setAttribute("role", "grid");
+    };
   }, [api, nested]);
 
   // Collapsing the group you are inside removes rows above you. Bringing its
@@ -166,7 +178,14 @@ export default function StickyGroupBars({ api, groups }: { api: GridApi; groups:
                 <Box
                   style={{ height: r.height }}
                   // On a layer of its own, or Safari repositions it a frame late.
-                  sx={{ position: "sticky", top: 0, transform: "translateZ(0)", pointerEvents: "auto" }}
+                  sx={{
+                    position: "sticky",
+                    top: STUCK_HEIGHT,
+                    insetInlineStart: 0,
+                    width: VISIBLE_WIDTH,
+                    transform: "translateZ(0)",
+                    pointerEvents: "auto",
+                  }}
                 >
                   <GroupHeader info={r.info} pinned breadcrumb={nested && r.info.key === pinnedKey} />
                 </Box>

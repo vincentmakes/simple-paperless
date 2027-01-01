@@ -43,7 +43,7 @@ const api = {
 function GridStub(props: StubProps) {
   grid = props;
   return (
-    <div className="ag-center-cols-viewport">
+    <div className="ag-grid-viewport">
       {props.columnDefs.map(({ colId }) => (
         <div key={colId} className="ag-header-cell" col-id={colId}>
           <div data-testid={`edge ${colId}`} className="ag-header-cell-resize" />

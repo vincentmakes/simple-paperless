@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ROW } from "@/components/grid/agGridDom";
 import type { FileOwner } from "@/lib/documentFileUrl";
 import ThumbnailPreview, { type ThumbnailPlace } from "./ThumbnailPreview";
 
@@ -22,7 +23,7 @@ interface Target {
  */
 export function placeFor({ target, clientX, clientY }: Pick<MouseEvent, "target" | "clientX" | "clientY">): ThumbnailPlace {
   const button = target instanceof Element ? target.closest("button") : null;
-  const row = button?.closest(".ag-row");
+  const row = button?.closest(ROW);
   if (!button || !row) return { rect: new DOMRect(clientX, clientY, 0, 0), below: false };
   const { top, height } = row.getBoundingClientRect();
   const { left, width } = button.getBoundingClientRect();

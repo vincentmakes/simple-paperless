@@ -59,7 +59,7 @@ const onKeyboardFocus = vi.fn();
 let store: SelectionStore;
 /**
  * Texts for screen readers that the grid asked for and has only in its own
- * English. The page buttons do not count: built in any case, never shown.
+ * English. The panel with the pages does not count: built in any case, never shown.
  */
 const untranslated = new Set<string>();
 
@@ -92,7 +92,7 @@ function Harness({ axis = AXIS, pinned = false }: { axis?: GroupAxis<Row> | null
         {...grouping.gridProps}
         columnDefs={pinned ? WITH_PINNED : COLUMNS}
         getLocaleText={({ key, defaultValue }) => {
-          if (/^aria(?!PageSize)/.test(key) && !(key in localeText)) untranslated.add(key);
+          if (/^aria(?!PageSize|Pagination)/.test(key) && !(key in localeText)) untranslated.add(key);
           return localeText[key] ?? defaultValue;
         }}
         domLayout="print"
@@ -228,6 +228,18 @@ it("reports the row the arrow keys go to, but neither a header nor the mouse", a
   // The second one went to the header of the group.
   expect(onKeyboardFocus).toHaveBeenCalledTimes(2);
   expect(onKeyboardFocus.mock.lastCall?.[0]).toMatchObject({ __rowId: "work:1" });
+});
+
+it("selects with Space from any cell, and with Shift up to there", async () => {
+  const user = await setup();
+  await user.click(within(rowById(`${NOT_SET_KEY}:2`)).getByText("Apples"));
+  await user.keyboard(" ");
+  expect([...store.get()]).toEqual([2]);
+  // Over the header of the next group, to its second row.
+  await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{Shift>} {/Shift}");
+  expect([...store.get()].sort()).toEqual([1, 2, 3]);
+  await user.keyboard(" ");
+  expect([...store.get()].sort()).toEqual([1, 2]);
 });
 
 it("is a plain grid without an axis", async () => {
