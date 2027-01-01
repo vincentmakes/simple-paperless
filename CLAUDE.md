@@ -89,7 +89,7 @@ test that enforces it. It comes here only if it applies to every change. Keep th
 ## Architecture
 
 ```text
-Browser   React 19 · MUI 6 · AG Grid Community 35 · React Router 8 · i18next · pdf.js · Vite 7
+Browser   React 19 · MUI 6 · AG Grid Community 37 · React Router 8 · i18next · pdf.js · Vite 7
    │
    │  /api/v1/*   same origin, encrypted httpOnly session cookie
    ▼

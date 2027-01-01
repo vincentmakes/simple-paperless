@@ -4,6 +4,18 @@ All notable changes to Simple Paperless are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.0] - 2027-01-01
+
+### Changed
+
+- The document list runs on a new version of its grid component, AG Grid 37.
+- In the inbox list, the scroll bar below the documents is now one piece that goes on below *Remove from inbox*.
+
+### Fixed
+
+- Ctrl+End always goes to the end of the document list; it could stop on the way.
+- After a click on the header of a group, the arrow keys collapse and expand it right after the page was loaded too.
+
 ## [0.17.0] - 2026-12-31
 
 ### Added
