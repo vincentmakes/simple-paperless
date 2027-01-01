@@ -164,7 +164,8 @@
   "how": {
     "title": "Dallo scanner all’archivio",
     "lead": "Un modo comune di lavorare con Paperless-ngx, e il posto che vi occupa questa app. I primi tre passaggi avvengono senza di te; gli strumenti si passano il documento per mezzo di un tag.",
-    "alt": "Cinque passaggi da sinistra a destra. Senza di te: 1, lo scanner salva il foglio come file in una cartella di rete; 2, Paperless-ngx lo acquisisce, ne legge il testo e aggiunge il tag della posta in arrivo e il tag che lo strumento di IA attende; 3, Paperless-AI compila titolo, corrispondente, tipo e tag, e rimuove il proprio tag. Tu, in Simple Paperless: 4, controlli e correggi il documento, o lo rimandi indietro con Rianalizza; 5, lo togli dalla posta in arrivo.",
+    "pause": "Metti in pausa l’animazione",
+    "play": "Riproduci l’animazione",
     "scanner": "Scanner",
     "you": "Tu",
     "scan": { "title": "Scansione", "text": "Lo scanner salva il foglio come file in una cartella di rete." },

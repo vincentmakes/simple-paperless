@@ -164,7 +164,8 @@
   "how": {
     "title": "From the scanner to the archive",
     "lead": "A common way to work with Paperless-ngx, and the place of this app in it. The first three steps happen without you; the tools hand the document on with a tag.",
-    "alt": "Five steps from left to right. Without you: 1, the scanner saves the paper as a file in a network folder; 2, Paperless-ngx takes it in, reads the text and adds the inbox tag and the tag the AI tool waits for; 3, Paperless-AI fills in title, correspondent, type and tags and takes its own tag off. You, in Simple Paperless: 4, check and correct the document, or send it back with Analyse again; 5, remove it from the inbox.",
+    "pause": "Pause the animation",
+    "play": "Play the animation",
     "scanner": "Scanner",
     "you": "You",
     "scan": { "title": "Scan", "text": "The scanner saves the paper as a file in a network folder." },

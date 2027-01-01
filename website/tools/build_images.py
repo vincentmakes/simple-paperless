@@ -3,8 +3,7 @@
 
 Usage: python3 website/tools/build_images.py docs website/_site/assets/screens
 
-docs/screenshots/*.png and docs/workflow.png are the one source of all pictures.
-Each gives three files:
+docs/screenshots/*.png are the one source of all pictures. Each gives three files:
 
   <name>-<width>.webp   in two widths, for the page (<picture> with srcset)
   <name>.png            as it is, for the large view and for old browsers
@@ -20,25 +19,24 @@ from PIL import Image
 
 # Twice the size at which the page shows a picture, for screens with small pixels,
 # and half of that. The name says the kind; index.html names the same widths.
-WIDTHS = {"phone": (390, 780), "workflow": (920, 1840)}
+PHONE_WIDTHS = (390, 780)
 DESKTOP_WIDTHS = (900, 1800)
 
 QUALITY = 86
 
 
 def widths(name: str) -> tuple[int, int]:
-    return next((w for kind, w in WIDTHS.items() if kind in name), DESKTOP_WIDTHS)
+    return PHONE_WIDTHS if "phone" in name else DESKTOP_WIDTHS
 
 
 def sources(docs: Path) -> list[Path]:
-    return sorted([*docs.glob("screenshots/*.png"), *docs.glob("workflow.png")])
+    return sorted(docs.glob("screenshots/*.png"))
 
 
 def convert(source: Path, out: Path) -> None:
     shutil.copyfile(source, out / source.name)
     with Image.open(source) as picture:
-        # The rounded corners of the workflow picture are transparent; the others have no alpha.
-        picture = picture.convert("RGBA" if "A" in picture.getbands() else "RGB")
+        picture = picture.convert("RGB")
         for width in widths(source.stem):
             if width > picture.width:
                 raise SystemExit(f"build_images: {source} is narrower than {width} px")

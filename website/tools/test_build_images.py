@@ -29,7 +29,6 @@ class BuildImages(unittest.TestCase):
     def test_writes_two_widths_and_the_picture_itself(self):
         self.draw("screenshots/list.png", 2560, 1600)
         self.draw("screenshots/phone-list.png", 780, 1688)
-        self.draw("workflow.png", 1840, 954)
         self.draw("social-preview.png", 1280, 640)
         self.assertEqual(build_images.main(["", str(self.docs), str(self.out)]), 0)
         sizes = {}
@@ -45,9 +44,6 @@ class BuildImages(unittest.TestCase):
                 "phone-list.png": (780, 1688),
                 "phone-list-390.webp": (390, 844),
                 "phone-list-780.webp": (780, 1688),
-                "workflow.png": (1840, 954),
-                "workflow-920.webp": (920, 477),
-                "workflow-1840.webp": (1840, 954),
             },
         )
 

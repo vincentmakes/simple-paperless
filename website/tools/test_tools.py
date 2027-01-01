@@ -160,6 +160,37 @@ class Themes(unittest.TestCase):
         self.assertEqual(scripts[0], scripts[1])
 
 
+class Flow(unittest.TestCase):
+    """The scene of "How it works": the sheet, the blocks and the list move together, for as long as the page is open."""
+
+    css = (Path(__file__).resolve().parents[1] / "css" / "site.css").read_text(encoding="utf-8")
+
+    def faults(self, css: str) -> list[str]:
+        """What is wrong with the durations. The scene has the only animations of the page, so all of them count."""
+        css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
+        found = [] if len(re.findall(r"--loop\s*:", css)) == 1 else ["--loop is not defined exactly once"]
+        for name, value in re.findall(r"(?<![\w-])(animation(?:-duration|-delay)?)\s*:\s*([^;}]+)", css):
+            # The first time of the shorthand is the duration. A time written out is none of the loop's.
+            if "var(--loop)" not in value or re.search(r"(?<![\w.-])[\d.]+m?s\b", value):
+                found.append(f"{name}: {value.strip()}")
+        return found
+
+    def test_every_animation_lasts_one_loop(self):
+        self.assertIn("animation: flow-travel var(--loop)", self.css)
+        self.assertEqual(self.faults(self.css), [])
+
+    def test_a_duration_of_its_own_is_found(self):
+        for rule in (
+            ".flow-ai { animation: flow-ai 14s infinite }",
+            ".flow-ai { animation: flow-ai var(--loop) infinite, flow-turn 900ms infinite; }",
+            ".flow-ai { animation-duration: 1.5s; }",
+            ".flow-ai { animation-delay: .5s; }",
+            ".flow-ai { --loop: 12s; }",
+        ):
+            with self.subTest(rule):
+                self.assertEqual(len(self.faults(self.css + rule)), 1)
+
+
 class BuildPages(SiteTest):
     def test_structured_data_repeats_the_visible_questions(self):
         build_pages.build(self.site)
