@@ -55,8 +55,8 @@ while IFS= read -r path || [[ -n "$path" ]]; do
     website/css/tokens.css) want unit site ;;
 
     # The website and the documentation, with the changelog and the translation guide as pages of
-    # it. Nothing of frontend/ is read when they are built: what they take from there is generated and
-    # committed.
+    # it. Of frontend/, their build reads the texts of the page and the names of the languages, which
+    # have their rules below. What else they take from there is generated and committed.
     # website/tools/check_site.py follows the links in README.md to these pages.
     website/* | mkdocs.yml | docs/* | scripts/docs/* | README.md | CHANGELOG.md | \
       TRANSLATING.md) want site ;;
@@ -69,6 +69,11 @@ while IFS= read -r path || [[ -n "$path" ]]; do
     # Read by people only.
     frontend/UI_GUIDELINES.md) ;;
 
+    # The texts of the website, English ones included: its build reads them, and the client does not.
+    frontend/src/i18n/locales/*/website.json) want site i18n ;;
+    # The names of the languages are in the menu of the website too.
+    frontend/src/i18n/locales/en/language.json) want frontend unit e2e demo image site i18n ;;
+    frontend/src/i18n/locales/*/language.json) want site i18n ;;
     # The English texts are in the client, and every translation is compared with them.
     frontend/src/i18n/locales/en/*) want frontend unit e2e demo image i18n ;;
     # Every other language: narrowed on purpose. These files are data that the client loads when the

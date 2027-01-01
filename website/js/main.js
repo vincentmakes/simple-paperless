@@ -1,6 +1,6 @@
 /* What the page does beyond HTML and CSS. All of it is optional: without this
-   file the menu is a row of links, a screenshot is a link to its picture, and the
-   ways to install stand one below the other. */
+   file the menu is a row of links, a screenshot is a link to its picture, the ways to
+   install stand one below the other, and the theme is that of the system. */
 
 (function () {
   "use strict";
@@ -10,6 +10,8 @@
   const bar = document.getElementById("bar");
   const menuButton = document.getElementById("menu-toggle");
   const nav = document.getElementById("bar-nav");
+  // Not there while the page is in one language only.
+  const languages = document.getElementById("languages");
 
   const onScroll = () => bar.classList.toggle("scrolled", window.scrollY > 24);
   window.addEventListener("scroll", onScroll, { passive: true });
@@ -27,9 +29,15 @@
     if (!bar.contains(event.target)) setMenu(false);
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !bar.classList.contains("open")) return;
-    setMenu(false);
-    menuButton.focus();
+    if (event.key !== "Escape") return;
+    // The inner one first: on a phone the languages are in the menu.
+    if (languages?.open) {
+      languages.open = false;
+      languages.querySelector("summary").focus();
+    } else if (bar.classList.contains("open")) {
+      setMenu(false);
+      menuButton.focus();
+    }
   });
   // The links come before the button in the page: from the button of the open
   // menu, Tab goes to the first of them instead of past the menu.
@@ -42,6 +50,54 @@
   bar.addEventListener("focusout", (event) => {
     if (event.relatedTarget && !bar.contains(event.relatedTarget)) setMenu(false);
   });
+
+  // ── Languages ──────────────────────────────────────────────────────────
+
+  // The script in the <head> of the English page reads the same key (tools/localize.py).
+  const LANGUAGE_KEY = "simplepaperless.site.language";
+
+  document.addEventListener("click", (event) => {
+    if (languages && !languages.contains(event.target)) languages.open = false;
+    const link = event.target.closest("a[hreflang]");
+    if (!link) return;
+    try {
+      localStorage.setItem(LANGUAGE_KEY, link.hreflang);
+    } catch {
+      // Storage is blocked: the link leads to the page all the same.
+    }
+  });
+  languages?.addEventListener("focusout", (event) => {
+    if (event.relatedTarget && !languages.contains(event.relatedTarget)) languages.open = false;
+  });
+
+  // ── Light and dark ─────────────────────────────────────────────────────
+
+  // The script in the <head> reads the same key, before the first paint.
+  const THEME_KEY = "simplepaperless.site.theme";
+  const root = document.documentElement;
+  const themeButton = document.getElementById("theme-toggle");
+  const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+
+  function showTheme() {
+    const dark = root.dataset.theme ? root.dataset.theme === "dark" : systemDark.matches;
+    themeButton.setAttribute("aria-label", dark ? themeButton.dataset.toLight : themeButton.dataset.toDark);
+    // Until somebody chooses, the two tags follow the system by themselves.
+    if (!root.dataset.theme) return dark;
+    const band = getComputedStyle(root).getPropertyValue("--band").trim();
+    for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.content = band;
+    return dark;
+  }
+  themeButton.addEventListener("click", () => {
+    root.dataset.theme = showTheme() ? "light" : "dark";
+    showTheme();
+    try {
+      localStorage.setItem(THEME_KEY, root.dataset.theme);
+    } catch {
+      // Storage is blocked: the choice holds for this page.
+    }
+  });
+  systemDark.addEventListener("change", showTheme);
+  showTheme();
 
   // ── Tabs: the ways to install ──────────────────────────────────────────
 
@@ -75,6 +131,7 @@
 
   for (const button of document.querySelectorAll("[data-copy]")) {
     const label = button.querySelector("span");
+    const idle = label.textContent;
     button.addEventListener("click", async () => {
       const code = document.getElementById(button.dataset.copy);
       try {
@@ -85,10 +142,10 @@
         return;
       }
       button.classList.add("copied");
-      label.textContent = "Copied";
+      label.textContent = button.dataset.copied;
       setTimeout(() => {
         button.classList.remove("copied");
-        label.textContent = "Copy";
+        label.textContent = idle;
       }, 2000);
     });
   }

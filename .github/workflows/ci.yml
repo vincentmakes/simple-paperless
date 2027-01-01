@@ -283,8 +283,9 @@ jobs:
       - run: bash website/build.sh
       - run: python website/tools/check_site.py website/_site
 
-  # The only job for a pull request that brings nothing but translations, so it has to find all that
-  # can be wrong with them. No build and no browser: its answer comes within minutes.
+  # The only job for a pull request that brings nothing but translations of the app, so it has to
+  # find all that can be wrong with them. A website.json or a language.json concerns "Website" too,
+  # whose build reads them. No build and no browser here: the answer comes within minutes.
   translations:
     name: Translations
     needs: changes
@@ -312,9 +313,10 @@ jobs:
           EVENT: ${{ github.event_name }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           THIS_REPO: ${{ github.repository }}
-        # From a fork, translations come alone: such a pull request runs none of the other jobs and
-        # is read by people who look at the texts. The project's own branches may mix a feature
-        # with its translations. A fork that has been deleted has no name and counts as one.
+        # From a fork, translations come alone: such a pull request runs none of the other jobs,
+        # except "Website" for a website.json or a language.json, and is read by people who look at
+        # the texts. The project's own branches may mix a feature with its translations. A fork
+        # that has been deleted has no name and counts as one.
         run: |
           if [[ "$EVENT" == pull_request ]] && git rev-parse --quiet --verify HEAD^2 >/dev/null; then
             args=(--base HEAD^1 --summary "$GITHUB_STEP_SUMMARY")

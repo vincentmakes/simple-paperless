@@ -15,6 +15,7 @@ frontend/src/i18n/locales/
   nl/
     language.json      the name of the language in itself: {"name": "Nederlands"}
     common.json        translated texts, in a file with the same name as in en/
+    website.json       the texts of the website, not of the app
 ```
 
 The app finds the folder by itself and lists the language in *Settings*. **Whatever is missing is shown in
@@ -38,6 +39,20 @@ document type, storage path, tag, archive serial number. People use both side by
 Keep buttons and column titles about as short as in English. The tightest spot is the bar that appears when documents are
 selected: `bulk` in `documents.json`, from `selected` to `delete`.
 
+## The website
+
+`website.json` holds the texts of <https://simple-paperless.verdet.me/>. It is optional, like every other file: with it, the
+website gets a page in your language, and what you leave out is in English there. This documentation is in English only.
+
+- **Leave the tags as they are**: `<em>`, `<code>`, `<a …>`, `<span …>` and the like. Translate the text between them, and move them to
+  where your language needs them, but do not add, remove or change one. What is in `<code>` is typed or shown exactly like
+  that, so it stays too.
+- **Leave `{{author}}`**, which becomes a name, and "Paperless-ngx". Names of settings, such as `SECRET_KEY`, are not translated either.
+- **For a label of the app, use the app's own words** in your language: look up in the other files how *Remove from inbox* or
+  *Settings* is called there.
+- **A "virtual folder" is never only a "folder"**: nothing is created on a disk, and the short word would say so.
+- Write characters as they are, `&` and not `&amp;`.
+
 ## Rules
 
 A check looks at every pull request. It wants:
@@ -57,6 +72,7 @@ A check looks at every pull request. It wants:
     forms of a text or none; the check names the ones that are missing. A plural may leave out the number, as in
     "One document", but every other placeholder stays.
 
+- **The same tags as in English**, if a text has any. Most of those that do are in `website.json`.
 - **Only files and keys that English has**, and no empty texts.
 - **No broken or invisible characters**, such as line breaks, marks for the direction of writing, or the `�` that a file
   not saved as UTF-8 leaves behind. The check names them by number, as in `U+202E`. No-break spaces are fine.
@@ -66,7 +82,8 @@ A check looks at every pull request. It wants:
 ## Check your work
 
 **On GitHub only**: open the pull request and wait for the job *Translations*. If it fails, its log names the file
-and the key. Its summary shows how much of each language is translated.
+and the key. Its summary shows how much of each language is translated. With a `website.json` or a `language.json`, the
+job *Website* runs as well, and builds the website with your texts.
 
 **On your computer**, with Node.js 22 (22.22 or later):
 
@@ -79,6 +96,15 @@ npx vitest run src/i18n       # the rules above
 
 To see your texts in the app, start it as described under
 [Development](https://simple-paperless.verdet.me/docs/development/development/).
+
+To see them on the website, which needs Python 3.11 or later and no Node.js, run this in the root of the repository:
+
+```bash
+make site          # builds and checks it
+make site-serve    # serves it on http://localhost:8080
+```
+
+Your language is at its code in lower case, such as <http://localhost:8080/nl/> or <http://localhost:8080/pt-br/>.
 
 ## Open the pull request
 

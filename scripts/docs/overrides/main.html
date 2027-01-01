@@ -1,0 +1,38 @@
+{#-
+  Lets the documentation follow the system's light or dark setting until a visitor uses the switch.
+  The theme stores the scheme it starts with as if it had been chosen, so the first visit would decide
+  for all later ones, and it draws that first visit in the light scheme before it changes. As long as
+  nobody has chosen, this writes what the system asks for into the place where the theme's own script,
+  at the top of <body>, looks before the first paint. The choice is told apart by a key of its own.
+-#}
+{% extends "base.html" %}
+
+{% block extrahead %}
+  <script>
+    (function () {
+      var dark = matchMedia("(prefers-color-scheme: dark)");
+      var following = false;
+      function chosen() {
+        try { return __md_get("__palette_chosen") } catch (error) { return true }
+      }
+      function follow() {
+        var index = dark.matches ? 1 : 0;
+        __md_set("__palette", { index: index, color: {
+          media: "(prefers-color-scheme: " + (index ? "dark" : "light") + ")",
+          scheme: index ? "slate" : "default", primary: "custom", accent: "custom"
+        } });
+        return index;
+      }
+      if (!chosen()) follow();
+      document.addEventListener("change", function (event) {
+        if (event.target.name === "__palette" && !following) __md_set("__palette_chosen", true);
+      });
+      dark.addEventListener("change", function () {
+        if (chosen()) return;
+        following = true;
+        document.getElementById("__palette_" + follow()).click();
+        following = false;
+      });
+    })();
+  </script>
+{% endblock %}

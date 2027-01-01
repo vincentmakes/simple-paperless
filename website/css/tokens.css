@@ -1,11 +1,12 @@
 /* Generated from frontend/src/theme/tokens.ts by `npm run gen:website`. Do not edit. */
 
 :root {
-  --brand: #0f766e;
-  --brand-light: #5fd0c2;
+  color-scheme: light;
+  --band: #0f766e;
+  --band-glow: #5fd0c2;
+  --accent: #0f766e;
+  --on-accent: #ffffff;
   --brand-wash: #e2efee;
-  --ink-dark: #000000;
-  --ink-light: #ffffff;
   --ground: #f5f8f7;
   --paper: #ffffff;
   --text: #16211f;
@@ -18,7 +19,7 @@
   --wash-2: #f8ebe4;
   --hue-3: #4f5fc4;
   --wash-3: #eaecf8;
-  --hue-4: #b8860b;
+  --hue-4: #b1810b;
   --wash-4: #f6f0e2;
   --hue-5: #a63d7a;
   --wash-5: #f4e8ef;
@@ -36,6 +37,15 @@
   --wash-11: #e2f1f4;
   --hue-12: #8a5a3c;
   --wash-12: #f1ebe8;
+  --shadow-low: 0 1px 2px rgba(15, 35, 32, 0.06), 0 1px 3px rgba(15, 35, 32, 0.08);
+  --shadow-mid: 0 2px 6px rgba(15, 35, 32, 0.07), 0 8px 24px rgba(15, 35, 32, 0.10);
+  --shadow-high: 0 4px 12px rgba(15, 35, 32, 0.10), 0 16px 48px rgba(15, 35, 32, 0.18);
+  --brand: #0f766e;
+  --brand-light: #5fd0c2;
+  --ink-dark: #000000;
+  --ink-light: #ffffff;
+  --window: #f5f8f7;
+  --window-line: #dfe7e4;
   --tag-inbox: #e3a21a;
   --tag-inbox-ink: #000000;
   --tag-home: #a6cee3;
@@ -54,13 +64,98 @@
   --radius-control: 8px;
   --radius-surface: 12px;
   --radius-pill: 999px;
-  --shadow-low: 0 1px 2px rgba(15, 35, 32, 0.06), 0 1px 3px rgba(15, 35, 32, 0.08);
-  --shadow-mid: 0 2px 6px rgba(15, 35, 32, 0.07), 0 8px 24px rgba(15, 35, 32, 0.10);
-  --shadow-high: 0 4px 12px rgba(15, 35, 32, 0.10), 0 16px 48px rgba(15, 35, 32, 0.18);
   --font: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --tracking: -0.015em;
   --fast: 150ms;
   --standard: 200ms;
   --touch: 44px;
+}
+
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --band: #0f4e49;
+    --band-glow: #0f766e;
+    --accent: #5fd0c2;
+    --on-accent: #000000;
+    --brand-wash: #15312f;
+    --ground: #0e1312;
+    --paper: #171e1d;
+    --text: #e7eeec;
+    --muted: #a1b1ad;
+    --line: #2b3634;
+    --success: #63c98c;
+    --hue-1: #579f9a;
+    --wash-1: #15312f;
+    --hue-2: #d28356;
+    --wash-2: #3d2b1c;
+    --hue-3: #848fd6;
+    --wash-3: #232c42;
+    --hue-4: #c2972d;
+    --wash-4: #3a3519;
+    --hue-5: #c27ba5;
+    --wash-5: #362531;
+    --hue-6: #75a171;
+    --wash-6: #203323;
+    --hue-7: #5e9ec9;
+    --wash-7: #1b333f;
+    --hue-8: #d37d79;
+    --wash-8: #3c2724;
+    --hue-9: #a286ca;
+    --wash-9: #2d293e;
+    --hue-10: #919d59;
+    --wash-10: #29321d;
+    --hue-11: #48a6b7;
+    --wash-11: #15363a;
+    --hue-12: #ad8c77;
+    --wash-12: #302b24;
+    --shadow-low: 0 1px 2px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.24);
+    --shadow-mid: 0 2px 6px rgba(0, 0, 0, 0.21), 0 8px 24px rgba(0, 0, 0, 0.30);
+    --shadow-high: 0 4px 12px rgba(0, 0, 0, 0.30), 0 16px 48px rgba(0, 0, 0, 0.54);
+  }
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --band: #0f4e49;
+    --band-glow: #0f766e;
+    --accent: #5fd0c2;
+    --on-accent: #000000;
+    --brand-wash: #15312f;
+    --ground: #0e1312;
+    --paper: #171e1d;
+    --text: #e7eeec;
+    --muted: #a1b1ad;
+    --line: #2b3634;
+    --success: #63c98c;
+    --hue-1: #579f9a;
+    --wash-1: #15312f;
+    --hue-2: #d28356;
+    --wash-2: #3d2b1c;
+    --hue-3: #848fd6;
+    --wash-3: #232c42;
+    --hue-4: #c2972d;
+    --wash-4: #3a3519;
+    --hue-5: #c27ba5;
+    --wash-5: #362531;
+    --hue-6: #75a171;
+    --wash-6: #203323;
+    --hue-7: #5e9ec9;
+    --wash-7: #1b333f;
+    --hue-8: #d37d79;
+    --wash-8: #3c2724;
+    --hue-9: #a286ca;
+    --wash-9: #2d293e;
+    --hue-10: #919d59;
+    --wash-10: #29321d;
+    --hue-11: #48a6b7;
+    --wash-11: #15363a;
+    --hue-12: #ad8c77;
+    --wash-12: #302b24;
+    --shadow-low: 0 1px 2px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.24);
+    --shadow-mid: 0 2px 6px rgba(0, 0, 0, 0.21), 0 8px 24px rgba(0, 0, 0, 0.30);
+    --shadow-high: 0 4px 12px rgba(0, 0, 0, 0.30), 0 16px 48px rgba(0, 0, 0, 0.54);
+  }
 }

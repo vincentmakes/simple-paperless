@@ -8,11 +8,16 @@ Usage: python3 website/tools/check_site.py website/_site
 - Every page has a title, a description, one <h1> and its own canonical address;
   "noindex" is on the pages for unknown addresses and nowhere else
 - The two pages for unknown addresses have a title of their own and no relative address
+- Every page says its language, a page in the folder of a language that one, and none
+  switches off the browser's own translator
+- The marketing page names its other languages (hreflang), and only the English one leads
+  to them by a script
 - Every <img> of the marketing page has alt, width and height, in the ratio of the file
 - sitemap.xml has every page once; robots.txt names it; the links in llms.txt exist
-- The structured data parses, and the icons of site.webmanifest exist
-- The credit of the author is there, with every link of the About section
-- The documentation does not ask GitHub about the repository
+- The structured data parses, and is complete in every language; the icons of site.webmanifest exist
+- The credit of the author is there in every language, with every link of the About section
+- The documentation does not ask GitHub about the repository, and has the two inputs by
+  which its own script changes the theme
 - Every address of the site in README.md, which is read from the repository this
   file is in, leads to a page and to a place on it
 
@@ -31,6 +36,7 @@ from pages import (  # noqa: E402
     NOT_FOUND,
     SITE_URL,
     Page,
+    home_pages,
     html_pages,
     is_not_found_page,
     local_target,
@@ -46,10 +52,10 @@ CSS_ADDRESS = re.compile(r"""url\(\s*['"]?([^'")]+)['"]?\s*\)|@import\s+['"]([^'
 README = Path(__file__).resolve().parents[2] / "README.md"
 README_ADDRESS = re.compile(re.escape(SITE_URL) + r"""[^\s<>()\[\]"'`]*""")
 
-CREDIT = {
-    "index.html": ["AUTHOR CREDIT", "Made by Vincent Verdet", "assets/about/vincent-verdet.jpeg"],
-    "404.html": ["AUTHOR CREDIT", "Made by Vincent Verdet"],
-}
+AUTHOR = "Vincent Verdet"
+AUTHOR_PHOTO = "assets/about/vincent-verdet.jpeg"
+# The line in the footer. "Made by" is a text of each language; the name is not.
+CREDIT_LINE = re.compile(r"<!-- AUTHOR CREDIT[^>]*-->\s*<p>(.*?)</p>", re.DOTALL)
 # Compared as whole addresses: the one on GitHub is also the beginning of the repository's.
 ABOUT_LINKS = [
     "https://cv.verdet.me",
@@ -57,6 +63,11 @@ ABOUT_LINKS = [
     "https://www.linkedin.com/in/vincent-verdet/",
     "https://ko-fi.com/vincentmakes",
 ]
+# What localize.py writes into the English page.
+REDIRECT_KEY = "simplepaperless.site.language"
+REDIRECT_PAGES = re.compile(r"\}\)\((\{.*\})\)\s*$")
+# The inputs of the documentation's theme, as scripts/docs/overrides/main.html counts on them.
+SCHEMES = [("__palette_0", "default"), ("__palette_1", "slate")]
 ABOUT = re.compile(r'<section\b[^>]*\bid="about".*?</section>', re.DOTALL)
 
 
@@ -91,11 +102,17 @@ class Checker:
         self.readme = readme
         self.problems: list[str] = []
         self.pages = {page: Page(page.read_text(encoding="utf-8")) for page in html_pages(site)}
+        # The marketing page by the code of its language.
+        self.homes = {self.language(self.pages[page]): page for page in home_pages(site) if page in self.pages}
         self.ids = {
             page.resolve(): {tag.attrs["id"] for tag in parsed.tags if "id" in tag.attrs}
             | {tag.attrs["name"] for tag in parsed.named("a") if "name" in tag.attrs}
             for page, parsed in self.pages.items()
         }
+
+    @staticmethod
+    def language(parsed: Page) -> str:
+        return next((tag.attrs.get("lang", "") for tag in parsed.named("html")), "")
 
     def problem(self, where: Path | str, text: str) -> None:
         name = where.relative_to(self.site).as_posix() if isinstance(where, Path) else where
@@ -105,21 +122,24 @@ class Checker:
         for page, parsed in self.pages.items():
             self.check_addresses(page, parsed)
             self.check_head(page, parsed)
+            self.check_language(page, parsed)
+            self.check_redirect(page, parsed)
             self.check_structured_data(page, parsed)
             self.check_repo_facts(page, parsed)
+            self.check_schemes(page, parsed)
         if self.site / "docs" / NOT_FOUND not in self.pages:
             self.problem(f"docs/{NOT_FOUND}", "missing")
-        for name in ("index.html", NOT_FOUND):
-            page = self.site / name
-            if page in self.pages:
-                self.check_images(page, self.pages[page])
-            else:
-                self.problem(name, "missing")
+        for home in home_pages(self.site):
+            for page in (home, home.with_name(NOT_FOUND)):
+                if page in self.pages:
+                    self.check_images(page, self.pages[page])
+                    self.check_credit(page)
+                else:
+                    self.problem(page, "missing")
         self.check_css()
         self.check_sitemap()
         self.check_llms()
         self.check_manifest()
-        self.check_credit()
         self.check_readme()
         return self.problems
 
@@ -172,6 +192,44 @@ class Checker:
         if parsed.links("canonical") != [page_url(self.site, page)]:
             self.problem(page, f"canonical is {parsed.links('canonical')}, not its own address")
 
+    def check_language(self, page: Path, parsed: Page) -> None:
+        code = self.language(parsed)
+        folder = page.relative_to(self.site).parts[0]
+        if folder in ("docs", page.name):  # The documentation and the root are in English.
+            if code != "en":
+                self.problem(page, f'says lang="{code}", not "en"')
+        elif code.lower() != folder:
+            self.problem(page, f'says lang="{code}" in the folder {folder}')
+        # The documentation is in English only: whoever needs another language uses the browser's translator.
+        for tag in parsed.named("html", "body"):
+            if tag.attrs.get("translate") == "no" or "notranslate" in tag.attrs.get("class", "").split():
+                self.problem(page, f"<{tag.name}> switches the browser's translator off")
+        if any("notranslate" in value for value in parsed.meta("google")):
+            self.problem(page, "a <meta> switches the browser's translator off")
+
+        found = sorted(
+            (tag.attrs["hreflang"], tag.attrs.get("href", ""))
+            for tag in parsed.named("link")
+            if "hreflang" in tag.attrs
+        )
+        expected = []
+        if page in self.homes.values():
+            expected = [(other, page_url(self.site, home)) for other, home in self.homes.items()]
+            expected.append(("x-default", SITE_URL))
+        if found != sorted(expected):
+            self.problem(page, f"its hreflang links are {found}, not {sorted(expected)}")
+
+    def check_redirect(self, page: Path, parsed: Page) -> None:
+        scripts = [tag.text for tag in parsed.named("script") if REDIRECT_KEY in tag.text]
+        needed = page == self.site / "index.html" and len(self.homes) > 1
+        if len(scripts) != int(needed):
+            self.problem(page, f"has {len(scripts)} scripts that lead to another language, not {int(needed)}")
+        elif needed:
+            found = REDIRECT_PAGES.search(scripts[0])
+            expected = {code: "/" + page_url(self.site, home).removeprefix(SITE_URL) for code, home in self.homes.items()}
+            if not found or json.loads(found[1]) != expected:
+                self.problem(page, f"its script does not lead to {expected}")
+
     def check_absolute(self, page: Path, parsed: Page) -> None:
         """The host answers with this page at any depth, where a relative address leads elsewhere."""
         for tag in parsed.tags:
@@ -188,7 +246,7 @@ class Checker:
                 kinds.append(json.loads(tag.text).get("@type"))
             except ValueError as error:
                 self.problem(page, f"line {tag.line}: structured data does not parse ({error})")
-        if page == self.site / "index.html":
+        if page in home_pages(self.site):
             for kind in ("WebSite", "SoftwareApplication", "FAQPage"):
                 if kinds.count(kind) != 1:
                     self.problem(page, f"has {kinds.count(kind)} blocks of structured data for {kind}")
@@ -208,6 +266,22 @@ class Checker:
                     "scripts/docs/no_repo_facts.py should have removed its data attribute: see that mkdocs.yml "
                     "names the hook, and fit its pattern to what the theme writes now",
                 )
+
+    def check_schemes(self, page: Path, parsed: Page) -> None:
+        if page.relative_to(self.site).parts[0] != "docs":
+            return
+        found = [
+            (tag.attrs.get("id"), tag.attrs.get("data-md-color-scheme"))
+            for tag in parsed.named("input")
+            if tag.attrs.get("name") == "__palette"
+        ]
+        if found != SCHEMES:
+            self.problem(
+                page,
+                f"the inputs of the theme switch are {found}, not {SCHEMES}. The script in "
+                "scripts/docs/overrides/main.html finds them by these names: after an update of the theme, fit "
+                "it to what the theme writes now",
+            )
 
     def check_images(self, page: Path, parsed: Page) -> None:
         for tag in parsed.named("img"):
@@ -279,19 +353,23 @@ class Checker:
             elif "{}x{}".format(*png_size(target) or (0, 0)) != icon["sizes"]:
                 self.problem(file, f"{icon['src']} is not {icon['sizes']}")
 
-    def check_credit(self) -> None:
-        for name, texts in CREDIT.items():
-            page = self.site / name
-            html = page.read_text(encoding="utf-8") if page.is_file() else ""
-            for text in texts:
-                if text not in html:
-                    self.problem(name, f"the credit of the author is incomplete: {text}")
-        page = self.site / "index.html"
-        about = ABOUT.search(page.read_text(encoding="utf-8")) if page.is_file() else None
-        links = {tag.attrs.get("href") for tag in Page(about[0] if about else "").named("a")}
+    def check_credit(self, page: Path) -> None:
+        incomplete = "the credit of the author is incomplete: "
+        html = page.read_text(encoding="utf-8")
+        line = next((Page(f"<p>{text}</p>").tags[0].text for text in CREDIT_LINE.findall(html)), "")
+        # In English word for word, and the name in every other language.
+        needed = f"Made by {AUTHOR}" if self.language(self.pages[page]) == "en" else AUTHOR
+        if needed not in line:
+            self.problem(page, f"{incomplete}no line in the footer, marked AUTHOR CREDIT, with {needed}")
+        if is_not_found_page(page):
+            return
+        about = Page(found[0] if (found := ABOUT.search(html)) else "")
+        if not any(AUTHOR_PHOTO in tag.attrs.get("src", "") for tag in about.named("img")):
+            self.problem(page, f"{incomplete}no {AUTHOR_PHOTO} in #about")
+        links = {tag.attrs.get("href") for tag in about.named("a")}
         for url in ABOUT_LINKS:
             if url not in links:
-                self.problem("index.html", f"the credit of the author is incomplete: no link to {url} in #about")
+                self.problem(page, f"{incomplete}no link to {url} in #about")
 
     def check_readme(self) -> None:
         if not self.readme.is_file():

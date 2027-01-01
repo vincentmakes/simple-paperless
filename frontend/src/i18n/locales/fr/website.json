@@ -1,0 +1,388 @@
+{
+  "meta": {
+    "title": "Simple Paperless | Paperless-ngx en dossiers virtuels",
+    "shareTitle": "Simple Paperless : votre archive Paperless-ngx en dossiers virtuels",
+    "description": "Un client web clair, adapté au mobile, qui présente votre archive Paperless-ngx en dossiers virtuels : aperçu, modification, vues enregistrées, téléversement.",
+    "imageAlt": "Le logo de Simple Paperless à côté de la liste des documents, sur un ordinateur et sur un téléphone"
+  },
+  "bar": {
+    "skip": "Aller au contenu",
+    "label": "Navigation principale",
+    "features": "Fonctions",
+    "screenshots": "Captures",
+    "howItWorks": "Fonctionnement",
+    "install": "Installer",
+    "docs": "Docs",
+    "tryDemo": "Essayer la démo",
+    "language": "Langue",
+    "toDark": "Passer au thème sombre",
+    "toLight": "Passer au thème clair",
+    "menu": "Menu"
+  },
+  "app": {
+    "storagePath": "Chemin de stockage",
+    "tag": "Étiquette",
+    "tags": "Étiquettes",
+    "correspondent": "Correspondant",
+    "type": "Type",
+    "year": "Année",
+    "month": "Mois",
+    "searchDocuments": "Rechercher des documents",
+    "username": "Nom d’utilisateur",
+    "password": "Mot de passe",
+    "signInWith": "Se connecter avec…"
+  },
+  "example": {
+    "document": "Facture Internet T4 2026",
+    "date": "11 déc. 2026",
+    "month": "décembre 2026",
+    "inbox": "Boîte de réception",
+    "home": "Maison",
+    "utilities": "Charges",
+    "internet": "Internet",
+    "invoice": "Facture",
+    "finance": "Finances",
+    "bank": "Banque",
+    "taxes": "Impôts",
+    "money": "Argent",
+    "tax2025": "Impôts 2025",
+    "waterStatement": "Relevé d’eau",
+    "internetBill": "Facture Internet",
+    "advanceTax": "Acompte d’impôt"
+  },
+  "hero": {
+    "tag": "Open source, pour votre serveur existant",
+    "title": "Votre archive Paperless-ngx en <span class=\"nb\">dossiers virtuels</span>",
+    "lead": "Un client web clair, adapté au mobile. Un dossier virtuel est une vue, pas un emplacement : il est formé à partir de ce que Paperless-ngx sait déjà d’un document.",
+    "getStarted": "Commencer",
+    "note": "La démo s’exécute dans GitHub Codespaces. Connectez-vous avec <code>demo</code> / <code>demo</code>.",
+    "desktopAlt": "La liste des documents sur un ordinateur, groupée par chemin de stockage : les dossiers virtuels Work, Clients, Meridian Publishing et Invoices sont ouverts les uns dans les autres, jusqu’aux documents",
+    "phoneAlt": "La même archive sur un téléphone, avec le thème sombre, sous forme de liste avec miniatures et étiquettes"
+  },
+  "facts": {
+    "label": "En bref",
+    "beside": { "title": "À côté de Paperless-ngx", "text": "Votre serveur existant, version 3.5 ou ultérieure" },
+    "accounts": { "title": "Ses comptes et ses droits", "text": "Vous voyez ce qu’il vous autorise à voir" },
+    "nothing": { "title": "Aucun document stocké", "text": "Ni base de données, ni dossier de données" },
+    "image": { "title": "Docker Compose ou Unraid", "text": "Une seule image, pour amd64 et arm64" },
+    "openSource": { "title": "Open source", "text": "Licence MIT" }
+  },
+  "folders": {
+    "name": "Dossiers virtuels",
+    "title": "Un dossier virtuel est une vue, pas un emplacement",
+    "lead": "Un document peut se trouver dans plusieurs dossiers virtuels à la fois, par exemple sous chacune de ses étiquettes, et vous choisissez la hiérarchie qui convient à ce que vous cherchez.",
+    "document": "Exemple de document",
+    "oneDocument": "Un seul document",
+    "views": "Présent dans autant de dossiers virtuels que vous voulez",
+    "caption": "Des chemins de stockage en dossiers virtuels imbriqués",
+    "alt": "Documents groupés par chemin de stockage, présentés en dossiers virtuels imbriqués : Taxes, dans Finance, est ouvert et contient 2024 et 2025, ce dernier contenant Receipts, chacun avec ses documents en retrait en dessous ; le panneau latéral des filtres présente la même arborescence",
+    "names": {
+      "title": "Formés à partir des noms",
+      "text": "Un chemin de stockage nommé <code>Finances/Impôts</code> s’affiche comme <em>Impôts</em> dans <em>Finances</em>. Un <code>/</code> suffit pour obtenir un dossier virtuel."
+    },
+    "branches": {
+      "title": "Déplier, replier, filtrer",
+      "text": "Dépliez et repliez des branches entières de la liste, et filtrez avec la même arborescence de chemins de stockage ou d’étiquettes dans le panneau latéral."
+    },
+    "unchanged": {
+      "title": "Rien n’est modifié",
+      "text": "Aucun dossier n’est créé sur le serveur, aucun fichier n’est déplacé ni copié. Les étiquettes, les chemins de stockage et les droits sont utilisés tels quels."
+    }
+  },
+  "shots": {
+    "title": "Trouver, lire, corriger",
+    "lead": "Des captures de l’application avec une archive fictive. Sélectionnez-en une pour l’agrandir.",
+    "tags": {
+      "name": "Étiquettes imbriquées",
+      "title": "Une arborescence d’étiquettes, jusqu’à cinq niveaux",
+      "text": "Dans Paperless-ngx, une étiquette peut avoir une étiquette parente. L’application les présente ainsi dans la liste, dans le filtre, partout où vous choisissez une étiquette, et dans <em>Gestion</em>.",
+      "counted": "Un document apparaît sous ses étiquettes les plus profondes, et n’est compté qu’une fois dans chaque étiquette parente.",
+      "parents": "Les étiquettes parentes sont ajoutées aussi, comme le veut Paperless-ngx. L’application l’affiche aussitôt et vous le signale.",
+      "sideBySide": "Si vous préférez voir toutes les étiquettes côte à côte, désactivez <em>Imbriquer</em>.",
+      "more": "En savoir plus sur les étiquettes imbriquées",
+      "caption": "Des étiquettes imbriquées en arborescence",
+      "alt": "Documents groupés par étiquettes imbriquées, sur quatre niveaux : Tax 2025, qui se trouve dans Taxes, dans Money, est ouverte, avec ses propres documents et ceux de Deductions à l’intérieur ; le filtre à côté présente la même arborescence"
+    },
+    "preview": {
+      "name": "Aperçu rapide",
+      "title": "Lire et corriger sans quitter la liste",
+      "text": "L’aperçu s’ouvre à côté de la liste et suit vos clics ou vos déplacements dans les lignes avec les touches fléchées.",
+      "saved": "Le titre, les étiquettes et les autres détails sont enregistrés à mesure que vous les modifiez, avec <em>Annuler</em>.",
+      "inbox": "<em>Retirer de la boîte de réception</em> ouvre le document suivant de la boîte de réception.",
+      "rotate": "Pivotez un PDF, et il est aussi pivoté dans Paperless-ngx.",
+      "more": "Traiter la boîte de réception",
+      "caption": "Aperçu et modification à côté de la liste",
+      "alt": "Aperçu d’une facture dans un panneau à droite, avec son titre, ses étiquettes et ses détails modifiables au-dessus du fichier, à côté de la liste des documents"
+    },
+    "views": {
+      "name": "Vues enregistrées",
+      "title": "Une recherche qui ressert, à portée de clic",
+      "text": "Une vue conserve une recherche, des filtres et un ordre. C’est une véritable vue enregistrée de Paperless-ngx, privée, que vous retrouvez sur tous vos appareils.",
+      "remembered": "Le regroupement et les colonnes sont mémorisés avec la vue, pour vous seulement.",
+      "differs": "Quand la liste diffère de la vue ouverte, l’application propose <em>Mettre à jour</em> et <em>Réinitialiser</em>.",
+      "partly": "Une vue dont l’application ne connaît pas toutes les règles est signalée par <em>Affichée en partie</em>, et conserve ces règles.",
+      "more": "En savoir plus sur les vues enregistrées",
+      "alt": "L’onglet des vues enregistrées dans le panneau latéral ; la liste diffère de la vue ouverte, qui propose Update et Reset"
+    },
+    "page": {
+      "title": "Une page par document",
+      "text": "L’aperçu, les détails à modifier et le texte extrait.",
+      "caption": "Un document avec ses détails",
+      "alt": "Un document avec son aperçu à gauche et ses détails modifiables à droite"
+    },
+    "upload": {
+      "name": "Téléversement",
+      "text": "Avec un bouton, par glisser-déposer ou avec l’appareil photo du téléphone. Les détails sont facultatifs.",
+      "alt": "Fenêtre de téléversement avec deux fichiers et des détails facultatifs"
+    },
+    "sideBySide": {
+      "title": "Étiquettes côte à côte",
+      "text": "Un document qui a plusieurs étiquettes figure dans le groupe de chacune.",
+      "caption": "Groupés par étiquette, sans imbrication",
+      "alt": "Liste des documents groupée par étiquette, avec le panneau latéral des filtres à gauche"
+    }
+  },
+  "phone": {
+    "name": "Sur un téléphone",
+    "title": "Toute l’archive dans votre poche",
+    "lead": "Les mêmes dossiers virtuels, filtres et documents sur un téléphone que sur un ordinateur.",
+    "open": "Ouvrez les dossiers virtuels jusqu’au document, avec miniature et étiquettes dans la liste.",
+    "filter": "Filtrez avec les chemins de stockage, présentés en arborescence de dossiers virtuels.",
+    "upload": "Téléversez avec l’appareil photo du téléphone.",
+    "install": "Installez l’application, en HTTPS.",
+    "filtersCaption": "Téléphone : filtres",
+    "filtersAlt": "Panneau des filtres sur un téléphone, avec les chemins de stockage en arborescence de dossiers virtuels et un bouton qui affiche 375 documents",
+    "documentsCaption": "Téléphone : documents",
+    "documentsAlt": "Liste des documents sur un téléphone, groupée par chemin de stockage : les dossiers virtuels Work, Clients, Meridian Publishing et Invoices sont ouverts les uns dans les autres, jusqu’aux documents"
+  },
+  "dark": {
+    "name": "Thème sombre",
+    "title": "En clair comme en sombre",
+    "lead": "L’application elle-même a un thème clair et un thème sombre, sur ordinateur comme sur téléphone.",
+    "alt": "Liste des documents avec le thème sombre"
+  },
+  "how": {
+    "title": "Du scanner à l’archive",
+    "lead": "Une façon courante de travailler avec Paperless-ngx, et la place qu’y tient cette application. Les trois premières étapes se font sans vous ; les outils se transmettent le document au moyen d’une étiquette.",
+    "alt": "Cinq étapes de gauche à droite. Sans vous : 1, le scanner enregistre le papier sous forme de fichier dans un dossier réseau ; 2, Paperless-ngx l’importe, lit le texte et ajoute l’étiquette de boîte de réception et celle qu’attend l’outil d’IA ; 3, Paperless-AI renseigne le titre, le correspondant, le type et les étiquettes, puis retire sa propre étiquette. Vous, dans Simple Paperless : 4, vérifiez et corrigez le document, ou renvoyez-le avec Réanalyser ; 5, retirez-le de la boîte de réception.",
+    "scanner": "Scanner",
+    "you": "Vous",
+    "scan": { "title": "Numériser", "text": "Le scanner enregistre le papier sous forme de fichier dans un dossier réseau." },
+    "takeIn": {
+      "title": "Importer",
+      "text": "Lit le texte et ajoute deux étiquettes : celle de la boîte de réception et celle qu’attend l’outil d’IA."
+    },
+    "analyse": {
+      "title": "Analyser",
+      "text": "Renseigne le titre, le correspondant, le type et les étiquettes, puis retire sa propre étiquette."
+    },
+    "check": {
+      "title": "Vérifier et corriger",
+      "text": "Filtrez par <em>Boîte de réception</em>, regardez l’aperçu à côté de la liste, corrigez ce qui est faux."
+    },
+    "remove": {
+      "title": "Retirer de la boîte",
+      "text": "Un seul bouton. Le document quitte la boîte de réception, et le suivant s’ouvre.",
+      "detail": "Corrigez ce qui est faux, puis appuyez sur un seul bouton : le document quitte la boîte de réception et le suivant s’ouvre, jusqu’à ce qu’il n’en reste aucun."
+    },
+    "again": {
+      "title": "Réanalyser",
+      "text": "Pour un document que l’outil d’IA a mal traité : un bouton le lui renvoie. L’application fonctionne de la même façon sans outil d’IA ; il y a alors plus à remplir à la main.",
+      "more": "Configurer l’outil d’IA"
+    }
+  },
+  "features": {
+    "title": "Tout ce que fait l’application",
+    "storagePaths": {
+      "title": "Chemins de stockage en dossiers virtuels",
+      "text": "Imbriqués les uns dans les autres, dans la liste et dans le filtre. Ils proviennent des noms de vos chemins de stockage."
+    },
+    "list": { "title": "Liste des documents", "text": "Des colonnes que vous pouvez trier, déplacer, redimensionner et masquer." },
+    "thumbnail": {
+      "title": "Miniature",
+      "text": "Une petite image du document quand vous pointez son titre ou l’œil à côté."
+    },
+    "tags": "Les étiquettes dans leur étiquette parente, dans la liste, dans le filtre et partout où vous en choisissez une.",
+    "preview": "À côté de la liste. Il suit vos clics ou vos déplacements dans les lignes avec les touches fléchées.",
+    "editing": "Modification dans l’aperçu",
+    "search": {
+      "title": "Recherche et filtres",
+      "text": "Ils font partie de l’adresse : vous pouvez donc les mettre en favori."
+    },
+    "many": {
+      "title": "Plusieurs documents à la fois",
+      "text": "Sélectionnez-les dans la liste et modifiez-les ensemble."
+    },
+    "views": "Une recherche, des filtres et un ordre, partagés avec Paperless-ngx.",
+    "grouping": {
+      "title": "Regroupement",
+      "text": "Par étiquette, correspondant, type de document, chemin de stockage, année ou mois. Un document qui a plusieurs étiquettes figure dans le groupe de chacune."
+    },
+    "page": { "title": "Une page entière", "text": "L’aperçu des PDF et des images, et le texte extrait." },
+    "upload": "Avec un bouton, par glisser-déposer ou avec l’appareil photo du téléphone.",
+    "remove": "Un seul bouton, qui ouvre ensuite le document suivant de la boîte de réception. Dans l’aperçu rapide aussi.",
+    "rotate": {
+      "title": "Rotation d’un PDF",
+      "text": "Dans l’aperçu, et le PDF est aussi pivoté dans Paperless-ngx. Pour le propriétaire du document, ou si le document n’en a pas."
+    },
+    "again": "Un seul bouton, pour un outil d’IA tel que Paperless-AI.",
+    "signOn": {
+      "title": "Authentification unique",
+      "text": "Par le fournisseur OpenID Connect de votre Paperless-ngx."
+    },
+    "manage": {
+      "title": "Gestion",
+      "text": "Étiquettes, correspondants, types de document et chemins de stockage, avec les étiquettes imbriquées et les dossiers virtuels en arborescence."
+    },
+    "installable": {
+      "title": "Installable",
+      "text": "Sur téléphone et sur ordinateur, avec un thème clair et un thème sombre."
+    }
+  },
+  "install": {
+    "title": "Deux réglages, puis démarrez",
+    "lead": "Avec Docker Compose, ou sur Unraid depuis Community Applications.",
+    "ways": "Méthodes d’installation",
+    "copy": "Copier",
+    "copied": "Copié",
+    "docker": {
+      "lead": "Dans une copie du <a href=\"https://github.com/vincentmakes/simple-paperless\" target=\"_blank\" rel=\"noopener\">dépôt</a> :",
+      "create": "Créez vos réglages",
+      "secretComment": "une valeur pour SECRET_KEY",
+      "set": "Définissez deux valeurs dans <code>.env</code>",
+      "generatedValue": "la valeur obtenue",
+      "start": "Démarrez l’application et ouvrez <code>http://localhost:8989</code>",
+      "signIn": "Connectez-vous avec votre compte Paperless-ngx. Depuis un autre appareil, utilisez HTTPS ou lisez d’abord <a href=\"/docs/configuration/without-https/\">Utilisation sans https</a>."
+    },
+    "unraid": {
+      "install": "Installez l’application depuis Community Applications",
+      "search": "Cherchez-y <em>Simple Paperless</em>, ou ouvrez sa page :",
+      "open": "Ouvrir dans Community Apps",
+      "fields": "Remplissez les deux champs obligatoires",
+      "address": "<em>Paperless-ngx Address</em> : Paperless-ngx tel que le conteneur le joint, avec l’adresse et le port du serveur, et non <code>localhost</code>.",
+      "secret": "<em>Secret Key</em> : générez-la dans le terminal d’Unraid.",
+      "start": "Démarrez l’application et connectez-vous",
+      "signIn": "Utilisez votre compte Paperless-ngx.",
+      "http": "Si vous ouvrez l’application à une simple adresse <code>http://</code> telle que <code>http://tower:8989</code>, la connexion n’est possible que si le champ <em>HTTPS Only</em> est réglé sur <code>false</code>. Lisez <a href=\"/docs/configuration/without-https/\">Utilisation sans https</a> pour savoir ce que cela implique.",
+      "appdata": "L’application ne stocke rien : il n’y a donc pas de dossier appdata.",
+      "guide": "Le guide Unraid",
+      "template": "Le modèle sur GitHub"
+    },
+    "need": {
+      "label": "Avant de commencer",
+      "title": "Il vous faut",
+      "version": "Paperless-ngx 3.5 ou une version ultérieure",
+      "docker": "Docker avec Compose, ou Unraid",
+      "https": "HTTPS ; sur un réseau domestique de confiance, l’application fonctionne aussi sans",
+      "more": "Prérequis"
+    },
+    "demo": {
+      "title": "Juste pour voir ?",
+      "text": "La démo contient environ 375 documents fictifs. Il vous faut un compte GitHub."
+    }
+  },
+  "data": {
+    "name": "Vos données",
+    "title": "L’application agit en votre nom et ne conserve rien",
+    "lead": "Vous vous connectez avec votre compte Paperless-ngx. Dès lors, l’application agit en votre nom : vous voyez et modifiez ce que Paperless-ngx vous autorise, et rien d’autre.",
+    "kept": {
+      "title": "Ce qui est conservé, et où",
+      "password": "Nulle part. Il sert une seule fois, pour obtenir le jeton.",
+      "tokenName": "Jeton d’API",
+      "token": "Dans un cookie, chiffré avec votre <code>SECRET_KEY</code>. Les scripts du navigateur ne peuvent pas le lire.",
+      "viewName": "Réglages d’affichage",
+      "view": "Dans votre navigateur. Ceux d’une vue enregistrée sont dans vos paramètres Paperless-ngx.",
+      "restName": "Documents, étiquettes et tout le reste",
+      "rest": "Dans Paperless-ngx uniquement.",
+      "more": "Connexion et données"
+    },
+    "protection": {
+      "title": "Les protections en place",
+      "address": "L’adresse du serveur est fixée dans la configuration. Un navigateur ne peut pas amener l’application à en appeler une autre.",
+      "requests": "La page ne charge rien depuis d’autres serveurs ; une Content Security Policy y veille.",
+      "cookie": "Le cookie de session ne circule qu’en HTTPS, sauf si vous désactivez cette protection.",
+      "origin": "Toute modification exige un en-tête et une origine que d’autres sites ne peuvent pas envoyer.",
+      "files": "Seuls les PDF et les images s’affichent dans le navigateur. Tout autre type de fichier est proposé au téléchargement.",
+      "attempts": "Les tentatives de connexion sont limitées par adresse client.",
+      "container": "Le conteneur s’exécute sans root, sur un système de fichiers en lecture seule, et n’écrit aucun journal d’accès."
+    },
+    "security": "Sécurité"
+  },
+  "faq": {
+    "name": "Questions",
+    "title": "Bon à savoir",
+    "lead": "Le reste se trouve dans la <a href=\"/docs/\">documentation</a>.",
+    "replace": {
+      "question": "L’application remplace-t-elle Paperless-ngx ?",
+      "answer": "Non. C’est un client web pour votre serveur Paperless-ngx existant, à côté duquel elle fonctionne. Elle nécessite Paperless-ngx 3.5 ou une version ultérieure, utilise ses comptes et ses droits, et ne stocke elle-même aucun document."
+    },
+    "server": {
+      "question": "Change-t-elle quelque chose sur mon serveur ?",
+      "answer": "Pas pour les dossiers virtuels : aucun dossier n’est créé sur le serveur, et aucun fichier n’est déplacé ni copié. Ce que vous modifiez dans l’application, par exemple un titre ou une étiquette, est modifié dans Paperless-ngx, dans la limite de vos droits. Paperless-ngx, lui, déplace les fichiers quand vous donnez un autre chemin de stockage à un document."
+    },
+    "database": {
+      "question": "Faut-il une base de données ?",
+      "answer": "Non. L’application ne stocke rien : il n’y a donc pas non plus de dossier de données à sauvegarder. Vos documents, vos étiquettes et tout le reste se trouvent uniquement dans Paperless-ngx."
+    },
+    "unraid": {
+      "question": "Fonctionne-t-elle sur Unraid ?",
+      "answer": "Oui. Elle se trouve dans les <a href=\"https://ca.unraid.net/apps/simple-paperless-1e2jwyj1j5to53\" target=\"_blank\" rel=\"noopener\">Community Applications</a> d’Unraid ; cherchez-y <em>Simple Paperless</em>. Deux champs sont obligatoires : l’adresse de votre serveur Paperless-ngx et une clé secrète. L’application ne stocke rien : il n’y a donc pas de dossier appdata. <a href=\"/docs/getting-started/unraid/\">Le guide Unraid</a>."
+    },
+    "demo": {
+      "question": "Puis-je l’essayer sans serveur ?",
+      "answer": "Oui. <a href=\"https://codespaces.new/vincentmakes/simple-paperless\" target=\"_blank\" rel=\"noopener\">La démo</a> ouvre l’application dans GitHub Codespaces, avec un serveur Paperless-ngx simulé et une archive d’environ 375 documents fictifs. Il vous faut un compte GitHub, et le temps d’utilisation est décompté de son quota Codespaces. Connectez-vous avec <code>demo</code> / <code>demo</code>."
+    },
+    "phone": {
+      "question": "Fonctionne-t-elle sur un téléphone ?",
+      "answer": "Oui. La liste, les dossiers virtuels, les filtres, l’aperçu et le téléversement sont disponibles sur un téléphone comme sur un ordinateur. En HTTPS, l’application peut être installée, et vous pouvez téléverser avec l’appareil photo du téléphone."
+    },
+    "ai": {
+      "question": "Avec quels outils d’IA fonctionne-t-elle ?",
+      "answer": "Avec tous ceux qui analysent un document lorsqu’il reçoit une certaine étiquette, comme Paperless-AI. Le bouton <em>Réanalyser</em> donne cette étiquette au document ; l’application ne communique pas elle-même avec l’outil d’IA. Elle fonctionne de la même façon sans un tel outil. <a href=\"/docs/configuration/ai-tool/\">Comment le configurer</a>."
+    },
+    "signOn": {
+      "question": "Peut-on se connecter avec notre fournisseur d’identité ?",
+      "answer": "Oui, si la connexion à Paperless-ngx passe par OpenID Connect, par exemple avec Authentik, Authelia ou Keycloak. La page de connexion a alors un second bouton. Le mot de passe et le jeton d’API continuent de fonctionner. <a href=\"/docs/configuration/single-sign-on/\">Ce qu’il faut savoir avant de l’activer</a>."
+    },
+    "https": {
+      "question": "HTTPS est-il nécessaire ?",
+      "answer": "Utilisez HTTPS. Sur un réseau domestique où vous faites confiance à tous les appareils, l’application fonctionne aussi sans, avec un seul réglage. Rien n’est alors chiffré, et l’application ne peut pas être installée. <a href=\"/docs/configuration/without-https/\">Ce que cela implique</a>."
+    },
+    "languages": {
+      "question": "Quelles langues parle-t-elle ?",
+      "answer": "L’anglais, et les langues dans lesquelles elle a été traduite, dont le français, l’allemand, l’italien, l’espagnol, le portugais, le chinois simplifié et le coréen. Elle suit la langue de votre navigateur, et vous pouvez en choisir une autre dans <em>Paramètres</em>. Ce qui manque dans une langue s’affiche en anglais. <a href=\"/docs/development/translating/\">Comment ajouter ou améliorer une langue</a>."
+    }
+  },
+  "about": {
+    "name": "À propos",
+    "title": "Réalisé par {{author}}",
+    "text": "<strong>Simple Paperless</strong> est un projet open source de {{author}}, sous licence MIT. Il est indépendant : il n’est ni affilié au projet Paperless-ngx, ni approuvé par celui-ci.",
+    "source": "Le code source, la documentation et ce site web sont sur <a href=\"https://github.com/vincentmakes/simple-paperless\" target=\"_blank\" rel=\"noopener\">GitHub</a>.",
+    "photo": "CV de {{author}}"
+  },
+  "footer": {
+    "tagline": "Votre archive Paperless-ngx en dossiers virtuels.",
+    "label": "Pied de page",
+    "thisPage": "Cette page",
+    "documentation": "Documentation",
+    "quickStart": "Démarrage rapide",
+    "settings": "Paramètres",
+    "releaseNotes": "Notes de version",
+    "project": "Projet",
+    "licence": "Licence : MIT",
+    "thirdParty": "Licences tierces",
+    "independent": "Un projet indépendant, ni affilié au projet Paperless-ngx, ni approuvé par celui-ci."
+  },
+  "lightbox": {
+    "previous": "Image précédente",
+    "next": "Image suivante",
+    "close": "Fermer"
+  },
+  "notFound": {
+    "metaTitle": "Page introuvable | Simple Paperless",
+    "description": "Cette adresse ne mène à aucune page de Simple Paperless. Allez à la page principale ou à la documentation.",
+    "title": "Page introuvable",
+    "lead": "Cette adresse n’est dans aucun de nos dossiers virtuels.",
+    "home": "Vers la page principale"
+  }
+}

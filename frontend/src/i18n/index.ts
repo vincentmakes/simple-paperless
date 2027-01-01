@@ -28,19 +28,27 @@ export const SUPPORTED_LANGUAGES = buildLanguages(
   }),
 );
 
+/**
+ * One function per file that is loaded with its language. `website.json` is not among them: its
+ * texts are those of the website, which `website/tools/localize.py` builds with them.
+ */
+export const localeLoaders = import.meta.glob(
+  [
+    "./locales/*/*.json",
+    "!./locales/en/*",
+    "!./locales/*/language.json",
+    "!./locales/*/website.json",
+  ],
+  { import: "default" },
+);
+
 const resources = {
   en: { common, auth, settings, documents, detail, upload, manage },
 };
 
 void i18n
   .use(LanguageDetector)
-  .use(
-    createLocaleBackend(
-      import.meta.glob(["./locales/*/*.json", "!./locales/en/*", "!./locales/*/language.json"], {
-        import: "default",
-      }),
-    ),
-  )
+  .use(createLocaleBackend(localeLoaders))
   .use(initReactI18next)
   .init({
     ...languageOptions(SUPPORTED_LANGUAGES),

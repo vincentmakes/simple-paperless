@@ -167,6 +167,52 @@ describe("the rules", () => {
     ]);
   });
 
+  describe("for a text with tags", () => {
+    const english: Files = {
+      "website.json": {
+        lead: 'A <em>clean</em> client, <em>here</em>. <a href="/docs/">More</a>',
+        x_one: "<b>One</b>",
+        x_other: "<i>{{count}}</i>",
+      },
+    };
+    const check = (texts: object) =>
+      languageProblems(
+        "fr",
+        { "language.json": '{"name": "F"}', "website.json": JSON.stringify(texts) },
+        english,
+      );
+
+    it("accept the same tags in another order", () => {
+      const lead = '<a href="/docs/">Plus</a> : <em>ici</em>, un client <em>clair</em>, 1 < 2';
+      expect(check({ lead })).toEqual([]);
+    });
+
+    it.each([
+      ["an added tag", '<em>a</em> <em>b</em> <a href="/docs/">c</a><script>d</script>', ["<script>, </script> is not in the English text"]],
+      ["a dropped tag", '<em>a</em> b <a href="/docs/">c</a>', ["<em>, </em> is missing"]],
+      [
+        "another address",
+        '<em>a</em> <em>b</em> <a href="https://example.com/">c</a>',
+        ['<a href="https://example.com/"> is not in the English text', '<a href="/docs/"> is missing'],
+      ],
+      [
+        "an event handler",
+        '<em onclick="x()">a</em> <em>b</em> <a href="/docs/">c</a>',
+        ['<em onclick="x()"> is not in the English text', "<em> is missing"],
+      ],
+    ])("refuse %s", (_, lead, expected) => {
+      expect(check({ lead })).toEqual(expected.map((p) => `fr/website.json: lead: ${p}`));
+    });
+
+    it("compare a plural with the English form that is closest", () => {
+      expect(check({ x_one: "<b>1</b>", x_many: "<i>2</i>", x_other: "<i>3</i>" })).toEqual([]);
+      expect(check({ x_one: "<i>1</i>", x_many: "<i>2</i>", x_other: "<i>3</i>" })).toEqual([
+        "fr/website.json: x_one: <i>, </i> is not in the English text",
+        "fr/website.json: x_one: <b>, </b> is missing",
+      ]);
+    });
+  });
+
   it("refuse a file that English does not have", () => {
     expect(problems("de", {}, { "README.md": "Hello", "constructor": "{}" })).toEqual([
       "de/README.md: English has no such file",

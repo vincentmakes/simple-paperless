@@ -3,8 +3,8 @@
 
 Usage: python3 website/tools/build_pages.py website/_site
 
-- The FAQPage block (JSON-LD) in index.html, from the questions people see there: the
-  <details> inside the element with data-faq.
+- The FAQPage block (JSON-LD) in the index.html of every language, from the questions people
+  see there: the <details> inside the element with data-faq.
 - sitemap.xml with the canonical address of every page, those of the documentation
   included. MkDocs' own docs/sitemap.xml is removed, so that there is one. It has no
   <lastmod>: a clone without history, as Cloudflare Pages makes it, cannot tell.
@@ -19,7 +19,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pages import Page, html_pages, is_not_found_page  # noqa: E402
+from pages import Page, home_pages, html_pages, is_not_found_page  # noqa: E402
 
 FAQ = re.compile(r'<div class="faq" data-faq>(.*?)</div>', re.DOTALL)
 QUESTION = re.compile(r"<details>\s*<summary>(.*?)</summary>\s*<p>(.*?)</p>\s*</details>", re.DOTALL)
@@ -93,14 +93,15 @@ def sitemap(urls: list[str]) -> str:
 
 
 def build(site: Path) -> str:
-    index = site / "index.html"
-    html, count = add_faq(index.read_text(encoding="utf-8"))
+    homes = {page: add_faq(page.read_text(encoding="utf-8")) for page in home_pages(site)}
     urls = addresses(site)
-    index.write_text(html, encoding="utf-8")
+    for page, (html, _) in homes.items():
+        page.write_text(html, encoding="utf-8")
     (site / "sitemap.xml").write_text(sitemap(urls), encoding="utf-8")
     for name in ("sitemap.xml", "sitemap.xml.gz"):
         (site / "docs" / name).unlink(missing_ok=True)
-    return f"{count} questions, {len(urls)} addresses in sitemap.xml"
+    count = sum(found for _, found in homes.values())
+    return f"{count} questions on {len(homes)} pages, {len(urls)} addresses in sitemap.xml"
 
 
 def main(argv: list[str]) -> int:

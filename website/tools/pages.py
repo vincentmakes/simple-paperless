@@ -16,6 +16,12 @@ def html_pages(site: Path) -> list[Path]:
     return sorted(site.rglob("*.html"))
 
 
+def home_pages(site: Path) -> list[Path]:
+    """The marketing page in English, and in every other language: a folder with an index.html."""
+    others = sorted(page for page in site.glob("*/index.html") if page.parent.name != "docs")
+    return [site / "index.html", *others]
+
+
 def is_not_found_page(page: Path) -> bool:
     return page.name == NOT_FOUND
 

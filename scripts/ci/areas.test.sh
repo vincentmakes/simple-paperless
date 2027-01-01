@@ -57,11 +57,16 @@ expect "frontend unit e2e demo image" frontend/README.md
 
 # Translations: a language other than English concerns its own job only.
 expect "i18n" frontend/src/i18n/locales/de/common.json
-expect "i18n" frontend/src/i18n/locales/zh-CN/language.json
+expect "i18n" frontend/src/i18n/locales/zh-CN/common.json
 expect "i18n" frontend/src/i18n/locales/de/common.json CLAUDE.md
 expect "site i18n" frontend/src/i18n/locales/de/common.json README.md
 expect "frontend unit e2e demo image i18n" frontend/src/i18n/locales/de/common.json frontend/src/routes.tsx
 expect "frontend unit e2e demo image i18n" frontend/src/i18n/locales/en/common.json
+# The website has texts and names of the languages from there.
+expect "site i18n" frontend/src/i18n/locales/de/website.json
+expect "site i18n" frontend/src/i18n/locales/en/website.json
+expect "site i18n" frontend/src/i18n/locales/zh-CN/language.json
+expect "frontend unit e2e demo image site i18n" frontend/src/i18n/locales/en/language.json
 expect "frontend unit e2e demo image i18n" frontend/src/i18n/index.ts
 expect "frontend unit e2e demo image i18n" frontend/src/i18n/tools.ts
 expect "frontend unit e2e demo image i18n" frontend/scripts/i18n.mjs

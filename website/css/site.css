@@ -1,6 +1,7 @@
-/* The website's look, in the colours of docs/social-preview.png. One theme.
-   Colours, radii and shadows come from tokens.css, which is generated from the
-   app's own design tokens; no colour is written here. */
+/* The website's look, in the colours of docs/social-preview.png, in a light and a dark
+   theme. Colours, radii and shadows come from tokens.css, which is generated from the
+   app's own design tokens; no colour is written here. Which theme it is, is decided
+   there too: it gives the same names other values, so a rule here is for both. */
 
 @font-face {
   font-family: "Inter Variable";
@@ -12,19 +13,18 @@
 /* A band in the brand's colour. Its text is white: the light teal reaches only 3:1
    on it, which is enough for an icon or a line, and not for words. */
 .teal {
-  --ground: var(--brand);
+  --ground: var(--band);
   --text: var(--ink-light);
   --muted: var(--ink-light);
   --accent: var(--ink-light);
+  --on-accent: var(--band);
   --line: color-mix(in srgb, var(--ink-light) 24%, transparent);
 }
 
 :root {
-  color-scheme: light;
-  --accent: var(--brand);
   /* A deeper step of the teal, for what has to stand out from a teal band. */
   --deep: color-mix(in srgb, var(--brand) 42%, var(--ink-dark));
-  --glow: color-mix(in srgb, var(--brand-light) 48%, transparent);
+  --glow: color-mix(in srgb, var(--band-glow) 48%, transparent);
   --bar: 72px;
   --radius-card: calc(var(--radius-surface) * 1.5);
   --gap: clamp(20px, 2.4vw, 32px);
@@ -52,6 +52,12 @@ h1, h2, h3 { line-height: 1.12; letter-spacing: var(--tracking); text-wrap: bala
 h2 { font-size: clamp(2rem, 4.4vw, 3.375rem); font-weight: 700; letter-spacing: -0.03em; }
 h3 { font-size: 1.25rem; font-weight: 600; line-height: 1.3; }
 p { text-wrap: pretty; }
+/* Korean has spaces between its words, and a browser breaks inside of them all the same. */
+:lang(ko) { word-break: keep-all; overflow-wrap: break-word; }
+/* Chinese breaks anywhere, except in a label of the app and in the steps, which are short. A wide
+   heading has room to wait for its comma. */
+em:lang(zh), .install-steps h3:lang(zh) { word-break: keep-all; overflow-wrap: break-word; }
+@media (min-width: 960px) { h2:lang(zh) { word-break: keep-all; overflow-wrap: break-word; } }
 img { display: block; width: 100%; height: auto; }
 a { color: var(--accent); text-underline-offset: 3px; }
 em { font-style: normal; font-weight: 600; color: var(--text); }
@@ -65,9 +71,11 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .skip-link {
   position: fixed; left: 16px; top: -80px; z-index: 100;
   padding: 12px 20px; border-radius: var(--radius-control);
-  background: var(--accent); color: var(--ink-light); font-weight: 600;
+  background: var(--accent); color: var(--on-accent); font-weight: 600;
 }
 .skip-link:focus { top: 12px; }
+/* Read out, and not shown. */
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ── Buttons ─────────────────────────────────────────────────────────────── */
 
@@ -82,7 +90,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .btn .icon { width: 22px; height: 22px; }
 .btn-light { background: var(--ink-light); color: var(--brand); box-shadow: var(--shadow-mid); }
 .btn-light:hover { box-shadow: var(--shadow-high); }
-/* The same weight on a light ground. */
+/* The same weight on paper. */
 .btn-brand { background: var(--brand); color: var(--ink-light); }
 .btn-brand:hover { box-shadow: var(--shadow-mid); }
 .btn-glass {
@@ -97,8 +105,10 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
   border: 0; border-radius: var(--radius-control); background: none; color: var(--text); cursor: pointer;
 }
 .icon-btn:hover { background: color-mix(in srgb, var(--ink-light) 14%, transparent); }
-.more { display: inline-flex; align-items: center; gap: 6px; min-height: var(--touch); font-weight: 600; text-decoration: none; }
-.more .icon { width: 20px; height: 20px; transition: transform var(--standard); }
+/* The arrow follows the last word, also when a long label takes two lines. Out of the flow, it
+   never gets a line of its own; the padding at the right is its room. */
+.more { display: inline-block; position: relative; min-height: var(--touch); padding: calc((var(--touch) - 1lh) / 2) 26px calc((var(--touch) - 1lh) / 2) 0; font-weight: 600; text-decoration: none; }
+.more .icon { position: absolute; width: 20px; height: 20px; margin: calc((1lh - 20px) / 2) 0 0 6px; transition: transform var(--standard); }
 .more:hover .icon { transform: translateX(4px); }
 
 /* ── Top bar ─────────────────────────────────────────────────────────────── */
@@ -124,10 +134,50 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .bar-nav .icon { width: 20px; height: 20px; }
 .bar-nav .btn { margin-inline: 8px 4px; }
 .bar .icon-btn { color: var(--ink-light); }
-.menu-toggle { display: none; }
+/* The languages: <details>, so that it opens without JavaScript too. */
+.languages { position: relative; }
+.languages summary {
+  display: flex; align-items: center; gap: 8px; min-height: var(--touch); padding: 0 8px 0 12px;
+  border-radius: var(--radius-control); color: var(--ink-light); font-size: 0.9375rem; font-weight: 500; white-space: nowrap; cursor: pointer; list-style: none;
+}
+.languages summary::-webkit-details-marker { display: none; }
+.languages summary:hover { background: color-mix(in srgb, var(--ink-light) 14%, transparent); }
+.languages .arrow { transition: transform var(--standard); }
+.languages[open] .arrow { transform: rotate(180deg); }
+.languages li a { width: 100%; }
+.bar-nav .languages [aria-current], .footer-languages [aria-current] { font-weight: 700; }
+.menu-toggle, .theme-toggle { display: none; }
+.js .theme-toggle { display: grid; }
+/* The sign of the theme that the switch leads to. Two rules, as in tokens.css. */
+.to-light { display: none; }
+:root[data-theme="dark"] .to-dark { display: none; }
+:root[data-theme="dark"] .to-light { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .to-dark { display: none; }
+  :root:not([data-theme="light"]) .to-light { display: block; }
+}
 .bar :focus-visible, .hero :focus-visible, .side-brand :focus-visible, .code :focus-visible { outline-color: var(--ink-light); }
 
-@media (max-width: 1099px) {
+/* As wide as the links of most languages need it; English alone would fit from 1100px on. */
+@media (min-width: 1280px) {
+  .bar-inner { flex-wrap: nowrap; }
+  .bar-logo { flex: none; }
+  .bar-nav { justify-content: flex-end; }
+  .bar-nav:not(:lang(en)) > a:not(.btn) { padding: 0 8px; }
+  .languages ul {
+    position: absolute; top: calc(100% + 8px); right: 0; min-width: 100%; padding: 6px;
+    max-height: calc(100dvh - var(--bar)); overflow: auto;
+    border-radius: var(--radius-surface); background: var(--ground); box-shadow: 0 0 0 1px var(--line), var(--shadow-high);
+  }
+  .languages li a { white-space: nowrap; }
+  /* Darker than the ground: on a lighter one the white name would be below 4.5:1. */
+  .languages li [aria-current] { background: color-mix(in srgb, var(--ink-dark) 24%, transparent); }
+}
+/* No room for the name: the icon stands for it, and it is still read out. */
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .languages summary [lang] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 1279px) {
   .js .menu-toggle { display: grid; }
   .menu-close, .open .menu-open { display: none; }
   .open .menu-close { display: block; }
@@ -139,13 +189,21 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
     background: var(--ground); border-bottom: 1px solid var(--line); box-shadow: var(--shadow-high);
   }
   .js .open .bar-nav a:not(.btn) { min-height: 54px; font-size: 1.125rem; border-bottom: 1px solid var(--line); border-radius: 0; padding: 0 4px; }
+  /* Like the links above it, and opened in its place. */
+  .js .languages { margin-top: 12px; }
+  .js .languages summary { min-height: 54px; padding: 0 4px; font-size: 1.125rem; }
+  .js .languages .arrow { margin-left: auto; }
+  .js .languages ul { padding-left: 28px; }
+  .js .open .languages li:last-child a { border-bottom: 0; }
   .js .open .bar-nav .btn { margin: 20px 0 0; min-height: 52px; font-size: 1.0625rem; }
   .js .bar.open { background: var(--ground); }
 }
 
 /* ── Frames around pictures ──────────────────────────────────────────────── */
 
+/* Light in the dark theme too, like the pictures in them: a dark title bar would look pasted on. */
 .window {
+  --ground: var(--window); --line: var(--window-line); --paper: var(--ink-light);
   display: block; position: relative; overflow: hidden;
   border-radius: var(--radius-card); background: var(--paper);
   box-shadow: 0 0 0 1px var(--line), var(--shadow-high);
@@ -185,10 +243,10 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
   padding: calc(var(--bar) + clamp(40px, 7vw, 88px)) 0 clamp(150px, 15vw, 200px);
   background:
     /* Plain teal behind the bar, where the glow would be too light for white words. */
-    linear-gradient(var(--brand) 50px, transparent 170px),
-    radial-gradient(min(1000px, 56vw) 700px at 90% 30%, color-mix(in srgb, var(--brand-light) 64%, transparent), transparent),
+    linear-gradient(var(--band) 50px, transparent 170px),
+    radial-gradient(min(1000px, 56vw) 700px at 90% 30%, color-mix(in srgb, var(--band-glow) 64%, transparent), transparent),
     radial-gradient(700px 520px at 0% 110%, color-mix(in srgb, var(--ink-dark) 34%, transparent), transparent),
-    var(--brand);
+    var(--band);
 }
 /* A grid of points that fades out towards the edges. */
 .hero::before {
@@ -207,6 +265,8 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 }
 .hero-tag .icon { width: 20px; height: 20px; }
 .hero h1 { font-size: clamp(2rem, 9.4vw, 3.25rem); text-wrap: wrap; font-weight: 750; line-height: 1.05; letter-spacing: -0.04em; }
+/* A single character is a word in Chinese, and would be left alone on the last line. */
+.hero h1:is(:lang(zh), :lang(ko)) { text-wrap: balance; }
 .nb { white-space: nowrap; }
 @media (min-width: 960px) { .hero h1 { font-size: clamp(2.375rem, 4.1vw, 3.75rem); } }
 .hero-lead { max-width: 34em; margin-top: 26px; font-size: clamp(1.125rem, 1.5vw, 1.3125rem); line-height: 1.5; }
@@ -214,7 +274,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .hero-note { margin-top: 20px; font-size: 0.9375rem; }
 .hero-media { position: relative; }
 /* Wider than its column: it runs out of the picture at the right edge. */
-.hero-window { width: 900px; --line: color-mix(in srgb, var(--ink-dark) 14%, transparent); --paper: var(--ink-light); box-shadow: 0 0 0 1px var(--line), 0 32px 90px color-mix(in srgb, var(--ink-dark) 42%, transparent); }
+.hero-window { width: 900px; --line: color-mix(in srgb, var(--ink-dark) 14%, transparent); box-shadow: 0 0 0 1px var(--line), 0 32px 90px color-mix(in srgb, var(--ink-dark) 42%, transparent); }
 .hero-window::before { display: none !important; }
 .hero-phone { position: absolute; right: -8px; bottom: -84px; width: 254px; }
 
@@ -222,7 +282,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 
 .facts { position: relative; z-index: 2; margin-top: -58px; }
 .facts-list {
-  /* Each as wide as its text needs, so that every line stays one on a desktop. */
+  /* Each as wide as its text needs, so that the English lines stay one on a desktop. */
   display: grid; grid-template-columns: repeat(5, auto); padding: 26px 12px;
   border-radius: var(--radius-card); background: var(--paper);
   box-shadow: 0 0 0 1px var(--line), var(--shadow-high);
@@ -230,6 +290,16 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .facts-list li { display: grid; gap: 12px; padding: 4px 20px; align-content: start; }
 .facts-list li + li { border-left: 1px solid var(--line); }
 .facts-list strong { display: block; font-weight: 600; line-height: 1.3; }
+/* On a phone a line is longer than in the columns, and is better filled. */
+@media (min-width: 720px) { .facts-list strong, .facts-list div > span { text-wrap: balance; } }
+@media (min-width: 1280px) {
+  /* The titles on one line, so that the texts under them begin at one height. */
+  .facts-list strong { white-space: nowrap; }
+  .facts-list:not(:lang(en)) li { padding-inline: 14px; }
+}
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .facts-list li, .facts-list:not(:lang(en)) li { padding-inline: 12px; }
+}
 .facts-list div > span { display: block; margin-top: 4px; color: var(--muted); font-size: 0.9375rem; line-height: 1.4; }
 
 .disc { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 14px; background: var(--wash); color: var(--hue); }
@@ -249,7 +319,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .section { position: relative; padding-block: var(--section); background: var(--ground); color: var(--text); }
 .section-paper { background: var(--paper); }
 .intro { max-width: 760px; margin: 0 auto clamp(44px, 5vw, 72px); text-align: center; }
-.intro p { max-width: 38em; margin: 20px auto 0; color: var(--muted); font-size: clamp(1.0625rem, 1.4vw, 1.25rem); }
+.intro p { max-width: 38em; margin: 20px auto 0; color: var(--muted); font-size: clamp(1.0625rem, 1.4vw, 1.25rem); text-wrap: balance; }
 .eyebrow { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 18px; color: var(--accent); font-size: 0.9375rem; font-weight: 600; }
 .eyebrow .icon { width: 20px; height: 20px; }
 .points { display: grid; gap: 12px; }
@@ -284,7 +354,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .views { padding-left: 28px; border-left: 2px dashed color-mix(in srgb, var(--accent) 60%, transparent); }
 .views > p { margin-bottom: 16px; }
 .views ul { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.views li { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: var(--radius-surface); background: var(--paper); box-shadow: 0 0 0 1px var(--line), var(--shadow-low); }
+.views li { display: flex; align-items: center; gap: 14px; padding: 16px 12px 16px 16px; border-radius: var(--radius-surface); background: var(--paper); box-shadow: 0 0 0 1px var(--line), var(--shadow-low); }
 .views small { display: block; color: var(--muted); font-size: 0.875rem; line-height: 1.4; }
 .views strong { font-weight: 600; line-height: 1.35; }
 .views i { font-style: normal; color: var(--muted); }
@@ -314,7 +384,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .tile { display: flex; flex-direction: column; overflow: hidden; border-radius: var(--radius-card); background: var(--brand-wash); }
 .tile-text { padding: 28px 28px 24px; flex: 1; }
 .tile h3 { display: flex; align-items: center; gap: 10px; }
-.tile h3 .icon { color: var(--brand); }
+.tile h3 .icon { color: var(--accent); }
 .tile p { margin-top: 8px; }
 /* Cut on purpose: the part that the text is about, at a size at which it can be read. */
 .tile .shot { aspect-ratio: 5 / 4; margin-left: 28px; border-radius: var(--radius-surface) 0 0 0; box-shadow: 0 0 0 1px var(--line), var(--shadow-mid); }
@@ -338,7 +408,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
   background:
     radial-gradient(900px 520px at 50% 88%, var(--glow), transparent),
     radial-gradient(700px 420px at 100% 0, color-mix(in srgb, var(--ink-dark) 26%, transparent), transparent),
-    var(--brand);
+    var(--band);
 }
 .dark-band .eyebrow .icon { color: var(--brand-light); }
 /* Its title bar has the dark theme too, or the picture would look pasted in. */
@@ -352,9 +422,10 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .diagram { display: block; position: relative; }
 .steps { display: none; }
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); width: min(100%, 1040px); margin: var(--gap) auto 0; }
-.duo article { padding: 28px; border-radius: var(--radius-card); background: var(--brand-wash); }
+.duo article { display: flex; flex-direction: column; align-items: flex-start; padding: 28px; border-radius: var(--radius-card); background: var(--brand-wash); }
 .duo .disc { background: var(--paper); margin-bottom: 18px; }
 .duo p { margin: 8px 0 10px; }
+.duo .more { margin-top: auto; }
 
 /* ── Features ────────────────────────────────────────────────────────────── */
 
@@ -378,7 +449,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .card.linked:hover { transform: translateY(-3px); box-shadow: 0 0 0 1px var(--hue), var(--shadow-mid); }
 /* The little pictures are in the brand's colour; only tags have colours of their own. */
 .mini {
-  --hue: var(--brand);
+  --hue: var(--accent);
   flex: 0 0 46%; align-self: stretch; display: grid; align-content: center; gap: 10px; margin: -24px -24px -24px 0; padding: 20px;
   background: var(--brand-wash); font-size: 0.875rem; font-weight: 600; line-height: 1.4;
 }
@@ -399,8 +470,8 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .mini-queue .done { color: var(--muted); font-weight: 400; box-shadow: none; background: none; }
 .mini-queue .on { justify-content: space-between; box-shadow: 0 0 0 2px var(--hue), var(--shadow-mid); }
 .mini-queue b { display: grid; place-items: center; width: 30px; height: 30px; margin: -4px -6px -4px 0; border-radius: var(--radius-pill); background: var(--hue); }
-.mini-queue b .icon { color: var(--ink-light); }
-.mini-sign .go { justify-content: center; box-shadow: 0 0 0 2px var(--hue); }
+.mini-queue b .icon { color: var(--on-accent); }
+.mini-sign .go { justify-content: center; text-align: center; box-shadow: 0 0 0 2px var(--hue); }
 
 /* ── Install ─────────────────────────────────────────────────────────────── */
 
@@ -413,7 +484,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 }
 .tab .icon { color: var(--accent); }
 .tab:hover { background: var(--brand-wash); }
-.tab[aria-selected="true"] { background: var(--accent); color: var(--ink-light); }
+.tab[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
 .tab[aria-selected="true"] .icon { color: inherit; }
 /* The tab says it already. Without tabs, the two ways need a title and a distance. */
 .js .way-title, .js .way:not(.chosen) { display: none; }
@@ -429,7 +500,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .install-steps > li { position: relative; padding-left: 64px; counter-increment: step; }
 .install-steps > li::before {
   content: counter(step); position: absolute; left: 0; top: -6px; display: grid; place-items: center; width: 42px; height: 42px;
-  border-radius: var(--radius-pill); background: var(--accent); color: var(--ink-light); font-weight: 700;
+  border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent); font-weight: 700;
 }
 .install-steps > li:not(:last-child)::after { content: ""; position: absolute; left: 20px; top: 48px; bottom: -22px; width: 2px; background: var(--line); }
 .install-steps h3 { overflow-wrap: anywhere; }
@@ -449,7 +520,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .side-card { padding: 26px; border-radius: var(--radius-card); background: var(--ground); box-shadow: inset 0 0 0 1px var(--line); }
 .side-card h3 { margin-bottom: 14px; }
 .side-card .more { margin-top: 10px; margin-bottom: -8px; }
-.side-brand { color: var(--ink-light); box-shadow: none; background: radial-gradient(200px 160px at 100% 100%, var(--glow), transparent), var(--brand); }
+.side-brand { color: var(--ink-light); box-shadow: none; background: radial-gradient(200px 160px at 100% 100%, var(--glow), transparent), var(--band); }
 .side-brand .btn { margin-top: 20px; }
 
 /* ── Data, questions, about ──────────────────────────────────────────────── */
@@ -457,7 +528,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .trust { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); align-items: stretch; }
 .panel { display: flex; flex-direction: column; padding: clamp(24px, 3vw, 40px); border-radius: var(--radius-card); background: var(--paper); box-shadow: 0 0 0 1px var(--line), var(--shadow-mid); }
 .panel h3 { margin-bottom: 22px; font-size: 1.375rem; }
-.panel .more { margin-top: auto; padding-top: 20px; align-self: flex-start; }
+.panel .more { margin-top: auto; padding-block: 20px 0; align-self: flex-start; }
 .panel .points .icon { color: var(--success); }
 .kept > div { padding: 18px 0; border-top: 1px solid var(--line); }
 .kept dt { display: flex; align-items: center; gap: 12px; font-weight: 600; }
@@ -490,7 +561,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 
 .footer {
   padding: clamp(48px, 6vw, 80px) 0 32px; color: var(--text); font-size: 0.9375rem;
-  background: linear-gradient(transparent, color-mix(in srgb, var(--ink-dark) 30%, transparent)), var(--brand);
+  background: linear-gradient(transparent, color-mix(in srgb, var(--ink-dark) 30%, transparent)), var(--band);
 }
 .footer-top { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 48px; }
 .footer-logo { display: inline-block; }
@@ -501,6 +572,9 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .footer h2 { margin-bottom: 8px; font-size: 0.9375rem; font-weight: 600; letter-spacing: 0; line-height: 1.4; }
 .footer-cols a { display: flex; align-items: center; min-height: 36px; color: var(--muted); text-decoration: none; }
 .footer-cols a:hover { text-decoration: underline; }
+.footer-languages ul { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 40px; }
+.footer-languages a { display: inline-flex; align-items: center; min-height: var(--touch); color: var(--text); text-decoration: none; }
+.footer-languages a:hover { text-decoration: underline; }
 .footer-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 32px; margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--line); }
 .footer-bottom a { display: inline-flex; align-items: center; min-height: var(--touch); font-weight: 600; color: var(--text); }
 
@@ -535,7 +609,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 
 /* 404 */
 .notfound {
-  --glow: color-mix(in srgb, var(--brand-light) 24%, transparent); min-height: 72vh; display: grid; align-items: center; padding-bottom: 88px; }
+  --glow: color-mix(in srgb, var(--band-glow) 24%, transparent); min-height: 72vh; display: grid; align-items: center; padding-bottom: 88px; }
 
 /* ── Narrower ────────────────────────────────────────────────────────────── */
 
@@ -552,8 +626,11 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
   .hero-grid, .row, .row-rev, .phones-grid, .install, .trust, .questions, .footer-top { grid-template-columns: minmax(0, 1fr); }
   .row-rev .row-text { order: 0; }
   /* The light part of the ground lies behind the pictures, not behind the text. */
-  .hero { padding-bottom: 130px; background: radial-gradient(70% 420px at 72% 84%, var(--glow), transparent), var(--brand); }
+  .hero { padding-bottom: 130px; background: radial-gradient(70% 420px at 72% 84%, var(--glow), transparent), var(--band); }
   .hero-media { margin-top: 12px; }
+  /* Three beside each other have no room for a long word beside its icon. */
+  .tile-text { padding-inline: 20px; }
+  .tile .shot { margin-left: 20px; }
   .hero-window { width: 112%; }
   .hero-phone { width: 36%; bottom: -56px; right: 0; border-width: 5px; border-radius: 26px; }
   .hero-phone img { border-radius: 20px; }
@@ -574,6 +651,8 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
   .sheet { display: none; }
   .trio, .duo { grid-template-columns: 1fr; }
   .tiles { grid-template-columns: minmax(0, 1fr); }
+  .tile-text { padding-inline: 28px; }
+  .tile .shot { margin-left: 28px; }
   .bento { grid-template-columns: 1fr 1fr; gap: 12px; }
   .card { padding: 18px; flex-direction: column; }
   .card.wide { gap: 18px; }
@@ -600,7 +679,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
   .steps li { position: relative; display: grid; grid-template-columns: 48px 1fr; gap: 18px; padding-bottom: 28px; }
   .steps li:not(:last-child)::before { content: ""; position: absolute; left: 23px; top: 48px; bottom: 0; width: 2px; background: var(--line); }
   .step-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--radius-pill); background: var(--ground); box-shadow: inset 0 0 0 1px var(--line); }
-  .mine .step-icon { background: var(--accent); color: var(--ink-light); box-shadow: none; }
+  .mine .step-icon { background: var(--accent); color: var(--on-accent); box-shadow: none; }
   .steps small { color: var(--muted); font-size: 0.875rem; font-weight: 600; }
   .steps .mine small { color: var(--accent); }
   .steps p { margin-top: 4px; color: var(--muted); }
@@ -617,4 +696,11 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
   .card:not(.wide) .card-text { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; }
   .card:not(.wide) .disc { grid-row: span 2; margin: 0; }
   .footer-cols { grid-template-columns: 1fr 1fr; }
+  /* On one line in every language, as in English. */
+  .hero-tag:not(:lang(en)) { gap: 8px; padding-right: 12px; font-size: 0.8125rem; }
+}
+@media (max-width: 359px) {
+  .btn { padding-inline: 16px; }
+  .tabs { gap: 4px; padding: 4px; }
+  .tab { gap: 4px; padding: 0 4px; font-size: 0.9375rem; }
 }

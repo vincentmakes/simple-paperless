@@ -12,8 +12,10 @@ const flatten = (node: Json, prefix = ""): string[] =>
 const keys = new Set(
   fs
     .readdirSync(dir)
-    // The name of the language, not a namespace.
-    .filter((file) => file !== "language.json")
+    // The name of the language, not a namespace; and the texts of the website, which no code here
+    // uses. Its build does for them what this file does for the client: website/tools/localize.py
+    // fails on a key of the pages that English lacks, and on an English text that no page uses.
+    .filter((file) => file !== "language.json" && file !== "website.json")
     .flatMap((file) =>
       flatten(JSON.parse(fs.readFileSync(path.join(dir, file), "utf-8")) as Json).map(
         (key) => `${path.basename(file, ".json")}:${key}`,

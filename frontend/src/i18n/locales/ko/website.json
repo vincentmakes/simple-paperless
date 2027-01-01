@@ -1,0 +1,388 @@
+{
+  "meta": {
+    "title": "Simple Paperless | 가상 폴더로 보는 Paperless-ngx 문서 보관함",
+    "shareTitle": "Simple Paperless: 가상 폴더로 보는 Paperless-ngx 문서 보관함",
+    "description": "기존 Paperless-ngx 문서 보관함을 가상 폴더로 보여 주는 깔끔한 웹 클라이언트입니다. 휴대폰에서도 편리하며 빠른 미리보기, 편집, 저장된 보기, 업로드를 지원합니다.",
+    "imageAlt": "Simple Paperless 로고와 데스크톱 및 휴대폰에 표시된 문서 목록"
+  },
+  "bar": {
+    "skip": "본문으로 건너뛰기",
+    "label": "기본 탐색",
+    "features": "기능",
+    "screenshots": "스크린샷",
+    "howItWorks": "작업 흐름",
+    "install": "설치",
+    "docs": "설명서",
+    "tryDemo": "데모 사용해 보기",
+    "language": "언어",
+    "toDark": "어두운 테마로 전환",
+    "toLight": "밝은 테마로 전환",
+    "menu": "메뉴"
+  },
+  "app": {
+    "storagePath": "저장 경로",
+    "tag": "태그",
+    "tags": "태그",
+    "correspondent": "담당자",
+    "type": "유형",
+    "year": "연도",
+    "month": "월",
+    "searchDocuments": "문서 검색",
+    "username": "사용자 이름",
+    "password": "비밀번호",
+    "signInWith": "… 계정으로 로그인"
+  },
+  "example": {
+    "document": "2026년 4분기 인터넷 요금",
+    "date": "2026년 12월 11일",
+    "month": "2026년 12월",
+    "inbox": "받은 편지함",
+    "home": "집",
+    "utilities": "공과금",
+    "internet": "인터넷",
+    "invoice": "청구서",
+    "finance": "재무",
+    "bank": "은행",
+    "taxes": "세금",
+    "money": "돈",
+    "tax2025": "2025년 세금",
+    "waterStatement": "수도 요금 내역서",
+    "internetBill": "인터넷 요금",
+    "advanceTax": "세금 예납"
+  },
+  "hero": {
+    "tag": "기존 서버에 연결하는 오픈 소스 앱",
+    "title": "<span class=\"nb\">가상 폴더</span>로 보는 Paperless-ngx 문서 보관함",
+    "lead": "휴대폰에서도 편리한 깔끔한 웹 클라이언트입니다. 가상 폴더는 저장 위치가 아니라 문서를 보는 방식이며, Paperless-ngx에 이미 있는 문서 정보로 만들어집니다.",
+    "getStarted": "시작하기",
+    "note": "데모는 GitHub Codespaces에서 실행됩니다. <code>demo</code> / <code>demo</code> 계정으로 로그인하세요.",
+    "desktopAlt": "저장 경로별로 그룹화한 데스크톱의 문서 목록. 가상 폴더 Work, Clients, Meridian Publishing, Invoices가 차례로 안쪽까지 펼쳐져 문서가 보입니다",
+    "phoneAlt": "같은 문서 보관함을 휴대폰의 어두운 테마에서 썸네일과 태그가 있는 목록으로 표시한 화면"
+  },
+  "facts": {
+    "label": "요약",
+    "beside": { "title": "Paperless-ngx와 함께 실행", "text": "기존 서버 그대로, 3.5 이상" },
+    "accounts": { "title": "Paperless-ngx 계정과 권한", "text": "허용된 항목만 표시" },
+    "nothing": { "title": "문서를 저장하지 않음", "text": "데이터베이스도 데이터 폴더도 없음" },
+    "image": { "title": "Docker Compose 또는 Unraid", "text": "amd64와 arm64를 지원하는 단일 이미지" },
+    "openSource": { "title": "오픈 소스", "text": "MIT 라이선스" }
+  },
+  "folders": {
+    "name": "가상 폴더",
+    "title": "가상 폴더는 저장 위치가 아니라 보는 방식입니다",
+    "lead": "문서 하나가 여러 가상 폴더에 동시에 있을 수 있습니다. 예를 들어 지정된 태그마다 나타날 수 있으며, 찾는 내용에 맞는 계층을 직접 선택합니다.",
+    "document": "예시 문서",
+    "oneDocument": "문서 하나",
+    "views": "원하는 만큼 많은 가상 폴더에서 찾을 수 있습니다",
+    "caption": "계층형 가상 폴더로 표시된 저장 경로",
+    "alt": "저장 경로별로 그룹화하여 계층형 가상 폴더로 표시한 문서 목록. Finance 안의 Taxes가 펼쳐져 있고 그 안에 2024와 2025가, 2025 안에 Receipts가 있으며, 각 폴더의 문서가 그 아래에 들여쓰기되어 있습니다. 필터 사이드바에도 같은 트리가 있습니다",
+    "names": {
+      "title": "이름으로 생성",
+      "text": "이름이 <code>재무/세금</code>인 저장 경로는 <em>재무</em> 안의 <em>세금</em>으로 표시됩니다. 이름에 <code>/</code>를 넣기만 하면 가상 폴더가 됩니다."
+    },
+    "branches": {
+      "title": "펼치기, 접기, 필터링",
+      "text": "목록의 가지 전체를 펼치거나 접고, 사이드바에 있는 같은 저장 경로 또는 태그 트리로 필터링할 수 있습니다."
+    },
+    "unchanged": {
+      "title": "바뀌는 것 없음",
+      "text": "서버에 폴더를 만들지 않고 파일을 이동하거나 복사하지도 않습니다. 태그, 저장 경로, 권한을 있는 그대로 사용합니다."
+    }
+  },
+  "shots": {
+    "title": "찾고, 읽고, 바로잡기",
+    "lead": "가상의 문서로 채운 앱 화면입니다. 이미지를 선택하면 크게 볼 수 있습니다.",
+    "tags": {
+      "name": "계층형 태그",
+      "title": "최대 5단계까지 이어지는 태그 트리",
+      "text": "Paperless-ngx에서는 태그에 상위 태그를 지정할 수 있습니다. 이 앱은 목록, 필터, 태그를 선택하는 모든 곳, 그리고 <em>관리</em>에서 태그를 이 계층대로 표시합니다.",
+      "counted": "문서는 지정된 태그 중 가장 아래 단계에 나타나며, 각 상위 태그에서는 한 번만 집계됩니다.",
+      "parents": "Paperless-ngx의 방식대로 상위 태그도 함께 지정됩니다. 앱은 이를 바로 표시하고 알려 줍니다.",
+      "sideBySide": "모든 태그를 나란히 보려면 <em>계층으로 표시</em>를 끄세요.",
+      "more": "계층형 태그 자세히 보기",
+      "caption": "트리로 표시된 계층형 태그",
+      "alt": "4단계 깊이의 계층형 태그로 그룹화한 문서 목록. Money 안의 Taxes에 있는 Tax 2025가 펼쳐져 자체 문서와 그 안에 있는 Deductions의 문서가 보입니다. 옆의 필터에도 같은 트리가 있습니다"
+    },
+    "preview": {
+      "name": "빠른 미리보기",
+      "title": "목록 옆에서 바로 읽고 수정",
+      "text": "미리보기는 목록 옆에 열리며, 행을 클릭하거나 화살표 키로 이동하면 따라서 바뀝니다.",
+      "saved": "제목, 태그 등 세부 사항은 변경하는 즉시 저장되며, <em>실행 취소</em>로 되돌릴 수 있습니다.",
+      "inbox": "<em>받은 편지함에서 제거</em>를 누르면 받은 편지함의 다음 문서가 열립니다.",
+      "rotate": "PDF를 회전하면 Paperless-ngx에서도 회전됩니다.",
+      "more": "받은 편지함 처리하기",
+      "caption": "목록 옆에서 미리보기 및 편집",
+      "alt": "문서 목록 오른쪽 패널에 열린 청구서 미리보기. 파일 위에 편집할 수 있는 제목, 태그, 세부 사항이 있습니다"
+    },
+    "views": {
+      "name": "저장된 보기",
+      "title": "자주 쓰는 검색을 클릭 한 번으로",
+      "text": "보기에는 검색, 필터, 정렬 순서가 저장됩니다. Paperless-ngx에 실제로 저장되는 보기이므로 모든 기기에서 사용할 수 있고, 본인에게만 표시됩니다.",
+      "remembered": "그룹화와 열도 보기와 함께 기억되며, 본인에게만 적용됩니다.",
+      "differs": "목록이 열려 있는 보기와 다르면 앱에 <em>업데이트</em>와 <em>초기화</em>가 표시됩니다.",
+      "partly": "이 앱이 지원하지 않는 규칙이 있는 보기에는 <em>일부만 표시됨</em> 표시가 붙으며, 해당 규칙은 유지됩니다.",
+      "more": "저장된 보기 자세히 보기",
+      "alt": "사이드바의 저장된 보기 탭. 목록이 열려 있는 보기와 달라 Update와 Reset이 표시되어 있습니다"
+    },
+    "page": {
+      "title": "문서별 전용 페이지",
+      "text": "미리보기, 편집할 수 있는 세부 사항, 추출된 텍스트를 보여 줍니다.",
+      "caption": "문서와 세부 사항",
+      "alt": "왼쪽에 미리보기, 오른쪽에 편집할 수 있는 세부 사항이 있는 문서 페이지"
+    },
+    "upload": {
+      "name": "업로드",
+      "text": "버튼, 끌어서 놓기, 휴대폰 카메라로 업로드합니다. 세부 사항은 선택 사항입니다.",
+      "alt": "파일 두 개와 선택 사항인 세부 사항이 있는 업로드 대화 상자"
+    },
+    "sideBySide": {
+      "title": "나란히 표시한 태그",
+      "text": "태그가 여러 개인 문서는 각 태그의 그룹에 모두 나타납니다.",
+      "caption": "계층 없이 태그별로 그룹화",
+      "alt": "태그별로 그룹화한 문서 목록과 왼쪽의 필터 사이드바"
+    }
+  },
+  "phone": {
+    "name": "휴대폰",
+    "title": "주머니 속의 문서 보관함",
+    "lead": "데스크톱과 똑같은 가상 폴더, 필터, 문서를 휴대폰에서도 사용할 수 있습니다.",
+    "open": "가상 폴더를 문서까지 펼쳐 볼 수 있으며, 목록에 썸네일과 태그가 표시됩니다.",
+    "filter": "저장 경로를 가상 폴더 트리로 보면서 필터링합니다.",
+    "upload": "휴대폰 카메라로 업로드합니다.",
+    "install": "HTTPS로 접속하면 앱을 설치할 수 있습니다.",
+    "filtersCaption": "휴대폰: 필터",
+    "filtersAlt": "저장 경로가 가상 폴더 트리로 표시되고 문서 375개를 표시하는 버튼이 있는 휴대폰의 필터 화면",
+    "documentsCaption": "휴대폰: 문서",
+    "documentsAlt": "저장 경로별로 그룹화한 휴대폰의 문서 목록. 가상 폴더 Work, Clients, Meridian Publishing, Invoices가 차례로 안쪽까지 펼쳐져 문서가 보입니다"
+  },
+  "dark": {
+    "name": "어두운 테마",
+    "title": "밝게도, 어둡게도",
+    "lead": "앱 자체도 데스크톱과 휴대폰에서 밝은 테마와 어두운 테마를 모두 제공합니다.",
+    "alt": "어두운 테마의 문서 목록"
+  },
+  "how": {
+    "title": "스캐너에서 문서 보관함까지",
+    "lead": "Paperless-ngx를 사용하는 일반적인 흐름과 그 안에서 이 앱이 맡는 역할입니다. 처음 세 단계는 자동으로 진행되며, 각 도구는 태그를 이용해 문서를 다음 도구로 넘깁니다.",
+    "alt": "왼쪽에서 오른쪽으로 이어지는 다섯 단계. 자동으로 진행되는 단계: 1. 스캐너가 종이 문서를 네트워크 폴더에 파일로 저장합니다. 2. Paperless-ngx가 파일을 가져와 텍스트를 읽고 받은 편지함 태그와 AI 도구가 기다리는 태그를 추가합니다. 3. Paperless-AI가 제목, 담당자, 유형, 태그를 채우고 자신이 기다리던 태그를 제거합니다. 사용자가 Simple Paperless에서 하는 단계: 4. 문서를 확인하고 수정하거나 Analyse again으로 되돌려 보냅니다. 5. 받은 편지함에서 제거합니다.",
+    "scanner": "스캐너",
+    "you": "사용자",
+    "scan": { "title": "스캔", "text": "스캐너가 종이 문서를 네트워크 폴더에 파일로 저장합니다." },
+    "takeIn": {
+      "title": "가져오기",
+      "text": "텍스트를 읽고 태그 두 개를 추가합니다. 하나는 받은 편지함 태그, 다른 하나는 AI 도구가 기다리는 태그입니다."
+    },
+    "analyse": {
+      "title": "분석",
+      "text": "제목, 담당자, 유형, 태그를 채운 다음 자신이 기다리던 태그를 제거합니다."
+    },
+    "check": {
+      "title": "확인 및 수정",
+      "text": "<em>받은 편지함</em>으로 필터링하고, 목록 옆의 미리보기를 보면서 잘못된 부분을 수정합니다."
+    },
+    "remove": {
+      "title": "받은 편지함에서 제거",
+      "text": "버튼 하나면 됩니다. 문서가 받은 편지함에서 제거되고 다음 문서가 열립니다.",
+      "detail": "잘못된 부분을 수정하고 버튼 하나만 누르세요. 문서가 받은 편지함에서 제거되고 다음 문서가 열리며, 남은 문서가 없을 때까지 이어집니다."
+    },
+    "again": {
+      "title": "다시 분석",
+      "text": "AI 도구가 잘못 분석한 문서는 버튼 하나로 다시 맡길 수 있습니다. 앱은 AI 도구 없이도 똑같이 작동하며, 이 경우 직접 입력할 항목이 늘어납니다.",
+      "more": "AI 도구 설정하기"
+    }
+  },
+  "features": {
+    "title": "모든 기능",
+    "storagePaths": {
+      "title": "가상 폴더로 표시되는 저장 경로",
+      "text": "목록과 필터에서 계층으로 표시됩니다. 저장 경로의 이름을 기준으로 만들어집니다."
+    },
+    "list": { "title": "문서 목록", "text": "열을 정렬하고, 옮기고, 너비를 조절하고, 숨길 수 있습니다." },
+    "thumbnail": {
+      "title": "썸네일",
+      "text": "제목이나 그 옆의 눈 아이콘에 마우스를 올리면 문서가 작은 그림으로 표시됩니다."
+    },
+    "tags": "목록, 필터, 태그를 선택하는 모든 곳에서 태그를 상위 태그 안에 표시합니다.",
+    "preview": "목록 옆에 열리며, 행을 클릭하거나 화살표 키로 이동하면 따라서 바뀝니다.",
+    "editing": "미리보기에서 편집",
+    "search": {
+      "title": "검색 및 필터",
+      "text": "주소에 포함되므로 북마크할 수 있습니다."
+    },
+    "many": {
+      "title": "여러 문서를 한 번에",
+      "text": "목록에서 선택하여 함께 편집합니다."
+    },
+    "views": "검색, 필터, 정렬 순서를 저장하며 Paperless-ngx와 공유합니다.",
+    "grouping": {
+      "title": "그룹화",
+      "text": "태그, 담당자, 문서 유형, 저장 경로, 연도 또는 월을 기준으로 그룹화합니다. 태그가 여러 개인 문서는 각 태그의 그룹에 모두 나타납니다."
+    },
+    "page": { "title": "전체 페이지", "text": "PDF와 이미지의 미리보기, 추출된 텍스트를 보여 줍니다." },
+    "upload": "버튼, 끌어서 놓기, 휴대폰 카메라로 업로드합니다.",
+    "remove": "버튼 하나로 제거하면 받은 편지함의 다음 문서가 열립니다. 빠른 미리보기에서도 사용할 수 있습니다.",
+    "rotate": {
+      "title": "PDF 회전",
+      "text": "미리보기에서 회전하면 Paperless-ngx에서도 회전됩니다. 문서의 소유자이거나 문서에 소유자가 없을 때 사용할 수 있습니다."
+    },
+    "again": "Paperless-AI 같은 AI 도구에 버튼 하나로 다시 맡깁니다.",
+    "signOn": {
+      "title": "통합 로그인(SSO)",
+      "text": "Paperless-ngx에 설정된 OpenID Connect 공급자를 통해 로그인합니다."
+    },
+    "manage": {
+      "title": "관리",
+      "text": "태그, 담당자, 문서 유형, 저장 경로를 관리하며, 계층형 태그와 가상 폴더는 트리로 표시됩니다."
+    },
+    "installable": {
+      "title": "앱 설치",
+      "text": "휴대폰과 컴퓨터에 설치할 수 있으며, 밝은 테마와 어두운 테마를 제공합니다."
+    }
+  },
+  "install": {
+    "title": "두 가지만 설정하고 시작",
+    "lead": "Docker Compose를 사용하거나, Unraid의 Community Applications에서 설치합니다.",
+    "ways": "설치 방법",
+    "copy": "복사",
+    "copied": "복사됨",
+    "docker": {
+      "lead": "<a href=\"https://github.com/vincentmakes/simple-paperless\" target=\"_blank\" rel=\"noopener\">저장소</a>를 복제한 폴더에서 진행합니다.",
+      "create": "설정 파일 만들기",
+      "secretComment": "SECRET_KEY에 넣을 값",
+      "set": "<code>.env</code>에 두 값 설정",
+      "generatedValue": "생성된 값",
+      "start": "시작한 후 <code>http://localhost:8989</code> 열기",
+      "signIn": "Paperless-ngx 계정으로 로그인하세요. 다른 기기에서 접속하려면 HTTPS를 사용하거나 먼저 <a href=\"/docs/configuration/without-https/\">https 없이 실행하기</a>를 읽어 보세요."
+    },
+    "unraid": {
+      "install": "Community Applications에서 설치",
+      "search": "<em>Simple Paperless</em>를 검색하거나 앱 페이지를 여세요.",
+      "open": "Community Apps에서 열기",
+      "fields": "필수 항목 두 개 입력",
+      "address": "<em>Paperless-ngx Address</em>: 컨테이너에서 Paperless-ngx에 접속하는 주소입니다. <code>localhost</code>가 아니라 서버의 주소와 포트를 입력하세요.",
+      "secret": "<em>Secret Key</em>: Unraid 터미널에서 생성하세요.",
+      "start": "시작한 후 로그인",
+      "signIn": "Paperless-ngx 계정을 사용하세요.",
+      "http": "<code>http://tower:8989</code>처럼 암호화되지 않은 <code>http://</code> 주소로 앱을 여는 경우, 로그인하려면 <em>HTTPS Only</em> 항목을 <code>false</code>로 설정해야 합니다. 이 설정의 의미는 <a href=\"/docs/configuration/without-https/\">https 없이 실행하기</a>에서 확인하세요.",
+      "appdata": "앱은 아무것도 저장하지 않으므로 appdata 폴더가 없습니다.",
+      "guide": "Unraid 안내서",
+      "template": "GitHub의 템플릿"
+    },
+    "need": {
+      "label": "시작하기 전에",
+      "title": "필요한 것",
+      "version": "Paperless-ngx 3.5 이상",
+      "docker": "Docker와 Compose 또는 Unraid",
+      "https": "HTTPS(신뢰할 수 있는 홈 네트워크에서는 없어도 작동합니다)",
+      "more": "요구 사항"
+    },
+    "demo": {
+      "title": "먼저 둘러보고 싶다면",
+      "text": "데모에는 가상의 문서가 약 375개 있습니다. GitHub 계정이 필요합니다."
+    }
+  },
+  "data": {
+    "name": "내 데이터",
+    "title": "사용자의 권한으로 작동하고 아무것도 저장하지 않습니다",
+    "lead": "Paperless-ngx 계정으로 로그인하면 앱은 그 사용자로서 작동합니다. Paperless-ngx가 허용하는 것만 보고 변경할 수 있으며, 그 밖의 것에는 접근할 수 없습니다.",
+    "kept": {
+      "title": "보관되는 정보와 위치",
+      "password": "어디에도 보관되지 않습니다. 토큰을 받을 때 한 번만 사용됩니다.",
+      "tokenName": "API 토큰",
+      "token": "<code>SECRET_KEY</code>로 암호화되어 쿠키에 보관됩니다. 브라우저의 스크립트는 읽을 수 없습니다.",
+      "viewName": "보기 설정",
+      "view": "브라우저에 보관됩니다. 저장된 보기의 설정은 Paperless-ngx의 사용자 설정에 보관됩니다.",
+      "restName": "문서, 태그, 그 밖의 모든 정보",
+      "rest": "Paperless-ngx에만 보관됩니다.",
+      "more": "로그인과 데이터"
+    },
+    "protection": {
+      "title": "보호 방식",
+      "address": "서버 주소는 구성에 고정되어 있습니다. 브라우저에서 앱이 다른 주소를 호출하게 할 수 없습니다.",
+      "requests": "페이지는 다른 서버에서 아무것도 불러오지 않으며, 이는 콘텐츠 보안 정책(CSP)으로 강제됩니다.",
+      "cookie": "세션 쿠키는 직접 해제하지 않는 한 HTTPS로만 전송됩니다.",
+      "origin": "변경하려면 다른 사이트에서 보낼 수 없는 헤더와 출처(origin)가 필요합니다.",
+      "files": "브라우저에는 PDF와 이미지만 표시됩니다. 다른 모든 파일 유형은 다운로드됩니다.",
+      "attempts": "로그인 시도 횟수는 클라이언트 주소별로 제한됩니다.",
+      "container": "컨테이너는 루트 권한 없이 읽기 전용 파일 시스템에서 실행되며 접속 로그를 남기지 않습니다."
+    },
+    "security": "보안"
+  },
+  "faq": {
+    "name": "질문",
+    "title": "알아 두면 좋은 내용",
+    "lead": "나머지는 <a href=\"/docs/\">설명서</a>에서 확인하세요.",
+    "replace": {
+      "question": "Paperless-ngx를 대체하나요?",
+      "answer": "아니요. 기존 Paperless-ngx 서버와 함께 실행되는 웹 클라이언트입니다. Paperless-ngx 3.5 이상이 필요하고 그 계정과 권한을 사용하며, 자체적으로 문서를 저장하지 않습니다."
+    },
+    "server": {
+      "question": "서버에서 바뀌는 것이 있나요?",
+      "answer": "가상 폴더 때문에 바뀌는 것은 없습니다. 서버에 폴더를 만들지 않고 파일을 이동하거나 복사하지도 않습니다. 제목이나 태그처럼 앱에서 편집한 내용은 Paperless-ngx의 권한이 허용하는 범위에서 Paperless-ngx에 반영됩니다. 문서의 저장 경로를 변경하면 Paperless-ngx가 파일을 이동합니다."
+    },
+    "database": {
+      "question": "데이터베이스가 필요한가요?",
+      "answer": "아니요. 앱은 아무것도 저장하지 않으므로 백업할 데이터 폴더도 없습니다. 문서, 태그, 그 밖의 모든 정보는 Paperless-ngx에만 있습니다."
+    },
+    "unraid": {
+      "question": "Unraid에서 실행되나요?",
+      "answer": "예. Unraid의 <a href=\"https://ca.unraid.net/apps/simple-paperless-1e2jwyj1j5to53\" target=\"_blank\" rel=\"noopener\">Community Applications</a>에 있습니다. <em>Simple Paperless</em>를 검색하세요. 필수 항목은 Paperless-ngx 서버의 주소와 비밀 키 두 가지입니다. 앱은 아무것도 저장하지 않으므로 appdata 폴더가 없습니다. <a href=\"/docs/getting-started/unraid/\">Unraid 안내서</a>를 참고하세요."
+    },
+    "demo": {
+      "question": "서버 없이 사용해 볼 수 있나요?",
+      "answer": "예. <a href=\"https://codespaces.new/vincentmakes/simple-paperless\" target=\"_blank\" rel=\"noopener\">데모</a>를 열면 GitHub Codespaces에서 앱이 실행되며, 모의 Paperless-ngx 서버와 가상의 문서 약 375개가 함께 제공됩니다. GitHub 계정이 필요하고, 사용 시간은 해당 계정의 Codespaces 할당량에서 차감됩니다. <code>demo</code> / <code>demo</code> 계정으로 로그인하세요."
+    },
+    "phone": {
+      "question": "휴대폰에서도 작동하나요?",
+      "answer": "예. 목록, 가상 폴더, 필터, 미리보기, 업로드를 데스크톱과 마찬가지로 휴대폰에서도 사용할 수 있습니다. HTTPS로 접속하면 앱을 설치할 수 있고, 휴대폰 카메라로 업로드할 수도 있습니다."
+    },
+    "ai": {
+      "question": "어떤 AI 도구와 함께 사용할 수 있나요?",
+      "answer": "Paperless-AI처럼 특정 태그가 지정된 문서를 분석하는 도구라면 모두 사용할 수 있습니다. <em>다시 분석</em> 버튼은 문서에 이 태그를 지정할 뿐이며, 앱이 AI 도구와 직접 통신하지는 않습니다. AI 도구가 없어도 앱은 똑같이 작동합니다. <a href=\"/docs/configuration/ai-tool/\">설정 방법</a>을 참고하세요."
+    },
+    "signOn": {
+      "question": "조직의 ID 공급자를 통해 로그인할 수 있나요?",
+      "answer": "예. Authentik, Authelia, Keycloak 등을 사용해 OpenID Connect로 Paperless-ngx에 로그인하고 있다면 가능합니다. 이 경우 로그인 페이지에 두 번째 버튼이 표시됩니다. 비밀번호와 API 토큰도 계속 사용할 수 있습니다. <a href=\"/docs/configuration/single-sign-on/\">사용 설정하기 전에 알아 둘 내용</a>을 참고하세요."
+    },
+    "https": {
+      "question": "HTTPS가 필요한가요?",
+      "answer": "HTTPS를 사용하세요. 모든 기기를 신뢰할 수 있는 홈 네트워크라면 설정 하나만 바꿔 HTTPS 없이도 사용할 수 있습니다. 다만 아무것도 암호화되지 않으며 앱을 설치할 수 없습니다. <a href=\"/docs/configuration/without-https/\">HTTPS 없이 사용할 때의 영향</a>을 확인하세요."
+    },
+    "languages": {
+      "question": "어떤 언어를 지원하나요?",
+      "answer": "영어와 번역된 여러 언어를 지원하며, 프랑스어, 독일어, 이탈리아어, 스페인어, 포르투갈어, 중국어(간체), 한국어 등이 있습니다. 브라우저의 언어를 따르며 <em>설정</em>에서 다른 언어를 선택할 수 있습니다. 번역되지 않은 텍스트는 영어로 표시됩니다. <a href=\"/docs/development/translating/\">언어를 추가하거나 개선하는 방법</a>을 참고하세요."
+    }
+  },
+  "about": {
+    "name": "정보",
+    "title": "제작: {{author}}",
+    "text": "<strong>Simple Paperless</strong>는 MIT 라이선스로 배포되는 {{author}}의 오픈 소스 프로젝트입니다. 독립적인 프로젝트이며, Paperless-ngx 프로젝트와 제휴하거나 그 보증을 받은 것이 아닙니다.",
+    "source": "소스 코드, 설명서, 이 웹사이트는 <a href=\"https://github.com/vincentmakes/simple-paperless\" target=\"_blank\" rel=\"noopener\">GitHub</a>에 있습니다.",
+    "photo": "{{author}}의 이력서"
+  },
+  "footer": {
+    "tagline": "가상 폴더로 보는 Paperless-ngx 문서 보관함",
+    "label": "바닥글",
+    "thisPage": "이 페이지",
+    "documentation": "설명서",
+    "quickStart": "빠른 시작",
+    "settings": "설정",
+    "releaseNotes": "릴리스 노트",
+    "project": "프로젝트",
+    "licence": "라이선스: MIT",
+    "thirdParty": "타사 라이선스",
+    "independent": "독립적인 프로젝트이며, Paperless-ngx 프로젝트와 제휴하거나 그 보증을 받은 것이 아닙니다."
+  },
+  "lightbox": {
+    "previous": "이전 이미지",
+    "next": "다음 이미지",
+    "close": "닫기"
+  },
+  "notFound": {
+    "metaTitle": "페이지를 찾을 수 없습니다 | Simple Paperless",
+    "description": "이 주소에 해당하는 Simple Paperless 페이지가 없습니다. 메인 페이지나 설명서로 이동하세요.",
+    "title": "페이지를 찾을 수 없습니다",
+    "lead": "이 주소는 어느 가상 폴더에도 없습니다.",
+    "home": "메인 페이지로"
+  }
+}
