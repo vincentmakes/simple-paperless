@@ -200,10 +200,10 @@ export default defineConfig({
   build: {
     assetsInlineLimit: 0,
     license: { fileName: LICENCE_LIST },
-    // AG Grid is 1.1 MB in one piece and pdf.js 1.2 MB. Both load on demand and
+    // AG Grid is 1.4 MB in one piece and pdf.js 1.2 MB. Both load on demand and
     // cannot be split, so the default limit would warn on every build. A new
     // chunk above this one is worth a look.
-    chunkSizeWarningLimit: 1300,
+    chunkSizeWarningLimit: 1400,
     rollupOptions: {
       output: {
         // Libraries that change rarely keep their cached files across releases.
@@ -211,7 +211,7 @@ export default defineConfig({
           if (/node_modules\/(react|react-dom|react-router|scheduler)\//.test(id)) return "react";
           if (/node_modules\/(@emotion|@mui\/(system|styled-engine|utils))\//.test(id)) return "mui";
           if (/node_modules\/(i18next[^/]*|react-i18next)\//.test(id)) return "i18n";
-          if (/node_modules\/ag-grid-[^/]+\//.test(id)) return "ag-grid";
+          if (/node_modules\/(ag-grid-[^/]+|ag-stack)\//.test(id)) return "ag-grid";
           // The service worker leaves this one out by its name.
           if (/node_modules\/pdfjs-dist\//.test(id)) return "pdfjs";
         },
