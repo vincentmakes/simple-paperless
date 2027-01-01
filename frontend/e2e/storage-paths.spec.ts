@@ -1,5 +1,23 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, listReady, openList, test, touchSize, unique } from "./fixtures";
+import {
+  cellOf,
+  documentRows,
+  groupBarOf,
+  groupBars,
+  groupHeader,
+  groupHeaderAt,
+  groupHeaderOf,
+  groupHeaders,
+  headerRow,
+  idsInOrder,
+  rowAt,
+  rowOf,
+  rowsIn,
+  scroller,
+  scrollTo,
+  scrollToPart,
+} from "./grid";
 
 /** Folders of the fake server's archive, as the list knows them: level and smallest id of a storage path. */
 const FOLDER = { home: "f1:4", contracts: "f2:5", car: "f1:7", work: "f1:9", receipts: "f3:10" };
@@ -20,7 +38,7 @@ const groupByStoragePath = async (page: Page) => {
 };
 /** The header rows in the order in which they are drawn, moved in by their level. */
 const headers = (page: Page) =>
-  page.locator(".ag-full-width-row").evaluateAll((rows) =>
+  groupHeaders(page).evaluateAll((rows) =>
     rows
       .sort((a, b) => Number(a.getAttribute("row-index")) - Number(b.getAttribute("row-index")))
       .map((row) => {
@@ -59,7 +77,7 @@ test("groups by storage path, in folders, and remembers which are closed", async
   await expect.poll(() => headers(page)).toEqual(top);
 
   // The arrow keys open and close it; what is inside is moved in.
-  const work = page.locator(`.ag-full-width-row[row-id="${headerId(FOLDER.work)}"]`);
+  const work = groupHeader(page, headerId(FOLDER.work));
   await work.click({ position: { x: 600, y: 20 } });
   if ((await work.getAttribute("aria-expanded")) === "true") await page.keyboard.press("ArrowLeft");
   await expect(work).toHaveAttribute("aria-expanded", "false");
@@ -71,8 +89,7 @@ test("groups by storage path, in folders, and remembers which are closed", async
 
   await page.reload();
   await expect.poll(() => headers(page)).toEqual(workOpen);
-  // By force: the pinned bar lies over the header and takes the click.
-  await page.getByRole("button", { name: "Collapse Work" }).click({ force: true });
+  await page.getByRole("button", { name: "Collapse Work" }).click();
   await expect.poll(() => headers(page)).toEqual(top);
 });
 
@@ -119,18 +136,89 @@ test("shows in the pinned bar which folder this is", async ({ page }) => {
   await openList(page, { search: "storage_paths=1,2" });
   await groupByStoragePath(page);
   await expect.poll(async () => (await headers(page))[0]).toBe("1 Finance");
-  await page.locator(".ag-body-viewport").evaluate((node) => node.scrollTo({ top: 600 }));
-  await expect(page.locator(".sp-group-range > *").filter({ hasText: "Finance›Bank" })).toBeInViewport();
+  await scrollTo(page, { top: 600 });
+  await expect(groupBars(page).filter({ hasText: "Finance›Bank" })).toBeInViewport();
+});
+
+test("lies on the header at rest, and below the column header once scrolled into a group", async ({ page }) => {
+  // Narrow enough for the columns to scroll sideways.
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await openList(page, { search: "created_to=2025-12-31" });
+  await groupByStoragePath(page);
+  await page.getByRole("button", { name: "Collapse all" }).click();
+  await expect.poll(async () => (await headers(page)).length).toBe(6);
+  const list = page.getByRole("treegrid");
+  await list.getByRole("button", { name: "Expand Home", exact: true }).click();
+  await expect(list.getByRole("button", { name: "Collapse Home", exact: true })).toBeVisible();
+
+  const boxOf = async (part: Locator) => (await part.boundingBox())!;
+  const columns = await boxOf(headerRow(page));
+  const frame = await boxOf(scroller(page));
+  const firstOnes = (await idsInOrder(groupHeaders(page))).slice(0, 4);
+  for (const [index, name] of ["Car", "Finance", "Health", "Home"].entries()) {
+    const [bar, header] = [await boxOf(groupBarOf(page, name)), await boxOf(groupHeader(page, firstOnes[index]))];
+    expect([bar.y, bar.height], name).toEqual([header.y, header.height]);
+  }
+
+  // Into the documents that are in Home itself or in a folder of it, whichever it is.
+  await scrollTo(page, { top: 400 });
+  const pinned = groupBars(page).filter({ hasText: /^Home/ });
+  await expect.poll(async () => Math.abs((await boxOf(pinned)).y - (columns.y + columns.height))).toBeLessThanOrEqual(1);
+  const atTheTop = await boxOf(pinned);
+  expect([atTheTop.x, atTheTop.width]).toEqual([frame.x, frame.width]);
+  // In front of the rows, and not behind the column header.
+  await pinned.getByRole("button", { includeHidden: true }).click({ trial: true });
+
+  expect((await scrollTo(page, { left: 200 })).left).toBe(200);
+  await expect.poll(async () => (await boxOf(headerRow(page))).x).toBe(columns.x - 200);
+  expect(await boxOf(pinned)).toEqual(atTheTop);
+  await pinned.getByRole("button", { includeHidden: true }).click({ trial: true });
+});
+
+test("gives a header the focus with a click, also after a reload", async ({ page }) => {
+  await openList(page, { search: "storage_paths=5,10" });
+  await groupByStoragePath(page);
+  await expect.poll(async () => (await headers(page)).length).toBe(5);
+  for (const reload of [false, true]) {
+    if (reload) await page.reload();
+    const home = groupHeader(page, headerId(FOLDER.home));
+    await expect(home).toHaveAttribute("aria-expanded", "true");
+    await home.click({ position: { x: 600, y: 20 } });
+    await expect(home).toHaveAttribute("aria-expanded", "false");
+    await expect(home).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(home).toHaveAttribute("aria-expanded", "true");
+  }
+});
+
+test("stays a tree for screen readers when the columns change", async ({ page }) => {
+  await openList(page, { search: "storage_paths=5,10" });
+  await groupByStoragePath(page);
+  const tree = page.getByRole("treegrid");
+  await expect(tree).toBeVisible();
+  const title = tree.getByRole("columnheader", { name: "Title" });
+  await title.click();
+  await expect(title).toHaveAttribute("aria-sort", "ascending");
+  await expect(tree).toBeVisible();
+  await page.getByRole("tab", { name: "Columns" }).click();
+  await page.getByRole("checkbox", { name: "Created", exact: true }).click();
+  await expect(page.getByRole("columnheader", { name: "Created" })).toHaveCount(0);
+  await expect(tree).toBeVisible();
+  // Without folders it is a plain grid again.
+  await page.getByRole("button", { name: "Group by: Storage path" }).click();
+  await page.getByRole("menuitemradio", { name: "Correspondent" }).click();
+  await expect(tree).toHaveCount(0);
+  await expect(page.getByRole("grid")).toBeVisible();
 });
 
 /** Where the first document of a folder begins, by what is first in its cell. */
 const firstIn = async (page: Page, folder: string, what: string) =>
-  (await page.locator(`.ag-row[row-id^="${folder}:"]`).first().locator(what).first().boundingBox())!.x;
+  (await rowsIn(page, folder).first().locator(what).first().boundingBox())!.x;
 
 test("moves documents in with their folder, and only there", async ({ page }) => {
   await openList(page, { search: "storage_paths=5,10&created_to=2025-12-31" });
   const eye = 'button[aria-pressed="false"]';
-  const plain = (await page.locator(".ag-row").first().locator(eye).boundingBox())!.x;
+  const plain = (await documentRows(page).first().locator(eye).boundingBox())!.x;
   await groupByStoragePath(page);
   await expect.poll(() => headers(page)).toEqual([
     "1 Home", "2 Home/Contracts", "1 Work", "2 Work/Travel", "3 Work/Travel/Receipts",
@@ -144,14 +232,14 @@ test("moves documents in with their folder, and only there", async ({ page }) =>
   await page.getByRole("menuitemcheckbox", { name: "Show as folders" }).click();
   await page.keyboard.press("Escape");
   await expect.poll(async () => (await headers(page)).length).toBe(2);
-  expect((await page.locator(".ag-center-cols-container .ag-row").first().locator(eye).boundingBox())!.x).toBe(plain);
+  expect((await documentRows(page).first().locator(eye).boundingBox())!.x).toBe(plain);
 });
 
 test("moves the documents without a storage path back and forth with the switch", async ({ page }) => {
   // The group is there both ways, and the grid must not take its rows for unchanged.
   await openList(page, { search: "no_storage_path=true&created_to=2024-12-31&created_from=2023-06-01" });
   const eye = () =>
-    page.locator(".ag-center-cols-container .ag-row").first().getByRole("button").boundingBox().then((box) => box!.x);
+    documentRows(page).first().getByRole("button").boundingBox().then((box) => box!.x);
   const plain = await eye();
   await groupByStoragePath(page);
   await expect.poll(eye).toBe(plain + 20);
@@ -172,8 +260,8 @@ test("steps from one folder to the next in the preview", async ({ page }) => {
   await expect(rows).toHaveCount(5);
   const panel = page.getByRole("complementary", { name: "Document preview" });
   const path = panel.getByRole("combobox", { name: "Storage path" });
-  await page.locator(`.ag-row[row-id^="${FOLDER.contracts}:"]`).last().waitFor();
-  await page.locator('.ag-center-cols-container [row-index="4"]').getByRole("button", { name: "Preview" }).click();
+  await rowsIn(page, FOLDER.contracts).last().waitFor();
+  await rowAt(page, 4).getByRole("button", { name: "Preview" }).click();
   await expect(panel.getByRole("heading")).toBeVisible();
   await expect(path).toHaveValue("Home/Contracts");
   await panel.getByRole("button", { name: "Next document" }).click();
@@ -189,19 +277,12 @@ test("goes on among the loose documents after one got a path, also when the fold
   await groupByStoragePath(page);
   await openSection(page);
   const panel = page.getByRole("complementary", { name: "Document preview" });
-  const loose = (prefix: string) =>
-    page
-      .locator(`.ag-center-cols-container .ag-row[row-id^="${prefix}:"]`)
-      .evaluateAll((rows) =>
-        rows
-          .sort((a, b) => Number(a.getAttribute("row-index")) - Number(b.getAttribute("row-index")))
-          .map((row) => Number(row.getAttribute("row-id")!.split(":")[1])),
-      );
+  const loose = async (group: string) =>
+    (await idsInOrder(rowsIn(page, group))).map((id) => Number(id.split(":")[1]));
   await expect.poll(async () => (await loose("__not_set__/")).length).toBeGreaterThan(2);
   const [, id, next] = await loose("__not_set__/");
-  const row = (rowId: string) => page.locator(`.ag-center-cols-container [row-id="${rowId}"]`);
-  const title = await row(`__not_set__/:${next}`).locator('[col-id="title"]').innerText();
-  await row(`__not_set__/:${id}`).getByRole("button", { name: "Preview" }).click();
+  const title = await cellOf(rowOf(page, `__not_set__/:${next}`), "title").innerText();
+  await rowOf(page, `__not_set__/:${id}`).getByRole("button", { name: "Preview" }).click();
   await toggle(page).click();
   await expect.poll(() => loose("__not_set__")).toEqual(expect.arrayContaining([id, next]));
   // Nothing is stored: the other tests look at the same documents.
@@ -211,7 +292,7 @@ test("goes on among the loose documents after one got a path, also when the fold
   });
   await panel.getByRole("combobox", { name: "Storage path" }).click();
   await page.getByRole("option", { name: "Home/Contracts" }).click();
-  await expect(row(`5:${id}`)).toBeVisible();
+  await expect(rowOf(page, `5:${id}`)).toBeVisible();
   await panel.getByRole("button", { name: "Next document" }).click();
   await expect(panel.getByRole("heading")).toHaveText(title);
 });
@@ -237,7 +318,7 @@ test("sets the storage path of several documents while Paperless-ngx queues the 
     await dialog.getByRole("button", { name: "Apply" }).click();
     // Accepted, not done: the dialog waits, and the rows behind it are still there.
     await expect(dialog.getByRole("button", { name: "Apply" })).toBeDisabled();
-    await expect(page.locator(".ag-row").filter({ hasText: titles[0] })).toBeAttached();
+    await expect(documentRows(page).filter({ hasText: titles[0] })).toBeAttached();
     await expect(page.getByText("2 documents updated")).toBeVisible();
     for (const title of titles) await expect(row(title)).toHaveCount(0);
   } finally {
@@ -328,7 +409,7 @@ test("does not call a storage path that is hidden “none”", async ({ page }) 
   await groupByStoragePath(page);
   await page.getByRole("button", { name: "Collapse all" }).click();
   await page.getByRole("button", { name: "Expand Not visible to you" }).click();
-  await expect(page.locator('.ag-full-width-row[row-id$=":__not_visible__"]')).toContainText("27");
+  await expect(groupHeaderOf(page, "__not_visible__")).toContainText("27");
   const first = page.getByRole("gridcell").filter({ has: page.getByRole("button", { name: "Preview" }) }).first();
   await first.click();
   await expect(page).toHaveURL(/\/documents\/\d+$/);
@@ -360,13 +441,14 @@ test.describe("on a phone", () => {
     await page.getByRole("button", { name: "Close" }).click();
     await expect.poll(async () => (await headers(page))[0]).toBe("1 Car");
     // Past rows the grid has never drawn, whose heights it only guesses, to the header of Home.
-    await page.locator(".ag-body-viewport").evaluate((node) => node.scrollTo({ top: node.scrollHeight * 0.46 }));
-    const top = (selector: string) =>
-      page.locator(selector).evaluate((node) => Math.round(node.getBoundingClientRect().top));
-    const home = `.ag-full-width-row[row-id="${headerId(FOLDER.home)}"]`;
-    await page.locator(home).waitFor();
+    await scrollToPart(page, 0.46);
+    const top = (part: Locator) => part.evaluate((node) => Math.round(node.getBoundingClientRect().top));
+    const home = groupHeader(page, headerId(FOLDER.home));
+    await home.waitFor();
+    // The bar's own place, from which it is not moved while its header is in sight.
+    const range = groupBarOf(page, "Home").locator("..");
     await expect
-      .poll(async () => (await top('.sp-group-range:has([aria-label="Collapse Home"])')) - (await top(home)))
+      .poll(async () => (await top(range)) - (await top(home)))
       .toBe(0);
   });
 
@@ -375,13 +457,13 @@ test.describe("on a phone", () => {
     await page.getByRole("button", { name: "View options" }).click();
     await page.getByRole("button", { name: "Storage path" }).first().click();
     await page.getByRole("button", { name: "Close" }).click();
-    await expect(page.locator('.ag-full-width-row[row-index="0"]')).toHaveAttribute("row-id", headerId(FOLDER.car));
+    await expect(groupHeaderAt(page, 0)).toHaveAttribute("row-id", headerId(FOLDER.car));
     await expect(page.getByRole("button", { name: "Collapse Car" }).first()).toBeInViewport();
 
     // Each jump gives the rows it comes to their real heights, which moves the end.
-    const bar = page.locator('.sp-group-range:has([aria-label="Collapse No storage path"]) > *');
+    const bar = groupBarOf(page, "No storage path");
     await expect(async () => {
-      await page.locator(".ag-body-viewport").evaluate((node) => node.scrollTo({ top: node.scrollHeight }));
+      await scrollToPart(page, 1);
       await expect(bar).toBeInViewport({ timeout: 500 });
     }).toPass();
     // The pinned bar of the last group is the only one left, and says no more than its name and a

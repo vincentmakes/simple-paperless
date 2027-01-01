@@ -1,13 +1,12 @@
 import type { Page } from "@playwright/test";
 import { expect, signIn, test } from "./fixtures";
+import { rowAt, scroller } from "./grid";
 
 /** A gateway that loads lists of more than 150 documents while scrolling, 150 at a time. */
 test.use({ baseURL: "http://localhost:8105" });
 
 /** Other tests add and delete documents dated outside of these days, which would shift the pages. */
 const UNTOUCHED = "created_from=2021-01-01&created_to=2026-12-14";
-
-const rowAt = (page: Page, index: number) => page.locator(`.ag-center-cols-container [row-index="${index}"]`);
 
 async function openLongList(page: Page) {
   await signIn(page);
@@ -19,7 +18,7 @@ async function openLongList(page: Page) {
 
 /** With the wheel, as far down as there are rows. */
 async function scrollToEnd(page: Page) {
-  await page.locator(".ag-body-viewport").hover();
+  await scroller(page).hover();
   await page.mouse.wheel(0, 100_000);
 }
 

@@ -1,5 +1,25 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, expectRenderedPdf, listReady, makePdf, openList, test, touchSize, unique } from "./fixtures";
+import { colourOf, expect, expectRenderedPdf, listReady, makePdf, openList, test, touchSize, unique } from "./fixtures";
+import {
+  cellOf,
+  cellsOf,
+  documentRows,
+  focusIsOnCell,
+  groupBars,
+  groupHeaders,
+  headerCell,
+  headerCells,
+  idsInOrder,
+  inboxCell,
+  previewedRows,
+  resizeHandle,
+  rowAt,
+  rowOf,
+  scroller,
+  scrollTo,
+  scrollToPart,
+  scrollTop,
+} from "./grid";
 
 const HEADERS = { "X-Requested-With": "SimplePaperless" };
 
@@ -167,7 +187,7 @@ test("says what left the inbox above the bar, which stays for the others", async
     expect(taken.ok()).toBe(true);
     await page.goto(`/documents?query=${encodeURIComponent(name)}`);
     for (const id of ids) {
-      await page.locator(`.ag-center-cols-container [row-id="${id}"]`).getByRole("checkbox").click();
+      await rowOf(page, id).getByRole("checkbox").click();
     }
     const outOfInbox = /^Out of inbox/;
     await page.getByRole("toolbar", { name: "2 selected" }).getByRole("button", { name: outOfInbox }).click();
@@ -176,7 +196,7 @@ test("says what left the inbox above the bar, which stays for the others", async
     await expect(message).toHaveText("1 document is now out of the inbox");
     const bar = page.getByRole("toolbar", { name: "1 selected" });
     await expect(bar.getByRole("button", { name: outOfInbox })).toHaveCount(0);
-    await expect(page.locator(`.ag-center-cols-container [row-id="${ids[1]}"]`).getByRole("checkbox")).toBeChecked();
+    await expect(rowOf(page, ids[1]).getByRole("checkbox")).toBeChecked();
     // It grows into place.
     await expect
       .poll(async () => {
@@ -193,8 +213,7 @@ test.describe("the preview beside the list", () => {
   const panelOf = (page: Page) => page.getByRole("complementary", { name: "Document preview" });
   const titleIn = (page: Page) => panelOf(page).getByRole("heading");
   /** The title of a row, as the panel shows it. */
-  const rowAt = (page: Page, index: number) => page.locator(`.ag-center-cols-container [row-index="${index}"]`);
-  const titleAt = (page: Page, index: number) => rowAt(page, index).locator('[col-id="title"]').innerText();
+  const titleAt = (page: Page, index: number) => cellOf(rowAt(page, index), "title").innerText();
   const openPreview = async (page: Page, index: number) => {
     await openList(page, OLDER);
     await rowAt(page, index).getByRole("button", { name: "Preview" }).click();
@@ -209,7 +228,7 @@ test.describe("the preview beside the list", () => {
     expect(await mark()).toBe("3px");
 
     // A click shows another one instead of opening it.
-    await rowAt(page, 3).locator('[col-id="title"]').getByText(await titleAt(page, 3)).click();
+    await cellOf(rowAt(page, 3), "title").getByText(await titleAt(page, 3)).click();
     await expect(titleIn(page)).toHaveText(await titleAt(page, 3));
     await expectRenderedPdf(page);
     await expect(page).toHaveURL(/\/documents\?created_to/);
@@ -301,14 +320,14 @@ test.describe("the preview beside the list", () => {
     await page.getByRole("button", { name: "Close preview" }).focus();
     await page.keyboard.press("Enter");
     await expect(panelOf(page)).toHaveCount(0);
-    await expect(rowAt(page, 1).locator('[col-id="title"]')).toBeFocused();
+    await expect(cellOf(rowAt(page, 1), "title")).toBeFocused();
   });
 
   test("is still there after the document was open", async ({ page }) => {
     await openPreview(page, 0);
-    await page.locator(".ag-body-viewport").hover({ position: { x: 100, y: 200 } });
+    await scroller(page).hover({ position: { x: 100, y: 200 } });
     await page.mouse.wheel(0, 1500);
-    const top = () => page.locator(".ag-body-viewport").evaluate((el) => el.scrollTop);
+    const top = () => scrollTop(page);
     await expect.poll(top).toBeGreaterThan(1000);
     const before = await top();
     const title = await titleIn(page).innerText();
@@ -332,7 +351,7 @@ test.describe("the preview beside the list", () => {
   test("opens a document with a double click", async ({ page }) => {
     await openPreview(page, 0);
     const title = await titleAt(page, 2);
-    await rowAt(page, 2).locator('[col-id="title"]').getByText(title).dblclick();
+    await cellOf(rowAt(page, 2), "title").getByText(title).dblclick();
     await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
     await page.goBack();
     await expect(titleIn(page)).toHaveText(title);
@@ -357,7 +376,7 @@ test.describe("the preview beside the list", () => {
       await expect.poll(async () => seen.has(await titleIn(page).innerText())).toBe(false);
       seen.add(await titleIn(page).innerText());
     }
-    const shown = page.locator('.ag-row:has(button[aria-pressed="true"])');
+    const shown = previewedRows(page);
     await expect(shown.first()).toBeInViewport();
     await expect(shown).toHaveAttribute("row-id", /:\d+$/);
     for (let i = 0; i < contracts; i += 1) {
@@ -373,7 +392,7 @@ test("turns a PDF, and shows the turned page in the preview and on the full page
     const address = `/api/v1/documents/${id}`;
     const { file_version: version } = await (await page.request.get(address)).json();
     await page.goto(`/documents?query=${encodeURIComponent(title)}`);
-    await page.locator(".ag-center-cols-container").getByRole("button", { name: "Preview" }).click();
+    await documentRows(page).getByRole("button", { name: "Preview" }).click();
     const panel = page.getByRole("complementary", { name: "Document preview" });
     const wide = async (of: Locator) => {
       const { width, height } = (await of.getByTestId("preview-page-box").first().boundingBox())!;
@@ -402,7 +421,6 @@ test("turns a PDF, and shows the turned page in the preview and on the full page
 
 test.describe("editing in the preview", () => {
   const panelOf = (page: Page) => page.getByRole("complementary", { name: "Document preview" });
-  const rowOf = (page: Page, id: number) => page.locator(`.ag-center-cols-container [row-id="${id}"]`);
 
   async function withOwnDocument(
     page: Page,
@@ -546,6 +564,71 @@ test.describe("editing in the preview", () => {
   });
 });
 
+test("ends with the last document above the bar of the selected ones", async ({ page }) => {
+  await openList(page, { search: "created_to=2025-12-31" });
+  await rowAt(page, 0).getByRole("checkbox").click();
+  const bar = page.getByRole("toolbar", { name: "1 selected" });
+  await expect(bar).toBeVisible();
+  const atTheEnd = () => scroller(page).evaluate((node) => node.scrollHeight - node.clientHeight - node.scrollTop);
+  /** What is free between the two. Measured in one go: the grid takes rows away while it gets there. */
+  const gap = async () => {
+    const end = await documentRows(page).evaluateAll((rows) =>
+      Math.max(...rows.map((row) => row.getBoundingClientRect().bottom)),
+    );
+    return (await bar.boundingBox())!.y - end;
+  };
+  for (const go of [() => scrollToPart(page, 1), () => page.keyboard.press("Control+End")]) {
+    await cellOf(rowAt(page, 1), "title").focus();
+    await go();
+    await expect.poll(atTheEnd).toBeLessThan(1);
+    // It grows into place.
+    await expect.poll(gap).toBeCloseTo(13.5, 0);
+    await scrollTo(page, { top: 0 });
+    await expect(rowAt(page, 1)).toBeInViewport();
+  }
+});
+
+test("selects with the space bar, and opens nothing", async ({ page }) => {
+  await openList(page, { search: "created_to=2025-12-31" });
+  await scrollTo(page, { top: 500 });
+  const selected = async () =>
+    documentRows(page).evaluateAll((rows) =>
+      rows
+        .filter((row) => row.getAttribute("aria-selected") === "true")
+        .map((row) => Number(row.getAttribute("row-index")))
+        .sort((a, b) => a - b),
+    );
+  const from = 15;
+  await cellOf(rowAt(page, from), "title").focus();
+  const place = await scrollTop(page);
+  expect(place).toBe(500);
+  await page.keyboard.press("Space");
+  await expect.poll(selected).toEqual([from]);
+  await expect(page.getByRole("toolbar", { name: "1 selected" })).toBeVisible();
+  for (const key of ["ArrowDown", "ArrowDown", "ArrowDown", "Shift+Space"]) await page.keyboard.press(key);
+  await expect.poll(selected).toEqual([from, from + 1, from + 2, from + 3]);
+  await page.keyboard.press("Space");
+  await expect.poll(selected).toEqual([from, from + 1, from + 2]);
+  // The browser would scroll by a page.
+  expect(await scrollTop(page)).toBe(place);
+  expect(new URL(page.url()).pathname).toBe("/documents");
+
+  await page.getByRole("button", { name: "Clear selection" }).click();
+  await page.getByRole("button", { name: "Group by" }).click();
+  await page.getByRole("menuitemradio", { name: "Document type" }).click();
+  await page.getByRole("button", { name: "Collapse all" }).click();
+  const all = page.getByRole("checkbox", { name: "Select all in Contract", exact: true });
+  const header = groupHeaders(page).filter({ has: all });
+  await header.focus();
+  await page.keyboard.press("Space");
+  await expect(all).toBeChecked();
+  const count = Number((await header.innerText()).match(/\d+$/)![0]);
+  expect(count).toBeGreaterThan(1);
+  await expect(page.getByRole("toolbar", { name: `${count} selected` })).toBeVisible();
+  await page.keyboard.press("Space");
+  await expect(all).not.toBeChecked();
+});
+
 test("has a column for the type of the file, which can be hidden", async ({ page }) => {
   await openList(page);
   const grid = page.getByRole("grid");
@@ -565,12 +648,10 @@ test("has a column for the type of the file, which can be hidden", async ({ page
 });
 
 test.describe("with a mouse", () => {
-  const rowAt = (page: Page, index: number) => page.locator(`.ag-center-cols-container [row-index="${index}"]`);
-  const headerOf = (page: Page, id: string) => page.locator(`.ag-header-cell[col-id="${id}"]`);
-  const widthOf = async (page: Page, id: string) => Math.round((await headerOf(page, id).boundingBox())!.width);
+  const widthOf = async (page: Page, id: string) => Math.round((await headerCell(page, id).boundingBox())!.width);
   /** Pulls the right edge of a column, and says where all edges are before and after the mouse lets go. */
   async function drag(page: Page, id: string, distance: number) {
-    const handle = headerOf(page, id).locator(".ag-header-cell-resize");
+    const handle = resizeHandle(page, id);
     const middle = async () => {
       const box = (await handle.boundingBox())!;
       return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -583,7 +664,7 @@ test.describe("with a mouse", () => {
     await expect.poll(() => widthOf(page, id)).toBe(width + distance);
     /** Of all columns: none may jump. */
     const edges = () =>
-      page.locator(".ag-header-cell").evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().right)));
+      headerCells(page).evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().right)));
     const held = await edges();
     await page.mouse.up();
     // The new width is stored and has come back to the grid.
@@ -624,7 +705,7 @@ test.describe("with a mouse", () => {
 
   test("makes the file type and the title wider and narrower, and remembers it", async ({ page }) => {
     await openList(page);
-    const name = rowAt(page, 0).locator('[col-id="file_type"]').getByText("PDF document");
+    const name = cellOf(rowAt(page, 0), "file_type").getByText("PDF document");
     // It is there for the grid to measure, but in a second line, which is cut off.
     await expect(name).not.toBeInViewport();
     await drag(page, "file_type", 116);
@@ -677,20 +758,12 @@ test.describe("with a mouse", () => {
 test.describe("the button in a list of the inbox", () => {
   const NAME = { name: "Remove from inbox" };
   const titled = (name: string) => [1, 2, 3].map((n) => ({ title: `${name} ${n}`, created: `2020-07-0${n}` }));
-  /** The part of the row at the right edge; the rest of it is another element. */
-  const pinned = (page: Page, id: number) => page.locator(`.ag-pinned-right-cols-container [row-id="${id}"]`);
-  const buttonOf = (page: Page, id: number) => pinned(page, id).getByRole("button", NAME);
+  const buttonOf = (page: Page, id: number) => inboxCell(page, id).getByRole("button", NAME);
   /** The documents as they are listed, from the top. The server puts a new one in the inbox by itself. */
   const openInbox = async (page: Page, name: string) => {
     await page.goto(`/documents?inbox=true&query=${encodeURIComponent(name)}`);
     await expect(page.getByRole("button", NAME)).toHaveCount(3);
-    return page
-      .locator(".ag-pinned-right-cols-container [role=row]")
-      .evaluateAll((rows) =>
-        rows
-          .sort((a, b) => Number(a.getAttribute("row-index")) - Number(b.getAttribute("row-index")))
-          .map((row) => Number(row.getAttribute("row-id"))),
-      );
+    return (await idsInOrder(documentRows(page))).map(Number);
   };
 
   test("takes a document out with a click, and Undo puts it back", async ({ page }) => {
@@ -699,19 +772,19 @@ test.describe("the button in a list of the inbox", () => {
       const [first, second, third] = await openInbox(page, name);
       await buttonOf(page, second).click();
       await expect(page.getByRole("alert")).toContainText("Removed from the inbox");
-      await expect(page.locator(`[row-id="${second}"]`)).toHaveCount(0);
+      await expect(rowOf(page, second)).toHaveCount(0);
       await expect(buttonOf(page, first)).toBeVisible();
       await expect(buttonOf(page, third)).toBeVisible();
       expect(new URL(page.url()).pathname).toBe("/documents");
       // At a cell, not at the next button: a stray Enter or Space must not take that one out too.
-      expect(await page.evaluate(() => document.activeElement?.classList.contains("ag-cell"))).toBe(true);
+      expect(await focusIsOnCell(page)).toBe(true);
       await page.getByRole("button", { name: "Undo" }).click();
       await expect(page.getByText("Change undone")).toBeVisible();
       await expect(buttonOf(page, second)).toBeVisible();
 
       // Without the filter there is no such column.
       await page.goto(`/documents?query=${encodeURIComponent(name)}`);
-      await expect(page.locator(".ag-center-cols-container [role=row]")).toHaveCount(3);
+      await expect(documentRows(page)).toHaveCount(3);
       await expect(page.getByRole("button", NAME)).toHaveCount(0);
     });
   });
@@ -721,12 +794,12 @@ test.describe("the button in a list of the inbox", () => {
     await withOwnDocuments(page, titled(name), async () => {
       const [first, second, third] = await openInbox(page, name);
       // From the cell, as with the arrow keys, Tab leads to the button.
-      await pinned(page, second).getByRole("gridcell").focus();
+      await inboxCell(page, second).getByRole("gridcell").focus();
       await page.keyboard.press("Tab");
       await expect(buttonOf(page, second)).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(buttonOf(page, third)).toBeFocused();
-      await expect(page.locator(`[row-id="${second}"]`)).toHaveCount(0);
+      await expect(rowOf(page, second)).toHaveCount(0);
       await page.keyboard.press("Enter");
       // Nothing is below it any more.
       await expect(buttonOf(page, first)).toBeFocused();
@@ -744,7 +817,7 @@ test.describe("the button in a list of the inbox", () => {
       const panel = page.getByRole("complementary", { name: "Document preview" });
       const shown = panel.getByRole("heading", { level: 2 });
       const remove = panel.getByRole("button", NAME);
-      await page.locator(`.ag-center-cols-container [row-id="${second}"]`).getByRole("button", { name: "Preview" }).click();
+      await rowOf(page, second).getByRole("button", { name: "Preview" }).click();
       await expect(shown).toHaveText(titleOf(second));
 
       // The panel waits for the answer, with the focus on the button.
@@ -762,7 +835,7 @@ test.describe("the button in a list of the inbox", () => {
       await expect(shown).toHaveText(titleOf(third));
       await expect(remove).toBeFocused();
       await expect(page.getByRole("alert")).toContainText("Removed from the inbox");
-      await expect(page.locator(`[row-id="${second}"]`)).toHaveCount(0);
+      await expect(rowOf(page, second)).toHaveCount(0);
 
       // Nothing is below it any more.
       await page.keyboard.press("Enter");
@@ -791,8 +864,8 @@ test.describe("the button in a list of the inbox", () => {
       await page.getByRole("menuitemradio", { name: "Tags" }).click();
       // Newest first, so the last of the first group is the oldest. The newest is in the second one too.
       await page.getByRole("columnheader", { name: "Created" }).click();
-      const inGroup = (tag: string, id: number) => page.locator(`[row-id="/${idOf(tag)}:${id}"]`).getByRole("button", NAME);
-      await expect(page.locator('.ag-pinned-right-cols-container [row-index="3"]')).toHaveAttribute(
+      const inGroup = (tag: string, id: number) => rowOf(page, `/${idOf(tag)}:${id}`).getByRole("button", NAME);
+      await expect(rowAt(page, 3)).toHaveAttribute(
         "row-id",
         `/${idOf("Inbox")}:${ids[0]}`,
       );
@@ -851,7 +924,7 @@ test.describe("the button in a list of the inbox", () => {
           page.getByRole("complementary").getByRole("checkbox", { name: new RegExp(`${name}, ${documents}$`) });
         await expect(counted("3 documents")).toBeVisible();
         await buttonOf(page, second).click();
-        await expect(page.locator(`[row-id="${second}"]`)).toHaveCount(0);
+        await expect(rowOf(page, second)).toHaveCount(0);
         await expect(counted("2 documents")).toBeVisible();
       } finally {
         await page.request.delete(`/api/v1/tags/${own}`, { headers });
@@ -863,43 +936,47 @@ test.describe("the button in a list of the inbox", () => {
     const name = unique("Two parts");
     await page.setViewportSize({ width: 1024, height: 700 });
     await withOwnDocuments(page, titled(name), async () => {
-      const [first, second] = await openInbox(page, name);
-      const frame = (await page.locator(".ag-root").boundingBox())!;
-      const right = frame.x + frame.width;
+      const [first, second, third] = await openInbox(page, name);
+      const boxOf = async (part: Locator) => (await part.boundingBox())!;
+      const frame = await boxOf(scroller(page));
       const expectAtTheEdge = async () => {
-        const box = (await pinned(page, first).boundingBox())!;
-        expect(Math.round(box.x + box.width)).toBe(Math.round(right));
+        const box = await boxOf(inboxCell(page, first));
+        expect(Math.round(box.x + box.width)).toBe(Math.round(frame.x + frame.width));
       };
       await expectAtTheEdge();
       // The others are wider than the grid, and scroll below it.
-      const scrolled = await page.locator(".ag-body-horizontal-scroll-viewport").evaluate((node) => {
-        node.scrollLeft = 200;
-        return node.scrollLeft;
-      });
+      const title = async () => (await boxOf(headerCell(page, "title"))).x;
+      const before = await title();
+      const { left: scrolled } = await scrollTo(page, { left: 200 });
       expect(scrolled).toBeGreaterThan(0);
+      await expect.poll(title).toBeCloseTo(before - scrolled, 0);
       await expectAtTheEdge();
+      await buttonOf(page, first).click({ trial: true });
       const divider = () =>
-        pinned(page, first).getByRole("gridcell").evaluate((cell) => getComputedStyle(cell).borderLeftWidth);
+        inboxCell(page, first).getByRole("gridcell").evaluate((cell) => getComputedStyle(cell).borderLeftWidth);
       expect(await divider()).toBe("1px");
-      await page.locator(".ag-body-horizontal-scroll-viewport").evaluate((node) => (node.scrollLeft = 0));
+      await scrollTo(page, { left: 0 });
 
-      // The mark of the row in the preview.
-      const centre = page.locator(`.ag-center-cols-container [row-id="${second}"]`);
-      const colour = (row: Locator) => row.evaluate((node) => getComputedStyle(node).backgroundColor);
-      const plain = await colour(centre);
-      await centre.getByRole("button", { name: "Preview" }).click();
-      await expect.poll(() => colour(centre)).not.toBe(plain);
-      expect(await colour(pinned(page, second))).toBe(await colour(centre));
+      // The mark of the row in the preview, on both parts as they are painted.
+      const centre = (id: number) => colourOf(page, cellOf(rowOf(page, id), "title"));
+      const edge = (id: number) => colourOf(page, inboxCell(page, id));
+      const plain = await centre(third);
+      expect(await edge(third)).toBe(plain);
+      await rowOf(page, second).getByRole("button", { name: "Preview" }).click();
+      await page.mouse.move(0, 0);
+      await expect.poll(() => centre(second)).not.toBe(plain);
+      expect(await edge(second)).toBe(await centre(second));
+      expect(await edge(third)).toBe(plain);
       await page.keyboard.press("Escape");
-      await expect.poll(() => colour(pinned(page, second))).toBe(plain);
+      await expect.poll(() => edge(second)).toBe(plain);
 
       // Headers of groups, and the bars over them, go across the column.
       await page.getByRole("button", { name: "Group by" }).click();
       await page.getByRole("menuitemradio", { name: "Tags" }).click();
-      const header = page.locator(".ag-full-width-row").first();
+      const header = groupHeaders(page).first();
       await expect(header).toBeVisible();
-      for (const part of [header, page.locator(".sp-group-range").first()]) {
-        const box = (await part.boundingBox())!;
+      for (const part of [header.locator("> *"), groupBars(page).first()]) {
+        const box = await boxOf(part);
         expect([Math.round(box.x), Math.round(box.width)]).toEqual([Math.round(frame.x), Math.round(frame.width)]);
       }
       await expect(page.getByRole("button", NAME)).toHaveCount(3);
@@ -908,21 +985,76 @@ test.describe("the button in a list of the inbox", () => {
       await page.setViewportSize({ width: 1280, height: 700 });
       await page.getByRole("tab", { name: "Columns" }).click();
       for (const column of ["Created", "Added", "ASN"]) await page.getByRole("checkbox", { name: column, exact: true }).click();
-      await expect
-        .poll(() =>
-          page.locator(".ag-center-cols-viewport").evaluate((viewport) => {
-            const { right } = viewport.getBoundingClientRect();
-            const cells = [...viewport.querySelectorAll(".ag-cell")];
-            const end = Math.max(...cells.map((cell) => cell.getBoundingClientRect().right));
-            return [viewport.scrollWidth - viewport.clientWidth, Math.round(right - end)];
-          }),
-        )
-        .toEqual([0, 0]);
-      const edges = await page.evaluate(() => {
-        const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
-        return [box(".ag-center-cols-viewport").right, box(".ag-pinned-right-cols-container").left].map(Math.round);
-      });
-      expect(edges[0]).toBe(edges[1]);
+      // From one edge to the other, each column begins where the one before it ends. The last is the button's.
+      const columns = async () => {
+        const list = await boxOf(scroller(page));
+        const boxes = await cellsOf(documentRows(page).first()).evaluateAll((cells) =>
+          cells.map((cell) => cell.getBoundingClientRect().toJSON() as DOMRect).sort((a, b) => a.x - b.x),
+        );
+        const ends = [list.x, ...boxes.map(({ x, width }) => x + width)];
+        const gaps = [...boxes.map(({ x }) => x), list.x + list.width].map((x, i) => Math.abs(Math.round(x - ends[i])));
+        const sideways = await scroller(page).evaluate((node) => node.scrollWidth - node.clientWidth);
+        return { gaps: Math.max(...gaps), sideways };
+      };
+      await expect(async () => expect(await columns()).toEqual({ gaps: 0, sideways: 0 })).toPass();
+      const width = async (part: Locator) => (await boxOf(part)).width;
+      expect(await width(inboxCell(page, (await idsInOrder(documentRows(page)))[0]))).toBe(44);
+      const stretched = await width(headerCell(page, "title"));
+      expect(stretched).toBeGreaterThan(260);
+
+      // With 20 px too few for its 260, it does not stretch. If the button's column were counted as room, it would: to
+      // no more than 260 px either, but it would shrink as soon as its edge is pressed.
+      await page.setViewportSize({ width: 1280 - (stretched - 240), height: 700 });
+      await expect.poll(async () => (await columns()).sideways).toBe(20);
+      await resizeHandle(page, "title").hover();
+      await page.mouse.down();
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      expect(await width(headerCell(page, "title"))).toBe(260);
+      await page.mouse.up();
+    });
+  });
+
+  test("keeps the mark of the previewed row while its eye is out of sight", async ({ page }) => {
+    const name = unique("Out of sight");
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await withOwnDocuments(page, titled(name), async () => {
+      const [first, second, third] = await openInbox(page, name);
+      // The grid keeps the cells within 200 px. With one more column, the title goes further than that.
+      await page.getByRole("tab", { name: "Columns" }).click();
+      await page.getByRole("checkbox", { name: "Storage path", exact: true }).click();
+      await expect(headerCells(page).filter({ hasText: "Storage path" })).toHaveCount(1);
+      // By the button of the panel: a cell with the focus would stay in the page.
+      const eye = (id: number) => rowOf(page, id).getByRole("button", { name: "Preview" });
+      await eye(first).click();
+      await page.getByRole("button", { name: "Next document" }).click();
+      await expect(eye(second)).toHaveAttribute("aria-pressed", "true");
+      await page.mouse.move(0, 0);
+      await scrollTo(page, { left: 10_000 });
+      await expect(eye(second)).toHaveCount(0);
+
+      /** Of the first cell that is all in sight, and of the one that is always there. */
+      const colours = async (id: number) => {
+        const { x } = (await scroller(page).boundingBox())!;
+        const cells = cellsOf(rowOf(page, id));
+        const first = await cells.evaluateAll((all, left) => all.findIndex((cell) => cell.getBoundingClientRect().x >= left), x);
+        return [await colourOf(page, cells.nth(first)), await colourOf(page, inboxCell(page, id))];
+      };
+      const marked = await colours(second);
+      const plain = await colours(third);
+      expect(marked[1]).toBe(marked[0]);
+      expect(plain[1]).toBe(plain[0]);
+      expect(marked[0]).not.toBe(plain[0]);
+
+      // The grid paints a row under the mouse, but not over the mark.
+      const hover = async (id: number) => {
+        const [list, row] = [(await scroller(page).boundingBox())!, (await inboxCell(page, id).boundingBox())!];
+        await page.mouse.move(list.x + 40, row.y + row.height / 2);
+      };
+      await hover(third);
+      await expect.poll(() => colours(third)).not.toEqual(plain);
+      await hover(second);
+      await expect.poll(() => colours(third)).toEqual(plain);
+      expect(await colours(second)).toEqual(marked);
     });
   });
 });
@@ -989,10 +1121,10 @@ test.describe("on a phone", () => {
     // The server puts a new document in the inbox by itself.
     await withOwnDocuments(page, documents, async (ids) => {
       await page.goto(`/documents?inbox=true&query=${encodeURIComponent(name)}`);
-      const rows = page.locator(".ag-center-cols-container [role=row]");
+      const rows = documentRows(page);
       await expect(rows).toHaveCount(2);
       // A search sorts by relevance, which says nothing about these two.
-      const top = page.locator('.ag-center-cols-container [row-index="0"]');
+      const top = rowAt(page, 0);
       const first = ids.indexOf(Number(await top.getAttribute("row-id")));
       const second = 1 - first;
 
@@ -1119,14 +1251,7 @@ test.describe("on a phone", () => {
       await sheet.getByRole("button", { name: "Title", exact: true }).tap();
       await page.keyboard.press("Escape");
       await expect(sheet).toHaveCount(0);
-      const rowIds = () =>
-        page
-          .locator(".ag-center-cols-container [role=row]")
-          .evaluateAll((rows) =>
-            rows
-              .sort((a, b) => Number(a.getAttribute("row-index")) - Number(b.getAttribute("row-index")))
-              .map((row) => Number(row.getAttribute("row-id"))),
-          );
+      const rowIds = async () => (await idsInOrder(documentRows(page))).map(Number);
       await expect.poll(rowIds).toEqual(ids);
 
       await page.getByText(documents[0].title).tap();

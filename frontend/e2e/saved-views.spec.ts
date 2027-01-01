@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, listReady, openList, signIn, test, unique } from "./fixtures";
+import { groupHeaders } from "./grid";
 
 const list = (page: Page) => page.getByRole("list", { name: "Saved views" });
 const row = (page: Page, name: string) => list(page).getByRole("button", { name: new RegExp(`^${name}`) });
@@ -92,7 +93,7 @@ const openListWithCode = async (page: Page, search = "") => {
 test("shows a view as it was saved on another device", async ({ page, browser }) => {
   const name = unique("E2E look");
   /** The headers of groups, which are the only rows that can be collapsed. */
-  const groups = (on: Page) => on.locator(".ag-full-width-row").getByRole("button", { name: /^Collapse / });
+  const groups = (on: Page) => groupHeaders(on).getByRole("button", { name: /^Collapse / });
   await openListWithCode(page, "document_types=1&created_from=2026-01-01");
   try {
     await page.getByRole("button", { name: /^Group by/ }).click();
