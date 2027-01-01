@@ -63,12 +63,17 @@ export interface RowGroupingOptions<T extends { id: number }> {
 /**
  * The pinned bar covers the header row it belongs to, pixel for pixel, so the
  * row need not paint: seeing both for a frame would look like a double header.
- * It stays focusable and readable, and shows itself while it has the focus.
+ * It stays focusable and readable, and shows itself while the keyboard is in it:
+ * with its border it is a pixel off, and after a click there is no ring to show.
+ *
+ * It is above the bar all the same, so that a click on it reaches the row: that
+ * gives it the focus, and the arrow keys go on from there. The bar gets the
+ * clicks once it has left the row.
  */
 const sx = {
   position: "relative",
-  [`&:has(.${STICKY_RANGE_CLASS}) ${FULL_WIDTH_ROW}:not(:focus-visible, :focus-within)`]: { opacity: 0 },
-  [`& ${FULL_WIDTH_ROW}:is(:focus-visible, :focus-within)`]: { zIndex: 4 },
+  [`&:has(.${STICKY_RANGE_CLASS}) ${FULL_WIDTH_ROW}:not(:focus-visible, :has(:focus-visible))`]: { opacity: 0 },
+  [`& ${FULL_WIDTH_ROW}`]: { zIndex: 4 },
 } as const;
 
 const isOwnColumn = (colId: string) => colId.startsWith(OWN_COLUMN_PREFIX);

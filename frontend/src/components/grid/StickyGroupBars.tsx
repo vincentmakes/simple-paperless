@@ -73,8 +73,8 @@ export default function StickyGroupBars({ api, groups }: { api: GridApi; groups:
     const layer = probe.current?.parentElement?.querySelector(ROWS_LAYER);
     if (!layer) return;
     const element = document.createElement("div");
-    // Above the selected rows, which the grid puts at 2, and below a header that has the focus. The
-    // layer is a stacking context of its own, so the column header stays above all of it.
+    // Above the selected rows, which the grid puts at 2, and below the real headers (`useRowGrouping`).
+    // The layer is a stacking context of its own, so the column header stays above all of it.
     element.style.cssText = "position:absolute;inset:0;z-index:3;pointer-events:none;";
     layer.appendChild(element);
     setHost(element);
