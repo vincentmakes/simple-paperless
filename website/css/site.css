@@ -418,11 +418,71 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 
 /* ── How it works ────────────────────────────────────────────────────────── */
 
-.workflow { position: relative; width: min(100%, 1040px); margin-inline: auto; }
-.diagram { display: block; position: relative; }
-.steps { display: none; }
+/* The scene, and its steps as text. What is written here is the picture at rest, for paper and for
+   whoever wants no motion: the sheet on the fourth block. What moves is in "Motion" below. */
+.flow { --loop: 15s; display: grid; gap: clamp(32px, 4vw, 56px); width: min(100%, 1140px); margin-inline: auto; }
+.flow-stage { position: relative; display: grid; align-items: center; width: min(100%, 600px); margin-inline: auto; border-radius: var(--radius-card); background: var(--ground); box-shadow: inset 0 0 0 1px var(--line); }
+.flow-scene { display: block; width: 100%; height: auto; }
+.flow-toggle { display: none; position: absolute; left: 12px; bottom: 12px; color: var(--muted); }
+.flow-toggle:hover { background: var(--brand-wash); }
+.to-play, .paused .to-pause { display: none; }
+.paused .to-play { display: block; }
+/* The light comes from above: the top is the lightest side, the right one the darkest. In the dark theme
+   the paper is hardly lighter than the ground, so the top is lifted by some white, which changes nothing
+   in the light theme; the left side takes --line, which lies between the two others in both. */
+.flow-block {
+  --top: color-mix(in srgb, var(--paper), var(--ink-light) 12%); --edge: var(--line); --ring: var(--accent); color: var(--muted);
+  --left: color-mix(in srgb, var(--paper), var(--line) 70%);
+  --right: color-mix(in srgb, var(--paper), var(--ink-dark) 18%);
+}
+.flow-block.mine {
+  --top: var(--accent); --edge: transparent; --ring: var(--on-accent); color: var(--on-accent);
+  --left: color-mix(in srgb, var(--accent), var(--ink-dark) 20%);
+  --right: color-mix(in srgb, var(--accent), var(--ink-dark) 40%);
+}
+.flow-top { fill: var(--top); stroke: var(--edge); }
+.flow-left { fill: var(--left); }
+.flow-right { fill: var(--right); }
+.flow-shadows { fill: var(--ink-dark); opacity: 0.16; }
+.flow-line { fill: none; stroke: var(--accent); stroke-width: 3; stroke-dasharray: 8; }
+/* The accent would be lost on the dark side of a block in the accent. */
+.mine + .mine .flow-line { stroke: var(--brand-light); }
+.flow-ring { fill: none; stroke: var(--ring); stroke-width: 3; }
+/* Paper stays white in the dark theme, as the pictures of the app stay light. */
+.flow-sheet { fill: var(--ink-light); }
+.flow-edge { fill: color-mix(in srgb, var(--window-line), var(--ink-dark) 24%); }
+.flow-under { fill: var(--ink-dark); opacity: 0.12; }
+.flow-blank { fill: var(--window-line); }
+.flow-words { fill: color-mix(in srgb, var(--window-line), var(--ink-dark) 48%); }
+.flow-words :first-child { fill: var(--brand); }
+.flow-inbox { fill: var(--tag-inbox); }
+.flow-ai, .flow-sparkle { fill: var(--hue-9); }
+.flow-badge circle { fill: var(--success); }
+.flow-badge path { fill: none; stroke: var(--on-accent); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.flow-pill, .flow-badge, .flow-sparkle { transform-box: fill-box; transform-origin: center; }
+.flow-words rect { transform-box: fill-box; transform-origin: left; }
+.flow-travel { transform: translate(322.14px, 186px); }
+.flow-ai, .flow-sparkle, .flow-ring, .step-icon::after { opacity: 0; }
+.flow-block:nth-child(4) .flow-ring, .steps li:nth-child(4) .step-icon::after { opacity: 1; }
+.steps { width: min(100%, 38em); margin-inline: auto; }
+.steps li { position: relative; display: grid; grid-template-columns: 48px 1fr; gap: 18px; padding-bottom: 28px; }
+.steps li:last-child { padding-bottom: 0; }
+.steps li:not(:last-child)::before { content: ""; position: absolute; left: 23px; top: 48px; bottom: 0; width: 2px; background: var(--line); }
+.step-icon { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--radius-pill); background: var(--ground); box-shadow: inset 0 0 0 1px var(--line); }
+.step-icon::after { content: ""; position: absolute; inset: -5px; border: 2px solid var(--accent); border-radius: inherit; }
+.mine .step-icon { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.steps small { color: var(--muted); font-size: 0.875rem; font-weight: 600; }
+.steps .mine small { color: var(--accent); }
+.steps p { margin-top: 4px; color: var(--muted); }
+@media (min-width: 960px) {
+  .flow { grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); }
+  .flow-stage { width: 100%; }
+  .steps { align-self: center; }
+  .steps p { font-size: 0.9688rem; line-height: 1.5; }
+}
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); width: min(100%, 1040px); margin: var(--gap) auto 0; }
 .duo article { display: flex; flex-direction: column; align-items: flex-start; padding: 28px; border-radius: var(--radius-card); background: var(--brand-wash); }
+.flow + .duo { margin-top: clamp(44px, 5vw, 72px); }
 .duo .disc { background: var(--paper); margin-bottom: 18px; }
 .duo p { margin: 8px 0 10px; }
 .duo .more { margin-top: auto; }
@@ -594,6 +654,82 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
   .js .reveal { opacity: 0; transform: translateY(28px); transition: opacity 600ms ease-out, transform 600ms ease-out; }
   .js .reveal.seen { opacity: 1; transform: none; }
 }
+/* The loop of the scene. Every animation lasts one --loop, or the sheet, the blocks and the list would
+   drift apart; what comes later has a delay instead (Flow in tools/test_tools.py). A block has a fifth of
+   the loop: the sheet rests on it for 14 %, and takes 6 % to the next one. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* A motion that never ends needs a way to stop it. */
+  .js .flow-toggle { display: grid; }
+  .flow-line { animation: flow-line var(--loop) linear infinite both; }
+  .flow-travel { animation: flow-travel var(--loop) ease-in-out infinite both; }
+  .flow-rise { animation: flow-rise var(--loop) ease-in-out infinite both; }
+  .flow-under { animation: flow-under var(--loop) ease-in-out infinite both; }
+  .flow-inbox { animation: flow-inbox var(--loop) ease-out infinite both; }
+  .flow-ai { animation: flow-ai var(--loop) ease-out infinite both; }
+  .flow-words rect { animation: flow-words var(--loop) ease-out infinite both; }
+  .flow-sparkle { animation: flow-sparkle var(--loop) ease-out infinite both; }
+  .flow-badge { animation: flow-badge var(--loop) ease-out infinite both; }
+  .flow-ring, .step-icon::after { animation: flow-turn var(--loop) ease-in-out infinite both; animation-delay: calc(var(--loop) * var(--after, 0)); }
+  .flow-words rect { animation-delay: calc(var(--loop) * var(--after, 0)); }
+  .flow-words :nth-child(2) { --after: 0.01; }
+  .flow-words :nth-child(3) { --after: 0.02; }
+  .flow-words :nth-child(4) { --after: 0.03; }
+  :is(.flow-block, .steps li):nth-child(2) { --after: 0.2; }
+  :is(.flow-block, .steps li):nth-child(3) { --after: 0.4; }
+  :is(.flow-block, .steps li):nth-child(4) { --after: 0.6; }
+  :is(.flow-block, .steps li):nth-child(5) { --after: 0.8; }
+  .flow.paused *, .flow.paused ::after { animation-play-state: paused; }
+}
+/* Thirty times the length of a dash and its gap, so that the end of the loop is its beginning. */
+@keyframes flow-line { to { stroke-dashoffset: -480; } }
+@keyframes flow-travel {
+  0%, 14% { transform: none; }
+  20%, 34% { transform: translate(107.38px, 62px); }
+  40%, 54% { transform: translate(214.76px, 124px); }
+  60%, 74% { transform: translate(322.14px, 186px); }
+  80%, 100% { transform: translate(429.52px, 248px); }
+}
+@keyframes flow-rise {
+  0%, 95%, 100% { opacity: 0; transform: translateY(40px); }
+  4%, 90% { opacity: 1; transform: none; }
+}
+/* On the blocks only: between them there is nothing that it could fall on. */
+@keyframes flow-under {
+  0%, 17%, 37%, 57%, 77%, 95%, 100% { opacity: 0; }
+  4%, 14%, 20%, 34%, 40%, 54%, 60%, 74%, 80%, 90% { opacity: 0.12; }
+}
+@keyframes flow-inbox {
+  0%, 21% { opacity: 0; transform: scale(0); }
+  23% { opacity: 1; transform: scale(1.25); }
+  24%, 85% { opacity: 1; transform: none; }
+  86% { opacity: 1; transform: scale(1.25); }
+  88%, 100% { opacity: 0; transform: scale(0); }
+}
+@keyframes flow-ai {
+  0%, 24% { opacity: 0; transform: scale(0); }
+  26% { opacity: 1; transform: scale(1.25); }
+  27%, 50% { opacity: 1; transform: none; }
+  51% { opacity: 1; transform: scale(1.25); }
+  53%, 100% { opacity: 0; transform: scale(0); }
+}
+@keyframes flow-words {
+  0%, 41% { transform: scaleX(0); }
+  45%, 100% { transform: none; }
+}
+@keyframes flow-sparkle {
+  0%, 41%, 51%, 100% { opacity: 0; transform: scale(0); }
+  43%, 47% { opacity: 1; transform: none; }
+  45% { opacity: 1; transform: scale(0.75); }
+}
+@keyframes flow-badge {
+  0%, 62% { opacity: 0; transform: scale(0); }
+  64% { opacity: 1; transform: scale(1.2); }
+  65%, 100% { opacity: 1; transform: none; }
+}
+@keyframes flow-turn {
+  0%, 17%, 100% { opacity: 0; }
+  2%, 14% { opacity: 1; }
+}
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; }
@@ -673,16 +809,6 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
   .about { grid-template-columns: 1fr; }
   .about-side { width: 180px; }
   .footer-cols a { min-height: var(--touch); }
-  /* The picture would be too small to read: the same steps as text. */
-  .workflow { display: none; }
-  .steps { display: grid; }
-  .steps li { position: relative; display: grid; grid-template-columns: 48px 1fr; gap: 18px; padding-bottom: 28px; }
-  .steps li:not(:last-child)::before { content: ""; position: absolute; left: 23px; top: 48px; bottom: 0; width: 2px; background: var(--line); }
-  .step-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--radius-pill); background: var(--ground); box-shadow: inset 0 0 0 1px var(--line); }
-  .mine .step-icon { background: var(--accent); color: var(--on-accent); box-shadow: none; }
-  .steps small { color: var(--muted); font-size: 0.875rem; font-weight: 600; }
-  .steps .mine small { color: var(--accent); }
-  .steps p { margin-top: 4px; color: var(--muted); }
   /* As wide as the phone, a desktop would be too small to read: a part of it. */
   .crop, .dark-band .crop { height: 310px; max-height: none; }
   .crop img { max-width: none; width: 170%; }

@@ -164,7 +164,8 @@
   "how": {
     "title": "Du scanner à l’archive",
     "lead": "Une façon courante de travailler avec Paperless-ngx, et la place qu’y tient cette application. Les trois premières étapes se font sans vous ; les outils se transmettent le document au moyen d’une étiquette.",
-    "alt": "Cinq étapes de gauche à droite. Sans vous : 1, le scanner enregistre le papier sous forme de fichier dans un dossier réseau ; 2, Paperless-ngx l’importe, lit le texte et ajoute l’étiquette de boîte de réception et celle qu’attend l’outil d’IA ; 3, Paperless-AI renseigne le titre, le correspondant, le type et les étiquettes, puis retire sa propre étiquette. Vous, dans Simple Paperless : 4, vérifiez et corrigez le document, ou renvoyez-le avec Réanalyser ; 5, retirez-le de la boîte de réception.",
+    "pause": "Mettre l’animation en pause",
+    "play": "Lire l’animation",
     "scanner": "Scanner",
     "you": "Vous",
     "scan": { "title": "Numériser", "text": "Le scanner enregistre le papier sous forme de fichier dans un dossier réseau." },

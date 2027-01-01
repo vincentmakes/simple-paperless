@@ -99,6 +99,14 @@
   systemDark.addEventListener("change", showTheme);
   showTheme();
 
+  // ── The scene of "How it works" ────────────────────────────────────────
+
+  const flowButton = document.getElementById("flow-toggle");
+  flowButton?.addEventListener("click", () => {
+    const paused = flowButton.closest(".flow").classList.toggle("paused");
+    flowButton.setAttribute("aria-label", paused ? flowButton.dataset.play : flowButton.dataset.pause);
+  });
+
   // ── Tabs: the ways to install ──────────────────────────────────────────
 
   const tabs = [...document.querySelectorAll('[role="tab"]')];
@@ -178,8 +186,7 @@
       // A click that asks for a new tab stays what it is: the link to the picture.
       if (!shot || event.button || event.ctrlKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
-      // On a phone the picture of the workflow is not shown.
-      shots = [...document.querySelectorAll("a.shot")].filter((one) => one.offsetParent !== null);
+      shots = [...document.querySelectorAll("a.shot")];
       show(shots.indexOf(shot));
       lightbox.showModal();
     });

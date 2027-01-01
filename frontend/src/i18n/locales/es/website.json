@@ -164,7 +164,8 @@
   "how": {
     "title": "Del escáner al archivo",
     "lead": "Una forma habitual de trabajar con Paperless-ngx y el lugar que ocupa en ella esta aplicación. Los tres primeros pasos ocurren sin usted; las herramientas se pasan el documento unas a otras mediante una etiqueta.",
-    "alt": "Cinco pasos de izquierda a derecha. Sin usted: 1, el escáner guarda el papel como archivo en una carpeta de red; 2, Paperless-ngx lo incorpora, lee el texto y añade la etiqueta de entrada y la etiqueta que espera la herramienta de IA; 3, Paperless-AI rellena el título, el interlocutor, el tipo y las etiquetas, y quita su propia etiqueta. Usted, en Simple Paperless: 4, revisa y corrige el documento, o lo devuelve con Analyse again; 5, lo quita de la bandeja de entrada.",
+    "pause": "Pausar la animación",
+    "play": "Reproducir la animación",
     "scanner": "Escáner",
     "you": "Usted",
     "scan": { "title": "Escanear", "text": "El escáner guarda el papel como archivo en una carpeta de red." },

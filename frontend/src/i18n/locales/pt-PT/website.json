@@ -179,7 +179,8 @@
   "how": {
     "title": "Do digitalizador ao arquivo",
     "lead": "Uma forma habitual de trabalhar com o Paperless-ngx, e o lugar desta aplicação nela. Os três primeiros passos acontecem sem si; as ferramentas passam o documento umas às outras com uma etiqueta.",
-    "alt": "Cinco passos da esquerda para a direita. Sem si: 1, o digitalizador guarda o papel como ficheiro numa pasta de rede; 2, o Paperless-ngx recebe-o, lê o texto e adiciona a etiqueta de caixa de entrada e a etiqueta de que a ferramenta de IA está à espera; 3, o Paperless-AI preenche título, correspondente, tipo e etiquetas e retira a sua própria etiqueta. Você, no Simple Paperless: 4, verifica e corrige o documento, ou devolve-o com Analisar novamente; 5, retira-o da caixa de entrada.",
+    "pause": "Pausar a animação",
+    "play": "Reproduzir a animação",
     "scanner": "Digitalizador",
     "you": "Você",
     "scan": {

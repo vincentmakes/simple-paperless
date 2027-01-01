@@ -88,6 +88,16 @@ same. "The check" below is `website/tools/check_site.py`.
 - **The screenshots are the same in both themes**, and so is their frame (`--window`): a light picture stays one.
 - **A tag on the page looks as in the app** (`TagChip.tsx`): filled, with the ink of `inkOn()`. The colours are those of the
   demo archive, listed in `frontend/scripts/website-tokens.ts`. A tag that is not listed there has no colour on the page.
+- **The scene of *How it works* is an SVG in `website/index.html` that CSS animates**, in an endless loop. Its rules:
+  - Every animation lasts `var(--loop)`, which is set once on `.flow`; what comes later has an `animation-delay` that is a
+    share of it. With a second duration the sheet, the blocks and the list would drift apart, a little more with every
+    round. The class `Flow` in `website/tools/test_tools.py` fails on a time that is written out.
+  - Its colours are the variables and `color-mix()` of them, like everywhere. Look at the three sides of a block in both themes
+    after a change: the top has to stay the lightest and the right side the darkest.
+  - **The list beside it is the scene's text**, so the scene has no words and is hidden from screen readers. A step that changes
+    in the one changes in the other.
+  - A motion that never ends needs a way to stop it (WCAG 2.2.2): do not remove the pause button. With reduced motion, and
+    on paper, nothing moves; the rules outside the media query are that picture at rest.
 
 ## Languages
 

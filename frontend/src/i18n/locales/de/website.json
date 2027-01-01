@@ -164,7 +164,8 @@
   "how": {
     "title": "Vom Scanner ins Archiv",
     "lead": "Ein üblicher Ablauf mit Paperless-ngx und der Platz dieser App darin. Die ersten drei Schritte geschehen ohne Sie; die Werkzeuge reichen das Dokument mit einem Tag weiter.",
-    "alt": "Fünf Schritte von links nach rechts. Ohne Sie: 1, der Scanner speichert das Papier als Datei in einem Netzwerkordner; 2, Paperless-ngx nimmt sie auf, liest den Text und vergibt das Posteingangs-Tag und das Tag, das dem KI-Tool als Startsignal dient; 3, Paperless-AI trägt Titel, Korrespondent, Typ und Tags ein und entfernt sein eigenes Tag. Sie, in Simple Paperless: 4, das Dokument prüfen und korrigieren oder mit „Erneut analysieren“ zurückgeben; 5, es aus dem Posteingang entfernen.",
+    "pause": "Animation anhalten",
+    "play": "Animation abspielen",
     "scanner": "Scanner",
     "you": "Sie",
     "scan": { "title": "Scannen", "text": "Der Scanner speichert das Papier als Datei in einem Netzwerkordner." },
