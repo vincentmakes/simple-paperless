@@ -154,7 +154,8 @@ class Themes(unittest.TestCase):
         self.assertEqual(re.findall(r"--md-primary-fg-color: (#\w+);", docs), [light, dark[0]])
 
     def test_both_pages_choose_the_theme_in_the_same_way(self):
-        scripts = [re.findall(r"<script>(.+)</script>", html) for html in self.pages()]
+        # Without attributes: the others are structured data, or a file that both pages share.
+        scripts = [[tag.text for tag in Page(html).named("script") if not tag.attrs] for html in self.pages()]
         self.assertEqual(len(scripts[0]), 1)
         self.assertEqual(scripts[0], scripts[1])
 
@@ -425,7 +426,9 @@ class CheckLanguages(CheckSite):
         super().build()
 
     def test_finds_a_script_that_leads_to_no_language(self):
-        script = re.search(r"<script>.*?</script>", self.read("index.html"))[0]
+        scripts = Page(self.read("index.html")).named("script")
+        [text] = [tag.text for tag in scripts if check_site.REDIRECT_KEY in tag.text]
+        script = f"<script>{text}</script>"
         self.change("de/index.html", "</head>", f"{script}</head>")
         self.expect("de/index.html: has 1 scripts that lead to another language, not 0")
         self.change("index.html", '"de": "/de/"', '"fr": "/fr/"')
