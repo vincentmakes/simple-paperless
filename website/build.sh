@@ -20,7 +20,7 @@ fi
 rm -rf "$site"
 mkdir -p "$site/assets/fonts"
 
-cp website/{index.html,404.html,robots.txt,llms.txt,site.webmanifest,favicon.ico,_headers} "$site/"
+cp website/{robots.txt,llms.txt,site.webmanifest,favicon.ico,_headers} "$site/"
 cp -R website/css website/js "$site/"
 cp -R website/assets/{brand,about} "$site/assets/"
 
@@ -30,6 +30,8 @@ cp docs/fonts/* "$site/assets/fonts/"
 cp docs/favicon.svg "$site/assets/brand/favicon.svg"
 cp docs/social-preview.png "$site/assets/brand/og.png"
 
+# The two pages, which are templates, in every language that has texts for them.
+"$python" website/tools/localize.py "$site"
 "$python" website/tools/build_images.py docs "$site/assets/screens"
 "$python" -m mkdocs build --strict --quiet -d "$PWD/$site/docs"
 "$python" website/tools/build_pages.py "$site"

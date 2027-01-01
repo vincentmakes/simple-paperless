@@ -10,6 +10,8 @@
   const bar = document.getElementById("bar");
   const menuButton = document.getElementById("menu-toggle");
   const nav = document.getElementById("bar-nav");
+  // Not there while the page is in one language only.
+  const languages = document.getElementById("languages");
 
   const onScroll = () => bar.classList.toggle("scrolled", window.scrollY > 24);
   window.addEventListener("scroll", onScroll, { passive: true });
@@ -27,9 +29,15 @@
     if (!bar.contains(event.target)) setMenu(false);
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !bar.classList.contains("open")) return;
-    setMenu(false);
-    menuButton.focus();
+    if (event.key !== "Escape") return;
+    // The inner one first: on a phone the languages are in the menu.
+    if (languages?.open) {
+      languages.open = false;
+      languages.querySelector("summary").focus();
+    } else if (bar.classList.contains("open")) {
+      setMenu(false);
+      menuButton.focus();
+    }
   });
   // The links come before the button in the page: from the button of the open
   // menu, Tab goes to the first of them instead of past the menu.
@@ -41,6 +49,25 @@
   // Tabbing out of the open menu closes it, so the focus is never behind it.
   bar.addEventListener("focusout", (event) => {
     if (event.relatedTarget && !bar.contains(event.relatedTarget)) setMenu(false);
+  });
+
+  // ── Languages ──────────────────────────────────────────────────────────
+
+  // The script in the <head> of the English page reads the same key (tools/localize.py).
+  const LANGUAGE_KEY = "simplepaperless.site.language";
+
+  document.addEventListener("click", (event) => {
+    if (languages && !languages.contains(event.target)) languages.open = false;
+    const link = event.target.closest("a[hreflang]");
+    if (!link) return;
+    try {
+      localStorage.setItem(LANGUAGE_KEY, link.hreflang);
+    } catch {
+      // Storage is blocked: the link leads to the page all the same.
+    }
+  });
+  languages?.addEventListener("focusout", (event) => {
+    if (event.relatedTarget && !languages.contains(event.relatedTarget)) languages.open = false;
   });
 
   // ── Light and dark ─────────────────────────────────────────────────────
@@ -104,6 +131,7 @@
 
   for (const button of document.querySelectorAll("[data-copy]")) {
     const label = button.querySelector("span");
+    const idle = label.textContent;
     button.addEventListener("click", async () => {
       const code = document.getElementById(button.dataset.copy);
       try {
@@ -114,10 +142,10 @@
         return;
       }
       button.classList.add("copied");
-      label.textContent = "Copied";
+      label.textContent = button.dataset.copied;
       setTimeout(() => {
         button.classList.remove("copied");
-        label.textContent = "Copy";
+        label.textContent = idle;
       }, 2000);
     });
   }

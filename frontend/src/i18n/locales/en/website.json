@@ -1,0 +1,388 @@
+{
+  "meta": {
+    "title": "Simple Paperless | Your Paperless-ngx archive in virtual folders",
+    "shareTitle": "Simple Paperless: your Paperless-ngx archive in virtual folders",
+    "description": "A clean, mobile-friendly web client that shows your existing Paperless-ngx archive in virtual folders, with quick preview, editing, saved views and upload.",
+    "imageAlt": "The Simple Paperless logo beside the document list on a desktop and on a phone"
+  },
+  "bar": {
+    "skip": "Skip to content",
+    "label": "Main",
+    "features": "Features",
+    "screenshots": "Screenshots",
+    "howItWorks": "How it works",
+    "install": "Install",
+    "docs": "Docs",
+    "tryDemo": "Try the demo",
+    "language": "Language",
+    "toDark": "Switch to dark theme",
+    "toLight": "Switch to light theme",
+    "menu": "Menu"
+  },
+  "app": {
+    "storagePath": "Storage path",
+    "tag": "Tag",
+    "tags": "Tags",
+    "correspondent": "Correspondent",
+    "type": "Type",
+    "year": "Year",
+    "month": "Month",
+    "searchDocuments": "Search documents",
+    "username": "Username",
+    "password": "Password",
+    "signInWith": "Sign in with …"
+  },
+  "example": {
+    "document": "Internet bill Q4 2026",
+    "date": "Dec 11, 2026",
+    "month": "December 2026",
+    "inbox": "Inbox",
+    "home": "Home",
+    "utilities": "Utilities",
+    "internet": "Internet",
+    "invoice": "Invoice",
+    "finance": "Finance",
+    "bank": "Bank",
+    "taxes": "Taxes",
+    "money": "Money",
+    "tax2025": "Tax 2025",
+    "waterStatement": "Water statement",
+    "internetBill": "Internet bill",
+    "advanceTax": "Advance tax payment"
+  },
+  "hero": {
+    "tag": "Open source, for your existing server",
+    "title": "Your Paperless-ngx archive in <span class=\"nb\">virtual folders</span>",
+    "lead": "A clean, mobile-friendly web client. A virtual folder is a view, not a place, made from what Paperless-ngx already knows about a document.",
+    "getStarted": "Get started",
+    "note": "The demo runs in GitHub Codespaces. Sign in as <code>demo</code> / <code>demo</code>.",
+    "desktopAlt": "The document list on a desktop, grouped by storage path: the virtual folders Work, Clients, Meridian Publishing and Invoices are open inside each other, down to the documents",
+    "phoneAlt": "The same archive on a phone in the dark theme, as a list with thumbnails and tags"
+  },
+  "facts": {
+    "label": "In short",
+    "beside": { "title": "Runs beside Paperless-ngx", "text": "Your existing server, 3.5 or later" },
+    "accounts": { "title": "Its accounts and permissions", "text": "You see what it allows you" },
+    "nothing": { "title": "Stores no documents", "text": "No database, no data folder" },
+    "image": { "title": "Docker Compose or Unraid", "text": "One image, for amd64 and arm64" },
+    "openSource": { "title": "Open source", "text": "MIT licence" }
+  },
+  "folders": {
+    "name": "Virtual folders",
+    "title": "A virtual folder is a view, not a place",
+    "lead": "One document can be in several virtual folders at once, for example under each of its tags, and you choose the hierarchy that suits what you are looking for.",
+    "document": "Example document",
+    "oneDocument": "One document",
+    "views": "Found in as many virtual folders as you like",
+    "caption": "Storage paths as virtual folders inside each other",
+    "alt": "Documents grouped by storage path, shown as virtual folders inside each other: Taxes in Finance is open, with 2024 and 2025 inside it and Receipts inside 2025, each with its documents indented below it; the filter sidebar has the same tree",
+    "names": {
+      "title": "Made from names",
+      "text": "A storage path called <code>Finance/Taxes</code> is shown as <em>Taxes</em> in <em>Finance</em>. A <code>/</code> is all a virtual folder needs."
+    },
+    "branches": {
+      "title": "Open, close, filter",
+      "text": "Open and close whole branches of the list, and filter with the same tree of storage paths or tags in the sidebar."
+    },
+    "unchanged": {
+      "title": "Nothing is altered",
+      "text": "No folder is created on the server, no file is moved or copied. Tags, storage paths and permissions are used as they are."
+    }
+  },
+  "shots": {
+    "title": "Find it, read it, put it right",
+    "lead": "Pictures of the app with an invented archive. Select one to see it large.",
+    "tags": {
+      "name": "Nested tags",
+      "title": "A tree of tags, up to five levels deep",
+      "text": "In Paperless-ngx a tag can have a parent. This app shows them that way in the list, in the filter, wherever you pick a tag, and in <em>Manage</em>.",
+      "counted": "A document is listed under the deepest tags it has, and is counted once in each parent.",
+      "parents": "Parents come along, as Paperless-ngx has it. The app shows this at once and says so.",
+      "sideBySide": "If you prefer every tag side by side, turn off <em>Show nested</em>.",
+      "more": "More about nested tags",
+      "caption": "Nested tags as a tree",
+      "alt": "Documents grouped by nested tags, four levels deep: Tax 2025, which is in Taxes in Money, is open, with its own documents and those of Deductions inside it; the filter beside it shows the same tree"
+    },
+    "preview": {
+      "name": "Quick preview",
+      "title": "Read and correct without leaving the list",
+      "text": "The preview opens beside the list and follows as you click or move through the rows with the arrow keys.",
+      "saved": "Title, tags and the other details are saved as you change them, with <em>Undo</em>.",
+      "inbox": "<em>Remove from inbox</em> opens the next document in the inbox.",
+      "rotate": "Turn a PDF, and it is turned in Paperless-ngx too.",
+      "more": "Working through the inbox",
+      "caption": "Preview and edit beside the list",
+      "alt": "Preview of an invoice in a panel on the right, with its title, tags and details to edit above the file, beside the document list"
+    },
+    "views": {
+      "name": "Saved views",
+      "title": "A search you need again, one click away",
+      "text": "A view keeps a search, filters and an order. It is a real saved view of Paperless-ngx, private to you, and is there on every device.",
+      "remembered": "Grouping and columns are remembered with the view, for you alone.",
+      "differs": "When the list differs from the open view, the app offers <em>Update</em> and <em>Reset</em>.",
+      "partly": "A view with rules this app does not know is marked <em>Partly shown</em>, and keeps them.",
+      "more": "More about saved views",
+      "alt": "The tab with the saved views in the sidebar; the list differs from the open view, which offers Update and Reset"
+    },
+    "page": {
+      "title": "A page for each document",
+      "text": "The preview, the details to edit, and the extracted text.",
+      "caption": "A document with its details",
+      "alt": "A document with its preview on the left and its editable details on the right"
+    },
+    "upload": {
+      "name": "Upload",
+      "text": "By button, drag and drop, or phone camera. Details are optional.",
+      "alt": "Upload dialog with two files and optional details"
+    },
+    "sideBySide": {
+      "title": "Tags side by side",
+      "text": "A document with several tags is in each of their groups.",
+      "caption": "Grouped by tag, without nesting",
+      "alt": "Document list grouped by tag, with the filter sidebar on the left"
+    }
+  },
+  "phone": {
+    "name": "On a phone",
+    "title": "The whole archive in your pocket",
+    "lead": "The same virtual folders, filters and documents on a phone as on a desktop.",
+    "open": "Open the virtual folders down to the document, with thumbnail and tags in the list.",
+    "filter": "Filter with the storage paths as a tree of virtual folders.",
+    "upload": "Upload with the phone’s camera.",
+    "install": "Install the app, over HTTPS.",
+    "filtersCaption": "Phone: filters",
+    "filtersAlt": "Filter sheet on a phone, with the storage paths as a tree of virtual folders and a button that shows 375 documents",
+    "documentsCaption": "Phone: documents",
+    "documentsAlt": "Document list on a phone, grouped by storage path: the virtual folders Work, Clients, Meridian Publishing and Invoices are open inside each other, down to the documents"
+  },
+  "dark": {
+    "name": "Dark theme",
+    "title": "In light, and in dark",
+    "lead": "The app itself has a light and a dark theme, on the desktop and on the phone.",
+    "alt": "Document list in the dark theme"
+  },
+  "how": {
+    "title": "From the scanner to the archive",
+    "lead": "A common way to work with Paperless-ngx, and the place of this app in it. The first three steps happen without you; the tools hand the document on with a tag.",
+    "alt": "Five steps from left to right. Without you: 1, the scanner saves the paper as a file in a network folder; 2, Paperless-ngx takes it in, reads the text and adds the inbox tag and the tag the AI tool waits for; 3, Paperless-AI fills in title, correspondent, type and tags and takes its own tag off. You, in Simple Paperless: 4, check and correct the document, or send it back with Analyse again; 5, remove it from the inbox.",
+    "scanner": "Scanner",
+    "you": "You",
+    "scan": { "title": "Scan", "text": "The scanner saves the paper as a file in a network folder." },
+    "takeIn": {
+      "title": "Take in",
+      "text": "Reads the text and adds two tags: the inbox, and the one the AI tool waits for."
+    },
+    "analyse": {
+      "title": "Analyse",
+      "text": "Fills in title, correspondent, type and tags, then takes its own tag off."
+    },
+    "check": {
+      "title": "Check and correct",
+      "text": "Filter by <em>Inbox</em>, look at the preview beside the list, correct what is wrong."
+    },
+    "remove": {
+      "title": "Remove from inbox",
+      "text": "One button. The document leaves the inbox, and the next one opens.",
+      "detail": "Correct what is wrong, then press one button: the document leaves the inbox and the next one opens, until none is left."
+    },
+    "again": {
+      "title": "Analyse again",
+      "text": "For a document the AI tool got wrong: one button gives it back. The app works the same without an AI tool; there is then more to fill in by hand.",
+      "more": "Set up the AI tool"
+    }
+  },
+  "features": {
+    "title": "Everything it does",
+    "storagePaths": {
+      "title": "Storage paths as virtual folders",
+      "text": "One inside the other, in the list and in the filter. They come from the names of your storage paths."
+    },
+    "list": { "title": "Document list", "text": "Columns you can sort, move, resize and hide." },
+    "thumbnail": {
+      "title": "Thumbnail",
+      "text": "A small picture of the document when you point at its title or at the eye beside it."
+    },
+    "tags": "Tags inside their parents, in the list, the filter and wherever you pick one.",
+    "preview": "Beside the list. It follows as you click or move through the rows with the arrow keys.",
+    "editing": "Editing in the preview",
+    "search": {
+      "title": "Search and filters",
+      "text": "They are part of the address, so you can bookmark them."
+    },
+    "many": {
+      "title": "Many documents at once",
+      "text": "Select them in the list and edit them together."
+    },
+    "views": "A search, filters and an order, shared with Paperless-ngx.",
+    "grouping": {
+      "title": "Grouping",
+      "text": "By tag, correspondent, document type, storage path, year or month. A document with several tags is in each of their groups."
+    },
+    "page": { "title": "A full page", "text": "Preview of PDFs and images, and the extracted text." },
+    "upload": "By button, drag and drop, or phone camera.",
+    "remove": "One button, which then opens the next document in the inbox. In the quick preview too.",
+    "rotate": {
+      "title": "Rotating a PDF",
+      "text": "In the preview, which turns it in Paperless-ngx too. For the owner of a document, or if it has none."
+    },
+    "again": "One button, for an AI tool such as Paperless-AI.",
+    "signOn": {
+      "title": "Single sign-on",
+      "text": "Through the OpenID Connect provider of your Paperless-ngx."
+    },
+    "manage": {
+      "title": "Management",
+      "text": "Tags, correspondents, document types and storage paths, with nested tags and virtual folders as a tree."
+    },
+    "installable": {
+      "title": "Installable",
+      "text": "On phones and computers, with a light and a dark theme."
+    }
+  },
+  "install": {
+    "title": "Two settings, then start it",
+    "lead": "With Docker Compose, or on Unraid from Community Applications.",
+    "ways": "Ways to install",
+    "copy": "Copy",
+    "copied": "Copied",
+    "docker": {
+      "lead": "In a copy of <a href=\"https://github.com/vincentmakes/simple-paperless\" target=\"_blank\" rel=\"noopener\">the repository</a>:",
+      "create": "Create your settings",
+      "secretComment": "a value for SECRET_KEY",
+      "set": "Set two values in <code>.env</code>",
+      "generatedValue": "the generated value",
+      "start": "Start it, and open <code>http://localhost:8989</code>",
+      "signIn": "Sign in with your Paperless-ngx account. From another device, use HTTPS or read <a href=\"/docs/configuration/without-https/\">Running without https</a> first."
+    },
+    "unraid": {
+      "install": "Install it from Community Applications",
+      "search": "Search there for <em>Simple Paperless</em>, or open its page:",
+      "open": "Open in Community Apps",
+      "fields": "Fill in the two required fields",
+      "address": "<em>Paperless-ngx Address</em>: Paperless-ngx as the container reaches it, with the address and port of the server, not <code>localhost</code>.",
+      "secret": "<em>Secret Key</em>: generate it in Unraid’s terminal.",
+      "start": "Start it, and sign in",
+      "signIn": "Use your Paperless-ngx account.",
+      "http": "If you open the app at a plain <code>http://</code> address such as <code>http://tower:8989</code>, sign-in needs the field <em>HTTPS Only</em> set to <code>false</code>. Read <a href=\"/docs/configuration/without-https/\">Running without https</a> for what that means.",
+      "appdata": "The app stores nothing, so there is no appdata folder.",
+      "guide": "The Unraid guide",
+      "template": "The template on GitHub"
+    },
+    "need": {
+      "label": "Before you start",
+      "title": "You need",
+      "version": "Paperless-ngx 3.5 or later",
+      "docker": "Docker with Compose, or Unraid",
+      "https": "HTTPS; on a home network you trust it also works without",
+      "more": "Requirements"
+    },
+    "demo": {
+      "title": "Just looking?",
+      "text": "The demo has about 375 invented documents. You need a GitHub account."
+    }
+  },
+  "data": {
+    "name": "Your data",
+    "title": "It acts as you, and keeps nothing",
+    "lead": "You sign in with your Paperless-ngx account. From then on the app acts as you: you see and change what Paperless-ngx allows you, and nothing else.",
+    "kept": {
+      "title": "What is kept, and where",
+      "password": "Nowhere. It is used once, to get the token.",
+      "tokenName": "API token",
+      "token": "In a cookie, encrypted with your <code>SECRET_KEY</code>. Scripts in the browser cannot read it.",
+      "viewName": "View settings",
+      "view": "In your browser. Those of a saved view are in your Paperless-ngx settings.",
+      "restName": "Documents, tags and everything else",
+      "rest": "In Paperless-ngx only.",
+      "more": "Sign-in and data"
+    },
+    "protection": {
+      "title": "How it is protected",
+      "address": "The server address is fixed in the configuration. A browser cannot make the app call another one.",
+      "requests": "The page loads nothing from other servers, enforced by a Content Security Policy.",
+      "cookie": "The session cookie travels over HTTPS only, unless you turn that off.",
+      "origin": "Changes need a header and an origin that other sites cannot send.",
+      "files": "Only PDFs and pictures are shown in the browser. Every other file type is a download.",
+      "attempts": "Sign-in attempts are limited per client address.",
+      "container": "The container runs without root, on a read-only file system, and writes no access log."
+    },
+    "security": "Security"
+  },
+  "faq": {
+    "name": "Questions",
+    "title": "Good to know",
+    "lead": "The rest is in the <a href=\"/docs/\">documentation</a>.",
+    "replace": {
+      "question": "Does it replace Paperless-ngx?",
+      "answer": "No. It is a web client for your existing Paperless-ngx server and runs beside it. It needs Paperless-ngx 3.5 or later, uses its accounts and permissions, and stores no documents of its own."
+    },
+    "server": {
+      "question": "Does it change anything on my server?",
+      "answer": "Not for the virtual folders: no folder is created on the server, and no file is moved or copied. What you edit in the app, such as a title or a tag, is changed in Paperless-ngx, as far as your permissions there allow it. Paperless-ngx does move files when you give a document another storage path."
+    },
+    "database": {
+      "question": "Does it need a database?",
+      "answer": "No. The app stores nothing, so there is no data folder to back up either. Your documents, tags and everything else are in Paperless-ngx only."
+    },
+    "unraid": {
+      "question": "Does it run on Unraid?",
+      "answer": "Yes. It is in Unraid’s <a href=\"https://ca.unraid.net/apps/simple-paperless-1e2jwyj1j5to53\" target=\"_blank\" rel=\"noopener\">Community Applications</a>; search there for <em>Simple Paperless</em>. Two fields are required: the address of your Paperless-ngx server and a secret key. The app stores nothing, so there is no appdata folder. <a href=\"/docs/getting-started/unraid/\">The Unraid guide</a>."
+    },
+    "demo": {
+      "question": "Can I try it without a server?",
+      "answer": "Yes. <a href=\"https://codespaces.new/vincentmakes/simple-paperless\" target=\"_blank\" rel=\"noopener\">The demo</a> opens the app in GitHub Codespaces, with a simulated Paperless-ngx server and an archive of about 375 invented documents. You need a GitHub account, and the time counts towards its Codespaces quota. Sign in as <code>demo</code> / <code>demo</code>."
+    },
+    "phone": {
+      "question": "Does it work on a phone?",
+      "answer": "Yes. The list, the virtual folders, the filters, the preview and the upload are there on a phone as well as on a desktop. Over HTTPS the app can be installed, and you can upload with the phone’s camera."
+    },
+    "ai": {
+      "question": "Which AI tools does it work with?",
+      "answer": "With any that analyses a document when it gets a certain tag, such as Paperless-AI. The button <em>Analyse again</em> gives the document this tag; the app does not talk to the AI tool itself. It works the same without one. <a href=\"/docs/configuration/ai-tool/\">How to set it up</a>."
+    },
+    "signOn": {
+      "question": "Can people sign in through our identity provider?",
+      "answer": "Yes, if they sign in to Paperless-ngx through OpenID Connect, for example with Authentik, Authelia or Keycloak. The sign-in page then has a second button. Password and API token go on working. <a href=\"/docs/configuration/single-sign-on/\">What to know before you turn it on</a>."
+    },
+    "https": {
+      "question": "Does it need HTTPS?",
+      "answer": "Use HTTPS. On a home network where you trust every device it also works without, with one setting. Nothing is encrypted then, and the app cannot be installed. <a href=\"/docs/configuration/without-https/\">What that means</a>."
+    },
+    "languages": {
+      "question": "Which languages does it speak?",
+      "answer": "English, and the languages it has been translated into, among them French, German, Italian, Spanish, Portuguese, Simplified Chinese and Korean. It follows your browser, and you can choose another in <em>Settings</em>. What a language lacks is shown in English. <a href=\"/docs/development/translating/\">How to add or improve a language</a>."
+    }
+  },
+  "about": {
+    "name": "About",
+    "title": "Made by {{author}}",
+    "text": "<strong>Simple Paperless</strong> is an open source project by {{author}}, under the MIT licence. It is independent, and not affiliated with or endorsed by the Paperless-ngx project.",
+    "source": "The source code, the documentation and this website are on <a href=\"https://github.com/vincentmakes/simple-paperless\" target=\"_blank\" rel=\"noopener\">GitHub</a>.",
+    "photo": "CV of {{author}}"
+  },
+  "footer": {
+    "tagline": "Your Paperless-ngx archive in virtual folders.",
+    "label": "Footer",
+    "thisPage": "This page",
+    "documentation": "Documentation",
+    "quickStart": "Quick start",
+    "settings": "Settings",
+    "releaseNotes": "Release notes",
+    "project": "Project",
+    "licence": "Licence: MIT",
+    "thirdParty": "Third-party licences",
+    "independent": "An independent project, not affiliated with or endorsed by the Paperless-ngx project."
+  },
+  "lightbox": {
+    "previous": "Previous picture",
+    "next": "Next picture",
+    "close": "Close"
+  },
+  "notFound": {
+    "metaTitle": "Page not found | Simple Paperless",
+    "description": "This address does not lead to a page of Simple Paperless. Go to the main page or to the documentation.",
+    "title": "Page not found",
+    "lead": "This address is in none of our virtual folders.",
+    "home": "To the main page"
+  }
+}

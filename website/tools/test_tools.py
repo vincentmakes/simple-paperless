@@ -5,6 +5,7 @@ python3 -m unittest discover -s website/tools -p 'test_*.py'
 
 import json
 import re
+import shutil
 import sys
 import tempfile
 import unittest
@@ -13,6 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_pages  # noqa: E402
 import check_site  # noqa: E402
+import localize  # noqa: E402
 import stamp_assets  # noqa: E402
 from pages import SITE_URL, Page, local_target  # noqa: E402
 
@@ -23,22 +25,32 @@ def png(width: int, height: int) -> bytes:
     return head + width.to_bytes(4) + height.to_bytes(4) + b"rest"
 
 
-def page(title: str, address: str | None, body: str, head: str = "") -> str:
+def page(title: str, address: str | None, body: str, head: str = "", lang: str = "en") -> str:
     canonical = f'<link rel="canonical" href="{SITE_URL}{address}">' if address is not None else ""
     return (
-        f'<!DOCTYPE html><html lang="en"><head><title>{title}</title>'
+        f'<!DOCTYPE html><html lang="{lang}"><head><title>{title}</title>'
         f'<meta name="description" content="About {title}">{canonical}{head}</head>'
         f"<body><h1>{title}</h1>{body}</body></html>"
     )
 
 
+def hreflang(**addresses: str) -> str:
+    every = {**addresses, "x-default": ""}
+    return "".join(f'<link rel="alternate" hreflang="{code}" href="{SITE_URL}{at}">' for code, at in every.items())
+
+
+# The switch of the documentation's theme.
+SCHEMES = "".join(
+    f'<input name="__palette" id="__palette_{index}" data-md-color-scheme="{scheme}">'
+    for index, scheme in enumerate(("default", "slate"))
+)
 INDEX_BODY = """
 <section id="about"><!-- AUTHOR CREDIT: never remove -->
 <a href="https://cv.verdet.me">CV</a> <a href="https://github.com/vincentmakes">GitHub</a>
 <a href="https://www.linkedin.com/in/vincent-verdet/">LinkedIn</a> <a href="https://ko-fi.com/vincentmakes">Ko-fi</a>
 <a href="https://github.com/vincentmakes/simple-paperless">Source</a>
 <a href="https://cv.verdet.me"><img src="assets/about/vincent-verdet.jpeg" alt="Portrait" width="5" height="5"></a>
-Made by Vincent Verdet</section>
+</section><!-- AUTHOR CREDIT: never remove --> <p><a href="#about">Made by Vincent Verdet</a></p>
 <a href="docs/#start">Docs</a> <a href="#about">About</a>
 <a href="assets/a.png"><picture><source srcset="assets/a-1.webp 1w, assets/a-2.webp 2w">
 <img src="assets/a.png" alt="A" width="20" height="10"></picture></a>
@@ -60,20 +72,20 @@ class SiteTest(unittest.TestCase):
         self.site = Path(folder.name) / "site"
         self.readme = Path(folder.name) / "README.md"
         self.readme.write_text(f"**[Site]({SITE_URL})**, [Start]({SITE_URL}docs/#start), <{SITE_URL}docs/>.\n")
-        self.write("index.html", page("Main", "", INDEX_BODY, STRUCTURED))
+        self.write("index.html", page("Main", "", INDEX_BODY, STRUCTURED + hreflang(en="")))
         self.write(
             "404.html",
             page(
                 "Not found",
                 None,
-                '<a href="/">Main</a><!-- AUTHOR CREDIT -->Made by Vincent Verdet',
+                '<a href="/">Main</a><!-- AUTHOR CREDIT --><p>Made by Vincent Verdet</p>',
                 '<meta name="robots" content="noindex">',
             ),
         )
-        self.write("docs/index.html", page("Docs", "docs/", '<p id="start">Start</p>'))
+        self.write("docs/index.html", page("Docs", "docs/", SCHEMES + '<p id="start">Start</p>'))
         self.write(
             "docs/404.html",
-            page("Not found", None, '<a href="/docs/">Docs</a>', '<meta name="robots" content="noindex">'),
+            page("Not found", None, SCHEMES + '<a href="/docs/">Docs</a>', '<meta name="robots" content="noindex">'),
         )
         self.write("docs/sitemap.xml", "<urlset/>")
         self.write("docs/sitemap.xml.gz", "")
@@ -101,6 +113,16 @@ class SiteTest(unittest.TestCase):
     def build(self) -> None:
         build_pages.build(self.site)
         self.assertEqual(stamp_assets.main(["", str(self.site)]), 0)
+
+    def add_german(self) -> None:
+        """The marketing page in a second language, before the site is built."""
+        links = hreflang(en="", de="de/")
+        script = '<script>(function (pages) {"simplepaperless.site.language"})({"en": "/", "de": "/de/"})</script>'
+        body = INDEX_BODY.replace("assets/", "/assets/").replace("docs/#", "/docs/#").replace("Made by", "Von")
+        not_found = self.read("404.html").replace('lang="en"', 'lang="de"').replace("Made by", "Von")
+        self.write("index.html", page("Main", "", INDEX_BODY, STRUCTURED + links + script))
+        self.write("de/index.html", page("Seite", "de/", body, STRUCTURED + links, "de"))
+        self.write("de/404.html", not_found)
 
     def problems(self) -> list[str]:
         return check_site.Checker(self.site, self.readme).run()
@@ -156,6 +178,17 @@ class BuildPages(SiteTest):
         )
         self.assertEqual([p.name for p in self.site.rglob("sitemap*")], ["sitemap.xml"])
 
+    def test_every_language_has_its_own_questions_and_address(self):
+        self.add_german()
+        self.change("de/index.html", "Is it <em>free</em>?", "Ist es <em>frei</em>?")
+        build_pages.build(self.site)
+        self.assertIn('"name": "Ist es frei?"', self.read("de/index.html"))
+        self.assertIn('"name": "Is it free?"', self.read("index.html"))
+        self.assertEqual(
+            re.findall("<loc>(.*?)</loc>", self.read("sitemap.xml")),
+            [SITE_URL, f"{SITE_URL}de/", f"{SITE_URL}docs/"],
+        )
+
     def test_refuses_a_second_run_and_a_question_it_cannot_read(self):
         build_pages.build(self.site)
         with self.assertRaisesRegex(build_pages.BuildError, "twice"):
@@ -176,6 +209,11 @@ class StampAssets(SiteTest):
         self.assertIn(f'<img src="assets/a.png?v={version}"', html)
         self.assertIn(f'<a href="assets/a.png?v={version}"', html)
         self.assertIn('<a href="docs/#start">', html)
+
+    def test_stamps_a_page_in_a_folder(self):
+        self.add_german()
+        self.assertEqual(stamp_assets.main(["", str(self.site)]), 0)
+        self.assertIn(f'src="/assets/a.png?v={stamp_assets.version(self.site)}"', self.read("de/index.html"))
 
     def test_the_version_follows_content_and_name(self):
         before = stamp_assets.version(self.site)
@@ -303,8 +341,16 @@ class CheckSite(SiteTest):
         self.expect("0 blocks of structured data for WebSite")
 
     def test_finds_a_missing_credit(self):
-        self.change("index.html", "Made by Vincent Verdet", "")
-        self.expect("index.html", "credit of the author")
+        for name, old in [
+            ("index.html", "Made by Vincent Verdet"),
+            ("404.html", "<!-- AUTHOR CREDIT -->"),
+            ("index.html", "/vincent-verdet.jpeg"),
+        ]:
+            with self.subTest(old):
+                before = self.read(name)
+                self.change(name, old, "")
+                self.expect(f"{name}: the credit of the author")
+                self.write(name, before)
 
     def test_finds_a_missing_link_of_the_about_section(self):
         whole = self.read("index.html")
@@ -326,6 +372,34 @@ class CheckSite(SiteTest):
                 self.expect("docs/index.html", "api.github.com", "scripts/docs/no_repo_facts.py")
                 self.write("docs/index.html", before)
 
+    def test_finds_documentation_whose_theme_names_its_switch_otherwise(self):
+        for old, new in [("__palette_1", "__scheme_1"), ('scheme="slate"', 'scheme="night"'), (SCHEMES, "")]:
+            with self.subTest(new):
+                before = self.read("docs/index.html")
+                self.change("docs/index.html", old, new)
+                self.expect("docs/index.html", "inputs of the theme switch", "scripts/docs/overrides/main.html")
+                self.write("docs/index.html", before)
+
+    def test_finds_a_page_that_the_browser_may_not_translate(self):
+        for old, new in [
+            ('<html lang="en">', '<html lang="en" translate="no">'),
+            ("<body>", '<body class="a notranslate">'),
+            ("</head>", '<meta name="google" content="notranslate"></head>'),
+        ]:
+            with self.subTest(new):
+                before = self.read("docs/index.html")
+                self.change("docs/index.html", old, new)
+                self.expect("docs/index.html", "switches the browser's translator off")
+                self.write("docs/index.html", before)
+
+    def test_finds_documentation_in_another_language(self):
+        self.change("docs/index.html", 'lang="en"', 'lang="de"')
+        self.expect("docs/index.html", 'lang="de"')
+
+    def test_finds_a_script_that_leads_to_no_language(self):
+        self.change("index.html", "</head>", "<script>'simplepaperless.site.language'</script></head>")
+        self.expect("index.html", "has 1 scripts that lead to another language, not 0")
+
     def test_finds_a_link_of_the_readme_that_leads_to_nothing(self):
         for address, problem in [
             ("docs/gone/", "leads to nothing"),
@@ -341,6 +415,298 @@ class CheckSite(SiteTest):
     def test_finds_a_missing_readme(self):
         self.readme.unlink()
         self.expect("README.md: missing")
+
+
+class CheckLanguages(CheckSite):
+    """The same once more on a site in two languages, and what can only be wrong there."""
+
+    def build(self) -> None:
+        self.add_german()
+        super().build()
+
+    def test_finds_a_script_that_leads_to_no_language(self):
+        script = re.search(r"<script>.*?</script>", self.read("index.html"))[0]
+        self.change("de/index.html", "</head>", f"{script}</head>")
+        self.expect("de/index.html: has 1 scripts that lead to another language, not 0")
+        self.change("index.html", '"de": "/de/"', '"fr": "/fr/"')
+        self.expect("index.html: its script does not lead to")
+        self.change("index.html", script.replace('"de": "/de/"', '"fr": "/fr/"'), "")
+        self.expect("index.html: has 0 scripts")
+
+    def test_finds_a_page_that_says_another_language(self):
+        self.change("de/404.html", 'lang="de"', 'lang="en"')
+        self.expect("de/404.html", 'says lang="en" in the folder de')
+
+    def test_finds_links_between_the_languages_that_do_not_fit(self):
+        german = f'<link rel="alternate" hreflang="de" href="{SITE_URL}de/">'
+        for name, old, new in [
+            ("index.html", german, ""),
+            ("de/index.html", german, german + german),
+            ("de/index.html", f'hreflang="x-default" href="{SITE_URL}"', f'hreflang="x-default" href="{SITE_URL}de/"'),
+            ("de/404.html", "</head>", f"{german}</head>"),
+        ]:
+            with self.subTest(name=name, new=new):
+                before = self.read(name)
+                self.change(name, old, new)
+                self.expect(f"{name}: its hreflang links are")
+                self.write(name, before)
+
+    def test_looks_at_the_pages_of_every_language(self):
+        for name, old, new, problem in [
+            ("de/index.html", "Von Vincent Verdet", "Von uns", "no line in the footer"),
+            ("de/404.html", "Von Vincent Verdet", "Von uns", "no line in the footer"),
+            ("de/index.html", 'href="https://ko-fi.com/vincentmakes"', 'href="/de/"', "no link to https://ko-fi.com"),
+            ("de/index.html", 'alt="Portrait"', "", "picture without alt"),
+            ("de/index.html", '{"@type": "WebSite"}', "{}", "0 blocks of structured data for WebSite"),
+        ]:
+            with self.subTest(name=name, problem=problem):
+                before = self.read(name)
+                self.change(name, old, new)
+                self.expect(f"{name}: ", problem)
+                self.write(name, before)
+        (self.site / "de/404.html").unlink()
+        self.expect("de/404.html: missing")
+
+
+class Localize(unittest.TestCase):
+    ENGLISH = {
+        "hero": {"title": "Your Paperless-ngx <em>archive</em>", "alt": "A & <B"},
+        "about": {"by": 'Made by {{author}} <a href="/docs/">there</a>'},
+    }
+    INDEX = """<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+  <title>{{hero.alt | text}}</title>
+  <link rel="canonical" href="{{address}}">
+  {{alternates}}
+  {{ogLocale}}
+  {{redirect}}
+  <script type="application/ld+json">{"name": "{{hero.alt | json}}", "inLanguage": "{{lang}}"}</script>
+</head>
+<body>
+  {{if languages}}
+  <ul title="{{languageName}}">
+    {{languageLinks}}
+  </ul>
+  {{end}}
+  <h1>{{hero.title}}</h1><img alt="{{hero.alt | text}}"><p>{{hero.alt}}</p>
+  <p>{{about.by}}</p>
+</body>
+</html>
+"""
+    OTHER = '<html lang="{{lang}}"><a href="{{home}}#about">{{about.by}}</a></html>'
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.site = self.root / "site"
+        self.site.mkdir()
+        self.template("index.html", self.INDEX)
+        self.template("404.html", self.OTHER)
+        self.language("en", "English", self.ENGLISH)
+
+    def template(self, name: str, text: str) -> None:
+        file = self.root / "website" / name
+        file.parent.mkdir(exist_ok=True)
+        file.write_text(text, encoding="utf-8")
+
+    def language(self, code: str, name: object, texts: object) -> None:
+        """The files of a language. A str is written as it is, None not at all."""
+        for file, content in {"language.json": {"name": name}, "website.json": texts}.items():
+            if content is None:
+                continue
+            path = self.root / "locales" / code / file
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content if isinstance(content, str) else json.dumps(content), encoding="utf-8")
+
+    def build(self) -> str:
+        return localize.build(self.root / "website", self.root / "locales", self.site)
+
+    def read(self, name: str) -> str:
+        return (self.site / name).read_text(encoding="utf-8")
+
+    def refuses(self, *parts: str) -> None:
+        with self.assertRaises(localize.LocalizeError) as caught:
+            self.build()
+        for part in parts:
+            self.assertIn(part, str(caught.exception))
+        self.assertEqual(list(self.site.iterdir()), [])
+
+    def refuses_german(self, key: str, text: object, problem: str) -> None:
+        section, name = key.split(".")
+        with self.subTest(text=text):
+            self.language("de", "Deutsch", {section: {name: text}})
+            self.refuses("de/website.json", f"{key}: ", problem)
+
+    def test_english_alone_has_no_menu_and_no_script(self):
+        self.assertEqual(self.build(), "3 texts, in en")
+        html = self.read("index.html")
+        self.assertNotIn("{{", html)
+        self.assertNotIn("<ul", html)
+        self.assertEqual(html.count("<script"), 1)
+        self.assertEqual(sorted(path.name for path in self.site.iterdir()), ["404.html", "index.html"])
+
+    def test_escapes_a_text_for_its_place(self):
+        alt = "\"&' <B </script"
+        self.language("en", "English", {**self.ENGLISH, "hero": {**self.ENGLISH["hero"], "alt": alt}})
+        self.build()
+        parsed = Page(self.read("index.html"))
+        self.assertEqual(parsed.named("title")[0].text, alt)
+        self.assertEqual(parsed.named("img")[0].attrs["alt"], alt)
+        self.assertEqual(parsed.named("p")[0].text, alt)
+        [data] = parsed.named("script")
+        self.assertEqual(json.loads(data.text)["name"], alt)
+        self.assertNotIn("<", data.text)
+
+    def test_keeps_the_tags_of_a_text_and_the_name_in_one_line(self):
+        self.build()
+        html = self.read("index.html")
+        self.assertIn('<h1>Your <span class="nb">Paperless-ngx</span> <em>archive</em></h1>', html)
+        self.assertIn('<p>Made by Vincent Verdet <a href="/docs/">there</a></p>', html)
+
+    def test_a_language_has_its_own_pages_and_english_for_what_it_lacks(self):
+        self.language("de", "Deutsch", {"hero": {"title": "Dein <em>Archiv</em>"}})
+        self.language("fr", "Français", None)
+        self.assertEqual(self.build(), "3 texts, in en, de")
+        html = self.read("de/index.html")
+        self.assertIn("<h1>Dein <em>Archiv</em></h1>", html)
+        self.assertIn("<p>Made by Vincent Verdet", html)
+        self.assertIn('<html lang="de">', html)
+        self.assertIn('"inLanguage": "de"', html)
+        self.assertIn(f'<link rel="canonical" href="{SITE_URL}de/">', html)
+        self.assertIn('<a href="/de/#about">', self.read("de/404.html"))
+        self.assertFalse((self.site / "fr").exists())
+
+    def test_the_languages_lead_to_each_other(self):
+        self.language("pt-PT", "Português", {})
+        self.language("de", "Deutsch <b>{{lang}}", {})
+        self.language("ko", "한국어", {})
+        self.language("es", "Español", {})
+        self.language("zh-CN", "简体中文", {})
+        self.build()
+        expected = {"en": "", "de": "de/", "es": "es/", "pt-PT": "pt-pt/", "ko": "ko/", "zh-CN": "zh-cn/"}
+        for code, folder in expected.items():
+            html = self.read(f"{folder}index.html")
+            links = [tag for tag in Page(html).named("link") if tag.attrs["rel"] == "alternate"]
+            self.assertEqual(
+                [(tag.attrs["hreflang"], tag.attrs["href"]) for tag in links],
+                [(one, SITE_URL + at) for one, at in expected.items()] + [("x-default", SITE_URL)],
+            )
+            menu = Page(html).named("a")[:-1]
+            self.assertEqual([tag.attrs["href"] for tag in menu], [f"/{at}" for at in expected.values()])
+            self.assertEqual([tag.attrs["lang"] for tag in menu], list(expected))
+            self.assertEqual([tag.attrs["lang"] for tag in menu if "aria-current" in tag.attrs], [code])
+            self.assertIn(">Deutsch &lt;b&gt;{{lang}}</a>", html)
+
+    def test_names_a_country_only_if_the_code_does(self):
+        for code in ("de", "pt-PT", "zh-Hans-CN"):
+            self.language(code, code, {})
+        self.build()
+        for folder, expected in {"": ["en_US"], "de/": [], "pt-pt/": ["pt_PT"], "zh-hans-cn/": ["zh_CN"]}.items():
+            self.assertEqual(Page(self.read(f"{folder}index.html")).meta("og:locale"), expected)
+
+    def test_only_the_english_page_leads_to_another_language(self):
+        self.language("de", "Deutsch", {})
+        self.build()
+        self.assertIn('})({"en": "/", "de": "/de/"})</script>', self.read("index.html"))
+        for name in ("404.html", "de/index.html", "de/404.html"):
+            self.assertNotIn("location.replace", self.read(name))
+
+    def test_refuses_a_translation_with_other_tags(self):
+        for text, problem in [
+            ("<em>Archiv</em><script>alert(1)</script>", "<script>, </script> is not in the English text"),
+            ('<em onclick="alert(1)">Archiv</em>', '<em onclick="alert(1)"> is not in the English text'),
+            ("Archiv", "<em>, </em> is missing"),
+            ("<em>A</em> <em>B</em>", "<em>, </em> is not in the English text"),
+            ("</em>Archiv<em>", "not inside each other"),
+            ("<em\u00a0>Archiv</em>", "is not in the English text"),
+        ]:
+            self.refuses_german("hero.title", text, problem)
+        self.refuses_german("about.by", '{{author}} <a href="https://example.com/">da</a>', "https://example.com/")
+        self.refuses_german("hero.alt", "Ein <b>Bild</b>", "<b>, </b> is not in the English text")
+
+    def test_an_unfinished_tag_is_only_text(self):
+        self.language("de", "Deutsch", {"hero": {"title": "<em>Archiv</em> <img src=x onerror=alert(1)"}})
+        self.build()
+        self.assertIn("</em> &lt;img src=x onerror=alert(1)</h1>", self.read("de/index.html"))
+
+    def test_refuses_what_is_not_a_plain_text(self):
+        for text, problem in [
+            (5, "is not a text"),
+            (None, "is not a text"),
+            (["A"], "is not a text"),
+            (" ", "is empty"),
+            ("A\nrm -rf ~", "U+000A"),
+            ("A\u202e", "U+202E"),
+            ("\ud800", "U+D800"),
+            ("A &amp; B", "&amp;: write the character itself"),
+            ("&#60;b", "write the character itself"),
+            ("{{home}}", "only {{author}}"),
+            ("{{hero.title}}", "only {{author}}"),
+            ("{{author}}", "exactly if it is in the English text"),
+        ]:
+            self.refuses_german("hero.alt", text, problem)
+        self.refuses_german("about.by", 'Von uns <a href="/docs/">da</a>', "{{author}} has to be in it")
+
+    def test_refuses_a_file_that_is_no_translation(self):
+        for content, problem in [
+            ('{"hero": "A"}', "hero: English has no such key"),
+            ('{"hero": {"alt": {"x": "A"}}}', "hero.alt.x: English has no such key"),
+            ('{"nope": {"x": "A"}}', "nope.x: English has no such key"),
+            ("[]", "is not a JSON object"),
+            ("{", "does not parse"),
+            ('{"a":' * 200_000, "does not parse"),
+        ]:
+            with self.subTest(content=content[:20]):
+                self.language("de", "Deutsch", content)
+                self.refuses("de/website.json", problem)
+
+    def test_refuses_a_link_to_another_file(self):
+        self.language("de", "Deutsch", None)
+        (self.root / "locales/de/website.json").symlink_to(self.root / "locales/en/website.json")
+        self.refuses("de/website.json: is not a file")
+
+    def test_refuses_a_language_without_a_name(self):
+        for name in (None, " ", 5, "Deu\ntsch"):
+            self.language("de", name, {})
+            self.refuses("de/language.json", '"name"')
+
+    def test_refuses_the_name_of_a_folder_that_is_no_code(self):
+        for code in ("DE", "zh-cn", "zh_CN", "docs", 'de"><script>', "de\n"):
+            with self.subTest(code):
+                self.language(code, "Deutsch", {})
+                self.refuses("the folder name is not a language code")
+                shutil.rmtree(self.root / "locales" / code)
+
+    def test_does_not_write_into_a_folder_of_the_site(self):
+        (self.site / "css").mkdir()
+        self.language("css", "Costanoan", {})
+        with self.assertRaisesRegex(localize.LocalizeError, "has a folder css already"):
+            self.build()
+
+    def test_refuses_texts_and_templates_that_do_not_fit(self):
+        self.language("en", "English", {**self.ENGLISH, "old": {"text": "Gone"}})
+        self.refuses("no page uses old.text")
+        self.language("en", "English", self.ENGLISH)
+        for piece, problem in [
+            ("<p>{{hero.none}}</p>", "{{hero.none}} has no English text"),
+            ("<p>{{hero.alt | text}}</p>", "needs no filter here"),
+            ('<p title="{{hero.alt}}">', "needs | text here"),
+            ("<title>{{hero.alt}}</title>", "needs | text here"),
+            ("<p {{hero.alt | text}}>", 'has to stand in "quotes"'),
+            ('<p title="{{hero.title | text}}">', "the English text has a tag"),
+            ("<script>{{hero.alt}}</script>", "cannot stand in a script"),
+            ('<script type="application/ld+json">{"a": "{{hero.alt}}"}</script>', "needs | json here"),
+            ('<script type="application/ld+json">{"a": {{hero.alt | json}}}</script>', 'has to stand in "quotes"'),
+            ("<!-- {{hero.alt}} -->", "cannot stand in a comment"),
+            ("<p>{{hero.alt | html}}</p>", "is not a placeholder"),
+            ("<p>{{redirect}}</p>", "not on a line of its own"),
+            ("<p>{{nothing}}</p>", "is not known"),
+        ]:
+            with self.subTest(piece):
+                self.template("404.html", self.OTHER + piece)
+                self.refuses("404.html: ", problem)
 
 
 if __name__ == "__main__":

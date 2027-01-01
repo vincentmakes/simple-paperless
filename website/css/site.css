@@ -68,6 +68,8 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
   background: var(--accent); color: var(--on-accent); font-weight: 600;
 }
 .skip-link:focus { top: 12px; }
+/* Read out, and not shown. */
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ── Buttons ─────────────────────────────────────────────────────────────── */
 
@@ -124,6 +126,18 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .bar-nav .icon { width: 20px; height: 20px; }
 .bar-nav .btn { margin-inline: 8px 4px; }
 .bar .icon-btn { color: var(--ink-light); }
+/* The languages: <details>, so that it opens without JavaScript too. */
+.languages { position: relative; }
+.languages summary {
+  display: flex; align-items: center; gap: 8px; min-height: var(--touch); padding: 0 8px 0 12px;
+  border-radius: var(--radius-control); color: var(--ink-light); font-size: 0.9375rem; font-weight: 500; white-space: nowrap; cursor: pointer; list-style: none;
+}
+.languages summary::-webkit-details-marker { display: none; }
+.languages summary:hover { background: color-mix(in srgb, var(--ink-light) 14%, transparent); }
+.languages .arrow { transition: transform var(--standard); }
+.languages[open] .arrow { transform: rotate(180deg); }
+.languages li a { width: 100%; }
+.bar-nav .languages [aria-current], .footer-languages [aria-current] { font-weight: 700; }
 .menu-toggle, .theme-toggle { display: none; }
 .js .theme-toggle { display: grid; }
 /* The sign of the theme that the switch leads to. Two rules, as in tokens.css. */
@@ -136,7 +150,25 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 }
 .bar :focus-visible, .hero :focus-visible, .side-brand :focus-visible, .code :focus-visible { outline-color: var(--ink-light); }
 
-@media (max-width: 1099px) {
+/* As wide as the links of most languages need it; English alone would fit from 1100px on. */
+@media (min-width: 1280px) {
+  .bar-inner { flex-wrap: nowrap; }
+  .bar-logo { flex: none; }
+  .bar-nav { justify-content: flex-end; }
+  .bar-nav:not(:lang(en)) > a:not(.btn) { padding: 0 8px; }
+  .languages ul {
+    position: absolute; top: calc(100% + 8px); right: 0; min-width: 100%; padding: 6px;
+    max-height: calc(100dvh - var(--bar)); overflow: auto;
+    border-radius: var(--radius-surface); background: var(--ground); box-shadow: 0 0 0 1px var(--line), var(--shadow-high);
+  }
+  .languages li a { white-space: nowrap; }
+  .languages li [aria-current] { background: color-mix(in srgb, var(--ink-light) 14%, transparent); }
+}
+/* No room for the name: the icon stands for it, and it is still read out. */
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .languages summary [lang] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 1279px) {
   .js .menu-toggle { display: grid; }
   .menu-close, .open .menu-open { display: none; }
   .open .menu-close { display: block; }
@@ -148,6 +180,12 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
     background: var(--ground); border-bottom: 1px solid var(--line); box-shadow: var(--shadow-high);
   }
   .js .open .bar-nav a:not(.btn) { min-height: 54px; font-size: 1.125rem; border-bottom: 1px solid var(--line); border-radius: 0; padding: 0 4px; }
+  /* Like the links above it, and opened in its place. */
+  .js .languages { margin-top: 12px; }
+  .js .languages summary { min-height: 54px; padding: 0 4px; font-size: 1.125rem; }
+  .js .languages .arrow { margin-left: auto; }
+  .js .languages ul { padding-left: 28px; }
+  .js .open .languages li:last-child a { border-bottom: 0; }
   .js .open .bar-nav .btn { margin: 20px 0 0; min-height: 52px; font-size: 1.0625rem; }
   .js .bar.open { background: var(--ground); }
 }
@@ -512,6 +550,9 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .footer h2 { margin-bottom: 8px; font-size: 0.9375rem; font-weight: 600; letter-spacing: 0; line-height: 1.4; }
 .footer-cols a { display: flex; align-items: center; min-height: 36px; color: var(--muted); text-decoration: none; }
 .footer-cols a:hover { text-decoration: underline; }
+.footer-languages ul { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 40px; }
+.footer-languages a { display: inline-flex; align-items: center; min-height: var(--touch); color: var(--text); text-decoration: none; }
+.footer-languages a:hover { text-decoration: underline; }
 .footer-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 32px; margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--line); }
 .footer-bottom a { display: inline-flex; align-items: center; min-height: var(--touch); font-weight: 600; color: var(--text); }
 

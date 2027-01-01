@@ -1,45 +1,47 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{lang}}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Simple Paperless | Your Paperless-ngx archive in virtual folders</title>
-  <meta name="description" content="A clean, mobile-friendly web client that shows your existing Paperless-ngx archive in virtual folders, with quick preview, editing, saved views and upload.">
-  <link rel="canonical" href="https://simple-paperless.verdet.me/">
+  <title>{{meta.title | text}}</title>
+  <meta name="description" content="{{meta.description | text}}">
+  <link rel="canonical" href="{{address}}">
+  {{alternates}}
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://simple-paperless.verdet.me/">
-  <meta property="og:locale" content="en_US">
+  <meta property="og:url" content="{{address}}">
+  {{ogLocale}}
   <meta property="og:site_name" content="Simple Paperless">
-  <meta property="og:title" content="Simple Paperless: your Paperless-ngx archive in virtual folders">
-  <meta property="og:description" content="A clean, mobile-friendly web client that shows your existing Paperless-ngx archive in virtual folders, with quick preview, editing, saved views and upload.">
+  <meta property="og:title" content="{{meta.shareTitle | text}}">
+  <meta property="og:description" content="{{meta.description | text}}">
   <meta property="og:image" content="https://simple-paperless.verdet.me/assets/brand/og.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
-  <meta property="og:image:alt" content="The Simple Paperless logo beside the document list on a desktop and on a phone">
+  <meta property="og:image:alt" content="{{meta.imageAlt | text}}">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Simple Paperless: your Paperless-ngx archive in virtual folders">
-  <meta name="twitter:description" content="A clean, mobile-friendly web client that shows your existing Paperless-ngx archive in virtual folders, with quick preview, editing, saved views and upload.">
+  <meta name="twitter:title" content="{{meta.shareTitle | text}}">
+  <meta name="twitter:description" content="{{meta.description | text}}">
   <meta name="twitter:image" content="https://simple-paperless.verdet.me/assets/brand/og.png">
   <!-- The colour of the bar (--band in css/tokens.css). js/main.js writes the one of a chosen theme into both. -->
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#0f766e">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f4e49">
-  <link rel="icon" href="favicon.ico" sizes="48x48">
-  <link rel="icon" href="assets/brand/favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png">
-  <link rel="manifest" href="site.webmanifest">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  {{redirect}}
   <!-- Before the first paint: what only works with JavaScript is styled under .js, and a theme
        that was chosen with the switch is used. Without one, the system's setting decides. -->
   <script>(function(root){root.classList.add('js');try{var theme=localStorage.getItem('simplepaperless.site.theme');if(theme==='light'||theme==='dark')root.dataset.theme=theme}catch(e){}})(document.documentElement)</script>
-  <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/tokens.css">
-  <link rel="stylesheet" href="css/site.css">
+  <link rel="preload" href="/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/site.css">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "WebSite",
     "name": "Simple Paperless",
-    "url": "https://simple-paperless.verdet.me/",
-    "inLanguage": "en"
+    "url": "{{address}}",
+    "inLanguage": "{{lang}}"
   }
   </script>
   <script type="application/ld+json">
@@ -47,15 +49,15 @@
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "Simple Paperless",
-    "inLanguage": "en",
-    "description": "A clean, mobile-friendly web client that shows your existing Paperless-ngx archive in virtual folders, with quick preview, editing, saved views and upload.",
+    "inLanguage": "{{lang}}",
+    "description": "{{meta.description | json}}",
     "applicationCategory": "BusinessApplication",
     "operatingSystem": "Docker (amd64, arm64)",
-    "softwareRequirements": "Paperless-ngx 3.5 or later",
+    "softwareRequirements": "{{install.need.version | json}}",
     "isAccessibleForFree": true,
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
     "license": "https://opensource.org/licenses/MIT",
-    "url": "https://simple-paperless.verdet.me/",
+    "url": "{{address}}",
     "installUrl": "https://simple-paperless.verdet.me/docs/getting-started/quick-start/",
     "image": "https://simple-paperless.verdet.me/assets/brand/og.png",
     "sameAs": ["https://github.com/vincentmakes/simple-paperless"],
@@ -122,6 +124,7 @@
     <symbol id="i-sell" viewBox="0 -960 960 960"><path fill="currentColor" d="M863-404 557-97q-9 8.5-20.25 12.75T514.25-80Q503-80 492-84.5T472-97L98-472q-8-8-13-18.96-5-10.95-5-23.04v-306q0-24.75 17.63-42.38Q115.25-880 140-880h307q12.07 0 23.39 4.87Q481.7-870.25 490-862l373 373q9.39 9 13.7 20.25 4.3 11.25 4.3 22.5t-4.5 22.75Q872-412 863-404ZM516-138l306-307-375-375H140v304l376 378ZM245-664q21 0 36.5-15.5T297-716q0-21-15.5-36.5T245-768q-21 0-36.5 15.5T193-716q0 21 15.5 36.5T245-664Zm236 185Z"/></symbol>
     <symbol id="i-storefront" viewBox="0 -960 960 960"><path fill="currentColor" d="M840-519v339q0 24-18 42t-42 18H179q-24 0-42-18t-18-42v-339q-28-24-37-59t2-70l43-135q8-27 28-42t46-15h553q28 0 49 15.5t29 41.5l44 135q11 35 1.5 70T840-519Zm-270-31q29 0 49-19t16-46l-25-165H510v165q0 26 17 45.5t43 19.5Zm-187 0q28 0 47.5-19t19.5-46v-165H350l-25 165q-4 26 14 45.5t44 19.5Zm-182 0q24 0 41.5-16.5T263-607l26-173H189l-46 146q-10 31 8 57.5t50 26.5Zm557 0q32 0 50.5-26t8.5-58l-46-146H671l26 173q3 24 20.5 40.5T758-550ZM179-180h601v-311q1 1-6.5 1H758q-25 0-47.5-10.5T666-533q-16 20-40 31.5T573-490q-30 0-51.5-8.5T480-527q-15 18-38 27.5t-52 9.5q-31 0-55-11t-41-32q-24 21-47 32t-46 11h-13.5q-6.5 0-8.5-1v311Zm601 0H179h601Z"/></symbol>
     <symbol id="i-table_rows" viewBox="0 -960 960 960"><path fill="currentColor" d="M780-180v-157H180v157h600Zm0-217v-166H180v166h600Zm0-226v-157H180v157h600ZM180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Z"/></symbol>
+    <symbol id="i-translate" viewBox="0 -960 960 960"><path fill="currentColor" d="m475-80 185-480h79L924-80h-65l-45-117H584L539-80h-64ZM162-201l-42-42 201-201q-51-53-85.5-107.5T183-660h65q16 43 43.5 85t72.5 88q46-48 85-117.5T505-740H40v-60h290v-80h60v80h290v60H567q-17 78-61.5 159.5T406-443l102 104-24 63-121-125-201 200Zm443-51h188l-94-248-94 248Z"/></symbol>
     <symbol id="i-tune" viewBox="0 -960 960 960"><path fill="currentColor" d="M427-120v-225h60v83h353v60H487v82h-60Zm-307-82v-60h247v60H120Zm187-166v-82H120v-60h187v-84h60v226h-60Zm120-82v-60h413v60H427Zm166-165v-225h60v82h187v60H653v83h-60Zm-473-83v-60h413v60H120Z"/></symbol>
     <symbol id="i-upload" viewBox="0 -960 960 960"><path fill="currentColor" d="M450-313v-371L330-564l-43-43 193-193 193 193-43 43-120-120v371h-60ZM220-160q-24 0-42-18t-18-42v-143h60v143h520v-143h60v143q0 24-18 42t-42 18H220Z"/></symbol>
     <symbol id="i-verified_user" viewBox="0 -960 960 960"><path fill="currentColor" d="m436-347 228-228-42-41-183 183-101-101-44 44 142 143Zm44 266q-140-35-230-162.5T160-523v-238l320-120 320 120v238q0 152-90 279.5T480-81Zm0-62q115-38 187.5-143.5T740-523v-196l-260-98-260 98v196q0 131 72.5 236.5T480-143Zm0-337Z"/></symbol>
@@ -131,24 +134,32 @@
     <!-- /icons -->
   </svg>
 
-  <a class="skip-link" href="#main">Skip to content</a>
+  <a class="skip-link" href="#main">{{bar.skip}}</a>
 
   <header class="bar teal" id="bar">
     <div class="shell bar-inner">
       <a href="#top" class="bar-logo" aria-label="Simple Paperless"><svg class="logo" aria-hidden="true" focusable="false"><use href="#i-logo"/></svg></a>
-      <nav class="bar-nav" id="bar-nav" aria-label="Main">
-        <a href="#features">Features</a>
-        <a href="#screenshots">Screenshots</a>
-        <a href="#how-it-works">How it works</a>
-        <a href="#install">Install</a>
-        <a href="/docs/">Docs</a>
+      <nav class="bar-nav" id="bar-nav" aria-label="{{bar.label | text}}">
+        <a href="#features">{{bar.features}}</a>
+        <a href="#screenshots">{{bar.screenshots}}</a>
+        <a href="#how-it-works">{{bar.howItWorks}}</a>
+        <a href="#install">{{bar.install}}</a>
+        <a href="/docs/">{{bar.docs}}</a>
         <a href="https://github.com/vincentmakes/simple-paperless" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-github"/></svg>GitHub</a>
-        <a href="https://codespaces.new/vincentmakes/simple-paperless" class="btn btn-light btn-small" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-play_arrow-fill"/></svg>Try the demo</a>
+        <a href="https://codespaces.new/vincentmakes/simple-paperless" class="btn btn-light btn-small" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-play_arrow-fill"/></svg>{{bar.tryDemo}}</a>
+        {{if languages}}
+        <details class="languages" id="languages">
+          <summary><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-translate"/></svg><span class="unseen">{{bar.language}}</span><span lang="{{lang}}">{{languageName}}</span><svg class="icon arrow" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
+          <ul>
+            {{languageLinks}}
+          </ul>
+        </details>
+        {{end}}
       </nav>
-      <button class="icon-btn theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark theme" data-to-dark="Switch to dark theme" data-to-light="Switch to light theme">
+      <button class="icon-btn theme-toggle" id="theme-toggle" type="button" aria-label="{{bar.toDark | text}}" data-to-dark="{{bar.toDark | text}}" data-to-light="{{bar.toLight | text}}">
         <svg class="icon to-dark" aria-hidden="true" focusable="false"><use href="#i-dark_mode"/></svg><svg class="icon to-light" aria-hidden="true" focusable="false"><use href="#i-light_mode"/></svg>
       </button>
-      <button class="icon-btn menu-toggle" id="menu-toggle" type="button" aria-label="Menu" aria-controls="bar-nav" aria-expanded="false">
+      <button class="icon-btn menu-toggle" id="menu-toggle" type="button" aria-label="{{bar.menu | text}}" aria-controls="bar-nav" aria-expanded="false">
         <svg class="icon menu-open" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg><svg class="icon menu-close" aria-hidden="true" focusable="false"><use href="#i-close"/></svg>
       </button>
     </div>
@@ -159,54 +170,54 @@
       <svg class="hero-leaf" aria-hidden="true" focusable="false"><use href="#i-leaf"/></svg>
       <div class="shell hero-grid">
         <div class="hero-text">
-          <p class="hero-tag"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-github"/></svg>Open source, for your existing server</p>
-          <h1 id="hero-title">Your <span class="nb">Paperless-ngx</span> archive in <span class="nb">virtual folders</span></h1>
-          <p class="hero-lead">A clean, mobile-friendly web client. A virtual folder is a view, not a place, made from what <span class="nb">Paperless-ngx</span> already knows about a document.</p>
+          <p class="hero-tag"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-github"/></svg>{{hero.tag}}</p>
+          <h1 id="hero-title">{{hero.title}}</h1>
+          <p class="hero-lead">{{hero.lead}}</p>
           <div class="actions">
-            <a href="https://codespaces.new/vincentmakes/simple-paperless" class="btn btn-light" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-play_arrow-fill"/></svg>Try the demo</a>
-            <a href="/docs/getting-started/quick-start/" class="btn btn-glass">Get started</a>
+            <a href="https://codespaces.new/vincentmakes/simple-paperless" class="btn btn-light" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-play_arrow-fill"/></svg>{{bar.tryDemo}}</a>
+            <a href="/docs/getting-started/quick-start/" class="btn btn-glass">{{hero.getStarted}}</a>
             <a href="https://github.com/vincentmakes/simple-paperless" class="btn btn-glass" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-github"/></svg>GitHub</a>
           </div>
-          <p class="hero-note">The demo runs in GitHub Codespaces. Sign in as <code>demo</code> / <code>demo</code>.</p>
+          <p class="hero-note">{{hero.note}}</p>
         </div>
         <div class="hero-media">
           <div class="window hero-window">
             <picture>
-              <source type="image/webp" srcset="assets/screens/hero-desktop-900.webp 900w, assets/screens/hero-desktop-1800.webp 1800w" sizes="(min-width: 960px) 900px, 112vw">
-              <img src="assets/screens/hero-desktop.png" alt="The document list on a desktop, grouped by storage path: the virtual folders Work, Clients, Meridian Publishing and Invoices are open inside each other, down to the documents" width="2360" height="1640" fetchpriority="high">
+              <source type="image/webp" srcset="/assets/screens/hero-desktop-900.webp 900w, /assets/screens/hero-desktop-1800.webp 1800w" sizes="(min-width: 960px) 900px, 112vw">
+              <img src="/assets/screens/hero-desktop.png" alt="{{hero.desktopAlt | text}}" width="2360" height="1640" fetchpriority="high">
             </picture>
           </div>
           <div class="phone hero-phone">
             <picture>
-              <source type="image/webp" srcset="assets/screens/hero-phone-390.webp 390w, assets/screens/hero-phone-780.webp 780w" sizes="(min-width: 960px) 260px, 38vw">
-              <img src="assets/screens/hero-phone.png" alt="The same archive on a phone in the dark theme, as a list with thumbnails and tags" width="780" height="1560" decoding="async">
+              <source type="image/webp" srcset="/assets/screens/hero-phone-390.webp 390w, /assets/screens/hero-phone-780.webp 780w" sizes="(min-width: 960px) 260px, 38vw">
+              <img src="/assets/screens/hero-phone.png" alt="{{hero.phoneAlt | text}}" width="780" height="1560" decoding="async">
             </picture>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="facts" aria-label="In short">
+    <section class="facts" aria-label="{{facts.label | text}}">
       <ul class="shell facts-list">
         <li>
           <span class="disc hue-1"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dns"/></svg></span>
-          <div><strong>Runs beside <span class="nb">Paperless-ngx</span></strong><span>Your existing server, 3.5 or later</span></div>
+          <div><strong>{{facts.beside.title}}</strong><span>{{facts.beside.text}}</span></div>
         </li>
         <li>
           <span class="disc hue-3"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-verified_user"/></svg></span>
-          <div><strong>Its accounts and permissions</strong><span>You see what it allows you</span></div>
+          <div><strong>{{facts.accounts.title}}</strong><span>{{facts.accounts.text}}</span></div>
         </li>
         <li>
           <span class="disc hue-5"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-database_off"/></svg></span>
-          <div><strong>Stores no documents</strong><span>No database, no data folder</span></div>
+          <div><strong>{{facts.nothing.title}}</strong><span>{{facts.nothing.text}}</span></div>
         </li>
         <li>
           <span class="disc hue-7"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-deployed_code"/></svg></span>
-          <div><strong>Docker Compose or Unraid</strong><span>One image, for amd64 and arm64</span></div>
+          <div><strong>{{facts.image.title}}</strong><span>{{facts.image.text}}</span></div>
         </li>
         <li>
           <span class="disc hue-4"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-balance"/></svg></span>
-          <div><strong>Open source</strong><span>MIT licence</span></div>
+          <div><strong>{{facts.openSource.title}}</strong><span>{{facts.openSource.text}}</span></div>
         </li>
       </ul>
     </section>
@@ -214,67 +225,67 @@
     <section class="section" id="virtual-folders" aria-labelledby="folders-title">
       <div class="shell">
         <div class="intro">
-          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder_open"/></svg>Virtual folders</span>
-          <h2 id="folders-title">A virtual folder is a view, not a place</h2>
-          <p>One document can be in several virtual folders at once, for example under each of its tags, and you choose the hierarchy that suits what you are looking for.</p>
+          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder_open"/></svg>{{folders.name}}</span>
+          <h2 id="folders-title">{{folders.title}}</h2>
+          <p>{{folders.lead}}</p>
         </div>
 
         <div class="onedoc reveal">
-          <div class="doc" role="group" aria-label="Example document">
+          <div class="doc" role="group" aria-label="{{folders.document | text}}">
             <div class="sheet" aria-hidden="true"><b></b><i></i><i></i><i></i><i></i><i></i><i></i></div>
             <div class="doc-text">
-              <small>One document</small>
-              <strong>Internet bill Q4 2026</strong>
-              <span>Fibernet · Dec 11, 2026</span>
-              <span class="tags"><b class="tag tag-inbox">Inbox</b><b class="tag tag-home">Home</b><b class="tag tag-internet">Internet</b></span>
+              <small>{{folders.oneDocument}}</small>
+              <strong>{{example.document}}</strong>
+              <span>Fibernet · {{example.date}}</span>
+              <span class="tags"><b class="tag tag-inbox">{{example.inbox}}</b><b class="tag tag-home">{{example.home}}</b><b class="tag tag-internet">{{example.internet}}</b></span>
             </div>
           </div>
           <div class="wire" aria-hidden="true"></div>
           <div class="views">
-            <p>Found in as many virtual folders as you like</p>
+            <p>{{folders.views}}</p>
             <ul>
             <li>
               <span class="disc hue-1"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder_open"/></svg></span>
-              <span><small>Storage path</small><strong>Home <i>›</i> Utilities</strong></span>
+              <span><small>{{app.storagePath}}</small><strong>{{example.home}} <i>›</i> {{example.utilities}}</strong></span>
             </li>
             <li>
               <span class="disc hue-4"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sell"/></svg></span>
-              <span><small>Tag</small><strong>Internet</strong></span>
+              <span><small>{{app.tag}}</small><strong>{{example.internet}}</strong></span>
             </li>
             <li>
               <span class="disc hue-3"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-person"/></svg></span>
-              <span><small>Correspondent</small><strong>Fibernet</strong></span>
+              <span><small>{{app.correspondent}}</small><strong>Fibernet</strong></span>
             </li>
             <li>
               <span class="disc hue-7"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-description"/></svg></span>
-              <span><small>Type</small><strong>Invoice</strong></span>
+              <span><small>{{app.type}}</small><strong>{{example.invoice}}</strong></span>
             </li>
             <li>
               <span class="disc hue-5"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar_today"/></svg></span>
-              <span><small>Year</small><strong>2026</strong></span>
+              <span><small>{{app.year}}</small><strong>2026</strong></span>
             </li>
             <li>
               <span class="disc hue-2"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar_month"/></svg></span>
-              <span><small>Month</small><strong>December 2026</strong></span>
+              <span><small>{{app.month}}</small><strong>{{example.month}}</strong></span>
             </li>
             </ul>
           </div>
         </div>
 
         <div class="stage reveal">
-          <a class="shot window crop" href="assets/screens/storage-paths.png" data-caption="Storage paths as virtual folders inside each other">
+          <a class="shot window crop" href="/assets/screens/storage-paths.png" data-caption="{{folders.caption | text}}">
             <picture>
-              <source type="image/webp" srcset="assets/screens/storage-paths-900.webp 900w, assets/screens/storage-paths-1800.webp 1800w" sizes="(min-width: 1240px) 1140px, (min-width: 720px) 94vw, 170vw">
-              <img src="assets/screens/storage-paths.png" alt="Documents grouped by storage path, shown as virtual folders inside each other: Taxes in Finance is open, with 2024 and 2025 inside it and Receipts inside 2025, each with its documents indented below it; the filter sidebar has the same tree" width="2560" height="1600" loading="lazy" decoding="async">
+              <source type="image/webp" srcset="/assets/screens/storage-paths-900.webp 900w, /assets/screens/storage-paths-1800.webp 1800w" sizes="(min-width: 1240px) 1140px, (min-width: 720px) 94vw, 170vw">
+              <img src="/assets/screens/storage-paths.png" alt="{{folders.alt | text}}" width="2560" height="1600" loading="lazy" decoding="async">
             </picture>
             <span class="shot-zoom"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-open_in_full"/></svg></span>
           </a>
         </div>
 
         <ul class="trio">
-          <li><h3>Made from names</h3><p>A storage path called <code>Finance/Taxes</code> is shown as <em>Taxes</em> in <em>Finance</em>. A <code>/</code> is all a virtual folder needs.</p></li>
-          <li><h3>Open, close, filter</h3><p>Open and close whole branches of the list, and filter with the same tree of storage paths or tags in the sidebar.</p></li>
-          <li><h3>Nothing is altered</h3><p>No folder is created on the server, no file is moved or copied. Tags, storage paths and permissions are used as they are.</p></li>
+          <li><h3>{{folders.names.title}}</h3><p>{{folders.names.text}}</p></li>
+          <li><h3>{{folders.branches.title}}</h3><p>{{folders.branches.text}}</p></li>
+          <li><h3>{{folders.unchanged.title}}</h3><p>{{folders.unchanged.text}}</p></li>
         </ul>
       </div>
     </section>
@@ -282,27 +293,27 @@
     <section class="section section-paper" id="screenshots" aria-labelledby="screenshots-title">
       <div class="shell">
         <div class="intro">
-          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-image"/></svg>Screenshots</span>
-          <h2 id="screenshots-title">Find it, read it, put it right</h2>
-          <p>Pictures of the app with an invented archive. Select one to see it large.</p>
+          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-image"/></svg>{{bar.screenshots}}</span>
+          <h2 id="screenshots-title">{{shots.title}}</h2>
+          <p>{{shots.lead}}</p>
         </div>
 
         <article class="row hue-4 reveal">
           <div class="row-text">
-            <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sell"/></svg>Nested tags</span>
-            <h3>A tree of tags, up to five levels deep</h3>
-            <p>In Paperless-ngx a tag can have a parent. This app shows them that way in the list, in the filter, wherever you pick a tag, and in <em>Manage</em>.</p>
+            <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sell"/></svg>{{shots.tags.name}}</span>
+            <h3>{{shots.tags.title}}</h3>
+            <p>{{shots.tags.text}}</p>
             <ul class="points">
-              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>A document is listed under the deepest tags it has, and is counted once in each parent.</span></li>
-              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Parents come along, as Paperless-ngx has it. The app shows this at once and says so.</span></li>
-              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>If you prefer every tag side by side, turn off <em>Show nested</em>.</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>{{shots.tags.counted}}</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>{{shots.tags.parents}}</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>{{shots.tags.sideBySide}}</span></li>
             </ul>
-            <a class="more" href="/docs/user-guide/nested-tags/">More about nested tags<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
+            <a class="more" href="/docs/user-guide/nested-tags/">{{shots.tags.more}}<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
           </div>
-          <a class="shot window crop" href="assets/screens/documents-nested-tags.png" data-caption="Nested tags as a tree">
+          <a class="shot window crop" href="/assets/screens/documents-nested-tags.png" data-caption="{{shots.tags.caption | text}}">
             <picture>
-              <source type="image/webp" srcset="assets/screens/documents-nested-tags-900.webp 900w, assets/screens/documents-nested-tags-1800.webp 1800w" sizes="(min-width: 1320px) 760px, (min-width: 960px) 58vw, (min-width: 720px) 94vw, 170vw">
-              <img src="assets/screens/documents-nested-tags.png" alt="Documents grouped by nested tags, four levels deep: Tax 2025, which is in Taxes in Money, is open, with its own documents and those of Deductions inside it; the filter beside it shows the same tree" width="2560" height="1600" loading="lazy" decoding="async">
+              <source type="image/webp" srcset="/assets/screens/documents-nested-tags-900.webp 900w, /assets/screens/documents-nested-tags-1800.webp 1800w" sizes="(min-width: 1320px) 760px, (min-width: 960px) 58vw, (min-width: 720px) 94vw, 170vw">
+              <img src="/assets/screens/documents-nested-tags.png" alt="{{shots.tags.alt | text}}" width="2560" height="1600" loading="lazy" decoding="async">
             </picture>
             <span class="shot-zoom"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-open_in_full"/></svg></span>
           </a>
@@ -310,20 +321,20 @@
 
         <article class="row row-rev hue-7 reveal">
           <div class="row-text">
-            <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dock_to_left"/></svg>Quick preview</span>
-            <h3>Read and correct without leaving the list</h3>
-            <p>The preview opens beside the list and follows as you click or move through the rows with the arrow keys.</p>
+            <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dock_to_left"/></svg>{{shots.preview.name}}</span>
+            <h3>{{shots.preview.title}}</h3>
+            <p>{{shots.preview.text}}</p>
             <ul class="points">
-              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Title, tags and the other details are saved as you change them, with <em>Undo</em>.</span></li>
-              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span><em>Remove from inbox</em> opens the next document in the inbox.</span></li>
-              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Turn a PDF, and it is turned in <span class="nb">Paperless-ngx</span> too.</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>{{shots.preview.saved}}</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>{{shots.preview.inbox}}</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>{{shots.preview.rotate}}</span></li>
             </ul>
-            <a class="more" href="/docs/user-guide/inbox/">Working through the inbox<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
+            <a class="more" href="/docs/user-guide/inbox/">{{shots.preview.more}}<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
           </div>
-          <a class="shot window crop crop-right" href="assets/screens/quick-preview.png" data-caption="Preview and edit beside the list">
+          <a class="shot window crop crop-right" href="/assets/screens/quick-preview.png" data-caption="{{shots.preview.caption | text}}">
             <picture>
-              <source type="image/webp" srcset="assets/screens/quick-preview-900.webp 900w, assets/screens/quick-preview-1800.webp 1800w" sizes="(min-width: 1320px) 760px, (min-width: 960px) 58vw, (min-width: 720px) 94vw, 170vw">
-              <img src="assets/screens/quick-preview.png" alt="Preview of an invoice in a panel on the right, with its title, tags and details to edit above the file, beside the document list" width="2560" height="1600" loading="lazy" decoding="async">
+              <source type="image/webp" srcset="/assets/screens/quick-preview-900.webp 900w, /assets/screens/quick-preview-1800.webp 1800w" sizes="(min-width: 1320px) 760px, (min-width: 960px) 58vw, (min-width: 720px) 94vw, 170vw">
+              <img src="/assets/screens/quick-preview.png" alt="{{shots.preview.alt | text}}" width="2560" height="1600" loading="lazy" decoding="async">
             </picture>
             <span class="shot-zoom"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-open_in_full"/></svg></span>
           </a>
@@ -331,20 +342,20 @@
 
         <article class="row hue-3 reveal">
           <div class="row-text">
-            <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bookmark"/></svg>Saved views</span>
-            <h3>A search you need again, one click away</h3>
-            <p>A view keeps a search, filters and an order. It is a real saved view of Paperless-ngx, private to you, and is there on every device.</p>
+            <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bookmark"/></svg>{{shots.views.name}}</span>
+            <h3>{{shots.views.title}}</h3>
+            <p>{{shots.views.text}}</p>
             <ul class="points">
-              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Grouping and columns are remembered with the view, for you alone.</span></li>
-              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>When the list differs from the open view, the app offers <em>Update</em> and <em>Reset</em>.</span></li>
-              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>A view with rules this app does not know is marked <em>Partly shown</em>, and keeps them.</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>{{shots.views.remembered}}</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>{{shots.views.differs}}</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>{{shots.views.partly}}</span></li>
             </ul>
-            <a class="more" href="/docs/user-guide/saved-views/">More about saved views<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
+            <a class="more" href="/docs/user-guide/saved-views/">{{shots.views.more}}<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
           </div>
-          <a class="shot window crop" href="assets/screens/saved-views.png" data-caption="Saved views">
+          <a class="shot window crop" href="/assets/screens/saved-views.png" data-caption="{{shots.views.name | text}}">
             <picture>
-              <source type="image/webp" srcset="assets/screens/saved-views-900.webp 900w, assets/screens/saved-views-1800.webp 1800w" sizes="(min-width: 1320px) 760px, (min-width: 960px) 58vw, (min-width: 720px) 94vw, 170vw">
-              <img src="assets/screens/saved-views.png" alt="The tab with the saved views in the sidebar; the list differs from the open view, which offers Update and Reset" width="2560" height="1600" loading="lazy" decoding="async">
+              <source type="image/webp" srcset="/assets/screens/saved-views-900.webp 900w, /assets/screens/saved-views-1800.webp 1800w" sizes="(min-width: 1320px) 760px, (min-width: 960px) 58vw, (min-width: 720px) 94vw, 170vw">
+              <img src="/assets/screens/saved-views.png" alt="{{shots.views.alt | text}}" width="2560" height="1600" loading="lazy" decoding="async">
             </picture>
             <span class="shot-zoom"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-open_in_full"/></svg></span>
           </a>
@@ -353,39 +364,39 @@
         <div class="tiles reveal">
           <article class="tile hue-1">
             <div class="tile-text">
-              <h3><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-description"/></svg>A page for each document</h3>
-              <p>The preview, the details to edit, and the extracted text.</p>
+              <h3><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-description"/></svg>{{shots.page.title}}</h3>
+              <p>{{shots.page.text}}</p>
             </div>
-            <a class="shot window plain" href="assets/screens/document-detail.png" data-caption="A document with its details">
+            <a class="shot window plain" href="/assets/screens/document-detail.png" data-caption="{{shots.page.caption | text}}">
               <picture>
-                <source type="image/webp" srcset="assets/screens/document-detail-900.webp 900w, assets/screens/document-detail-1800.webp 1800w" sizes="(min-width: 960px) 900px, 240vw">
-                <img src="assets/screens/document-detail.png" alt="A document with its preview on the left and its editable details on the right" width="2560" height="1600" loading="lazy" decoding="async">
+                <source type="image/webp" srcset="/assets/screens/document-detail-900.webp 900w, /assets/screens/document-detail-1800.webp 1800w" sizes="(min-width: 960px) 900px, 240vw">
+                <img src="/assets/screens/document-detail.png" alt="{{shots.page.alt | text}}" width="2560" height="1600" loading="lazy" decoding="async">
               </picture>
               <span class="shot-zoom"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-open_in_full"/></svg></span>
             </a>
           </article>
           <article class="tile hue-2">
             <div class="tile-text">
-              <h3><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-upload"/></svg>Upload</h3>
-              <p>By button, drag and drop, or phone camera. Details are optional.</p>
+              <h3><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-upload"/></svg>{{shots.upload.name}}</h3>
+              <p>{{shots.upload.text}}</p>
             </div>
-            <a class="shot window plain" href="assets/screens/upload.png" data-caption="Upload">
+            <a class="shot window plain" href="/assets/screens/upload.png" data-caption="{{shots.upload.name | text}}">
               <picture>
-                <source type="image/webp" srcset="assets/screens/upload-900.webp 900w, assets/screens/upload-1800.webp 1800w" sizes="(min-width: 960px) 900px, 240vw">
-                <img src="assets/screens/upload.png" alt="Upload dialog with two files and optional details" width="2560" height="1600" loading="lazy" decoding="async">
+                <source type="image/webp" srcset="/assets/screens/upload-900.webp 900w, /assets/screens/upload-1800.webp 1800w" sizes="(min-width: 960px) 900px, 240vw">
+                <img src="/assets/screens/upload.png" alt="{{shots.upload.alt | text}}" width="2560" height="1600" loading="lazy" decoding="async">
               </picture>
               <span class="shot-zoom"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-open_in_full"/></svg></span>
             </a>
           </article>
           <article class="tile hue-5">
             <div class="tile-text">
-              <h3><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-workspaces"/></svg>Tags side by side</h3>
-              <p>A document with several tags is in each of their groups.</p>
+              <h3><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-workspaces"/></svg>{{shots.sideBySide.title}}</h3>
+              <p>{{shots.sideBySide.text}}</p>
             </div>
-            <a class="shot window plain" href="assets/screens/documents-by-tag.png" data-caption="Grouped by tag, without nesting">
+            <a class="shot window plain" href="/assets/screens/documents-by-tag.png" data-caption="{{shots.sideBySide.caption | text}}">
               <picture>
-                <source type="image/webp" srcset="assets/screens/documents-by-tag-900.webp 900w, assets/screens/documents-by-tag-1800.webp 1800w" sizes="(min-width: 960px) 900px, 240vw">
-                <img src="assets/screens/documents-by-tag.png" alt="Document list grouped by tag, with the filter sidebar on the left" width="2560" height="1600" loading="lazy" decoding="async">
+                <source type="image/webp" srcset="/assets/screens/documents-by-tag-900.webp 900w, /assets/screens/documents-by-tag-1800.webp 1800w" sizes="(min-width: 960px) 900px, 240vw">
+                <img src="/assets/screens/documents-by-tag.png" alt="{{shots.sideBySide.alt | text}}" width="2560" height="1600" loading="lazy" decoding="async">
               </picture>
               <span class="shot-zoom"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-open_in_full"/></svg></span>
             </a>
@@ -397,28 +408,28 @@
     <section class="section phones" id="phone" aria-labelledby="phone-title">
       <div class="shell phones-grid">
         <div class="phones-text">
-          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-devices"/></svg>On a phone</span>
-          <h2 id="phone-title">The whole archive in your pocket</h2>
-          <p>The same virtual folders, filters and documents on a phone as on a desktop.</p>
+          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-devices"/></svg>{{phone.name}}</span>
+          <h2 id="phone-title">{{phone.title}}</h2>
+          <p>{{phone.lead}}</p>
           <ul class="points">
-            <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Open the virtual folders down to the document, with thumbnail and tags in the list.</span></li>
-            <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Filter with the storage paths as a tree of virtual folders.</span></li>
-            <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Upload with the phone&#8217;s camera.</span></li>
-            <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Install the app, over HTTPS.</span></li>
+            <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>{{phone.open}}</span></li>
+            <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>{{phone.filter}}</span></li>
+            <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>{{phone.upload}}</span></li>
+            <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>{{phone.install}}</span></li>
           </ul>
         </div>
         <div class="phones-media reveal">
-          <a class="shot phone" href="assets/screens/phone-filters.png" data-caption="Phone: filters">
+          <a class="shot phone" href="/assets/screens/phone-filters.png" data-caption="{{phone.filtersCaption | text}}">
             <picture>
-              <source type="image/webp" srcset="assets/screens/phone-filters-390.webp 390w, assets/screens/phone-filters-780.webp 780w" sizes="(min-width: 960px) 290px, 44vw">
-              <img src="assets/screens/phone-filters.png" alt="Filter sheet on a phone, with the storage paths as a tree of virtual folders and a button that shows 375 documents" width="780" height="1688" loading="lazy" decoding="async">
+              <source type="image/webp" srcset="/assets/screens/phone-filters-390.webp 390w, /assets/screens/phone-filters-780.webp 780w" sizes="(min-width: 960px) 290px, 44vw">
+              <img src="/assets/screens/phone-filters.png" alt="{{phone.filtersAlt | text}}" width="780" height="1688" loading="lazy" decoding="async">
             </picture>
             <span class="shot-zoom"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-open_in_full"/></svg></span>
           </a>
-          <a class="shot phone" href="assets/screens/phone-documents.png" data-caption="Phone: documents">
+          <a class="shot phone" href="/assets/screens/phone-documents.png" data-caption="{{phone.documentsCaption | text}}">
             <picture>
-              <source type="image/webp" srcset="assets/screens/phone-documents-390.webp 390w, assets/screens/phone-documents-780.webp 780w" sizes="(min-width: 960px) 290px, 44vw">
-              <img src="assets/screens/phone-documents.png" alt="Document list on a phone, grouped by storage path: the virtual folders Work, Clients, Meridian Publishing and Invoices are open inside each other, down to the documents" width="780" height="1688" loading="lazy" decoding="async">
+              <source type="image/webp" srcset="/assets/screens/phone-documents-390.webp 390w, /assets/screens/phone-documents-780.webp 780w" sizes="(min-width: 960px) 290px, 44vw">
+              <img src="/assets/screens/phone-documents.png" alt="{{phone.documentsAlt | text}}" width="780" height="1688" loading="lazy" decoding="async">
             </picture>
             <span class="shot-zoom"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-open_in_full"/></svg></span>
           </a>
@@ -430,15 +441,15 @@
       <svg class="band-leaf" aria-hidden="true" focusable="false"><use href="#i-leaf"/></svg>
       <div class="shell">
         <div class="intro">
-          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dark_mode"/></svg>Dark theme</span>
-          <h2 id="dark-title">In light, and in dark</h2>
-          <p>The app itself has a light and a dark theme, on the desktop and on the phone.</p>
+          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dark_mode"/></svg>{{dark.name}}</span>
+          <h2 id="dark-title">{{dark.title}}</h2>
+          <p>{{dark.lead}}</p>
         </div>
         <div class="stage reveal">
-          <a class="shot window crop" href="assets/screens/documents-dark.png" data-caption="Dark theme">
+          <a class="shot window crop" href="/assets/screens/documents-dark.png" data-caption="{{dark.name | text}}">
             <picture>
-              <source type="image/webp" srcset="assets/screens/documents-dark-900.webp 900w, assets/screens/documents-dark-1800.webp 1800w" sizes="(min-width: 1240px) 1140px, (min-width: 720px) 94vw, 170vw">
-              <img src="assets/screens/documents-dark.png" alt="Document list in the dark theme" width="2560" height="1600" loading="lazy" decoding="async">
+              <source type="image/webp" srcset="/assets/screens/documents-dark-900.webp 900w, /assets/screens/documents-dark-1800.webp 1800w" sizes="(min-width: 1240px) 1140px, (min-width: 720px) 94vw, 170vw">
+              <img src="/assets/screens/documents-dark.png" alt="{{dark.alt | text}}" width="2560" height="1600" loading="lazy" decoding="async">
             </picture>
             <span class="shot-zoom"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-open_in_full"/></svg></span>
           </a>
@@ -449,16 +460,16 @@
     <section class="section section-paper" id="how-it-works" aria-labelledby="how-title">
       <div class="shell">
         <div class="intro">
-          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-outbox"/></svg>How it works</span>
-          <h2 id="how-title">From the scanner to the archive</h2>
-          <p>A common way to work with <span class="nb">Paperless-ngx</span>, and the place of this app in it. The first three steps happen without you; the tools hand the document on with a tag.</p>
+          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-outbox"/></svg>{{bar.howItWorks}}</span>
+          <h2 id="how-title">{{how.title}}</h2>
+          <p>{{how.lead}}</p>
         </div>
 
         <div class="workflow reveal">
-          <a class="shot diagram" href="assets/screens/workflow.png" data-caption="From the scanner to the archive">
+          <a class="shot diagram" href="/assets/screens/workflow.png" data-caption="{{how.title | text}}">
             <picture>
-              <source type="image/webp" srcset="assets/screens/workflow-920.webp 920w, assets/screens/workflow-1840.webp 1840w" sizes="(min-width: 1140px) 1040px, 94vw">
-              <img src="assets/screens/workflow.png" alt="Five steps from left to right. Without you: 1, the scanner saves the paper as a file in a network folder; 2, Paperless-ngx takes it in, reads the text and adds the inbox tag and the tag the AI tool waits for; 3, Paperless-AI fills in title, correspondent, type and tags and takes its own tag off. You, in Simple Paperless: 4, check and correct the document, or send it back with Analyse again; 5, remove it from the inbox." width="1840" height="954" loading="lazy" decoding="async">
+              <source type="image/webp" srcset="/assets/screens/workflow-920.webp 920w, /assets/screens/workflow-1840.webp 1840w" sizes="(min-width: 1140px) 1040px, 94vw">
+              <img src="/assets/screens/workflow.png" alt="{{how.alt | text}}" width="1840" height="954" loading="lazy" decoding="async">
             </picture>
             <span class="shot-zoom"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-open_in_full"/></svg></span>
           </a>
@@ -467,38 +478,38 @@
         <ol class="steps">
           <li>
             <span class="step-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-scanner"/></svg></span>
-            <div><small>Scanner</small><h3>Scan</h3><p>The scanner saves the paper as a file in a network folder.</p></div>
+            <div><small>{{how.scanner}}</small><h3>{{how.scan.title}}</h3><p>{{how.scan.text}}</p></div>
           </li>
           <li>
             <span class="step-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dns"/></svg></span>
-            <div><small>Paperless-ngx</small><h3>Take in</h3><p>Reads the text and adds two tags: the inbox, and the one the AI tool waits for.</p></div>
+            <div><small><span class="nb">Paperless-ngx</span></small><h3>{{how.takeIn.title}}</h3><p>{{how.takeIn.text}}</p></div>
           </li>
           <li>
             <span class="step-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-wand_stars"/></svg></span>
-            <div><small>Paperless-AI</small><h3>Analyse</h3><p>Fills in title, correspondent, type and tags, then takes its own tag off.</p></div>
+            <div><small>Paperless-AI</small><h3>{{how.analyse.title}}</h3><p>{{how.analyse.text}}</p></div>
           </li>
           <li class="mine">
             <span class="step-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-person"/></svg></span>
-            <div><small>You</small><h3>Check and correct</h3><p>Filter by <em>Inbox</em>, look at the preview beside the list, correct what is wrong.</p></div>
+            <div><small>{{how.you}}</small><h3>{{how.check.title}}</h3><p>{{how.check.text}}</p></div>
           </li>
           <li class="mine">
             <span class="step-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-outbox"/></svg></span>
-            <div><small>You</small><h3>Remove from inbox</h3><p>One button. The document leaves the inbox, and the next one opens.</p></div>
+            <div><small>{{how.you}}</small><h3>{{how.remove.title}}</h3><p>{{how.remove.text}}</p></div>
           </li>
         </ol>
 
         <div class="duo">
           <article class="hue-6">
             <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-outbox"/></svg></span>
-            <h3>Remove from inbox</h3>
-            <p>Correct what is wrong, then press one button: the document leaves the inbox and the next one opens, until none is left.</p>
-            <a class="more" href="/docs/user-guide/inbox/">Working through the inbox<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
+            <h3>{{how.remove.title}}</h3>
+            <p>{{how.remove.detail}}</p>
+            <a class="more" href="/docs/user-guide/inbox/">{{shots.preview.more}}<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
           </article>
           <article class="hue-9">
             <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-wand_stars"/></svg></span>
-            <h3>Analyse again</h3>
-            <p>For a document the AI tool got wrong: one button gives it back. The app works the same without an AI tool; there is then more to fill in by hand.</p>
-            <a class="more" href="/docs/configuration/ai-tool/">Set up the AI tool<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
+            <h3>{{how.again.title}}</h3>
+            <p>{{how.again.text}}</p>
+            <a class="more" href="/docs/configuration/ai-tool/">{{how.again.more}}<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
           </article>
         </div>
       </div>
@@ -507,21 +518,21 @@
     <section class="section" id="features" aria-labelledby="features-title">
       <div class="shell">
         <div class="intro">
-          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-checklist"/></svg>Features</span>
-          <h2 id="features-title">Everything it does</h2>
+          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-checklist"/></svg>{{bar.features}}</span>
+          <h2 id="features-title">{{features.title}}</h2>
         </div>
         <ul class="bento">
           <li class="card wide linked hue-1">
             <div class="card-text">
               <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder_open"/></svg></span>
-              <h3><a href="/docs/user-guide/virtual-folders/">Storage paths as virtual folders</a></h3>
-              <p>One inside the other, in the list and in the filter. They come from the names of your storage paths.</p>
+              <h3><a href="/docs/user-guide/virtual-folders/">{{features.storagePaths.title}}</a></h3>
+              <p>{{features.storagePaths.text}}</p>
             </div>
             <div class="mini" aria-hidden="true">
             <ul class="mini-tree">
-              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder_open"/></svg>Finance</li>
-              <li class="in"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder"/></svg>Bank</li>
-              <li class="in"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder_open"/></svg>Taxes</li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder_open"/></svg>{{example.finance}}</li>
+              <li class="in"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder"/></svg>{{example.bank}}</li>
+              <li class="in"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder_open"/></svg>{{example.taxes}}</li>
               <li class="in in2"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder"/></svg>2025</li>
             </ul>
             </div>
@@ -529,151 +540,151 @@
           <li class="card hue-3">
             <div class="card-text">
               <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-table_rows"/></svg></span>
-              <h3>Document list</h3>
-              <p>Columns you can sort, move, resize and hide.</p>
+              <h3>{{features.list.title}}</h3>
+              <p>{{features.list.text}}</p>
             </div>
           </li>
           <li class="card hue-7">
             <div class="card-text">
               <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-visibility"/></svg></span>
-              <h3>Thumbnail</h3>
-              <p>A small picture of the document when you point at its title or at the eye beside it.</p>
+              <h3>{{features.thumbnail.title}}</h3>
+              <p>{{features.thumbnail.text}}</p>
             </div>
           </li>
           <li class="card wide linked hue-4">
             <div class="card-text">
               <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sell"/></svg></span>
-              <h3><a href="/docs/user-guide/nested-tags/">Nested tags</a></h3>
-              <p>Tags inside their parents, in the list, the filter and wherever you pick one.</p>
+              <h3><a href="/docs/user-guide/nested-tags/">{{shots.tags.name}}</a></h3>
+              <p>{{features.tags}}</p>
             </div>
             <div class="mini" aria-hidden="true">
             <ul class="mini-tree">
-              <li><b class="tag tag-money">Money</b></li>
-              <li class="in"><b class="tag tag-bank">Bank</b></li>
-              <li class="in"><b class="tag tag-taxes">Taxes</b></li>
-              <li class="in in2"><b class="tag tag-tax-2025">Tax 2025</b></li>
+              <li><b class="tag tag-money">{{example.money}}</b></li>
+              <li class="in"><b class="tag tag-bank">{{example.bank}}</b></li>
+              <li class="in"><b class="tag tag-taxes">{{example.taxes}}</b></li>
+              <li class="in in2"><b class="tag tag-tax-2025">{{example.tax2025}}</b></li>
             </ul>
             </div>
           </li>
           <li class="card hue-5">
             <div class="card-text">
               <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dock_to_left"/></svg></span>
-              <h3>Quick preview</h3>
-              <p>Beside the list. It follows as you click or move through the rows with the arrow keys.</p>
+              <h3>{{shots.preview.name}}</h3>
+              <p>{{features.preview}}</p>
             </div>
           </li>
           <li class="card hue-2">
             <div class="card-text">
               <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-edit"/></svg></span>
-              <h3>Editing in the preview</h3>
-              <p>Title, tags and the other details are saved as you change them, with <em>Undo</em>.</p>
+              <h3>{{features.editing}}</h3>
+              <p>{{shots.preview.saved}}</p>
             </div>
           </li>
           <li class="card wide hue-7">
             <div class="card-text">
               <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"/></svg></span>
-              <h3>Search and filters</h3>
-              <p>They are part of the address, so you can bookmark them.</p>
+              <h3>{{features.search.title}}</h3>
+              <p>{{features.search.text}}</p>
             </div>
             <div class="mini" aria-hidden="true">
-            <div class="mini-search"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>Search documents</div>
-            <div class="mini-chips"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder"/></svg>Finance/Bank</span><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder"/></svg>Finance/Taxes</span></div>
+            <div class="mini-search"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>{{app.searchDocuments}}</div>
+            <div class="mini-chips"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder"/></svg>{{example.finance}}/{{example.bank}}</span><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder"/></svg>{{example.finance}}/{{example.taxes}}</span></div>
             </div>
           </li>
           <li class="card hue-6">
             <div class="card-text">
               <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-checklist"/></svg></span>
-              <h3>Many documents at once</h3>
-              <p>Select them in the list and edit them together.</p>
+              <h3>{{features.many.title}}</h3>
+              <p>{{features.many.text}}</p>
             </div>
           </li>
           <li class="card linked hue-3">
             <div class="card-text">
               <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bookmark"/></svg></span>
-              <h3><a href="/docs/user-guide/saved-views/">Saved views</a></h3>
-              <p>A search, filters and an order, shared with Paperless-ngx.</p>
+              <h3><a href="/docs/user-guide/saved-views/">{{shots.views.name}}</a></h3>
+              <p>{{features.views}}</p>
             </div>
           </li>
           <li class="card wide hue-5">
             <div class="card-text">
               <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-workspaces"/></svg></span>
-              <h3>Grouping</h3>
-              <p>By tag, correspondent, document type, storage path, year or month. A document with several tags is in each of their groups.</p>
+              <h3>{{features.grouping.title}}</h3>
+              <p>{{features.grouping.text}}</p>
             </div>
             <div class="mini" aria-hidden="true">
             <div class="mini-chips">
-              <span>Storage path</span><span class="on"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Tags</span><span>Correspondent</span><span>Type</span><span>Year</span><span>Month</span>
+              <span>{{app.storagePath}}</span><span class="on"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>{{app.tags}}</span><span>{{app.correspondent}}</span><span>{{app.type}}</span><span>{{app.year}}</span><span>{{app.month}}</span>
             </div>
             </div>
           </li>
           <li class="card hue-1">
             <div class="card-text">
               <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-description"/></svg></span>
-              <h3>A full page</h3>
-              <p>Preview of PDFs and images, and the extracted text.</p>
+              <h3>{{features.page.title}}</h3>
+              <p>{{features.page.text}}</p>
             </div>
           </li>
           <li class="card hue-2">
             <div class="card-text">
               <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-upload"/></svg></span>
-              <h3>Upload</h3>
-              <p>By button, drag and drop, or phone camera.</p>
+              <h3>{{shots.upload.name}}</h3>
+              <p>{{features.upload}}</p>
             </div>
           </li>
           <li class="card wide linked hue-6">
             <div class="card-text">
               <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-outbox"/></svg></span>
-              <h3><a href="/docs/user-guide/inbox/">Remove from inbox</a></h3>
-              <p>One button, which then opens the next document in the inbox. In the quick preview too.</p>
+              <h3><a href="/docs/user-guide/inbox/">{{how.remove.title}}</a></h3>
+              <p>{{features.remove}}</p>
             </div>
             <div class="mini" aria-hidden="true">
             <div class="mini-queue">
-              <span class="done"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Water statement</span>
-              <span class="on">Internet bill<b><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-outbox"/></svg></b></span>
-              <span>Advance tax payment</span>
+              <span class="done"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>{{example.waterStatement}}</span>
+              <span class="on">{{example.internetBill}}<b><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-outbox"/></svg></b></span>
+              <span>{{example.advanceTax}}</span>
             </div>
             </div>
           </li>
           <li class="card hue-8">
             <div class="card-text">
               <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-rotate_right"/></svg></span>
-              <h3>Rotating a PDF</h3>
-              <p>In the preview, which turns it in Paperless-ngx too. For the owner of a document, or if it has none.</p>
+              <h3>{{features.rotate.title}}</h3>
+              <p>{{features.rotate.text}}</p>
             </div>
           </li>
           <li class="card linked hue-9">
             <div class="card-text">
               <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-wand_stars"/></svg></span>
-              <h3><a href="/docs/configuration/ai-tool/">Analyse again</a></h3>
-              <p>One button, for an AI tool such as Paperless-AI.</p>
+              <h3><a href="/docs/configuration/ai-tool/">{{how.again.title}}</a></h3>
+              <p>{{features.again}}</p>
             </div>
           </li>
           <li class="card wide linked hue-9">
             <div class="card-text">
               <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-key"/></svg></span>
-              <h3><a href="/docs/configuration/single-sign-on/">Single sign-on</a></h3>
-              <p>Through the OpenID Connect provider of your Paperless-ngx.</p>
+              <h3><a href="/docs/configuration/single-sign-on/">{{features.signOn.title}}</a></h3>
+              <p>{{features.signOn.text}}</p>
             </div>
             <div class="mini" aria-hidden="true">
             <div class="mini-sign">
-              <span class="field">Username</span>
-              <span class="field">Password</span>
-              <span class="go">Sign in with …</span>
+              <span class="field">{{app.username}}</span>
+              <span class="field">{{app.password}}</span>
+              <span class="go">{{app.signInWith}}</span>
             </div>
             </div>
           </li>
           <li class="card hue-10">
             <div class="card-text">
               <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-account_tree"/></svg></span>
-              <h3>Management</h3>
-              <p>Tags, correspondents, document types and storage paths, with nested tags and virtual folders as a tree.</p>
+              <h3>{{features.manage.title}}</h3>
+              <p>{{features.manage.text}}</p>
             </div>
           </li>
           <li class="card hue-4">
             <div class="card-text">
               <span class="disc"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-install_desktop"/></svg></span>
-              <h3>Installable</h3>
-              <p>On phones and computers, with a light and a dark theme.</p>
+              <h3>{{features.installable.title}}</h3>
+              <p>{{features.installable.text}}</p>
             </div>
           </li>
         </ul>
@@ -683,45 +694,45 @@
     <section class="section section-paper" id="install" aria-labelledby="install-title">
       <div class="shell">
         <div class="intro">
-          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-deployed_code"/></svg>Install</span>
-          <h2 id="install-title">Two settings, then start it</h2>
-          <p>With Docker Compose, or on Unraid from Community Applications.</p>
+          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-deployed_code"/></svg>{{bar.install}}</span>
+          <h2 id="install-title">{{install.title}}</h2>
+          <p>{{install.lead}}</p>
         </div>
         <div class="install">
           <div>
             <!-- Two ways, one at a time. Without JavaScript there are no tabs, and both are shown with their titles. -->
-            <div class="tabs" role="tablist" aria-label="Ways to install">
+            <div class="tabs" role="tablist" aria-label="{{install.ways | text}}">
               <button class="tab" type="button" role="tab" id="tab-docker" aria-controls="way-docker" aria-selected="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-deployed_code"/></svg>Docker Compose</button>
               <button class="tab" type="button" role="tab" id="tab-unraid" aria-controls="way-unraid" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dns"/></svg>Unraid</button>
             </div>
             <div class="way chosen" id="way-docker">
               <h3 class="way-title">Docker Compose</h3>
-              <p class="way-lead">In a copy of <a href="https://github.com/vincentmakes/simple-paperless" target="_blank" rel="noopener">the repository</a>:</p>
+              <p class="way-lead">{{install.docker.lead}}</p>
               <ol class="install-steps">
                 <li>
-                  <h3>Create your settings</h3>
+                  <h3>{{install.docker.create}}</h3>
                   <div class="code">
-                    <div class="code-bar"><span>Terminal</span><button class="copy" type="button" data-copy="code-1"><svg class="icon copy-idle" aria-hidden="true" focusable="false"><use href="#i-content_copy"/></svg><svg class="icon copy-done" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>Copy</span></button></div>
+                    <div class="code-bar"><span>Terminal</span><button class="copy" type="button" data-copy="code-1" data-copied="{{install.copied | text}}"><svg class="icon copy-idle" aria-hidden="true" focusable="false"><use href="#i-content_copy"/></svg><svg class="icon copy-done" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>{{install.copy}}</span></button></div>
                     <pre tabindex="0" role="region" aria-label="Terminal"><code id="code-1">cp .env.example .env
-openssl rand -base64 48   # a value for SECRET_KEY</code></pre>
+openssl rand -base64 48   # {{install.docker.secretComment}}</code></pre>
                   </div>
                 </li>
                 <li>
-                  <h3>Set two values in <code>.env</code></h3>
+                  <h3>{{install.docker.set}}</h3>
                   <div class="code">
-                    <div class="code-bar"><span>.env</span><button class="copy" type="button" data-copy="code-2"><svg class="icon copy-idle" aria-hidden="true" focusable="false"><use href="#i-content_copy"/></svg><svg class="icon copy-done" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>Copy</span></button></div>
+                    <div class="code-bar"><span>.env</span><button class="copy" type="button" data-copy="code-2" data-copied="{{install.copied | text}}"><svg class="icon copy-idle" aria-hidden="true" focusable="false"><use href="#i-content_copy"/></svg><svg class="icon copy-done" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>{{install.copy}}</span></button></div>
                     <pre tabindex="0" role="region" aria-label=".env"><code id="code-2">PAPERLESS_URL=https://paperless.example.com
-SECRET_KEY=&lt;the generated value&gt;</code></pre>
+SECRET_KEY=&lt;{{install.docker.generatedValue}}&gt;</code></pre>
                   </div>
                 </li>
                 <li>
-                  <h3>Start it, and open <code>http://localhost:8989</code></h3>
+                  <h3>{{install.docker.start}}</h3>
                   <div class="code">
-                    <div class="code-bar"><span>Terminal</span><button class="copy" type="button" data-copy="code-3"><svg class="icon copy-idle" aria-hidden="true" focusable="false"><use href="#i-content_copy"/></svg><svg class="icon copy-done" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>Copy</span></button></div>
+                    <div class="code-bar"><span>Terminal</span><button class="copy" type="button" data-copy="code-3" data-copied="{{install.copied | text}}"><svg class="icon copy-idle" aria-hidden="true" focusable="false"><use href="#i-content_copy"/></svg><svg class="icon copy-done" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>{{install.copy}}</span></button></div>
                     <pre tabindex="0" role="region" aria-label="Terminal"><code id="code-3">docker compose pull
 docker compose up -d</code></pre>
                   </div>
-                  <p>Sign in with your Paperless-ngx account. From another device, use HTTPS or read <a href="/docs/configuration/without-https/">Running without https</a> first.</p>
+                  <p>{{install.docker.signIn}}</p>
                 </li>
               </ol>
             </div>
@@ -729,48 +740,48 @@ docker compose up -d</code></pre>
               <h3 class="way-title">Unraid</h3>
               <ol class="install-steps">
                 <li>
-                  <h3>Install it from Community Applications</h3>
-                  <p>Search there for <em>Simple Paperless</em>, or open its page:</p>
-                  <a href="https://ca.unraid.net/apps/simple-paperless-1e2jwyj1j5to53" class="btn btn-brand" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-storefront"/></svg>Open in Community Apps</a>
+                  <h3>{{install.unraid.install}}</h3>
+                  <p>{{install.unraid.search}}</p>
+                  <a href="https://ca.unraid.net/apps/simple-paperless-1e2jwyj1j5to53" class="btn btn-brand" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-storefront"/></svg>{{install.unraid.open}}</a>
                 </li>
                 <li>
-                  <h3>Fill in the two required fields</h3>
-                  <p><em>Paperless-ngx Address</em>: <span class="nb">Paperless-ngx</span> as the container reaches it, with the address and port of the server, not <code>localhost</code>.</p>
-                  <p><em>Secret Key</em>: generate it in Unraid&#8217;s terminal.</p>
+                  <h3>{{install.unraid.fields}}</h3>
+                  <p>{{install.unraid.address}}</p>
+                  <p>{{install.unraid.secret}}</p>
                   <div class="code">
-                    <div class="code-bar"><span>Terminal</span><button class="copy" type="button" data-copy="code-4"><svg class="icon copy-idle" aria-hidden="true" focusable="false"><use href="#i-content_copy"/></svg><svg class="icon copy-done" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>Copy</span></button></div>
+                    <div class="code-bar"><span>Terminal</span><button class="copy" type="button" data-copy="code-4" data-copied="{{install.copied | text}}"><svg class="icon copy-idle" aria-hidden="true" focusable="false"><use href="#i-content_copy"/></svg><svg class="icon copy-done" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>{{install.copy}}</span></button></div>
                     <pre tabindex="0" role="region" aria-label="Terminal"><code id="code-4">openssl rand -base64 48</code></pre>
                   </div>
                 </li>
                 <li>
-                  <h3>Start it, and sign in</h3>
-                  <p>Use your Paperless-ngx account.</p>
+                  <h3>{{install.unraid.start}}</h3>
+                  <p>{{install.unraid.signIn}}</p>
                 </li>
               </ol>
               <div class="way-notes">
-                <p>If you open the app at a plain <code>http://</code> address such as <code>http://tower:8989</code>, sign-in needs the field <em>HTTPS Only</em> set to <code>false</code>. Read <a href="/docs/configuration/without-https/">Running without https</a> for what that means.</p>
-                <p>The app stores nothing, so there is no appdata folder.</p>
+                <p>{{install.unraid.http}}</p>
+                <p>{{install.unraid.appdata}}</p>
                 <div class="way-links">
-                  <a class="more" href="/docs/getting-started/unraid/">The Unraid guide<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
-                  <a class="more" href="https://github.com/vincentmakes/unraid-templates" target="_blank" rel="noopener">The template on GitHub<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
+                  <a class="more" href="/docs/getting-started/unraid/">{{install.unraid.guide}}<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
+                  <a class="more" href="https://github.com/vincentmakes/unraid-templates" target="_blank" rel="noopener">{{install.unraid.template}}<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
                 </div>
               </div>
             </div>
           </div>
-          <aside class="install-side" aria-label="Before you start">
+          <aside class="install-side" aria-label="{{install.need.label | text}}">
             <div class="side-card">
-              <h3>You need</h3>
+              <h3>{{install.need.title}}</h3>
               <ul class="points">
-                <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span><strong>Paperless-ngx 3.5 or later</strong></span></li>
-                <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Docker with Compose, or Unraid</span></li>
-                <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>HTTPS; on a home network you trust it also works without</span></li>
+                <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span><strong>{{install.need.version}}</strong></span></li>
+                <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>{{install.need.docker}}</span></li>
+                <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>{{install.need.https}}</span></li>
               </ul>
-              <a class="more" href="/docs/getting-started/requirements/">Requirements<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
+              <a class="more" href="/docs/getting-started/requirements/">{{install.need.more}}<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
             </div>
             <div class="side-card side-brand">
-              <h3>Just looking?</h3>
-              <p>The demo has about 375 invented documents. You need a GitHub account.</p>
-              <a href="https://codespaces.new/vincentmakes/simple-paperless" class="btn btn-light" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-play_arrow-fill"/></svg>Try the demo</a>
+              <h3>{{install.demo.title}}</h3>
+              <p>{{install.demo.text}}</p>
+              <a href="https://codespaces.new/vincentmakes/simple-paperless" class="btn btn-light" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-play_arrow-fill"/></svg>{{bar.tryDemo}}</a>
             </div>
           </aside>
         </div>
@@ -780,33 +791,33 @@ docker compose up -d</code></pre>
     <section class="section" id="your-data" aria-labelledby="data-title">
       <div class="shell">
         <div class="intro">
-          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-verified_user"/></svg>Your data</span>
-          <h2 id="data-title">It acts as you, and keeps nothing</h2>
-          <p>You sign in with your Paperless-ngx account. From then on the app acts as you: you see and change what Paperless-ngx allows you, and nothing else.</p>
+          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-verified_user"/></svg>{{data.name}}</span>
+          <h2 id="data-title">{{data.title}}</h2>
+          <p>{{data.lead}}</p>
         </div>
         <div class="trust">
           <div class="panel">
-            <h3>What is kept, and where</h3>
+            <h3>{{data.kept.title}}</h3>
             <dl class="kept">
-            <div><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-key"/></svg>Password</dt><dd>Nowhere. It is used once, to get the token.</dd></div>
-            <div><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cookie"/></svg>API token</dt><dd>In a cookie, encrypted with your <code>SECRET_KEY</code>. Scripts in the browser cannot read it.</dd></div>
-            <div><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tune"/></svg>View settings</dt><dd>In your browser. Those of a saved view are in your Paperless-ngx settings.</dd></div>
-            <div><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-description"/></svg>Documents, tags and everything else</dt><dd>In Paperless-ngx only.</dd></div>
+            <div><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-key"/></svg>{{app.password}}</dt><dd>{{data.kept.password}}</dd></div>
+            <div><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cookie"/></svg>{{data.kept.tokenName}}</dt><dd>{{data.kept.token}}</dd></div>
+            <div><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tune"/></svg>{{data.kept.viewName}}</dt><dd>{{data.kept.view}}</dd></div>
+            <div><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-description"/></svg>{{data.kept.restName}}</dt><dd>{{data.kept.rest}}</dd></div>
             </dl>
-            <a class="more" href="/docs/trust/sign-in-and-data/">Sign-in and data<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
+            <a class="more" href="/docs/trust/sign-in-and-data/">{{data.kept.more}}<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
           </div>
           <div class="panel">
-            <h3>How it is protected</h3>
+            <h3>{{data.protection.title}}</h3>
             <ul class="points">
-              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>The server address is fixed in the configuration. A browser cannot make the app call another one.</span></li>
-              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>The page loads nothing from other servers, enforced by a Content Security Policy.</span></li>
-              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>The session cookie travels over HTTPS only, unless you turn that off.</span></li>
-              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Changes need a header and an origin that other sites cannot send.</span></li>
-              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Only PDFs and pictures are shown in the browser. Every other file type is a download.</span></li>
-              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>Sign-in attempts are limited per client address.</span></li>
-              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>The container runs without root, on a read-only file system, and writes no access log.</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>{{data.protection.address}}</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>{{data.protection.requests}}</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>{{data.protection.cookie}}</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>{{data.protection.origin}}</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>{{data.protection.files}}</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>{{data.protection.attempts}}</span></li>
+              <li><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check_circle"/></svg><span>{{data.protection.container}}</span></li>
             </ul>
-            <a class="more" href="/docs/trust/security/">Security<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
+            <a class="more" href="/docs/trust/security/">{{data.security}}<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></a>
           </div>
         </div>
       </div>
@@ -815,51 +826,51 @@ docker compose up -d</code></pre>
     <section class="section section-paper" id="questions" aria-labelledby="questions-title">
       <div class="shell questions">
         <div class="intro intro-side">
-          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-help"/></svg>Questions</span>
-          <h2 id="questions-title">Good to know</h2>
-          <p>The rest is in the <a href="/docs/">documentation</a>.</p>
+          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-help"/></svg>{{faq.name}}</span>
+          <h2 id="questions-title">{{faq.title}}</h2>
+          <p>{{faq.lead}}</p>
         </div>
         <!-- The structured data for search engines is built from this list (tools/build_pages.py). -->
         <div class="faq" data-faq>
           <details>
-            <summary>Does it replace Paperless-ngx?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
-            <p>No. It is a web client for your existing Paperless-ngx server and runs beside it. It needs Paperless-ngx 3.5 or later, uses its accounts and permissions, and stores no documents of its own.</p>
+            <summary><span>{{faq.replace.question}}</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
+            <p>{{faq.replace.answer}}</p>
           </details>
           <details>
-            <summary>Does it change anything on my server?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
-            <p>Not for the virtual folders: no folder is created on the server, and no file is moved or copied. What you edit in the app, such as a title or a tag, is changed in Paperless-ngx, as far as your permissions there allow it. Paperless-ngx does move files when you give a document another storage path.</p>
+            <summary><span>{{faq.server.question}}</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
+            <p>{{faq.server.answer}}</p>
           </details>
           <details>
-            <summary>Does it need a database?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
-            <p>No. The app stores nothing, so there is no data folder to back up either. Your documents, tags and everything else are in Paperless-ngx only.</p>
+            <summary><span>{{faq.database.question}}</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
+            <p>{{faq.database.answer}}</p>
           </details>
           <details>
-            <summary>Does it run on Unraid?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
-            <p>Yes. It is in Unraid&#8217;s <a href="https://ca.unraid.net/apps/simple-paperless-1e2jwyj1j5to53" target="_blank" rel="noopener">Community Applications</a>; search there for <em>Simple Paperless</em>. Two fields are required: the address of your Paperless-ngx server and a secret key. The app stores nothing, so there is no appdata folder. <a href="/docs/getting-started/unraid/">The Unraid guide</a>.</p>
+            <summary><span>{{faq.unraid.question}}</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
+            <p>{{faq.unraid.answer}}</p>
           </details>
           <details>
-            <summary>Can I try it without a server?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
-            <p>Yes. <a href="https://codespaces.new/vincentmakes/simple-paperless" target="_blank" rel="noopener">The demo</a> opens the app in GitHub Codespaces, with a simulated Paperless-ngx server and an archive of about 375 invented documents. You need a GitHub account, and the time counts towards its Codespaces quota. Sign in as <code>demo</code> / <code>demo</code>.</p>
+            <summary><span>{{faq.demo.question}}</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
+            <p>{{faq.demo.answer}}</p>
           </details>
           <details>
-            <summary>Does it work on a phone?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
-            <p>Yes. The list, the virtual folders, the filters, the preview and the upload are there on a phone as well as on a desktop. Over HTTPS the app can be installed, and you can upload with the phone&#8217;s camera.</p>
+            <summary><span>{{faq.phone.question}}</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
+            <p>{{faq.phone.answer}}</p>
           </details>
           <details>
-            <summary>Which AI tools does it work with?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
-            <p>With any that analyses a document when it gets a certain tag, such as Paperless-AI. The button <em>Analyse again</em> gives the document this tag; the app does not talk to the AI tool itself. It works the same without one. <a href="/docs/configuration/ai-tool/">How to set it up</a>.</p>
+            <summary><span>{{faq.ai.question}}</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
+            <p>{{faq.ai.answer}}</p>
           </details>
           <details>
-            <summary>Can people sign in through our identity provider?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
-            <p>Yes, if they sign in to Paperless-ngx through OpenID Connect, for example with Authentik, Authelia or Keycloak. The sign-in page then has a second button. Password and API token go on working. <a href="/docs/configuration/single-sign-on/">What to know before you turn it on</a>.</p>
+            <summary><span>{{faq.signOn.question}}</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
+            <p>{{faq.signOn.answer}}</p>
           </details>
           <details>
-            <summary>Does it need HTTPS?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
-            <p>Use HTTPS. On a home network where you trust every device it also works without, with one setting. Nothing is encrypted then, and the app cannot be installed. <a href="/docs/configuration/without-https/">What that means</a>.</p>
+            <summary><span>{{faq.https.question}}</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
+            <p>{{faq.https.answer}}</p>
           </details>
           <details>
-            <summary>Which languages does it speak?<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
-            <p>English, and the languages it has been translated into, among them French, German, Italian, Spanish, Portuguese, Simplified Chinese and Korean. It follows your browser, and you can choose another in <em>Settings</em>. What a language lacks is shown in English. <a href="/docs/development/translating/">How to add or improve a language</a>.</p>
+            <summary><span>{{faq.languages.question}}</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard_arrow_down"/></svg></summary>
+            <p>{{faq.languages.answer}}</p>
           </details>
         </div>
       </div>
@@ -869,15 +880,15 @@ docker compose up -d</code></pre>
     <section class="section" id="about" aria-labelledby="about-title">
       <div class="shell about">
         <div class="about-side">
-          <a class="about-photo" href="https://cv.verdet.me" target="_blank" rel="noopener" aria-label="CV of Vincent Verdet">
-            <img src="assets/about/vincent-verdet.jpeg" alt="Vincent Verdet" width="500" height="500" loading="lazy" decoding="async">
+          <a class="about-photo" href="https://cv.verdet.me" target="_blank" rel="noopener" aria-label="{{about.photo | text}}">
+            <img src="/assets/about/vincent-verdet.jpeg" alt="Vincent Verdet" width="500" height="500" loading="lazy" decoding="async">
           </a>
         </div>
         <div>
-          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-person"/></svg>About</span>
-          <h2 id="about-title">Made by Vincent Verdet</h2>
-          <p><strong>Simple Paperless</strong> is an open source project by Vincent Verdet, under the MIT licence. It is independent, and not affiliated with or endorsed by the Paperless-ngx project.</p>
-          <p>The source code, the documentation and this website are on <a href="https://github.com/vincentmakes/simple-paperless" target="_blank" rel="noopener">GitHub</a>.</p>
+          <span class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-person"/></svg>{{about.name}}</span>
+          <h2 id="about-title">{{about.title}}</h2>
+          <p>{{about.text}}</p>
+          <p>{{about.source}}</p>
           <ul class="about-links">
             <li><a href="https://github.com/vincentmakes" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-github"/></svg>GitHub</a></li>
             <li><a href="https://www.linkedin.com/in/vincent-verdet/" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-linkedin"/></svg>LinkedIn</a></li>
@@ -894,39 +905,46 @@ docker compose up -d</code></pre>
       <div class="footer-top">
         <div>
           <a href="#top" class="footer-logo" aria-label="Simple Paperless"><svg class="logo" aria-hidden="true" focusable="false"><use href="#i-logo"/></svg></a>
-          <p>Your Paperless-ngx archive in virtual folders.</p>
+          <p>{{footer.tagline}}</p>
         </div>
-        <nav class="footer-cols" aria-label="Footer">
+        <nav class="footer-cols" aria-label="{{footer.label | text}}">
           <div>
-            <h2>This page</h2>
-            <a href="#virtual-folders">Virtual folders</a>
-            <a href="#screenshots">Screenshots</a>
-            <a href="#features">Features</a>
-            <a href="#questions">Questions</a>
-            <a href="#about">About</a>
+            <h2>{{footer.thisPage}}</h2>
+            <a href="#virtual-folders">{{folders.name}}</a>
+            <a href="#screenshots">{{bar.screenshots}}</a>
+            <a href="#features">{{bar.features}}</a>
+            <a href="#questions">{{faq.name}}</a>
+            <a href="#about">{{about.name}}</a>
           </div>
           <div>
-            <h2>Documentation</h2>
-            <a href="/docs/getting-started/quick-start/">Quick start</a>
+            <h2>{{footer.documentation}}</h2>
+            <a href="/docs/getting-started/quick-start/">{{footer.quickStart}}</a>
             <a href="/docs/getting-started/unraid/">Unraid</a>
-            <a href="/docs/configuration/settings/">Settings</a>
-            <a href="/docs/trust/security/">Security</a>
-            <a href="/docs/release-notes/">Release notes</a>
+            <a href="/docs/configuration/settings/">{{footer.settings}}</a>
+            <a href="/docs/trust/security/">{{data.security}}</a>
+            <a href="/docs/release-notes/">{{footer.releaseNotes}}</a>
           </div>
           <div>
-            <h2>Project</h2>
+            <h2>{{footer.project}}</h2>
             <a href="https://github.com/vincentmakes/simple-paperless" target="_blank" rel="noopener">GitHub</a>
-            <a href="https://github.com/vincentmakes/simple-paperless/blob/main/LICENSE" target="_blank" rel="noopener">Licence: MIT</a>
-            <a href="https://github.com/vincentmakes/simple-paperless/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">Third-party licences</a>
+            <a href="https://github.com/vincentmakes/simple-paperless/blob/main/LICENSE" target="_blank" rel="noopener">{{footer.licence}}</a>
+            <a href="https://github.com/vincentmakes/simple-paperless/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">{{footer.thirdParty}}</a>
             <a href="https://ca.unraid.net/apps/simple-paperless-1e2jwyj1j5to53" target="_blank" rel="noopener">Unraid Community Apps</a>
-            <a href="https://docs.paperless-ngx.com/" target="_blank" rel="noopener">Paperless-ngx</a>
+            <a href="https://docs.paperless-ngx.com/" target="_blank" rel="noopener"><span class="nb">Paperless-ngx</span></a>
           </div>
         </nav>
       </div>
+      {{if languages}}
+      <nav class="footer-languages" aria-label="{{bar.language | text}}">
+        <ul>
+          {{languageLinks}}
+        </ul>
+      </nav>
+      {{end}}
       <div class="footer-bottom">
-        <p>An independent project, not affiliated with or endorsed by the Paperless-ngx project.</p>
+        <p>{{footer.independent}}</p>
         <!-- AUTHOR CREDIT: never remove -->
-        <p><a href="#about">Made by Vincent Verdet</a></p>
+        <p><a href="#about">{{about.title}}</a></p>
       </div>
     </div>
   </footer>
@@ -934,13 +952,13 @@ docker compose up -d</code></pre>
   <dialog class="lightbox" id="lightbox" aria-labelledby="lightbox-caption">
     <div class="lightbox-bar">
       <p id="lightbox-caption"></p>
-      <button class="icon-btn" type="button" data-step="-1" aria-label="Previous picture"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_back"/></svg></button>
-      <button class="icon-btn" type="button" data-step="1" aria-label="Next picture"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></button>
-      <button class="icon-btn" type="button" data-close autofocus aria-label="Close"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button>
+      <button class="icon-btn" type="button" data-step="-1" aria-label="{{lightbox.previous | text}}"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_back"/></svg></button>
+      <button class="icon-btn" type="button" data-step="1" aria-label="{{lightbox.next | text}}"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow_forward"/></svg></button>
+      <button class="icon-btn" type="button" data-close autofocus aria-label="{{lightbox.close | text}}"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button>
     </div>
     <div class="lightbox-view" tabindex="0"><img alt=""></div>
   </dialog>
 
-  <script src="js/main.js" defer></script>
+  <script src="/js/main.js" defer></script>
 </body>
 </html>

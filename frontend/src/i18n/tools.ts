@@ -63,6 +63,20 @@ export function placeholders(text: unknown): string[] {
   return [...new Set(found.map((p) => p.replace(/\s+/g, "").replace(",", ", ")))].sort();
 }
 
+/** `<em>` and `</em>` as they are written, each as often as it is there. */
+const tags = (text: unknown) => String(text).match(/<[^>]*>/g) ?? [];
+
+/** What `list` has more often than `other`, each once. */
+function surplus(list: string[], other: string[]): string[] {
+  const rest = [...other];
+  const more = list.filter((entry) => {
+    const at = rest.indexOf(entry);
+    if (at >= 0) rest.splice(at, 1);
+    return at < 0;
+  });
+  return [...new Set(more)];
+}
+
 /** What is wrong with the characters of a text, by code point because they cannot be seen, or null. */
 function characterProblem(text: string): string | null {
   const found = [...new Set(text.match(HIDDEN))].map(
@@ -182,6 +196,16 @@ function textProblems(
     const lost = needed.filter((p) => !own.includes(p));
     if (extra.length) problems.push(`${key}: ${extra.join(", ")} is not in the English text`);
     if (lost.length) problems.push(`${key}: ${lost.join(", ")} is missing`);
+
+    // The texts of the website have tags, which its build puts into the page as they are. It looks
+    // at them again (website/tools/localize.py), because a translation must never add one.
+    const englishTags = tags(
+      english.get(isPlural && !key.endsWith("_one") ? `${name}_other` : key),
+    );
+    const extraTags = surplus(tags(text), englishTags);
+    const lostTags = surplus(englishTags, tags(text));
+    if (extraTags.length) problems.push(`${key}: ${extraTags.join(", ")} is not in the English text`);
+    if (lostTags.length) problems.push(`${key}: ${lostTags.join(", ")} is missing`);
   }
 
   for (const name of usedPlurals) {
