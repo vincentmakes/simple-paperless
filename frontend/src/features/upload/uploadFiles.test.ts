@@ -61,3 +61,10 @@ it("sums up the queue", () => {
   expect(summary.progress).toBeCloseTo((0 + 0.4 + 0.85 + 1) / 4);
   expect(summarize(items({ status: "done", documentId: 1 })).progress).toBe(1);
 });
+
+it("counts an upload of unknown progress as half sent", () => {
+  const states: UploadState[] = [{ status: "uploading", progress: null }, { status: "queued" }];
+  const summary = summarize(states.map((state) => ({ state }) as UploadItem));
+  expect(summary).toMatchObject({ total: 2, sending: 2 });
+  expect(summary.progress).toBeCloseTo(0.4 / 2);
+});

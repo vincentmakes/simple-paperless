@@ -471,6 +471,8 @@ grid, `frontend/e2e/pull-to-refresh.spec.ts`. Tests pull with `pullDown` from `f
 - One file at a time. Then the task is polled, from every second up to every 5 seconds.
 - **Never send a file again by itself.** After 15 minutes without a result the state is `delayed`:
   Paperless-ngx may still be working, and a second copy is worse than a late one.
+- **In the native app the `progress` of an upload is `null`, not known**, and progress events are ignored. The app
+  takes the file at once and then sends it to the server itself, so the page would show 0 % or 100 % all the while.
 - A finished file emits `documentsChanged` with its id.
 
 Enforced by `frontend/src/features/upload/UploadProvider.test.tsx`.

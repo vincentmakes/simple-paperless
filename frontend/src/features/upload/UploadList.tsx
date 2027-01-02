@@ -35,6 +35,7 @@ function describe(state: UploadState, name: string, t: TFunction<"upload">): str
     case "queued":
       return t("state.queued");
     case "uploading":
+      if (state.progress === null) return t("state.uploadingUnknown");
       return t("state.uploading", { percent: Math.round(state.progress * 100) });
     case "processing":
       return t("state.processing");
@@ -47,6 +48,10 @@ function describe(state: UploadState, name: string, t: TFunction<"upload">): str
       return state.error ? apiErrorMessage(state.error, t as TFunction) : t("failure.unknown");
   }
 }
+
+/** In percent, or `undefined` for a bar without an end. */
+const barValue = (state: UploadState) =>
+  state.status === "uploading" && state.progress !== null ? state.progress * 100 : undefined;
 
 /** Every file of the queue with its state and what can be done about it. */
 export default function UploadList({ items, onOpen, onRetry, onCancel }: UploadListProps) {
@@ -92,8 +97,8 @@ export default function UploadList({ items, onOpen, onRetry, onCancel }: UploadL
           {(state.status === "uploading" || state.status === "processing") && (
             <LinearProgress
               aria-label={name}
-              variant={state.status === "uploading" ? "determinate" : "indeterminate"}
-              value={state.status === "uploading" ? state.progress * 100 : undefined}
+              variant={barValue(state) === undefined ? "indeterminate" : "determinate"}
+              value={barValue(state)}
               sx={{ mt: 0.75, height: 4, borderRadius: 2 }}
             />
           )}

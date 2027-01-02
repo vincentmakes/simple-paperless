@@ -43,6 +43,7 @@
   "state": {
     "queued": "Waiting",
     "uploading": "Uploading, {{percent}}%",
+    "uploadingUnknown": "Uploading…",
     "processing": "Processing in Paperless-ngx…",
     "done": "Added to your documents",
     "delayed": "Sent. It appears in the list once Paperless-ngx is done with it."

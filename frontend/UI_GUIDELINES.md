@@ -612,7 +612,8 @@ icons only, up to 907 px while *Out of inbox* is among them (`bulk/barWidths.ts`
   open, because the save bar is on the right. On phones it sits above the navigation. It can be
   collapsed, and closed once everything is done.
 - Each file has its own state: waiting, uploading with a percentage, processing, done with a link to
-  the document, failed with the reason, or taking longer than usual.
+  the document, failed with the reason, or taking longer than usual. Where the percentage is not known, in the
+  native app, the text has none and the bar has no end.
 
 ### 6.3 Manage
 

@@ -20,6 +20,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   unsubscribe();
+  delete window.webkit;
   vi.useRealTimers();
 });
 
@@ -115,6 +116,37 @@ it("sends the details, shows progress and polls until the document is there", as
   expect(onChanged).toHaveBeenCalledExactlyOnceWith({ ids: [57] });
   await user.click(open);
   expect(router.state.location.pathname).toBe("/documents/57");
+});
+
+it("follows the progress of the request in a browser", async () => {
+  const calls = heldUpload();
+  mount();
+  await openDialog();
+  choose(pdf("a.pdf"));
+  start(1);
+  expect(await screen.findByText("Uploading, 0%")).toBeVisible();
+  const bar = screen.getByRole("progressbar", { name: "a.pdf" });
+  expect(bar).toHaveAttribute("aria-valuenow", "0");
+  act(() => calls[0].options.onProgress?.(1));
+  expect(await screen.findByText("Uploading, 100%")).toBeVisible();
+  expect(bar).toHaveAttribute("aria-valuenow", "100");
+});
+
+it("does not claim to know the progress inside the native app", async () => {
+  const postMessage = vi.fn().mockResolvedValue({ scan: false });
+  window.webkit = { messageHandlers: { simplePaperless: { postMessage } } };
+  const calls = heldUpload();
+  vi.mocked(api.get).mockResolvedValue(task("pending"));
+  mount();
+  await openDialog();
+  choose(pdf("a.pdf"));
+  start(1);
+  expect(await screen.findByText("Uploading…")).toBeVisible();
+  act(() => calls[0].options.onProgress?.(1));
+  expect(screen.getByText("Uploading…")).toBeVisible();
+  expect(screen.getByRole("progressbar", { name: "a.pdf" })).not.toHaveAttribute("aria-valuenow");
+  await act(async () => calls[0].accept());
+  expect(await screen.findByText("Processing in Paperless-ngx…")).toBeVisible();
 });
 
 it("sends one file at a time", async () => {

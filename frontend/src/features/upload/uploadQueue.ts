@@ -1,12 +1,13 @@
 import { api, isAbortError } from "@/api/client";
 import { followTask } from "@/lib/followTask";
+import { isNativeShell } from "@/lib/nativeShell";
 import type { UploadAccepted } from "@/types";
 import { toFormData, type UploadDetails } from "./uploadFiles";
 
 export type UploadState =
   | { status: "queued" }
-  /** `progress` is 0 to 1. */
-  | { status: "uploading"; progress: number }
+  /** `progress` is 0 to 1, or `null` when it is not known. */
+  | { status: "uploading"; progress: number | null }
   /** Sent; Paperless-ngx reads the text and files it. */
   | { status: "processing" }
   | { status: "done"; documentId: number | null }
@@ -39,10 +40,14 @@ export interface UploadSummary {
   progress: number;
 }
 
-/** Being sent counts for most of a file's bar, being processed for the rest. */
+/**
+ * Being sent counts for most of a file's bar, being processed for the rest. How much is sent may
+ * not be known: then half of it counts, because 0 would look stuck and all of it finished, and the
+ * middle is the smallest jump to either side.
+ */
 function share(state: UploadState): number {
   if (state.status === "queued") return 0;
-  if (state.status === "uploading") return 0.8 * state.progress;
+  if (state.status === "uploading") return 0.8 * (state.progress ?? 0.5);
   return state.status === "processing" ? 0.85 : 1;
 }
 
@@ -151,7 +156,10 @@ export class UploadQueue {
     const controller = new AbortController();
     const { signal } = controller;
     this.controllers.set(id, controller);
-    this.update(id, { status: "uploading", progress: 0 });
+    // The native app takes the file at once and then sends it on to the server itself. The
+    // progress of the request is that of the first, short way, and says nothing about the second.
+    const measurable = !isNativeShell();
+    this.update(id, { status: "uploading", progress: measurable ? 0 : null });
     try {
       const { task_id } = await api.upload<UploadAccepted>(
         "/documents/upload",
@@ -159,7 +167,7 @@ export class UploadQueue {
         {
           signal,
           onProgress: (progress) => {
-            if (!signal.aborted) this.update(id, { status: "uploading", progress });
+            if (measurable && !signal.aborted) this.update(id, { status: "uploading", progress });
           },
         },
       );
