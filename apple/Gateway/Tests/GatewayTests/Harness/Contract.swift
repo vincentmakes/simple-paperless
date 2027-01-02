@@ -20,10 +20,13 @@ enum Contract {
         // POST /documents/upload.
         "test_documents.py::test_a_reader_cannot_write",
         "test_files.py",
-        "test_saved_views.py",
         "test_uploads.py",
         // POST /documents/upload and GET /tasks/{id}.
         "test_nested_tags.py::test_an_uploaded_document_gets_the_parents_too",
+        // Needs no route. The list and the settings are asked for side by side, and the recording lacks the
+        // second request: its server answers without a pause, so Python cancels that request before it begins.
+        // Over a network it sends both, as here; `aRefusedListIsAnError` in SavedViewTests.swift has the rest.
+        "test_saved_views.py::test_the_list_may_be_refused",
     ]
 
     /// Flags of cases that do not say everything, or that depend on a browser's cookies.
