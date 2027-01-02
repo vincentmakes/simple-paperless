@@ -156,8 +156,9 @@ file slots and the dropping of a browser that does not read. Where they live, in
 - **No service worker, registration script or manifest**, neither in the bundle (`copy-client.sh`) nor served (`StaticFiles`): the app is
   installed already, and its files come from the bundle (`whatInstallsAWebAppIsNotThere`, `testThePageLoadsFromTheSchemeOfTheApp`).
 - **A new kind of file in the client needs its line in `ContentTypes`**, or `nosniff` makes the web view refuse it. `BuiltClientTests` notices, but
-  only where `frontend/dist` exists; in CI it does not when these tests run, and they are skipped. Run
-  `npm run build` in `frontend/` before `swift test` after a change to the build.
+  is skipped where `frontend/dist` does not exist, as in *Apple gateway*. *Apple app* builds the client first and sets
+  `REQUIRE_BUILT_CLIENT=1`, with which a missing client fails. Run `npm run build` in `frontend/` before `swift test` after a
+  change to the build.
 - **When the session ends, the web view's cache is removed** (`forgetCachedFiles`), in place of `Clear-Site-Data`: thumbnails and files
   would stay otherwise. Nothing tests this.
 

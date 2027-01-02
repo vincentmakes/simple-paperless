@@ -120,10 +120,12 @@ import Testing
 /// The client as it is really built. `npm run build` in `frontend/` makes it.
 @Suite struct BuiltClientTests {
     private static let dist = repository.appendingPathComponent("frontend/dist")
+    /// CI sets the variable where it has built the client: a skipped test would go unnoticed there.
+    private static let runs =
+        ProcessInfo.processInfo.environment["REQUIRE_BUILT_CLIENT"] == "1"
+        || StaticFiles(root: dist).isComplete
 
-    @Test(
-        .enabled(
-            if: StaticFiles(root: dist).isComplete, "frontend/dist is missing: run npm run build"))
+    @Test(.enabled(if: runs, "frontend/dist is missing: run npm run build"))
     func everyFileIsServedWithAKnownType() throws {
         let files = StaticFiles(root: Self.dist)
         let paths = try #require(
@@ -158,9 +160,7 @@ import Testing
     }
 
     /// An inline script would be refused by the policy, and nobody would see why.
-    @Test(
-        .enabled(
-            if: StaticFiles(root: dist).isComplete, "frontend/dist is missing: run npm run build"))
+    @Test(.enabled(if: runs, "frontend/dist is missing: run npm run build"))
     func thePageLoadsItsScriptsFromFiles() async throws {
         let html = try await StaticFiles(root: Self.dist).respond(method: "GET", path: "/").text()
         #expect(html.contains(#"<script type="module""#))

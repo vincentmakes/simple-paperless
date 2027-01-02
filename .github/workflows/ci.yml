@@ -424,16 +424,20 @@ jobs:
         run: |
           swift build
           swift test
-      - name: Shell
-        working-directory: apple/Shell
-        run: |
-          swift build
-          swift test
       - run: npm ci
         working-directory: frontend
       - run: brew install xcodegen
       # With the build of the web client.
       - run: make apple
+      - name: Shell
+        # After the web client is built, because some of its tests check those files. They skip themselves
+        # without them, which nobody would notice here, so the variable makes them fail instead.
+        working-directory: apple/Shell
+        env:
+          REQUIRE_BUILT_CLIENT: "1"
+        run: |
+          swift build
+          swift test
       - name: Mac
         # Signed ad hoc: a Mac with an Apple chip starts nothing that is not signed at all.
         run: |
