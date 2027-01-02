@@ -14,15 +14,18 @@ public final class Gateway: Sendable {
     private let router: Router
     private let logger: (any GatewayLogger)?
 
+    /// - Parameter temporaryDirectory: Where the form of an upload lies while it is sent. It has to exist. If the
+    ///   process ends in the middle the form stays there, so whoever passes one in can clear it away.
     public convenience init(
         configuration: Configuration,
         transport: any UpstreamTransport,
         sessions: any SessionStore,
-        logger: (any GatewayLogger)? = nil
+        logger: (any GatewayLogger)? = nil,
+        temporaryDirectory: URL = FileManager.default.temporaryDirectory
     ) {
         self.init(
             configuration: configuration, transport: transport, sessions: sessions, logger: logger,
-            router: Router())
+            router: Router(), temporaryDirectory: temporaryDirectory)
     }
 
     init(

@@ -3,12 +3,16 @@
 // Written from the file VERSION by "make apple".
 #include "../../Version.xcconfig"
 
-// Empty until there is a share extension that reads the same items.
-KEYCHAIN_ACCESS_GROUP =
+// The app's own group, which the share extension may use as well. It is in the Info.plist of both, and has to be
+// the same as in their entitlements. Without a team there is nothing in front of it, and KeychainGroup.swift takes
+// that for none.
+KEYCHAIN_ACCESS_GROUP = $(AppIdentifierPrefix)me.verdet.simplepaperless
 
 // Signing on a Mac needs a team for the right to the keychain. Without one, as on a CI runner, the app is
 // signed ad hoc, and the system would not start it with that right. So the file depends on the team.
 MAC_ENTITLEMENTS_ = App/Config/Mac-unsigned.entitlements
 MAC_ENTITLEMENTS = $(MAC_ENTITLEMENTS_$(DEVELOPMENT_TEAM):default=App/Config/Mac.entitlements)
+SHARE_MAC_ENTITLEMENTS_ = Share/Config/Mac-unsigned.entitlements
+SHARE_MAC_ENTITLEMENTS = $(SHARE_MAC_ENTITLEMENTS_$(DEVELOPMENT_TEAM):default=Share/Config/Mac.entitlements)
 
 #include? "../../Local.xcconfig"

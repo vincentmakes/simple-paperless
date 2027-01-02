@@ -33,9 +33,11 @@ targets:
     sources:
       - path: App/Sources
       - path: App/Resources
+      - path: Common/Sources
     dependencies:
       - package: Gateway
       - package: Shell
+      - target: SimplePaperlessShare
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.verdet.simplepaperless
@@ -46,6 +48,7 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         # XcodeGen's preset for an app that runs on iOS too is the old name, which a Mac does not know.
         CODE_SIGN_IDENTITY: Apple Development
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": Common/Config/iOS.entitlements
         "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": $(MAC_ENTITLEMENTS)
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks"]
         "LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]": ["$(inherited)", "@executable_path/../Frameworks"]
@@ -57,6 +60,37 @@ targets:
       - name: Copy the web client
         script: bash "$SRCROOT/scripts/copy-client.sh"
         basedOnDependencyAnalysis: false
+
+  # "Simple Paperless" in the share sheet of the system: sends files to the server that the app is signed in to.
+  # Common/ holds what both are made of, above all the access to the keychain.
+  SimplePaperlessShare:
+    type: app-extension
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - path: Share/Sources
+      - path: Share/Resources
+      - path: Common/Sources
+    dependencies:
+      - package: Gateway
+      - package: Shell
+    settings:
+      base:
+        # The system demands that it begins with that of the app.
+        PRODUCT_BUNDLE_IDENTIFIER: me.verdet.simplepaperless.share
+        PRODUCT_NAME: SimplePaperlessShare
+        INFOPLIST_FILE: Share/Config/Info.plist
+        GENERATE_INFOPLIST_FILE: "NO"
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+        CODE_SIGN_IDENTITY: Apple Development
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": Common/Config/iOS.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": $(SHARE_MAC_ENTITLEMENTS)
+        LD_RUNPATH_SEARCH_PATHS:
+          ["$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"]
+        "LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]":
+          ["$(inherited)", "@executable_path/../Frameworks", "@executable_path/../../../../Frameworks"]
+        SKIP_INSTALL: "YES"
+        SUPPORTS_MACCATALYST: "NO"
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: "NO"
 
   # Runs inside of the app, with the web view of the system, against the fake Paperless-ngx (make dev-fake).
   SimplePaperlessTests:

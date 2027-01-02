@@ -5,8 +5,9 @@ import Shell
 
 /// The items of this app in the keychain: the address of the server, and the session.
 ///
-/// On this device only, and readable from the first unlock after a restart on, so that the share extension of
-/// a later version can work in the background. The functions of the keychain may be called from any thread.
+/// The app writes them, and its share extension reads them: both have the same keychain group. On this device only,
+/// and readable from the first unlock after a restart on. The functions of the keychain may be called from any
+/// thread.
 struct KeychainStore: ServerStore {
     struct Failure: Error {
         let status: OSStatus
@@ -17,12 +18,13 @@ struct KeychainStore: ServerStore {
         case session = "me.verdet.simplepaperless.session"
     }
 
-    /// The group that the app shares with its extensions. None as long as the key is empty.
+    /// The group that the app shares with its extension. None in a build without a team, which then uses the one
+    /// that the system gives it.
     private let accessGroup: String?
 
     init() {
-        let group = Bundle.main.object(forInfoDictionaryKey: "KeychainAccessGroup") as? String
-        accessGroup = group?.isEmpty == false ? group : nil
+        accessGroup = KeychainGroup.name(
+            in: Bundle.main.object(forInfoDictionaryKey: "KeychainAccessGroup") as? String)
     }
 
     func load() throws -> String? {
