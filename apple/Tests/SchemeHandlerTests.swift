@@ -14,37 +14,62 @@ final class SchemeHandlerTests: XCTestCase {
 
     override func tearDown() async throws { files.removeAll() }
 
-    func testALargeFormArrivesWholeAndLeavesNoFile() async throws {
-        let size = 30 * 1024 * 1024
-        let page = try await makePage(files: files) { request in
+    /// A page whose every POST is refused, with the size of its body as the text.
+    private func makeCountingPage() async throws -> Page {
+        try await makePage(files: files) { request in
             guard request.method == "POST" else { return emptyPage }
-            var length = -1
-            if case .file(let url) = request.body {
-                let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
-                length = (attributes?[.size] as? NSNumber)?.intValue ?? -1
-            }
+            let length = (try? request.body.size()) ?? -1
             return ShellResponse(
                 status: 413, headers: ["Content-Type": "text/plain"], body: .data(Data("\(length)".utf8)))
         }
-        defer { page.close() }
+    }
+
+    /// Posts what the script makes of `bytes`. Gives the status, and how much of the body has arrived.
+    private func post(
+        _ body: String, size: Int, from page: Page
+    ) async throws -> (status: Int?, received: Int) {
         let result = try await page.run(
             """
-            const form = new FormData();
-            form.append("file", new Blob([new Uint8Array(size)]), "large.pdf");
+            const bytes = new Uint8Array(size);
+            const body = \(body);
             return await new Promise((resolve) => {
               const xhr = new XMLHttpRequest();
               xhr.open("POST", "/upload");
               xhr.onloadend = () => resolve({ status: xhr.status, text: xhr.responseText });
-              xhr.send(form);
+              xhr.send(body);
             });
             """, ["size": size])
         let answer = try XCTUnwrap(result as? [String: Any])
-        // The real status: for a failed request it would be 0, and the client would speak of the connection.
-        XCTAssertEqual(answer["status"] as? Int, 413)
         let received = try XCTUnwrap((answer["text"] as? String).flatMap { Int($0) })
-        XCTAssertGreaterThan(received, size)
-        XCTAssertLessThan(received, size + 1024)
+        return (answer["status"] as? Int, received)
+    }
+
+    /// Twice as much as a piece of an upload has (`PIECE_BYTES` in `nativeShell.ts`). Whether WebKit hands it over as
+    /// data or as a stream is its own affair.
+    func testPlainBytesArriveWholeAndLeaveNoFile() async throws {
+        let size = 8 * 1024 * 1024
+        let page = try await makeCountingPage()
+        defer { page.close() }
+        let answer = try await post("bytes.buffer", size: size, from: page)
+        // The real status: for a failed request it would be 0, and the client would speak of the connection.
+        XCTAssertEqual(answer.status, 413)
+        XCTAssertEqual(answer.received, size)
         try await eventually("the file of the body to be deleted") { leftovers(in: self.files).isEmpty }
+    }
+
+    /// The reason for the outbox, and a limit of WebKit and not of this app. **If this fails, that is good news**: WebKit
+    /// delivers files by now. Once every system that the app supports does so, `Outbox` with its addresses,
+    /// `X-Shell-Body`, `stageBody` in `nativeShell.ts` and `multipart.ts` can go, and the client uploads here as in
+    /// a browser.
+    func testWebKitDropsTheFileOfAForm() async throws {
+        let size = 1024 * 1024
+        let page = try await makeCountingPage()
+        defer { page.close() }
+        let answer = try await post(
+            "(() => { const form = new FormData(); form.append('file', new Blob([bytes]), 'a.pdf'); return form; })()",
+            size: size, from: page)
+        XCTAssertEqual(answer.status, 413)
+        XCTAssertLessThan(answer.received, size)
     }
 
     func testEndingARequestEarlyIsHarmless() async throws {

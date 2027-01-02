@@ -137,19 +137,39 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(answer, "true 206 100")
     }
 
+    /// The steps of `stageBody` in `frontend/src/lib/nativeShell.ts`, written out, with a file that the dialog would
+    /// take long for.
     func testALargeUploadArrivesWhole() async throws {
         _ = try await signIn()
         let size = 30 * 1024 * 1024
+        // A raw string, in which the line breaks of the form stay escaped.
         let answer = try await page.text(
-            """
-            const form = new FormData();
-            form.append("file", new Blob([new Uint8Array(size)], { type: "application/pdf" }), "large.pdf");
+            #"""
+            const headers = { "X-Requested-With": "SimplePaperless" };
+            const content = new Uint8Array(size);
+            for (let i = 0; i < size; i++) content[i] = i ^ (i >>> 16);
+            const form = new Blob([
+              '--boundary\r\nContent-Disposition: form-data; name="file"; filename="large.pdf"\r\n',
+              "Content-Type: application/pdf\r\n\r\n",
+              content,
+              "\r\n--boundary--\r\n",
+            ]);
+            const { id } = await (await fetch("/shell/outbox", { method: "POST", headers })).json();
+            const step = 4 * 1024 * 1024;
+            for (let start = 0; start < form.size; start += step) {
+              const piece = await form.slice(start, start + step).arrayBuffer();
+              const staged = await fetch(`/shell/outbox/${id}`, { method: "POST", headers, body: piece });
+              const text = await staged.text();
+              if (JSON.parse(text).size !== start + piece.byteLength) return `${start}: ${staged.status} ${text}`;
+            }
             const upload = await new Promise((resolve) => {
               const xhr = new XMLHttpRequest();
               xhr.open("POST", "/api/v1/documents/upload");
               xhr.setRequestHeader("X-Requested-With", "SimplePaperless");
+              xhr.setRequestHeader("Content-Type", "multipart/form-data; boundary=boundary");
+              xhr.setRequestHeader("X-Shell-Body", id);
               xhr.onloadend = () => resolve(xhr);
-              xhr.send(form);
+              xhr.send(null);
             });
             if (upload.status !== 202) return `${upload.status} ${upload.responseText}`;
             const { task_id } = JSON.parse(upload.responseText);
@@ -158,12 +178,59 @@ final class ClientTests: XCTestCase {
               if (task.status === "failure") return task.message;
               if (task.status === "success") {
                 const file = await fetch(`/api/v1/documents/${task.document_id}/download?original=true`);
-                return String((await file.arrayBuffer()).byteLength);
+                const received = new Uint8Array(await file.arrayBuffer());
+                return `${received.length} ${received.every((byte, i) => byte === content[i])}`;
               }
               await new Promise((resolve) => setTimeout(resolve, 100));
             }
-            """, ["size": size])
-        XCTAssertEqual(answer, String(size))
+            """#, ["size": size])
+        XCTAssertEqual(answer, "\(size) true")
+    }
+
+    /// The one test of everything together: the dialog, `client.ts`, `nativeShell.ts`, the outbox, the gateway and
+    /// the server.
+    func testTheUploadDialogAddsADocument() async throws {
+        _ = try await signIn()
+        // The client has not noticed yet: it was not its own sign-in page.
+        try await page.reload()
+        // In the bar at the top, or on a phone the round button below the list.
+        try await press("Upload", "Upload documents")
+        let input = "document.querySelector('[role=dialog] input[type=file][aria-label=\"Choose files\"]')"
+        try await page.wait(for: "the upload dialog", "return !!\(input)")
+
+        // No document of another run has this name. Three pieces.
+        let name = "Büro \(UUID().uuidString)"
+        let size = 9 * 1024 * 1024
+        try await page.run(
+            """
+            const content = new Uint8Array(size);
+            for (let i = 0; i < size; i++) content[i] = i ^ (i >>> 16);
+            const transfer = new DataTransfer();
+            transfer.items.add(new File([content], `${name}.pdf`, { type: "application/pdf" }));
+            const input = \(input);
+            input.files = transfer.files;
+            input.dispatchEvent(new Event("change", { bubbles: true }));
+            """, ["name": name, "size": size])
+        try await press("Upload 1 file")
+
+        // One of the two ends, so that a failure says what the user would read.
+        let item = "(document.querySelector('[role=dialog] ul[aria-label=Uploads] li')?.textContent ?? '')"
+        try await page.wait(
+            for: "the end of the upload", seconds: 120,
+            "return /Added to your documents|Try again/.test(\(item))")
+        let outcome = try await page.text("return \(item)") ?? ""
+        XCTAssertTrue(outcome.contains("Added to your documents"), outcome)
+
+        let stored = try await page.text(
+            """
+            const list = await (await fetch(`/api/v1/documents?query=${encodeURIComponent(name)}`)).json();
+            const document = list.results.find(({ title }) => title === name);
+            if (!document) return `no document: ${JSON.stringify(list.results.map(({ title }) => title))}`;
+            const file = await fetch(`/api/v1/documents/${document.id}/download?original=true`);
+            const received = new Uint8Array(await file.arrayBuffer());
+            return `${received.length} ${received.every((byte, i) => byte === ((i ^ (i >>> 16)) & 255))}`;
+            """, ["name": name])
+        XCTAssertEqual(stored, "\(size) true")
     }
 
     // MARK: -
@@ -174,6 +241,19 @@ final class ClientTests: XCTestCase {
         const answer = await fetch("\(path)", \(options));
         return JSON.stringify([...answer.headers]) + await answer.text();
         """
+    }
+
+    /// Clicks the first button with one of these names, once there is one.
+    private func press(_ names: String...) async throws {
+        let list = names.map { "'\($0)'" }.joined(separator: ", ")
+        try await page.wait(
+            for: "the button \(list)",
+            """
+            const nameOf = (button) => button.getAttribute("aria-label") ?? button.textContent.trim();
+            const button = [...document.querySelectorAll("button")].find((each) => [\(list)].includes(nameOf(each)));
+            button?.click();
+            return !!button;
+            """)
     }
 
     private func signIn() async throws -> String {

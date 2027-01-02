@@ -68,7 +68,7 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
         }
         let body: RequestBodyFile
         do {
-            // An upload arrives as a stream. It is copied to a file, away from the main thread.
+            // What arrives as a stream is copied to a file, away from the main thread.
             body = try await RequestBodyFile(of: request, in: files, limit: Self.maxBodyBytes)
         } catch {
             let refusal = ShellResponse.error(

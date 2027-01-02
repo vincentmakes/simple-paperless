@@ -260,4 +260,104 @@ describe("upload", () => {
       isAbortError(await caught(api.upload("/x", new FormData(), { signal: controller.signal }))),
     ).toBe(true);
   });
+
+  describe("inside the native app", () => {
+    const calls = () => fetchMock.mock.calls.map(([path, init]) => `${init?.method} ${String(path)}`);
+    const DROPPED = "DELETE /shell/outbox/id-1";
+    let staged = 0;
+    const form = () => {
+      const data = new FormData();
+      data.append("title", "Letter");
+      data.append("file", new File(["%PDF"], "letter.pdf", { type: "application/pdf" }));
+      return data;
+    };
+    beforeEach(() => {
+      window.webkit = { messageHandlers: { simplePaperless: { postMessage: vi.fn() } } };
+      FakeXhr.last = undefined as unknown as FakeXhr;
+      staged = 0;
+      fetchMock.mockImplementation(async (path, init) => {
+        init?.signal?.throwIfAborted();
+        if (init?.method === "DELETE") return new Response(null, { status: 204 });
+        if (path === "/shell/outbox") return json(200, { id: "id-1" });
+        staged += (init?.body as ArrayBuffer).byteLength;
+        return json(200, { size: staged });
+      });
+    });
+    afterEach(() => {
+      delete window.webkit;
+    });
+
+    it("hands the form to the app first, and names it in a request without a body", async () => {
+      const onProgress = vi.fn();
+      const done = api.upload("/documents/upload", form(), { onProgress });
+      await vi.waitFor(() => expect(FakeXhr.last).toBeDefined());
+      expect(calls()).toEqual(["POST /shell/outbox", "POST /shell/outbox/id-1"]);
+      expect(staged).toBeGreaterThan(4);
+      const xhr = FakeXhr.last;
+      expect(xhr.open).toHaveBeenCalledWith("POST", "/api/v1/documents/upload");
+      expect(xhr.headers).toEqual({
+        "X-Requested-With": "SimplePaperless",
+        Accept: "application/json",
+        "Content-Type": expect.stringMatching(/^multipart\/form-data; boundary=\S+$/),
+        "X-Shell-Body": "id-1",
+      });
+      expect(xhr.send).toHaveBeenCalledExactlyOnceWith(null);
+      expect(xhr.upload.onprogress).toBeUndefined();
+      xhr.answer(202, { task_id: "t" });
+      await expect(done).resolves.toEqual({ task_id: "t" });
+      expect(calls()).not.toContain(DROPPED);
+    });
+
+    it.each([
+      ["refuses", () => refusal(413, "file_too_large"), 413, "file_too_large"],
+      ["breaks", () => Promise.reject(new TypeError("Load failed")), 0, "network_error"],
+      ["lost bytes", () => json(200, { size: 1 }), 0, "network_error"],
+    ])("fails with a readable error when the app %s", async (_, answer, status, code) => {
+      const takesAll = fetchMock.getMockImplementation()!;
+      fetchMock.mockImplementation(async (path, init) =>
+        init?.body ? answer() : takesAll(path, init),
+      );
+      const err = await caught(api.upload("/documents/upload", form()));
+      expect(err).toBeInstanceOf(ApiError);
+      expect(err).toMatchObject({ status, code });
+      expect(FakeXhr.last).toBeUndefined();
+      expect(calls().at(-1)).toBe(DROPPED);
+    });
+
+    it("ends the session like any other call", async () => {
+      const listener = vi.fn();
+      const off = onSessionEnded(listener);
+      const done = caught(api.upload("/documents/upload", form()));
+      await vi.waitFor(() => expect(FakeXhr.last).toBeDefined());
+      FakeXhr.last.answer(401, { detail: { code: "not_authenticated", message: "x" } });
+      expect(await done).toMatchObject({ status: 401, code: "not_authenticated" });
+      expect(listener).toHaveBeenCalledTimes(1);
+      off();
+    });
+
+    it("can be cancelled while the app takes the form", async () => {
+      const controller = new AbortController();
+      const takesAll = fetchMock.getMockImplementation()!;
+      fetchMock.mockImplementation(async (path, init) => {
+        if (init?.body) controller.abort();
+        return takesAll(path, init);
+      });
+      const err = await caught(
+        api.upload("/documents/upload", form(), { signal: controller.signal }),
+      );
+      expect(isAbortError(err)).toBe(true);
+      expect(FakeXhr.last).toBeUndefined();
+      expect(calls().at(-1)).toBe(DROPPED);
+    });
+
+    it("can be cancelled while the request is under way", async () => {
+      const controller = new AbortController();
+      const done = caught(api.upload("/documents/upload", form(), { signal: controller.signal }));
+      await vi.waitFor(() => expect(FakeXhr.last).toBeDefined());
+      controller.abort();
+      expect(isAbortError(await done)).toBe(true);
+      // The app may not have begun with it.
+      expect(calls().at(-1)).toBe(DROPPED);
+    });
+  });
 });

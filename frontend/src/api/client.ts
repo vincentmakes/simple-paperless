@@ -1,9 +1,15 @@
+import { encodeMultipart } from "@/lib/multipart";
+import {
+  dropStagedBody,
+  isNativeShell,
+  STAGED_BODY_HEADER,
+  stageBody,
+  StagingRefusedError,
+} from "@/lib/nativeShell";
 import type { ApiErrorCode, FieldErrors } from "@/types";
+import { CLIENT_HEADERS } from "./clientHeaders";
 
 const BASE = "/api/v1";
-
-/** The gateway refuses any unsafe request without this header (CSRF defence). */
-const CLIENT_HEADERS = { "X-Requested-With": "SimplePaperless" } as const;
 
 /** Calls whose 401 is an answer to handle in place, not the end of a session. */
 const SESSION_PROBES = new Set(["/auth/login", "/bootstrap"]);
@@ -189,13 +195,17 @@ async function request<T>(
 }
 
 export interface UploadOptions extends RequestOptions {
-  /** Share of the body sent so far, 0 to 1. */
+  /** Share of the body sent so far, 0 to 1. Never called in the native app, where nobody knows it. */
   onProgress?: (fraction: number) => void;
 }
 
-/** Multipart POST over XMLHttpRequest: `fetch` reports no upload progress. */
-function upload<T>(path: string, form: FormData, options: UploadOptions = {}): Promise<T> {
-  const { onProgress, signal } = options;
+/** POST over XMLHttpRequest: `fetch` reports no upload progress. */
+function send<T>(
+  path: string,
+  body: FormData | null,
+  headers: Record<string, string>,
+  { onProgress, signal }: UploadOptions,
+): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const aborted = () => new DOMException("The upload was cancelled", "AbortError");
     if (signal?.aborted) {
@@ -207,8 +217,8 @@ function upload<T>(path: string, form: FormData, options: UploadOptions = {}): P
     signal?.addEventListener("abort", onAbort);
 
     xhr.open("POST", `${BASE}${path}`);
-    for (const [name, value] of Object.entries(CLIENT_HEADERS)) xhr.setRequestHeader(name, value);
-    xhr.setRequestHeader("Accept", "application/json");
+    const all = { ...CLIENT_HEADERS, Accept: "application/json", ...headers };
+    for (const [name, value] of Object.entries(all)) xhr.setRequestHeader(name, value);
     if (onProgress) {
       xhr.upload.onprogress = (event) => {
         if (event.lengthComputable && event.total > 0) onProgress(event.loaded / event.total);
@@ -225,8 +235,41 @@ function upload<T>(path: string, form: FormData, options: UploadOptions = {}): P
     xhr.onerror = () => reject(networkError());
     xhr.onabort = () => reject(aborted());
     xhr.onloadend = () => signal?.removeEventListener("abort", onAbort);
-    xhr.send(form);
+    xhr.send(body);
   });
+}
+
+/**
+ * The same request where WebKit would drop the files from its body: the app gets the body first, and the
+ * request only names it. The gateway sees no difference.
+ */
+async function sendStaged<T>(
+  path: string,
+  form: FormData,
+  { signal }: RequestOptions,
+): Promise<T> {
+  const { body, contentType } = encodeMultipart(form);
+  let id: string;
+  try {
+    id = await stageBody(body, { signal });
+  } catch (err) {
+    if (isAbortError(err)) throw err;
+    if (err instanceof StagingRefusedError) fail(path, err.status, err.body);
+    throw networkError();
+  }
+  const headers = { "Content-Type": contentType, [STAGED_BODY_HEADER]: id };
+  try {
+    return await send<T>(path, null, headers, { signal });
+  } catch (err) {
+    // The request may have ended before the app took the body for it.
+    dropStagedBody(id);
+    throw err;
+  }
+}
+
+/** Multipart POST with a file. */
+function upload<T>(path: string, form: FormData, options: UploadOptions = {}): Promise<T> {
+  return isNativeShell() ? sendStaged<T>(path, form, options) : send<T>(path, form, {}, options);
 }
 
 export const api = {

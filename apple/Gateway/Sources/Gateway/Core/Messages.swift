@@ -10,7 +10,7 @@ public enum RequestBody: Sendable, Equatable {
     case file(URL)
 
     /// Its length in bytes, without reading it.
-    func size() throws -> Int {
+    public func size() throws -> Int {
         switch self {
         case .none: return 0
         case .data(let data): return data.count

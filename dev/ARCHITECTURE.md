@@ -668,6 +668,7 @@ App   ┌ WKWebView  the built client, at app://simple-paperless/ ─── "sim
       │    │  every request
       │ SchemeHandler → ShellRouter ─┬─ /api/*            gateway in Swift (apple/Gateway)
       │                              ├─ /shell/inbox/<id>  a scanned file, once
+      │                              ├─ /shell/outbox      bodies of uploads, in pieces
       │                              └─ everything else    files of the client, from the bundle
       └ native screens: the server's address, downloads
 Share extension → Gateway.upload(fileAt:named:)
@@ -705,11 +706,17 @@ The origin is `app://simple-paperless`. Any other `app:` address is a 403 `permi
 | --- | --- |
 | `/api/v1/*` | The gateway API above. While no server is set: 401 `not_authenticated` |
 | `/shell/inbox/<id>` | `GET`: a file that the app hands to the page, with `no-store`, `sandbox` and `attachment`. Once, and for ten minutes at most; 404 after that. Any other method is a 405 |
+| `/shell/outbox` | `POST`: `{ "id" }` for a body that the page hands over in pieces, because WebKit drops files from a request to the app. Four at once, above that 429 `rate_limited` |
+| `/shell/outbox/<id>` | `POST`: adds the bytes of the request, and answers `{ "size" }`, that of the whole so far. 404 `not_found` for an unknown id; 413 `file_too_large` above `MAX_UPLOAD_MB` and 1 MiB for the form, and the body is dropped. `DELETE`: 204. Gone ten minutes after the last piece |
+| `/api/v1/documents/upload` with `X-Shell-Body: <id>` | `POST`: the gateway gets the collected body in place of that of the request. Once; the body is deleted with the answer. 422 `invalid_request` for an unknown or used id, and for the header on any other request |
 | `/shell/*` | 404 |
 | A file of the client | The file, with the type and the `Cache-Control` as in the table under [Documents](#documents) |
 | `/assets/*` without a file | 404 |
 | `/sw.js`, `/registerSW.js`, `/manifest.webmanifest` | 404, and not in the bundle |
 | Anything else | `index.html` |
+
+Like the unsafe methods of the gateway, the requests to `/shell/outbox` need `X-Requested-With: SimplePaperless` (403 `csrf_failed`). Any
+other method is a 405, and while no server is set they are a 401 `not_authenticated`.
 
 Where a link leads: a page of the client stays in the web view, `/api/v1/documents/{id}/download` becomes a download, and `http`, `https`
 and `mailto` open in the system's browser or mail program. Any other scheme is refused.

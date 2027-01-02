@@ -25,6 +25,7 @@ final class AppModel {
     @ObservationIgnored private let dependencies: Dependencies
     @ObservationIgnored private let router: ShellRouter
     @ObservationIgnored private let inbox: Inbox
+    @ObservationIgnored private let outbox: Outbox
     @ObservationIgnored private var sessions: ServerSessions?
 
     init(_ dependencies: Dependencies) {
@@ -32,8 +33,11 @@ final class AppModel {
         // Somebody's documents, left behind by a crash.
         dependencies.files.removeAll()
         let inbox = Inbox(directory: dependencies.files.inbox)
-        let router = ShellRouter(files: StaticFiles(root: dependencies.client), inbox: inbox)
+        let outbox = Outbox(directory: dependencies.files.outbox)
+        let router = ShellRouter(
+            files: StaticFiles(root: dependencies.client), inbox: inbox, outbox: outbox)
         self.inbox = inbox
+        self.outbox = outbox
         self.router = router
         probe = ServerProbe(through: dependencies.transport)
         web = WebController(
@@ -84,6 +88,7 @@ final class AppModel {
             throw error
         }
         await inbox.removeAll()
+        await outbox.removeAll()
         await web.startOver()
     }
 
@@ -107,9 +112,10 @@ final class AppModel {
         hasSession = (try? sessions?.load()) != nil
         guard hadSession, !hasSession else { return }
         // As `Clear-Site-Data` does in a browser when somebody signs out.
-        let (inbox, web) = (inbox, web)
+        let (inbox, outbox, web) = (inbox, outbox, web)
         Task {
             await inbox.removeAll()
+            await outbox.removeAll()
             await web.forgetCachedFiles()
         }
     }

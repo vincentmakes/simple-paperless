@@ -37,7 +37,8 @@ final class BridgeTests: XCTestCase {
 
     func testAScanCanBeFetchedOnce() async throws {
         let inbox = Inbox(directory: files.inbox)
-        let router = ShellRouter(files: StaticFiles(root: Launch.client), inbox: inbox)
+        let router = ShellRouter(
+            files: StaticFiles(root: Launch.client), inbox: inbox, outbox: Outbox(directory: files.outbox))
         let page = try await makePage(files: files, inbox: inbox, scanner: StubScanner(files: files)) {
             await router.respond(to: $0)
         }

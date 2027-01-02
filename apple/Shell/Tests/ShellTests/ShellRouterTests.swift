@@ -7,13 +7,16 @@ import Testing
 @Suite struct ShellRouterTests {
     private let folder = Folder()
     private let inbox: Inbox
+    private let outbox: Outbox
     private let router: ShellRouter
 
     init() {
         folder.write("<html>app</html>", to: "web/index.html")
         inbox = Inbox(directory: folder.url.appendingPathComponent("inbox"))
+        outbox = Outbox(directory: folder.url.appendingPathComponent("outbox"))
         router = ShellRouter(
-            files: StaticFiles(root: folder.url.appendingPathComponent("web")), inbox: inbox)
+            files: StaticFiles(root: folder.url.appendingPathComponent("web")), inbox: inbox,
+            outbox: outbox)
     }
 
     private func gateway(

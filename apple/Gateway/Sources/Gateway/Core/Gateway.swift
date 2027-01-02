@@ -10,6 +10,12 @@ public final class Gateway: Sendable {
     /// The framing of the form and the fields that travel with an uploaded file.
     private static let uploadOverheadBytes = 1024 * 1024
 
+    /// The longest body that is taken: an upload with the form around it. Whoever collects one for the gateway
+    /// can stop there.
+    public var maxBodyBytes: Int {
+        context.configuration.maxUploadBytes + Self.uploadOverheadBytes
+    }
+
     private let context: GatewayContext
     private let router: Router
     private let logger: (any GatewayLogger)?
@@ -130,9 +136,7 @@ public final class Gateway: Sendable {
     private func checkSize(of request: GatewayRequest, for body: Route.Body?) throws {
         let configuration = context.configuration
         let isUpload = body == .upload
-        let limit =
-            isUpload
-            ? configuration.maxUploadBytes + Self.uploadOverheadBytes : Self.maxJSONBodyBytes
+        let limit = isUpload ? maxBodyBytes : Self.maxJSONBodyBytes
         // What is declared as well: the shell may pass on a body that it has cut off.
         let declared = request.headers["Content-Length"].flatMap { Int($0) } ?? 0
         if max(declared, try request.body.size()) > limit {

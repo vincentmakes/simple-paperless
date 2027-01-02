@@ -57,8 +57,12 @@ extension ShellResponse {
     /// An error of the shell itself, in the shape of the gateway's, because the client reads no other one.
     /// The codes are those of `dev/ARCHITECTURE.md`.
     public static func error(_ status: Int, _ code: String, _ message: String) -> ShellResponse {
-        let object = ["detail": ["code": code, "message": message]]
-        let data = (try? JSONEncoder().encode(object)) ?? Data()
+        json(["detail": ["code": code, "message": message]], status: status)
+    }
+
+    /// An answer of the shell itself.
+    static func json(_ value: some Encodable, status: Int = 200) -> ShellResponse {
+        let data = (try? JSONEncoder().encode(value)) ?? Data()
         var headers: HeaderList = [
             "Content-Type": "application/json", "Content-Length": String(data.count),
             "Cache-Control": "no-store",

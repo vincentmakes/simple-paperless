@@ -70,6 +70,8 @@ while IFS= read -r path || [[ -n "$path" ]]; do
     backend/fake_paperless/*) want backend e2e demo gateway apple ;;
     backend/*) want backend e2e demo image gateway ;;
 
+    # multipart.test.ts compares the form of the client with the one that the app is tested with.
+    apple/Shell/Tests/Fixtures/client-form.multipart) want unit gateway apple ;;
     # The packages are in the app, and their tests read its texts and its Info.plist.
     apple/*) want gateway apple ;;
 
@@ -97,7 +99,7 @@ while IFS= read -r path || [[ -n "$path" ]]; do
     frontend/playwright.config.ts | frontend/tsconfig.e2e.json) want frontend e2e ;;
     frontend/src/test/* | frontend/src/*.test.ts | frontend/src/*.test.tsx | \
       frontend/vitest.config.ts | frontend/tsconfig.test.json) want frontend unit ;;
-    # ShellMessagesTests.swift compares the name of the bridge with the one in here.
+    # ShellMessagesTests.swift compares the names of the bridge and of the outbox with those in here.
     frontend/src/lib/nativeShell.ts) want frontend unit e2e demo image gateway apple ;;
     frontend/*) want frontend unit e2e demo image apple ;;
 

@@ -2,6 +2,7 @@
 paths:
   - "apple/**"
   - "frontend/src/lib/nativeShell.ts"
+  - "frontend/src/lib/multipart.ts"
   - "backend/tests/contract.py"
 ---
 
@@ -29,8 +30,8 @@ the client in the bundle. Nothing of Simple Paperless is hosted anywhere; the ap
 - **Whatever needs nothing from Apple goes into `apple/Shell` or `apple/Gateway`.** Only these two are compiled and tested on Linux,
   where most sessions run. Code in `App/`, `Share/` and `Common/` is compiled on a Mac and nowhere else, so keep it to calls of the
   system and put each decision into `Shell/`, with its test.
-- **The client is never changed for the app**, except through `frontend/src/lib/nativeShell.ts` (see "The bridge"). A copy
-  or a patch of it would be a second client to look after.
+- **The client is never changed for the app**, except through `frontend/src/lib/nativeShell.ts` (see "The bridge" and
+  "Uploads of the page"). A copy or a patch of it would be a second client to look after.
 
 ## Two gateways, one contract
 
@@ -169,15 +170,15 @@ file slots and the dropping of a browser that does not read. Where they live, in
 - **A call on a task that WebKit has stopped raises an exception of Objective-C**, which Swift cannot catch. Only its `Delivery` holds a task and
   lets go of it when it is stopped; ask for it again after every `await` (`testEndingARequestEarlyIsHarmless`).
 - **A failure is an answer with a status**, never a failed task: to `XMLHttpRequest` that one has the status 0, and the client would
-  speak of the connection (`testALargeFormArrivesWholeAndLeavesNoFile`).
+  speak of the connection (`testPlainBytesArriveWholeAndLeaveNoFile`).
 
 ### Logs and files
 
 - **The log has method, path, status and the type of an error, nothing else** (`GatewayLogEvent`, `LogLine`, `SystemLog`). The cases of the
   event have no place for more. Outside of a request use `SystemLog.report`, which takes the type: the text of an error
   may quote an address or a file name (`itSaysWhatTheEventHas`, `nothingSecretIsLogged`).
-- **Everything the app writes for a moment is below the root of `TemporaryFiles`**: bodies of requests, forms of uploads
-  (`uploads()`, which the gateway gets as its `temporaryDirectory`), downloads and scans. They are somebody's documents. Each is deleted when it
+- **Everything the app writes for a moment is below the root of `TemporaryFiles`**: bodies of requests, those that are staged
+  (`outbox`), forms of uploads (`uploads()`, which the gateway gets as its `temporaryDirectory`), downloads and scans. They are somebody's documents. Each is deleted when it
   has served, and `AppModel` empties the folder at the start, for what a crash has left (`theStartOfTheAppClearsUp`,
   `theFormsOfUploadsGoWithTheRest`). Never write into the temporary folder of the system directly: nobody would clear
   it. The extension has its `ShareFolder` for this.
@@ -200,11 +201,48 @@ The page reaches the app through one WebKit message handler, `simplePaperless`. 
   (`aFileIsHandedOutOnce`, `afterTenMinutesItIsGone`, `everythingCanBeForgotten`).
 - **Only the main frame of the app's own origin is answered** (`Bridge`, `theFrameOfAMessage`), and only a message that is exactly one of the known
   ones: one key more is refused (`everythingElseIsNone`).
-- **`ShellMessagesTests` compares the name and the address of the inbox on both sides** (`theNameIsTheOneOfThePage`), so a change of
-  `nativeShell.ts` runs *Apple gateway*.
+- **`ShellMessagesTests` compares the name, the addresses of inbox and outbox and the header on both sides** (`theNameIsTheOneOfThePage`),
+  so a change of `nativeShell.ts` runs *Apple gateway*. Keep these names in that file, and out of `client.ts`.
 - **A new message needs both sides and a test on both**: `ShellMessagesTests` and `nativeShell.test.ts`. The client checks the answer like
   one from outside, and treats one it cannot read as "no".
 - **A message never carries a token, the address of a server or a path on the disk.** What the page knows, every script in it knows.
+
+### Uploads of the page
+
+**WebKit drops the bytes of a `Blob` or `File` from a request to a scheme of an app**, so a form arrives without its file
+(`testWebKitDropsTheFileOfAForm`, whose failure would be good news: it says what can go then). Plain bytes arrive
+(`testPlainBytesArriveWholeAndLeaveNoFile`). So the page hands the body over in pieces first, and sends the request without one.
+`/shell/outbox` is answered by the `Outbox`, which is part of `ShellRouter`:
+
+| Request | Answer |
+| --- | --- |
+| `POST /shell/outbox` | `{ "id" }` of an empty body |
+| `POST /shell/outbox/<id>` with a piece | `{ "size" }` of the whole so far |
+| `DELETE /shell/outbox/<id>` | 204, also if there is none |
+| `POST /api/v1/documents/upload` with `X-Shell-Body: <id>` and no body | That of the gateway, which gets the collected body |
+
+- **The gateway knows nothing of it**: it sees a normal multipart request (`aFormOfTheClientArrivesWhole`). Nothing about staging belongs
+  into `apple/Gateway` or into Python.
+- **The page makes the form itself** (`encodeMultipart` in `frontend/src/lib/multipart.ts`), because nothing gives it the bytes of a `FormData`. The
+  file is referred to and not read, and only one piece of 4 MiB at a time is in memory. `multipart.test.ts` and
+  `aFormOfTheClientArrivesWhole` compare with the same file, `apple/Shell/Tests/Fixtures/client-form.multipart`, so that one side
+  cannot change alone.
+- **After each piece the page compares the size** with what it has sent, and gives up if it differs: a piece that is lost or there twice would
+  break the document, and nobody would notice (`nativeShell.test.ts`). For the same reason the app drops a body to which a piece
+  could not be added (`aPieceThatCannotBeReadEndsTheBody`).
+- **`X-Shell-Body` is taken for the upload only.** Anywhere else, and with an id that is unknown or used, it is a 422 `invalid_request`, never
+  a request that goes on without its body (`noOtherRequestTakesAStagedBody`, `aBodyIsUsedOnce`).
+- **The three addresses need `X-Requested-With`**, as the unsafe methods of the gateway do, and for the same reason: a second line
+  (`stagingNeedsTheCustomHeader`). While no server is set they answer 401 `not_authenticated`.
+- **The limit is the gateway's own, `Gateway.maxBodyBytes`** (413, `whatTheGatewayWouldNotTakeIsNotCollected`). Never write the number down a
+  second time.
+- **Four bodies at most**, then 429 `rate_limited`. The page sends one file at a time; the other places are for what a reload has left behind. An old
+  one never makes room for a new one, since it may be on its way (`thereIsPlaceForAFewOnly`).
+- **A body is somebody's document and is deleted** when the gateway has answered, whatever it said (`theFileIsGoneWhateverTheGatewaySays`), ten minutes after
+  its last piece (`tenMinutesAfterTheLastPieceItIsGone`), when the page drops it (`aBodyCanBeDropped`), and at sign-out and with another server, where
+  `AppModel` empties inbox and outbox together (`everythingCanBeForgotten`; nothing tests the call).
+- `testTheUploadDialogAddsADocument` goes the whole way through the real dialog. `aFormOfTheClientBecomesADocument` does all but WebKit on Linux, if
+  `FAKE_PAPERLESS_URL` is set.
 
 ## The share extension
 
@@ -256,7 +294,7 @@ The page reaches the app through one WebKit message handler, `simplePaperless`. 
 | Tests | Run on | Against |
 | --- | --- | --- |
 | `swift test` in `apple/Gateway` | Linux and Mac | The recorded cases, a server inside the tests, and the fake if `FAKE_PAPERLESS_URL` is set |
-| `swift test` in `apple/Shell` | Linux and Mac | Nothing outside |
+| `swift test` in `apple/Shell` | Linux and Mac | Nothing outside; one upload goes to the fake if `FAKE_PAPERLESS_URL` is set |
 | `apple/Tests/`, scheme `SimplePaperless` | Mac and iPhone simulator, inside the app | The fake on port 8010 (`make dev-fake`), or at `TEST_RUNNER_FAKE_PAPERLESS_URL` for `xcodebuild` |
 | `apple/UITests/`, scheme `SimplePaperlessUITests` | iPhone simulator | The same fake |
 
@@ -277,8 +315,9 @@ The page reaches the app through one WebKit message handler, `simplePaperless`. 
 - **No single sign-on.** A server that people can only sign in to through an identity provider takes an API token here.
 - **A long PDF is loaded whole.** pdf.js asks for parts only at `http` and `https` addresses. The gateway and the scheme handler
   do answer a `Range` (`testThumbnailsAndPartsOfFiles`), but pdf.js does not send one at `app://`.
-- **The progress of an upload is not known.** The app takes the file from the page at once and then sends it itself, so the page shows
-  "Uploading…" without a percentage.
+- **The progress of an upload is not known.** The app takes the file from the page at once (see "Uploads of the page") and then sends it
+  itself, so the page shows "Uploading…" without a percentage.
+- **An upload is on the disk up to twice for a moment**: as the body that the page has staged, and as the form for Paperless-ngx.
 - **The native screens and the share extension are in English only.**
 - **`RESCAN_TAG` is empty, and the limits of documents and uploads and the timeout are the defaults**: there is no place to set them. So *Analyse again* is
   not offered.

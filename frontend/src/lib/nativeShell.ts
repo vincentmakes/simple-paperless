@@ -5,6 +5,8 @@
  * browser there is no such handler, and everything here says "no".
  */
 
+import { CLIENT_HEADERS } from "@/api/clientHeaders";
+
 type Message = { type: "capabilities" } | { type: "scan" };
 
 declare global {
@@ -81,14 +83,14 @@ export function subscribeToNativeCapabilities(listener: () => void): () => void 
 
 // ── Scanning ─────────────────────────────────────────────────────────────
 
+/** An id of the app becomes a part of a path, so nothing that could lead elsewhere. */
+const SHELL_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
 interface InboxFile {
   id: string;
   name: string;
   type: string;
 }
-
-/** It becomes a part of a path, so nothing that could lead elsewhere. */
-const INBOX_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** The scanned file, or `null` when the user cancelled. Throws for anything that is neither. */
 function readScan(answer: unknown): InboxFile | null {
@@ -99,7 +101,7 @@ function readScan(answer: unknown): InboxFile | null {
       const { id, name, type } = file;
       if (
         typeof id === "string" &&
-        INBOX_ID.test(id) &&
+        SHELL_ID.test(id) &&
         typeof name === "string" &&
         name !== "" &&
         typeof type === "string"
@@ -125,4 +127,93 @@ export async function scanDocument({ signal }: { signal?: AbortSignal } = {}): P
   const response = await fetch(`/shell/inbox/${scan.id}`, { cache: "no-store", signal });
   if (!response.ok) throw new Error(`The app did not hand out the scan: HTTP ${response.status}`);
   return new File([await response.blob()], scan.name, { type: scan.type });
+}
+
+// ── Bodies with files ────────────────────────────────────────────────────
+
+/** The request that carries it is sent without a body: the app puts in the one staged under this id. */
+export const STAGED_BODY_HEADER = "X-Shell-Body";
+
+const OUTBOX = "/shell/outbox";
+
+/** As much of a file as is in the memory of the page at a time. */
+const PIECE_BYTES = 4 * 1024 * 1024;
+
+/** The app has refused a body. What it answered has the shape of the gateway's errors. */
+export class StagingRefusedError extends Error {
+  readonly status: number;
+  readonly body: string;
+
+  constructor(status: number, body: string) {
+    super(`The app did not take the body: HTTP ${status}`);
+    this.name = "StagingRefusedError";
+    this.status = status;
+    this.body = body;
+  }
+}
+
+async function postToOutbox(
+  path: string,
+  piece?: ArrayBuffer,
+  signal?: AbortSignal,
+): Promise<Record<string, unknown>> {
+  const response = await fetch(path, {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      ...CLIENT_HEADERS,
+      ...(piece && { "Content-Type": "application/octet-stream" }),
+    },
+    body: piece,
+    signal,
+  });
+  const text = await response.text();
+  if (!response.ok) throw new StagingRefusedError(response.status, text);
+  const answer: unknown = JSON.parse(text);
+  if (!isRecord(answer)) throw new Error("The app answered with something unknown");
+  return answer;
+}
+
+/**
+ * Hand a body with files to the app, and get the id for `STAGED_BODY_HEADER`. WebKit drops the bytes
+ * of a `Blob` or `File` from a request to the app's own scheme, but plain bytes arrive. So it goes
+ * there in pieces of these, one at a time, outside of the gateway.
+ *
+ * Rejects with a `StagingRefusedError`, with an `AbortError`, or with whatever else went wrong. The
+ * app keeps nothing then. After a success, whoever does not use the id calls `dropStagedBody`.
+ */
+export async function stageBody(
+  body: Blob,
+  { signal }: { signal?: AbortSignal } = {},
+): Promise<string> {
+  signal?.throwIfAborted();
+  // Not with the signal: the app keeps a few bodies only, and one whose id never arrived would
+  // take a place until it expires.
+  const { id } = await postToOutbox(OUTBOX);
+  if (typeof id !== "string" || !SHELL_ID.test(id)) {
+    throw new Error("The app gave a body an unknown kind of id");
+  }
+  try {
+    for (let start = 0; start < body.size; start += PIECE_BYTES) {
+      signal?.throwIfAborted();
+      const end = Math.min(start + PIECE_BYTES, body.size);
+      const piece = await body.slice(start, end).arrayBuffer();
+      const { size } = await postToOutbox(`${OUTBOX}/${id}`, piece, signal);
+      // A piece that is missing or there twice would make a broken document, and nobody would notice.
+      if (size !== end) throw new Error(`The app has ${String(size)} bytes instead of ${end}`);
+    }
+    signal?.throwIfAborted();
+    return id;
+  } catch (err) {
+    dropStagedBody(id);
+    throw err;
+  }
+}
+
+/** Nobody needs this body any more. Harmless for one that was used or dropped before. */
+export function dropStagedBody(id: string): void {
+  // Nobody waits for it, and if it fails, the app lets go of the body by itself after a while.
+  fetch(`${OUTBOX}/${id}`, { method: "DELETE", cache: "no-store", headers: CLIENT_HEADERS }).catch(
+    () => {},
+  );
 }

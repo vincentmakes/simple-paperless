@@ -96,7 +96,9 @@ expect "frontend unit e2e demo image apple" frontend/scripts/gen-website.mjs fro
 expect "gateway apple" apple/Gateway/Sources/Gateway/Core/Gateway.swift apple/Shell/Package.swift
 expect "gateway apple" apple/App/Sources/AppModel.swift apple/App/Resources/Localizable.xcstrings
 expect "gateway apple" apple/project.yml apple/scripts/copy-client.sh apple/README.md
-# A test of the shell reads the name of the bridge.
+# A test of the client reads the form that the app is tested with.
+expect "unit gateway apple" apple/Shell/Tests/Fixtures/client-form.multipart
+# A test of the shell reads the names of the bridge and of the outbox.
 expect "frontend unit e2e demo image gateway apple" frontend/src/lib/nativeShell.ts
 
 # The image and the demo.

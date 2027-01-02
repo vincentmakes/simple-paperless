@@ -46,5 +46,7 @@ import Testing
             contentsOf: repository.appendingPathComponent("frontend/src/lib/nativeShell.ts"), encoding: .utf8)
         #expect(source.contains("messageHandlers?.\(ShellMessage.handlerName);"))
         #expect(source.contains("fetch(`/shell/inbox/${scan.id}`"))
+        #expect(source.contains("STAGED_BODY_HEADER = \"\(Outbox.header)\";"))
+        #expect(source.contains("OUTBOX = \"\(Outbox.path)\";"))
     }
 }

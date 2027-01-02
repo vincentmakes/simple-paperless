@@ -10,6 +10,7 @@ public struct TemporaryFiles: Sendable {
     }
 
     public var inbox: URL { root.appendingPathComponent("inbox") }
+    public var outbox: URL { root.appendingPathComponent("outbox") }
 
     /// The folder for the forms of uploads, which the gateway expects to be there: ask for it again after
     /// `removeAll()`. If it cannot be made, only uploads fail, and the app still shows documents.

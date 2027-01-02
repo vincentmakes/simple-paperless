@@ -5,8 +5,9 @@ import Gateway
     import FoundationNetworking
 #endif
 
-/// The body of a request of the web view. An upload arrives as a stream and can have 100 MB, so it goes through
-/// a file and never through memory.
+/// The body of a request of the web view. WebKit hands it over as data or as a stream, and nothing says which. A
+/// stream may be of any length, so it goes through a file and never through memory. No body of the client is longer
+/// than a piece of an upload (see ``Outbox``).
 public struct RequestBodyFile: Sendable {
     public let body: RequestBody
     private let file: URL?

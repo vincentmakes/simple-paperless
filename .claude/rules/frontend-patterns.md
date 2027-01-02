@@ -31,6 +31,9 @@ paths:
   ```
 
   Aborting alone is not enough: an answer that has already arrived cannot be aborted.
+- **An upload has two ways in `client.ts`**: in a browser the form is the body of the request; in the native app it is staged first and the request names
+  it (see "Inside the native app"). Status, errors, the end of the session and aborting are one code path for both, `send()`. An
+  app that does not take the body is a `network_error`, or the error that the app names (`client.test.ts`).
 - **Do not abort a change.** An aborted `PATCH` may have been carried out. The client accepts a
   `signal` on every method; the only change that uses it is an upload the user cancels.
 - An abort is not a failure. `isAbortError()` tells them apart, and `notify.apiError()` ignores it.
@@ -546,9 +549,13 @@ worker, `frontend/e2e/pwa.spec.ts`.
 The app for iPhone, iPad and Mac shows this client, unchanged, in a web view at `app://simple-paperless/`. Its rules are in
 `.claude/rules/apple.md`; here is what the client knows of it.
 
-- **Only `frontend/src/lib/nativeShell.ts` knows the bridge**: the message handler, the messages and the address of a scan.
-  `ShellMessagesTests` in `apple/Shell` reads this one file to compare the name and that address with the app's side. Elsewhere
+- **Only `frontend/src/lib/nativeShell.ts` knows the bridge**: the message handler, the messages, the addresses below `/shell/` and the
+  header `X-Shell-Body`. `ShellMessagesTests` in `apple/Shell` reads this one file to compare the names with the app's side. Elsewhere
   ask `isNativeShell()`.
+- **An upload is staged**, because WebKit drops files from a request to the app. `api.upload` encodes the form with `encodeMultipart()`
+  (`frontend/src/lib/multipart.ts`), hands it over with `stageBody()` and sends the request without a body. Any other request that gets a file as
+  its body one day needs the same, and the app has to allow it; JSON needs nothing. Whoever does not use a staged body calls
+  `dropStagedBody()`, since the app keeps four at most (`nativeShell.test.ts`, `client.test.ts`).
 - **What the device can do comes from `useNativeCapabilities()`**, never from the user agent or the width of the screen. Until the app has
   answered, and in a browser, it is nothing. The app is asked once (`nativeShell.test.ts`).
 - **The upload dialog has a Scan button if the device can scan** (`FileChooser.tsx`). A scan goes the way of a chosen file, with the same
