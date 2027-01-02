@@ -603,7 +603,11 @@ icons only, up to 907 px while *Out of inbox* is among them (`bulk/barWidths.ts`
 
 ### 6.2 Upload
 
-- Three ways in: the button, dropping files anywhere in the window, and the camera on phones.
+- Three ways in: the button, dropping files anywhere in the window, and the camera on phones. In the native app, where the
+  device can scan, the scanner is a fourth.
+- *Scan* (`document_scanner`) stands after *Choose files* and before *Take a photo*, outlined like that one, also on an iPad, where there
+  is no *Take a photo*. It has a spinner in place of its icon while the scanner is open. In a browser and on a Mac it is absent, not
+  disabled.
 - While files are dragged over the window, an overlay covers it all. There is no small target to
   hit.
 - The dialog lists the files first and the optional details below. A title can be given for a single

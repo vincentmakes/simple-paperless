@@ -13,6 +13,11 @@ paths:
 > Loaded when you touch the backend, the demo scripts, the container files or `.env.example`. Reference tables
 > (settings, error codes, endpoints) are in `dev/ARCHITECTURE.md`.
 
+**This gateway has a second implementation in Swift**, `apple/Gateway`, which the app for iPhone, iPad and Mac carries inside. This one
+is the reference. `make contract` records the tests in `backend/tests/api/` as cases, and the job *Apple gateway* replays them there. So
+port a change of behaviour in the same pull request. What the other one lacks on purpose, and the lists that leave tests out, are in
+`.claude/rules/apple.md`; never add to one of them to get the job green.
+
 ## Session
 
 - **The cookie is the whole session.** `backend/app/core/session.py` encrypts the user's

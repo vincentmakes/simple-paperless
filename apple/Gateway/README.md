@@ -29,7 +29,8 @@ FAKE_PAPERLESS_URL=http://127.0.0.1:8020 swift test --filter LivePaperlessTests
 
 `CONTRACT_DIR` names another directory with cases. It builds on Linux with Swift 6.1, and has to build for
 iOS 17 and macOS 14 with Xcode 16 (Swift 6.0) as well, so use nothing newer than these. What Linux has in
-`FoundationNetworking` needs `#if canImport(FoundationNetworking)`.
+`FoundationNetworking` needs `#if canImport(FoundationNetworking)`. In CI, *Apple gateway* runs all of these tests on Linux and
+*Apple app* on a Mac, both with the fake.
 
 ## Where things are
 

@@ -25,6 +25,8 @@ identity provider as well.
 | `make test-e2e` | Builds the client and tests it in a browser; needs `npx playwright install chromium` in `frontend/` once |
 | `make format` | Formats the backend |
 | `make lock` | Writes the lockfiles of the backend and the website again after a change of their dependencies; needs [uv](https://docs.astral.sh/uv/) |
+| `make contract` | Records the tests of the gateway's API as cases, which the gateway of the [Apple app](apple-app.md) has to answer in the same way |
+| `make apple` | Builds the client and writes the Xcode project of the [Apple app](apple-app.md); needs a Mac |
 | `make site` | Builds the website and this documentation, and checks both; see [Documentation](documentation.md) |
 | `make site-serve` | Serves what `make site` built on <http://localhost:8080> |
 | `make demo` | Serves the built client with the simulated server on <http://localhost:8989>, configured as in production; run `npm run build:demo` in `frontend/` first, which also fills in the sign-in |

@@ -541,6 +541,25 @@ production builds only; tests use `frontend/src/test/pwaRegister.ts` in its plac
 Enforced by `frontend/src/pwa/pwa.test.tsx`, `backend/tests/api/test_static.py` and, against a real service
 worker, `frontend/e2e/pwa.spec.ts`.
 
+## Inside the native app
+
+The app for iPhone, iPad and Mac shows this client, unchanged, in a web view at `app://simple-paperless/`. Its rules are in
+`.claude/rules/apple.md`; here is what the client knows of it.
+
+- **Only `frontend/src/lib/nativeShell.ts` knows the bridge**: the message handler, the messages and the address of a scan.
+  `ShellMessagesTests` in `apple/Shell` reads this one file to compare the name and that address with the app's side. Elsewhere
+  ask `isNativeShell()`.
+- **What the device can do comes from `useNativeCapabilities()`**, never from the user agent or the width of the screen. Until the app has
+  answered, and in a browser, it is nothing. The app is asked once (`nativeShell.test.ts`).
+- **The upload dialog has a Scan button if the device can scan** (`FileChooser.tsx`). A scan goes the way of a chosen file, with the same
+  limit. The app hands the file out once, so there is no second attempt: a failure is a message, and the user scans again
+  (`FileChooser.test.tsx`).
+- **No install offer** (`frontend/src/pwa/install.ts`): an iPhone would otherwise be told to use a Share menu that is not there ("says
+  nothing in the native app on an iPhone" in `pwa.test.tsx`). Nor is there a service worker: the app does not serve one, and its
+  files come with it.
+- **The gateway behind it is another program with the same API.** Do not ask `isNativeShell()` to work around a difference between the two:
+  that is a mistake in `apple/Gateway`.
+
 ## Routes
 
 - A page is a `lazy()` import in `frontend/src/routes.tsx`. Eager are only the shell, the session

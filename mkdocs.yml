@@ -109,6 +109,7 @@ nav:
     - Security: trust/security.md
   - Development:
     - Development: development/development.md
+    - App for iPhone, iPad and Mac: development/apple-app.md
     - Translating: development/translating.md
     - Documentation: development/documentation.md
   - Release Notes: release-notes.md

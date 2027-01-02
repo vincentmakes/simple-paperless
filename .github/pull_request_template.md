@@ -43,6 +43,8 @@
 - [ ] CI: Docker image
 - [ ] CI: Website
 - [ ] CI: Translations
+- [ ] CI: Apple gateway
+- [ ] CI: Apple app
 - [ ] Tests added or changed for every change in behaviour; a bug fix has one that failed before
 - [ ] Tried in a browser against the fake server
 - [ ] Tried against a real Paperless-ngx server (version: )
@@ -64,6 +66,13 @@
 - [ ] Colours, radii, icon sizes and durations come from the design tokens
 - [ ] Looked at in the light and the dark theme, at 390 px and at 1280 px
 - [ ] Usable with the keyboard; controls are at least 44 px on a phone
+
+### Apple app
+
+- [ ] A change of the Python gateway's behaviour is ported to `apple/Gateway`, and the cases of a new `make contract` pass there
+- [ ] No list that leaves cases out was widened to get a job green
+- [ ] Nothing in `apple/App/`, `apple/Share/` or `apple/Common/` is said to compile or work unless *Apple app* ran or a Mac was used
+- [ ] No token, server address or file name is in a log line, and no token, server address or path in a message of the bridge
 
 ### Always
 

@@ -8,6 +8,10 @@ It is a client, not a document management system. It stores no documents, no met
 and it has no database. Everything it shows comes from Paperless-ngx at the moment of asking, with
 the permissions of the person who is signed in.
 
+It runs in two ways: as a container that serves the web client to browsers, and as an app for iPhone, iPad and Mac
+(`apple/`), which has the same client and a gateway of its own inside. "The gateway" in this file is the one in Python,
+unless the other is named.
+
 **Current version**: `VERSION` at the repository root, the single source for backend and frontend.
 
 ## Quick start
@@ -45,6 +49,7 @@ or edited. Searching does not load it, so read the file before you plan a change
 | `.claude/rules/gateway.md` | Session, CSRF, upstream client, error mapping, file proxy, uploads, fake server |
 | `.claude/rules/frontend-grids.md` | Document grid, row grouping, selection, columns, phone rows |
 | `.claude/rules/frontend-patterns.md` | Request hooks, providers, pickers, dialogs, upload queue, preview, detail overlay |
+| `.claude/rules/apple.md` | The app for iPhone, iPad and Mac: the gateway in Swift and its contract with this one, the web view, the bridge, the share extension, building and testing |
 | `.claude/rules/website.md` | The website and the documentation pages: sources, themes, languages, generated files, page map, build |
 | `frontend/UI_GUIDELINES.md` | Design system: tokens, layout patterns, phone rules, accessibility |
 | `dev/ARCHITECTURE.md` | Reference: environment variables, error codes, the gateway API |
@@ -68,13 +73,14 @@ test that enforces it. It comes here only if it applies to every change. Keep th
   row's `user_can_change` for one object. Hiding is a courtesy, not a control.
 - **`PAPERLESS_URL` comes from server configuration only.** Never from a request, a header, a form
   or a stored preference: a client-chosen address would turn the gateway into a proxy into the
-  network it runs in.
+  network it runs in. In the Apple app it comes from the native server screen and is kept in the keychain: never from the
+  page, a message of the bridge or a preference that the page has stored.
 - **No generic pass-through.** Every endpoint is a typed route with allow-listed parameters and a
   shaped response. Only `backend/app/services/paperless_client.py` builds upstream URLs;
   `oidc.py` beside it asks the identity provider of a single sign-on, at the addresses that
   Paperless-ngx leads to. A route that forwards unknown parameters, headers or bodies is a defect even when it is convenient.
 - **No database, and no server-side state that has to survive a restart.** The session lives in an
-  encrypted cookie, preferences live in the browser, everything else lives in Paperless-ngx. A
+  encrypted cookie (in the Apple app, in the keychain), preferences live in the browser, everything else lives in Paperless-ngx. A
   feature that seems to need storage is a design decision to raise with the maintainer first.
 - **`/api` responses are never cached by the service worker.** They are one person's documents, and a
   cache would outlive the session and the permission. It holds the app shell only: no
@@ -101,6 +107,9 @@ Gateway   FastAPI · httpx · Python 3.11+ (3.12 in the image) · no database
 Paperless-ngx   PAPERLESS_URL, REST API version 9
 ```
 
+In the Apple app both upper boxes are in one process: a web view shows the same built client at `app://simple-paperless/`, and a
+gateway in Swift answers its `/api/v1/*`. The gateway in Python is the reference for it.
+
 | Path | Contents |
 | --- | --- |
 | `backend/app/api/v1/` | Route handlers, one file per resource |
@@ -115,6 +124,10 @@ Paperless-ngx   PAPERLESS_URL, REST API version 9
 | `frontend/src/theme/` | Design tokens and the MUI theme |
 | `frontend/src/pwa/` | Install offer and update notice of the installable app |
 | `frontend/e2e/` | Browser tests of the production build |
+| `apple/Gateway/` | The gateway in Swift, a port of `backend/app` |
+| `apple/Shell/` | What the Apple app needs around the web view and can do without Apple's own libraries; tested on Linux, like the gateway |
+| `apple/App/`, `apple/Share/`, `apple/Common/` | The Apple app, its share extension, and what both are compiled from; built on a Mac only |
+| `apple/contract/` | The format of the cases by which the two gateways are compared |
 | `docs/` | The documentation pages (MkDocs, `mkdocs.yml`), and the pictures that the README, the pages and the website share |
 | `website/` | The marketing page at simple-paperless.verdet.me, as templates whose texts are in `frontend/src/i18n/locales/`, and the build of it and of the documentation; never in the image |
 
@@ -136,6 +149,8 @@ Paperless-ngx   PAPERLESS_URL, REST API version 9
   fields and never repeats the input in an error.
 - Differences between Paperless-ngx versions are absorbed in `backend/app/services/mappers.py` and
   `backend/app/services/upstream_errors.py`, never in a route and never in the frontend.
+- **A change of the gateway's behaviour is ported to `apple/Gateway` in the same pull request**, or the job *Apple gateway*
+  fails: it replays the API tests, recorded as by `make contract`, against the gateway in Swift.
 - A new setting goes into `Settings` (`backend/app/config.py`), `.env.example` and the table in
   `dev/ARCHITECTURE.md`. `test_defaults_match_the_documented_ones` pins the defaults.
 - Dependencies and their ranges are declared in `backend/pyproject.toml`. The image and CI install the
@@ -143,7 +158,7 @@ Paperless-ngx   PAPERLESS_URL, REST API version 9
   a change to write them. `backend/tests/test_lockfile.py` fails when they do not fit.
 - Ruff, line length 100, rules E, F, I, N, W. Run `make format` and `make lint` before finishing.
 
-Detail → `.claude/rules/gateway.md`
+Detail → `.claude/rules/gateway.md`; for the gateway in Swift, `.claude/rules/apple.md`
 
 ## Frontend conventions
 
@@ -208,6 +223,8 @@ Detail → `.claude/rules/frontend-patterns.md`, `.claude/rules/frontend-grids.m
 - **A pull request that changes an English text changes or removes that key in every other language**, because a
   wrong translation is worse than an English text. `npm run i18n:prune` does the removing. A new key needs nothing.
 - How somebody outside the project adds or improves a language is in `TRANSLATING.md`, which the documentation shows as a page. Keep it true.
+- **The native screens of the Apple app have their texts in String Catalogs** under `apple/`, which these tools do not know. Detail →
+  `.claude/rules/apple.md`
 - Dates and numbers are formatted with `Intl` for the current language, never by hand.
 
 ## Security requirements
@@ -218,6 +235,7 @@ Detail → `.claude/rules/frontend-patterns.md`, `.claude/rules/frontend-grids.m
   `ENVIRONMENT=development` implies.
   Never decide it from the request: a TLS proxy that does not announce itself looks like plain http.
   A single sign-on that has begun has a cookie of its own, encrypted, ten minutes long and `SameSite=Lax`.
+  The Apple app has no cookie: its session is in the keychain, and there too the token never reaches the page.
 - **CSRF**: every unsafe method needs `X-Requested-With: SimplePaperless` and an accepted `Origin`.
   The check is a dependency of the whole API router; do not mount a router beside it.
 - **Files**: only PDF and raster images are ever shown inline. Everything else, SVG and HTML
@@ -245,7 +263,8 @@ Detail → `.claude/rules/frontend-patterns.md`, `.claude/rules/frontend-grids.m
 | Change | Tests |
 | --- | --- |
 | Bug fix | One that fails before the fix and passes after it |
-| Gateway endpoint | Success, what goes upstream, an upstream refusal, a rejected input; its entry in the security lists |
+| Gateway endpoint | Success, what goes upstream, an upstream refusal, a rejected input; its entry in the security lists; its port in `apple/Gateway` |
+| The Apple app | A Swift test, in `apple/Shell` or `apple/Gateway` wherever possible, since only those run on Linux |
 | Service or core module | Unit tests in the matching folder under `backend/tests/` |
 | Component, hook or `lib` helper | A Vitest test next to the source file |
 | A path through the whole app (sign-in, upload, install) | A Playwright test in `frontend/e2e/`, sparingly |
@@ -281,11 +300,15 @@ make coverage  # both again, with how much of the code they reach
 make format    # ruff format and import sorting for the backend
 make lock      # write the lockfiles of the backend and the website (needs uv)
 make test-e2e  # production build, then Playwright against the fake server
+make contract  # records the API tests as cases for the gateway in Swift; run it before its tests
+make apple     # builds the client and writes the Xcode project of the Apple app (a Mac with XcodeGen)
 make site      # builds and checks the website and the documentation; make site-serve shows them
 
 cd frontend && npm run build        # type check + production build
 cd frontend && npm test             # vitest in watch mode
 cd backend && .venv/bin/python -m pytest tests/api/test_documents.py -q
+
+cd apple/Gateway && swift test      # replays the cases; the same in apple/Shell for its tests
 
 cd frontend && npm run i18n:status              # share translated; with "-- de", what German lacks
 cd frontend && npm run i18n:prune               # drop translations of English texts changed since origin/main
@@ -294,13 +317,18 @@ cd frontend && npm run i18n:check -- --base origin/main   # what CI checks: did 
 
 `make test-e2e` needs a browser once: `cd frontend && npx playwright install chromium`.
 
-CI (`.github/workflows/ci.yml`) has eight kinds of job: *Backend lint and tests*, *Frontend lint and build*,
+CI (`.github/workflows/ci.yml`) has ten kinds of job: *Backend lint and tests*, *Frontend lint and build*,
 *Frontend tests* and *End-to-end tests* (three shards each, side by side), *Codespaces demo*, *Docker image*,
-*Website* and *Translations*. *Docker image* starts the image read-only and checks that it serves the app, for
+*Website*, *Translations*, *Apple gateway* and *Apple app*. *Docker image* starts the image read-only and checks that it serves the app, for
 amd64 and, emulated, for arm64. *Website* does what `make site` does. Cloudflare Pages publishes the site from
 `main`; there is no deploy workflow. *Translations* runs the tests in `frontend/src/i18n/` and `i18n:check`, and is
 the only job for a change of the app's translations alone; a `website.json` or a `language.json` concerns *Website* too,
 whose build reads them. From a fork, a pull request with translations may contain nothing else; removing with `i18n:prune` what an English text changed in the same pull request made stale does not count as one.
+
+*Apple gateway* records the cases and runs the tests of both Swift packages on Linux, for a change in `backend/`, in `apple/` or of
+`frontend/src/lib/nativeShell.ts`. *Apple app* runs them again on a Mac, where the network code of the system is another one, then tests the app
+on the Mac and in an iPhone simulator against the fake, and builds the release. It runs for a change in `apple/`, of what the built
+client is made from, of the fake or of the `Makefile`, and not for one in the rest of `backend/`.
 
 **A pull request runs only the jobs that its files concern**; `main` runs all of them with every commit. Which
 files concern which job is decided by `scripts/ci/areas.sh`, whose examples are in `scripts/ci/areas.test.sh`.
@@ -323,7 +351,7 @@ workflow.
 ## Versioning and changelog
 
 - `VERSION` is the only place to change a version. The backend reads it in `backend/app/config.py`,
-  the frontend in `frontend/vite.config.ts`. `backend/pyproject.toml` and `frontend/package.json`
+  the frontend in `frontend/vite.config.ts`, the Apple app through `apple/scripts/write-version.sh`. `backend/pyproject.toml` and `frontend/package.json`
   keep the placeholder `0.0.0`.
 - **The README, the website and the other docs name no version of the app that would need a bump, and say nothing about
   how far it has been tested or how mature it is.** What a session did not verify is that session's own

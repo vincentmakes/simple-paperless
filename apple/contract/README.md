@@ -12,6 +12,8 @@ The cases are generated, not committed. Run this before `swift test`:
 make contract      # empties apple/contract/cases/ of *.json and writes it anew
 ```
 
+In CI the jobs *Apple gateway* and *Apple app* record them anew each time.
+
 The recorder is `backend/tests/contract.py`. Its table `EXCLUDED` lists the tests that leave no case,
 each with the reason. A test that fails or is skipped leaves none either.
 

@@ -3,6 +3,8 @@
 Simple Paperless is a web client for an existing [Paperless-ngx](https://docs.paperless-ngx.com/)
 server. It never stores documents or metadata of its own. This file is the reference for its
 configuration and API; the rules for changing it are in `CLAUDE.md` and `.claude/rules/gateway.md`.
+The same client also runs inside an [app for iPhone, iPad and Mac](#the-app-for-iphone-ipad-and-mac), which has a gateway of its
+own; that section says what differs there.
 
 ```text
 Browser  (React 19, MUI 6, AG Grid Community, React Router, i18next, pdf.js, PWA)
@@ -656,6 +658,110 @@ Character maps, standard fonts and JavaScript image decoders are served from
 `/assets/pdfjs/<version>/`. A plugin in `frontend/vite.config.ts` copies them out of the package. The
 Content Security Policy allows no other origin and no WebAssembly.
 
+## The app for iPhone, iPad and Mac
+
+`apple/` is an app that shows the built web client, unchanged, in one web view and answers its requests itself. No Simple Paperless is
+hosted for it. The rules for changing it are in `.claude/rules/apple.md`, how to build it is in `docs/development/apple-app.md`.
+
+```text
+App   ┌ WKWebView  the built client, at app://simple-paperless/ ─── "simplePaperless" ──→ Bridge → scanner
+      │    │  every request
+      │ SchemeHandler → ShellRouter ─┬─ /api/*            gateway in Swift (apple/Gateway)
+      │                              ├─ /shell/inbox/<id>  a scanned file, once
+      │                              └─ everything else    files of the client, from the bundle
+      └ native screens: the server's address, downloads
+Share extension → Gateway.upload(fileAt:named:)
+           │
+           │  Authorization: Token <the signed-in user's own token>
+Paperless-ngx  (the address typed on the native screen; REST API version 9)
+```
+
+### What differs from the container
+
+| | Container | App |
+| --- | --- | --- |
+| Gateway | Python, `backend/app` | Swift, `apple/Gateway`, a port of it, in the process of the app |
+| Address of Paperless-ngx | `PAPERLESS_URL` | Typed on a native screen and checked before it is stored. http only for an IP address, a `.local` name or a name without a dot |
+| Session | Encrypted cookie with an age | Keychain, until signing out, another server, or a token that is no longer accepted |
+| CSRF | `X-Requested-With` and `Origin` | `X-Requested-With` |
+| Sign-in | Password, API token, single sign-on | Password or API token; `GET /auth/sso` answers `{ "provider": null }` |
+| Rate limit of the sign-in | `LOGIN_RATE_LIMIT` | None |
+| Files at once | 60, and 16 per user; above that 429 after a wait | 6; above that 502 `paperless_unreachable` after a wait |
+| Security headers | See [Content Security Policy](#content-security-policy) | The same, without `Strict-Transport-Security` and `Cross-Origin-Opener-Policy` |
+| Signing out | `Clear-Site-Data: "cache"` | The app removes the cache of the web view |
+| `Vary` of files | `Cookie` | None |
+| Proxy settings | `HTTPS_PROXY` and the like are ignored | Those of the system apply |
+| Certificates | Public CAs, or `PAPERLESS_CA_BUNDLE` | Those that the device trusts |
+| Service worker, manifest, install offer | Yes | No; a new client comes with a new version of the app |
+| Downloads | By the browser | Fetched by the app, then the share sheet or, on a Mac, a save panel |
+| Long PDF | pdf.js loads the parts that are looked at | pdf.js loads the whole file, since it asks for ranges at http and https only |
+| Progress of an upload | In percent | Not known |
+
+### Addresses in the web view
+
+The origin is `app://simple-paperless`. Any other `app:` address is a 403 `permission_denied`.
+
+| Address | Answer |
+| --- | --- |
+| `/api/v1/*` | The gateway API above. While no server is set: 401 `not_authenticated` |
+| `/shell/inbox/<id>` | `GET`: a file that the app hands to the page, with `no-store`, `sandbox` and `attachment`. Once, and for ten minutes at most; 404 after that. Any other method is a 405 |
+| `/shell/*` | 404 |
+| A file of the client | The file, with the type and the `Cache-Control` as in the table under [Documents](#documents) |
+| `/assets/*` without a file | 404 |
+| `/sw.js`, `/registerSW.js`, `/manifest.webmanifest` | 404, and not in the bundle |
+| Anything else | `index.html` |
+
+Where a link leads: a page of the client stays in the web view, `/api/v1/documents/{id}/download` becomes a download, and `http`, `https`
+and `mailto` open in the system's browser or mail program. Any other scheme is refused.
+
+### Messages of the page to the app
+
+Through the message handler `window.webkit.messageHandlers.simplePaperless`, whose `postMessage` returns a promise. Only the main frame of
+the app's own origin is answered.
+
+| Message | Answer |
+| --- | --- |
+| `{ "type": "capabilities" }` | `{ "scan": boolean }`: whether the device has a document camera. Never on a Mac |
+| `{ "type": "scan" }` | Opens the scanner. `{ "file": { "id", "name", "type", "size" } }`, to be fetched from `/shell/inbox/<id>`, or `{ "file": null }` when the user has cancelled |
+
+Anything else is rejected, with one of the texts of `ShellRefusal`, which are for developers: `unknown message`, `not allowed`,
+`scanning is not available`, `the scanner is open already`, `the scan failed`.
+
+### What is stored where
+
+| What | Where |
+| --- | --- |
+| Address of the server | Keychain, `me.verdet.simplepaperless.server` |
+| Token and user name | Keychain, `me.verdet.simplepaperless.session`, under the address of the server that issued it |
+| Preferences of the page | `localStorage` of the web view, under the same names as in a browser. Removed when the server is changed |
+| Thumbnails and files the page has shown | Cache of the web view, for as long as `Cache-Control` says. Removed at sign-out |
+| Uploads, downloads and scans in progress | `shell` in the temporary folder of the app. Each is deleted when it has served, and the folder at every start |
+| Files that are being shared | A folder `share-…` in the temporary folder of the extension, deleted at the end of the share. One that was left behind goes with the first share after a day |
+
+Both keychain items are for this device only, are not synchronised, and can be read from the first unlock after a restart on. App and share
+extension have them in common through a keychain group, which needs a signature with a team.
+
+### Settings
+
+There is none to set but the address of the server. The others have the defaults of the container:
+
+| Setting | In the app |
+| --- | --- |
+| `PAPERLESS_PUBLIC_URL` | The address of the server |
+| `MAX_UPLOAD_MB` | 100 |
+| `MAX_DOCUMENTS` | 10000 |
+| `PAPERLESS_TIMEOUT_SECONDS` | 30 |
+| `RESCAN_TAG` | Empty |
+
+### Build
+
+`make apple` builds the client, writes `apple/Version.xcconfig` from `VERSION` and the number of commits (or `BUILD_NUMBER`), and makes
+`apple/SimplePaperless.xcodeproj` from `apple/project.yml` with XcodeGen. None of the three results is committed. A build phase,
+`apple/scripts/copy-client.sh`, copies `frontend/dist` into the app. The app needs iOS 17 or macOS 14.
+
+The two gateways are held together by recorded cases: `make contract` writes each test of `backend/tests/api/` into
+`apple/contract/cases/`, and the tests of `apple/Gateway` replay them. The format is in `apple/contract/README.md`.
+
 ## Local development
 
 `backend/fake_paperless/` is an in-memory stand-in for Paperless-ngx with a seeded demo archive.
@@ -666,6 +772,7 @@ make dev-fake      # fake Paperless-ngx on :8010   (users: demo/demo, reader/rea
 make dev-backend   # gateway on :8000, PAPERLESS_URL=http://localhost:8010
 make dev-frontend  # Vite on :5173, proxies /api to :8000
 make demo          # built client (npm run build:demo) + gateway on :8989 and the fake on :8010, configured as in production
+make contract      # records the API tests as cases for the gateway in Swift, in apple/contract/cases/ (not committed)
 ```
 
 | User | Password | May |
