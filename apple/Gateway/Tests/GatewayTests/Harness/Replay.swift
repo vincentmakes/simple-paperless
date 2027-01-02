@@ -107,9 +107,17 @@ actor StubTransport: UpstreamTransport {
 
         let failure = try exchange.error.map(failure)
         guard let response = exchange.response else { throw failure! }
+        var headers = response.headers
+        var data = response.body.data
+        // The recording has the bytes as they were on the wire. To undo the encoding, and to take away the two headers
+        // that are wrong afterwards, is what `UpstreamTransport` demands of every transport.
+        if headers["content-encoding"] == "gzip" {
+            data = try Gunzip.unpack(data)
+            headers["content-encoding"] = nil
+            headers["content-length"] = nil
+        }
         return UpstreamResponse(
-            status: response.status, headers: response.headers,
-            body: stream(response.body.data, endingIn: failure))
+            status: response.status, headers: headers, body: stream(data, endingIn: failure))
     }
 
     /// What was wrong, and what is missing. To be asked once the gateway has answered.

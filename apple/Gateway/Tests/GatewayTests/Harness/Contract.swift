@@ -10,19 +10,6 @@ enum Contract {
     /// This list must be empty when stage 2 ends. Whoever ports a route takes its entries out; an entry that
     /// fits no case fails `theListsFitTheCases`.
     static let pendingModules = [
-        // GET /tasks/{task_id}; the one about rotating wants GET /documents/{document_id}/preview as well.
-        "test_documents.py::test_a_queued_bulk_edit_is_done_when_its_task_is",
-        "test_documents.py::test_rotate_is_done_when_the_document_has_a_new_version",
-        // GET /documents/{document_id}/thumb and /preview.
-        "test_documents.py::test_paperless_answers_with_an_error",
-        "test_documents.py::test_paperless_does_not_answer",
-        "test_documents.py::test_unknown_document",
-        // POST /documents/upload.
-        "test_documents.py::test_a_reader_cannot_write",
-        "test_files.py",
-        "test_uploads.py",
-        // POST /documents/upload and GET /tasks/{id}.
-        "test_nested_tags.py::test_an_uploaded_document_gets_the_parents_too",
         // Needs no route. The list and the settings are asked for side by side, and the recording lacks the
         // second request: its server answers without a pause, so Python cancels that request before it begins.
         // Over a network it sends both, as here; `aRefusedListIsAnError` in SavedViewTests.swift has the rest.

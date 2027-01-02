@@ -117,7 +117,8 @@ struct PaperlessClient: Sendable {
         var jsonIfReadable: JSONValue? { try? JSONValue(parsing: body) }
 
         func json() throws -> JSONValue {
-            guard let value = jsonIfReadable else {
+            // `null` is no answer either, as in Python.
+            guard let value = jsonIfReadable, value != .null else {
                 throw ApiError.paperless(
                     "Paperless-ngx did not answer with JSON. Check PAPERLESS_URL.")
             }
@@ -141,7 +142,8 @@ struct PaperlessClient: Sendable {
         }
     }
 
-    private func read(
+    /// The whole answer, whatever its status is.
+    func read(
         _ response: UpstreamResponse, _ method: HTTPMethod, _ path: UpstreamPath
     ) async throws -> Answer {
         do {
@@ -153,7 +155,8 @@ struct PaperlessClient: Sendable {
         }
     }
 
-    private func checked(
+    /// Throws the gateway's error for anything but a 2xx.
+    func checked(
         _ answer: Answer, _ method: HTTPMethod, _ path: UpstreamPath
     ) throws -> Answer {
         guard (200..<300).contains(answer.status) else { throw error(for: answer, method, path) }

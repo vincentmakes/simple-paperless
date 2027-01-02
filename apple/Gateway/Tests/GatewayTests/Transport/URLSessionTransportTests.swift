@@ -1,0 +1,318 @@
+import Foundation
+import Testing
+
+@testable import Gateway
+
+/// What `UpstreamTransport` demands, against a server on this computer.
+@Suite(.timeLimit(.minutes(1))) struct URLSessionTransportTests {
+    private let transport = URLSessionTransport()
+
+    private func request(
+        _ server: LoopbackServer, _ target: String = "/", method: String = "GET",
+        headers: HeaderList = [:], body: RequestBody = .none, timeout: Double = 20
+    ) -> UpstreamRequest {
+        UpstreamRequest(
+            method: method, url: URL(string: server.url + target)!, headers: headers, body: body,
+            timeout: timeout)
+    }
+
+    /// Waits for what happens on another thread.
+    private func eventually(_ condition: () -> Bool) async -> Bool {
+        for _ in 0..<500 {
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return condition()
+    }
+
+    @Test func headersGoOutAsTheyAre() async throws {
+        let server = try LoopbackServer { request, connection in
+            let text = request.head
+            connection.send(
+                "HTTP/1.1 200 OK\r\nContent-Length: \(text.utf8.count)\r\nConnection: close\r\n\r\n\(text)")
+        }
+        let response = try await transport.send(
+            request(
+                server, "/api/x/?a=b%20c%2Fd",
+                headers: [
+                    "User-Agent": "simple-paperless", "Authorization": "Token abc", "Accept": "x/y",
+                    "Accept-Encoding": "identity", "If-None-Match": "\"1\"", "Range": "bytes=5-14",
+                ]))
+        let head = String(decoding: try await response.body.collect(), as: UTF8.self)
+        let lines = head.components(separatedBy: "\r\n")
+        #expect(lines[0] == "GET /api/x/?a=b%20c%2Fd HTTP/1.1")
+        let allowed = Set([
+            "host: 127.0.0.1:\(server.port)", "user-agent: simple-paperless", "authorization: token abc",
+            "accept: x/y", "accept-encoding: identity", "if-none-match: \"1\"", "range: bytes=5-14",
+        ])
+        let sent = Set(lines.dropFirst().map { $0.lowercased() })
+        #expect(allowed.isSubset(of: sent))
+        #expect(sent.subtracting(allowed).isSubset(of: ["connection: keep-alive", "accept-language: *"]))
+    }
+
+    @Test(arguments: [301, 302, 303, 307, 308]) func aRedirectIsTheAnswer(status: Int) async throws {
+        let asked = Counter()
+        let server = try LoopbackServer { _, connection in
+            asked.increase()
+            connection.send(
+                "HTTP/1.1 \(status) Moved\r\nLocation: /elsewhere\r\nContent-Length: 2\r\n"
+                    + "Connection: close\r\n\r\nhi")
+        }
+        let response = try await transport.send(request(server))
+        #expect(response.status == status && response.headers["Location"] == "/elsewhere")
+        _ = try await response.body.collect()
+        #expect(asked.value == 1)
+    }
+
+    @Test func nothingIsRememberedFromOneRequestToTheNext() async throws {
+        let server = try LoopbackServer { request, connection in
+            let isClean =
+                request.header("Cookie") == nil && request.header("If-None-Match") == nil
+                && request.header("If-Modified-Since") == nil
+            connection.send(
+                "HTTP/1.1 200 OK\r\nSet-Cookie: sessionid=1; Path=/\r\nCache-Control: max-age=3600\r\n"
+                    + "ETag: \"1\"\r\nLast-Modified: Tue, 01 Dec 2026 00:00:00 GMT\r\n"
+                    + "Content-Length: 5\r\nConnection: close\r\n\r\n\(isClean ? "clean" : "dirty")")
+        }
+        for _ in 0..<3 {
+            let response = try await transport.send(request(server))
+            #expect(try await response.body.collect() == Data("clean".utf8))
+        }
+    }
+
+    /// Paperless-ngx asks for a password when it does not like the token.
+    @Test(arguments: ["Basic realm=\"api\"", "Token", "Digest realm=\"x\", nonce=\"y\"", "Negotiate"])
+    func aQuestionForAPasswordIsTheAnswer(challenge: String) async throws {
+        let asked = Counter()
+        let server = try LoopbackServer { _, connection in
+            asked.increase()
+            connection.send(
+                "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: \(challenge)\r\nContent-Length: 2\r\n"
+                    + "Connection: close\r\n\r\nno")
+        }
+        let response = try await transport.send(
+            request(server, headers: ["Authorization": "Token abc"]))
+        #expect(response.status == 401)
+        #expect(try await response.body.collect() == Data("no".utf8))
+        #expect(asked.value == 1)
+    }
+
+    @Test func aCompressedAnswerIsDecodedAndItsHeadersFit() async throws {
+        // gzip of 1000 times "x".
+        let packed = Data(base64Encoded: "H4sIAAAAAAAC/6uoGAWjYBQMdwAA5slBO+gDAAA=")!
+        let server = try LoopbackServer { _, connection in
+            connection.send(
+                "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: \(packed.count)\r\n"
+                    + "Content-Type: application/json\r\nConnection: close\r\n\r\n")
+            _ = connection.send(packed)
+        }
+        let response = try await transport.send(
+            request(server, headers: ["Accept-Encoding": "gzip, deflate"]))
+        #expect(
+            response.headers["Content-Encoding"] == nil && response.headers["Content-Length"] == nil)
+        #expect(response.headers["Content-Type"] == "application/json")
+        #expect(try await response.body.collect() == Data(repeating: UInt8(ascii: "x"), count: 1000))
+    }
+
+    @Test func aPlainAnswerKeepsItsLength() async throws {
+        let server = try LoopbackServer { _, connection in
+            connection.send(
+                "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-2/9\r\nContent-Length: 3\r\n"
+                    + "Connection: close\r\n\r\nabc")
+        }
+        let response = try await transport.send(
+            request(server, headers: ["Accept-Encoding": "identity"]))
+        #expect(response.status == 206 && response.headers["Content-Length"] == "3")
+        #expect(response.headers["Content-Range"] == "bytes 0-2/9")
+    }
+
+    @Test(arguments: [204, 304]) func anAnswerWithoutABody(status: Int) async throws {
+        let server = try LoopbackServer { _, connection in
+            connection.send("HTTP/1.1 \(status) X\r\nETag: \"1\"\r\nConnection: close\r\n\r\n")
+        }
+        let response = try await transport.send(request(server))
+        #expect(response.status == status && response.headers["ETag"] == "\"1\"")
+        #expect(try await response.body.collect().isEmpty)
+    }
+
+    /// The answer is there before its body is, and letting go of it ends the connection.
+    @Test func theBodyIsStreamedAndReleased() async throws {
+        let ended = Counter()
+        let server = try LoopbackServer { _, connection in
+            connection.send("HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\nfirst")
+            connection.waitForTheEnd()
+            ended.increase()
+        }
+        let response = try await transport.send(request(server))
+        #expect(response.status == 200)
+        for try await chunk in response.body {
+            #expect(chunk == Data("first".utf8))
+            break
+        }
+        #expect(await eventually { ended.value == 1 })
+    }
+
+    @Test func anAnswerThatNobodyReadsIsReleased() async throws {
+        let ended = Counter()
+        let server = try LoopbackServer { _, connection in
+            connection.send("HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\nfirst")
+            connection.waitForTheEnd()
+            ended.increase()
+        }
+        do { _ = try await transport.send(request(server)) }
+        #expect(await eventually { ended.value == 1 })
+    }
+
+    @Test func aCancelledRequestEnds() async throws {
+        let asked = Counter()
+        let ended = Counter()
+        let server = try LoopbackServer { _, connection in
+            asked.increase()
+            connection.waitForTheEnd()
+            ended.increase()
+        }
+        let request = request(server)
+        let transport = transport
+        let sending = Task { _ = try await transport.send(request) }
+        #expect(await eventually { asked.value == 1 })
+        sending.cancel()
+        await #expect(throws: CancellationError.self) { try await sending.value }
+        #expect(await eventually { ended.value == 1 })
+    }
+
+    @Test func aReaderThatIsCancelledWhileItWaits() async throws {
+        let ended = Counter()
+        let server = try LoopbackServer { _, connection in
+            connection.send("HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\n")
+            connection.waitForTheEnd()
+            ended.increase()
+        }
+        let body = try await transport.send(request(server)).body
+        let reading = Task { _ = try await body.collect() }
+        try await Task.sleep(for: .milliseconds(100))
+        reading.cancel()
+        await #expect(throws: CancellationError.self) { try await reading.value }
+        #expect(await eventually { ended.value == 1 })
+    }
+
+    /// 64 MB do not pile up because the reader takes its time.
+    @Test func aSlowReaderHoldsUpTheServer() async throws {
+        let sent = Counter()
+        let size = 64
+        let server = try LoopbackServer { _, connection in
+            connection.send(
+                "HTTP/1.1 200 OK\r\nContent-Length: \(size * 1024 * 1024)\r\nConnection: close\r\n\r\n")
+            for number in 0..<size {
+                guard connection.send(Data(repeating: UInt8(number), count: 1024 * 1024)) else { return }
+                sent.increase()
+            }
+        }
+        // A pause that is longer than the timeout: the reader's time is not the server's.
+        let body = try await transport.send(request(server, timeout: 1)).body
+        var reader = body.makeAsyncIterator()
+        var received = try await reader.next()?.count ?? 0
+        try await Task.sleep(for: .seconds(1.5))
+        #if !canImport(FoundationNetworking)
+            // On Linux a task cannot be held up; see `Exchange.highWater`.
+            #expect(sent.value < 20, "the server could send \(sent.value) MB")
+        #endif
+        var isRight = true
+        while let chunk = try await reader.next() {
+            isRight = isRight && chunk.first == UInt8(received / (1024 * 1024))
+            received += chunk.count
+        }
+        #expect(isRight && received == size * 1024 * 1024)
+    }
+
+    @Test func aBodyAndAFileAreSentWhole() async throws {
+        let server = try LoopbackServer { request, connection in
+            var sum = 0
+            for byte in request.body { sum = (sum &* 31 &+ Int(byte)) & 0xFFFF_FFFF }
+            let text =
+                "\(request.head.prefix { $0 != " " }) \(request.body.count) \(sum) "
+                + "\(request.header("Content-Type") ?? "-") \(request.header("Transfer-Encoding") ?? "-")"
+            connection.send(
+                "HTTP/1.1 200 OK\r\nContent-Length: \(text.utf8.count)\r\nConnection: close\r\n\r\n\(text)")
+        }
+        let data = Data((0..<3_000_000).map { UInt8(truncatingIfNeeded: $0 / 7) })
+        var sum = 0
+        for byte in data { sum = (sum &* 31 &+ Int(byte)) & 0xFFFF_FFFF }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try data.write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        for (method, body) in [("POST", RequestBody.file(file)), ("PATCH", .data(data))] {
+            let response = try await transport.send(
+                request(server, method: method, headers: ["Content-Type": "x/y"], body: body))
+            let text = String(decoding: try await response.body.collect(), as: UTF8.self)
+            #expect(text == "\(method) 3000000 \(sum) x/y -")
+        }
+    }
+
+    // ── What goes wrong ──────────────────────────────────────────────────────
+
+    @Test func nobodyListens() async throws {
+        let port: UInt16
+        do { port = try LoopbackServer { _, _ in }.port }
+        for address in ["http://127.0.0.1:\(port)/", "http://nobody.invalid/"] {
+            await #expect(throws: UpstreamFailure.unreachable) {
+                _ = try await transport.send(
+                    UpstreamRequest(
+                        method: "GET", url: URL(string: address)!, headers: [:], body: .none, timeout: 10))
+            }
+        }
+    }
+
+    @Test func aServerThatSaysNothing() async throws {
+        let server = try LoopbackServer { _, connection in connection.waitForTheEnd() }
+        await #expect(throws: UpstreamFailure.timeout) {
+            _ = try await transport.send(request(server, timeout: 0.3))
+        }
+    }
+
+    /// The timeout is for the next bytes, not for the whole answer.
+    @Test func aServerThatIsSlowAndOneThatStops() async throws {
+        let server = try LoopbackServer { request, connection in
+            connection.send("HTTP/1.1 200 OK\r\nContent-Length: 8\r\nConnection: close\r\n\r\n")
+            for _ in 0..<(request.target == "/slow" ? 8 : 4) {
+                Thread.sleep(forTimeInterval: 0.2)
+                connection.send("x")
+            }
+            connection.waitForTheEnd()
+        }
+        let slow = try await transport.send(request(server, "/slow", timeout: 0.8))
+        #expect(try await slow.body.collect().count == 8)
+        let stops = try await transport.send(request(server, "/stops", timeout: 0.8))
+        await #expect(throws: UpstreamFailure.timeout) { try await stops.body.collect() }
+    }
+
+    @Test(arguments: ["", "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nhalf", "nonsense\r\n\r\n"])
+    func aConnectionThatBreaks(answer: String) async throws {
+        let server = try LoopbackServer { _, connection in connection.send(answer) }
+        await #expect(throws: UpstreamFailure.interrupted) {
+            _ = try await transport.send(request(server)).body.collect()
+        }
+    }
+
+    @Test func aCrowdGetsThroughFewConnections() async throws {
+        let open = Counter()
+        let server = try LoopbackServer { _, connection in
+            open.increase()
+            Thread.sleep(forTimeInterval: 0.02)
+            open.decrease()
+            connection.send("HTTP/1.1 200 OK\r\nContent-Length: 1\r\nConnection: close\r\n\r\nx")
+        }
+        let transport = transport
+        let request = request(server)
+        let count = try await withThrowingTaskGroup(of: Int.self) { group in
+            for _ in 0..<60 {
+                group.addTask { try await transport.send(request).body.collect().count }
+            }
+            return try await group.reduce(0, +)
+        }
+        #expect(count == 60)
+        #if !canImport(FoundationNetworking)
+            // The `URLSession` of Linux does not keep to `httpMaximumConnectionsPerHost`.
+            #expect(open.highest <= 8, "\(open.highest) at once")
+        #endif
+    }
+}

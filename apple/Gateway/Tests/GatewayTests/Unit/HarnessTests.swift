@@ -362,6 +362,66 @@ import Testing
         #expect(Comparison.difference(["a": 1, "b": 2], ["b": 2, "a": 1], at: "body") == nil)
     }
 
+    /// The gateway sends an upload from a file, which is gone once it has been sent.
+    @Test func aFormInAFile() throws {
+        let form = { (text: String) in
+            Data("--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n\(text)\r\n--b--\r\n".utf8)
+        }
+        let headers: HeaderList = ["content-type": "multipart/form-data; boundary=b"]
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try form("1").write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let sent = UpstreamRequest(
+            method: "POST", url: URL(string: "http://nas/")!, headers: headers, body: .file(file), timeout: 1)
+        for (text, isSame) in [("1", true), ("2", false)] {
+            let recorded = Case.Message(headers: headers, body: .bytes(form(text)))
+            #expect(try Comparison.request(sent: sent, recorded: recorded).isEmpty == isSame)
+        }
+    }
+
+    @Test func thePackedAnswerOfAServerIsUnpackedAsByATransport() async throws {
+        // Two blocks by Python's `zlib`, one with fixed codes and one with codes of its own.
+        for (packed, text) in Self.packed {
+            let packed = Data(base64Encoded: packed)!
+            let stub = StubTransport(
+                [
+                    Case.Exchange(
+                        request: Case.Message(method: "GET", url: "/x", headers: [:], body: .none),
+                        response: Case.Message(
+                            status: 200,
+                            headers: ["content-encoding": "gzip", "content-length": "9", "etag": "1"],
+                            body: .bytes(packed)), error: nil)
+                ], origin: "http://nas")
+            let response = try await stub.send(
+                UpstreamRequest(
+                    method: "GET", url: URL(string: "http://nas/x")!, headers: [:], body: .none, timeout: 1))
+            #expect(response.headers == ["etag": "1"])
+            #expect(String(decoding: try await response.body.collect(), as: UTF8.self) == text)
+            #expect(await stub.problems().isEmpty)
+            #expect(throws: (any Error).self) { try Gunzip.unpack(packed.dropLast(12)) }
+        }
+    }
+
+    private static let packed: [(String, String)] = [
+        ("H4sIAAAAAAAC/0tMSk5EQgCjjCfTDwAAAA==", "abcabcabcabcabc"),
+        (
+            "H4sIAAAAAAAC/02WTa50NwhE51lFlmAbMHhBGUT6lP0PQ+t1Hd7oqmmbn4Iq/Off//75e/315/PZPx//+byv8f58T/"
+                + "x87fvbv//f7/H63t5L3o4s7nIln09O5fWELPU9Y8cVUHnJs7ss9T0T53sr8uvnyvOVJXUmdavk58nzu1Sh8Hspo72V"
+                + "5CbvfVTKNqpzCg4wuMByQSqF3S4HGeF7FthsenDW99yx9b17fG1hqBjnYkvOFXef/BkxbCtu464OmPIzV85GHZaqzU"
+                + "r12hMGvoSLg5Wb8HMXpn6Fsyd9ph2x1KHYtNrotau1QbcjsT2du0t3O9jW1CrGDcW9qVxuKb9cwfgoRppqy1C9mcIg"
+                + "n3ApqFBH+JXDlyucq4T9ox/tRDZX395VL1+tYRuDtc5YfTG+V/d7kuV0byLtfQyrM4f7Mpy7mNjzi93GbJ9g4E/Cgv"
+                + "OGGsMX8xjCwCx70M33Hd0gWsOGtQp6bfV4h6nxe6ZhR2G9c/YaHu74vYzdzskhncxy8s1HFTW1NYuxDg5vgc4bzN4I"
+                + "wgPfbqBQP4tenJWIwv6lCoYsbHp8PuEkFszD+SUNh9k5tjlrPsqS+PWJ5kYOzuS2VJBvMOOt5UQL2HCafDp74c1pTO"
+                + "V3GHYy2AcJF09DjZjB2l4YRHvw+7xQj3sO1fnWu0T6mBJbD+tGXRpdebCDDrU6IoAHxTLbbCtD28xKVdioYBPgYUUv"
+                + "LQwRjVHWC99ai0eDC2HOUeu8SHiNrveOw8oGaLqtkew1+5UNu3yspbO+2T8fliLwRGuu8Dw47DS3o3z7b1XRS3z2OX"
+                + "uyh144eLBRPZJ1cmef3MtCSba0Z8xKYZ/3S4Foxd73d9Rjf7wPYm2WyExJ7IV1z3uj2csbhHdJ/80KM94vYaXMwnnn"
+                + "9BZTFRHU1vP/WG68m6LlSh6S91W/eYhWS/hGD5/OtibIwwt1qC/xRlqhbn4mTntzx2JxLs3DHS25Nlabsz4efPzGRI"
+                + "vJ4ZLZp5nykFRxp7aeHFX8IYDOPtBpxFjMa7b1At+GjL2+6UUeOpTTtzS62ftePU6n8xnMQ87GaUnAeufFmcxZJtOX"
+                + "M5NZTGqvFmVWi6muxazXvD5rw4s6sKUOHCqDWTV860cI75GAmxUwtuFVhyrpW+80dbMKJahCH+p9VON/bR4/W1IMAA"
+                + "A=", (0..<300).map { "line \($0 * $0)\n" }.joined()
+        ),
+    ]
+
     @Test func places() {
         #expect(Comparison.location(in: "filters.tags.0: Words") == "filters.tags.0")
         #expect(Comparison.location(in: "Input tag: words") == nil)

@@ -23,9 +23,9 @@ import Testing
 
     @Test(arguments: [
         ("GET", "/api/v1/health", "200 -"), ("GET", "/api/v1/%68ealth?x=1", "200 -"),
-        ("POST", "/api/v1/health", "405 method_not_allowed"),
-        ("HEAD", "/api/v1/health", "405 method_not_allowed"),
-        ("GET", "/api/v1/auth/login", "405 method_not_allowed"), ("GET", "/api/v1/nope", "404 not_found"),
+        ("POST", "/api/v1/health", "404 not_found"),
+        ("HEAD", "/api/v1/health", "404 not_found"),
+        ("GET", "/api/v1/auth/login", "404 not_found"), ("GET", "/api/v1/nope", "404 not_found"),
         ("GET", "/api/v1/health/", "404 not_found"), ("GET", "/api/v1//health", "404 not_found"),
         ("GET", "/api/v1", "404 not_found"), ("GET", "/api", "404 not_found"), ("GET", "/", "404 not_found"),
         ("GET", "", "404 not_found"), ("GET", "/index.html", "404 not_found"),

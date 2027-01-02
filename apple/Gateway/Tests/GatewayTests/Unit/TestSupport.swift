@@ -51,9 +51,18 @@ final class LogBook: GatewayLogger, @unchecked Sendable {
 final class Counter: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
+    private var most = 0
 
-    func increase() { lock.withLock { count += 1 } }
+    func increase() {
+        lock.withLock {
+            count += 1
+            most = max(most, count)
+        }
+    }
+    func decrease() { lock.withLock { count -= 1 } }
     var value: Int { lock.withLock { count } }
+    /// The highest value it ever had.
+    var highest: Int { lock.withLock { most } }
 }
 
 let user: JSONValue = [

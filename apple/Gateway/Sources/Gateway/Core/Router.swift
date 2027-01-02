@@ -77,6 +77,7 @@ struct Router: Sendable {
         + MetadataRoutes.all
         + DocumentRoutes.all
         + SavedViewRoutes.all
+        + FileRoutes.all + UploadRoutes.all
 
     static let prefix = "/api/v1"
 
@@ -93,14 +94,12 @@ struct Router: Sendable {
         }
         let segments = path.dropFirst(Self.prefix.count)
             .split(separator: "/", omittingEmptySubsequences: false).map(String.init)
-        var isKnownPath = false
-        for route in routes {
-            guard let parameters = route.parameters(in: segments) else { continue }
-            if route.method.rawValue == method { return (route, parameters) }
-            isKnownPath = true
+        for route in routes where route.method.rawValue == method {
+            if let parameters = route.parameters(in: segments) { return (route, parameters) }
         }
-        throw isKnownPath
-            ? ApiError(405, "method_not_allowed", "Method not allowed.") : Self.noSuchRoute
+        // Also for a path that another method has: the route for unknown paths of the Python gateway takes
+        // every method, so there is no 405.
+        throw Self.noSuchRoute
     }
 
     private static let noSuchRoute = ApiError.notFound("There is no such API route.")
