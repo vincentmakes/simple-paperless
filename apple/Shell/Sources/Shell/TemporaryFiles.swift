@@ -11,6 +11,14 @@ public struct TemporaryFiles: Sendable {
 
     public var inbox: URL { root.appendingPathComponent("inbox") }
 
+    /// The folder for the forms of uploads, which the gateway expects to be there: ask for it again after
+    /// `removeAll()`. If it cannot be made, only uploads fail, and the app still shows documents.
+    public func uploads() -> URL {
+        let folder = root.appendingPathComponent("uploads", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+
     /// For the start of the app, before anything else uses the folder.
     public func removeAll() {
         try? FileManager.default.removeItem(at: root)

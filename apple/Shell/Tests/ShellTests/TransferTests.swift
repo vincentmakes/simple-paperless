@@ -111,3 +111,25 @@ import Testing
         #expect(try files.newFile() != files.newFile())
     }
 }
+
+@Suite struct TemporaryFilesTests {
+    private let folder = Folder()
+
+    /// The gateway leaves the form of an upload behind when the process ends in the middle of it.
+    @Test func theFormsOfUploadsGoWithTheRest() {
+        let files = TemporaryFiles(root: folder.url.appendingPathComponent("tmp"))
+        let uploads = files.uploads()
+        #expect(uploads.deletingLastPathComponent().path == files.root.path)
+        #expect(folder.contents == ["tmp", "tmp/uploads"])
+
+        folder.write("somebody's letter", to: "tmp/uploads/upload-1")
+        // Asking again, as for another server, leaves an upload that is under way alone.
+        #expect(files.uploads() == uploads)
+        #expect(folder.contents == ["tmp", "tmp/uploads", "tmp/uploads/upload-1"])
+
+        files.removeAll()
+        #expect(folder.contents == [])
+        #expect(files.uploads() == uploads)
+        #expect(folder.contents == ["tmp", "tmp/uploads"])
+    }
+}

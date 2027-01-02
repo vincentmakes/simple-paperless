@@ -97,7 +97,7 @@ final class AppModel {
         router.use(
             Gateway(
                 configuration: configuration, transport: dependencies.transport, sessions: sessions,
-                logger: SystemLog()))
+                logger: SystemLog(), temporaryDirectory: dependencies.files.uploads()))
         server = address
         sessionChanged()
     }
