@@ -370,6 +370,8 @@ jobs:
           swift test
       - name: Shell
         working-directory: apple/Shell
+        env:
+          FAKE_PAPERLESS_URL: http://127.0.0.1:8010
         run: |
           swift build
           swift test
@@ -438,6 +440,7 @@ jobs:
         # without them, which nobody would notice here, so the variable makes them fail instead.
         working-directory: apple/Shell
         env:
+          FAKE_PAPERLESS_URL: http://127.0.0.1:8010
           REQUIRE_BUILT_CLIENT: "1"
         run: |
           swift build

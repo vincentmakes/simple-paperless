@@ -79,9 +79,11 @@ No case of the contract shows them.
 - An answer whose only headers are `Max-Age` and perhaps `Date` counts as no answer on Apple's systems. `URLSession` takes
   anything that is not HTTP for HTTP/0.9, with the status 200, and makes up these two. A real server that sends nothing else
   would be refused; none is known, since `Max-Age` is a part of `Cache-Control` and no header.
-- A 401 that asks for a password (`WWW-Authenticate`), as Paperless-ngx answers a token that it does not accept, has no body on
-  Apple's systems, and no `Content-Length`. `URLSession` keeps the body to itself unless it may send the request again. The
-  gateway maps a 401 by its status alone. Whoever else uses the transport must not rely on the body.
+- A 401 whose `WWW-Authenticate` Apple's `URLSession` takes for a question for a password has no body there, and no
+  `Content-Length`: the system keeps the body to itself unless it may send the request again. That was seen with `Basic`, `Digest`,
+  `NTLM` and `Negotiate`. Paperless-ngx sends `Token` with its 401 since 2.20.12, and `Basic` before that or to a request that came
+  with Basic itself. `aQuestionForAPasswordIsTheAnswer` prints whether the body arrives with `Token`. The gateway maps a 401 by its
+  status alone, and whoever else uses the transport must not rely on the body either, whatever the header says.
 - Apple's `URLSession` holds the headers of an answer back until the first byte of its body. Up to there the timeout counts from
   the request, not from the headers.
 

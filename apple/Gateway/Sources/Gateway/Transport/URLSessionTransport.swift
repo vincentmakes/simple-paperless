@@ -152,7 +152,9 @@ private final class SessionDelegate: NSObject, URLSessionDataDelegate, @unchecke
         completionHandler: @escaping ChallengeReply
     ) {
         // The token in the request is the only thing that says who asks. So the 401 is the answer to a question for a
-        // password, and the request goes out once. Paperless-ngx asks that way whenever it does not accept a token.
+        // password, and the request goes out once. Paperless-ngx sends a `WWW-Authenticate` whenever it does not accept
+        // a token: `Token` since 2.20.12, `Basic` before. Whether this is called for it is up to the system, so
+        // both ways have to do: this one, and the 401 as an answer like any other.
         //
         // There is no method for the challenges of the whole session: without one, they come here as well.
         #if canImport(FoundationNetworking)
@@ -351,9 +353,10 @@ private final class Exchange: @unchecked Sendable {
     /// Ends the exchange with the 401 that asked for a password. Only for Apple's `URLSession`, which asks before it
     /// reports the answer, and has to be told to cancel.
     ///
-    /// **The body of that 401 is lost**: the system keeps it to itself. The gateway does not miss it, because
-    /// `UpstreamErrors` and `PaperlessClient.obtainToken` go by the status alone. Whoever does read it has to
-    /// expect it empty.
+    /// **The body of that 401 is lost**: the system keeps it to itself. This is so where it takes the header for a
+    /// question for a password, as it does with Basic, Digest, NTLM and Negotiate; any other 401 keeps its body. The
+    /// gateway does not miss it, because `UpstreamErrors` and `PaperlessClient.obtainToken` go by the status alone.
+    /// Whoever does read it has to expect it empty.
     ///
     /// Should the system have reported the answer before it asks, the reader has it already, and its body ends here
     /// with what has come of it. In both cases the error that follows the cancelling finds `state.end` set, and so

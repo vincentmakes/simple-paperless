@@ -156,8 +156,8 @@ export class UploadQueue {
     const controller = new AbortController();
     const { signal } = controller;
     this.controllers.set(id, controller);
-    // The native app takes the file at once and then sends it on to the server itself. The
-    // progress of the request is that of the first, short way, and says nothing about the second.
+    // The page only hands the file to the native app, which then sends it on to the server itself and
+    // does not say how far it is.
     const measurable = !isNativeShell();
     this.update(id, { status: "uploading", progress: measurable ? 0 : null });
     try {

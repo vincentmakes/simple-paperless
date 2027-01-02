@@ -125,8 +125,8 @@ final class ClientTests: XCTestCase {
         _ = try await signIn()
         let answer = try await page.text(
             """
-            const list = await (await fetch("/api/v1/documents?page_size=1")).json();
-            const address = `/api/v1/documents/${list.results[0].id}`;
+            // One that the fake begins with. The newest may be a tiny one that a test before has uploaded.
+            const address = "/api/v1/documents/1";
             const image = new Image();
             image.src = `${address}/thumb`;
             await image.decode();

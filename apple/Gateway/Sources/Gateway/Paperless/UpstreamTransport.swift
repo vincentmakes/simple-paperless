@@ -18,8 +18,9 @@ import Foundation
 ///   decoded, by the transport.
 /// - **It returns as soon as the headers are there.** The body is pulled from the stream, and releasing the
 ///   stream ends the connection. (Apple's `URLSession` holds the headers back until the first byte of the body.)
-/// - **It sends a request once**, also when the answer asks for a password: that 401 is the answer. (With Apple's
-///   `URLSession` its body is lost, so nobody may need the body of a 401.)
+/// - **It sends a request once**, also when the answer asks for a password: that 401 is the answer. (Apple's
+///   `URLSession` keeps its body to itself where it takes the `WWW-Authenticate` for such a question, so nobody may
+///   need the body of a 401.)
 /// - **It keeps to `timeout`**: so long may it take to connect, and to wait for the next bytes. It is not
 ///   the time for the whole answer, which for a large file may be long.
 /// - **It throws `UpstreamFailure`** when there is no answer, and the stream does when it breaks off.

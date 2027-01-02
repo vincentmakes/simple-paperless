@@ -44,7 +44,7 @@ import Testing
         #expect(try await ask(response) == .notPaperless)
     }
 
-    /// As the transport hands it over on Apple's systems, where the body of such a 401 is lost.
+    /// As the transport hands it over where Apple's `URLSession` takes the header for a question for a password.
     @Test(arguments: ["Basic realm=\"api\"", "Token"])
     func aQuestionForAPasswordNeedsNoBody(challenge: String) async throws {
         let headers: HeaderList = ["WWW-Authenticate": challenge]

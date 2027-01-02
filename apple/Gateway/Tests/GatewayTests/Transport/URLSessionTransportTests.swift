@@ -85,8 +85,8 @@ import Testing
         }
     }
 
-    /// Paperless-ngx asks for a password when it does not like the token. The request goes out once, whatever it is,
-    /// and nothing but the token says who asks.
+    /// Paperless-ngx sends such a header when it does not like the token: `Token` since 2.20.12, `Basic` before. The
+    /// request goes out once, whatever it is, and nothing but the token says who asks.
     @Test(
         arguments: ["Basic realm=\"api\"", "Token", "Digest realm=\"x\", nonce=\"y\"", "Negotiate", "NTLM"],
         ["GET", "POST"])
@@ -108,12 +108,17 @@ import Testing
         #if canImport(FoundationNetworking)
             #expect(body == Data("no".utf8))
         #else
-            // Lost where the system takes the header for a question; "Token" is none that it knows.
+            // Lost where the system takes the header for a question for a password. Nobody may depend on it, so both
+            // are right.
             #expect(body.isEmpty || body == Data("no".utf8))
             // The answer is there before the system has been told to send nothing more. A second request came
             // at once when there was one.
             try await Task.sleep(for: .milliseconds(500))
         #endif
+        if challenge == "Token" {
+            // What current servers send. Only the log of a Mac can tell what the system makes of it.
+            print("A 401 with \"Token\" to a \(method): the body \(body.isEmpty ? "was lost" : "arrived")")
+        }
         #expect(asked.all.count == 1, "asked: \(asked.all)")
         #expect(asked.all.allSatisfy { $0.lowercased().contains("authorization: token abc") })
     }

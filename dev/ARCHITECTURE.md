@@ -696,7 +696,7 @@ Paperless-ngx  (the address typed on the native screen; REST API version 9)
 | Service worker, manifest, install offer | Yes | No; a new client comes with a new version of the app |
 | Downloads | By the browser | Fetched by the app, then the share sheet or, on a Mac, a save panel |
 | Long PDF | pdf.js loads the parts that are looked at | pdf.js loads the whole file, since it asks for ranges at http and https only |
-| Progress of an upload | In percent | Not known |
+| Progress of an upload | In percent | Not shown |
 
 ### Addresses in the web view
 

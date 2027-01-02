@@ -93,7 +93,7 @@ file slots and the dropping of a browser that does not read. Where they live, in
 | The user's own token in every request | `PaperlessClient.send`; a route gets its client from `.signedIn` and in no other way | `everyRouteThatNeedsASessionOrTheCustomHeaderRefusesWithout` |
 | Paths written out in one place | The extensions `Paperless/PaperlessClient+….swift`. `UpstreamPath` takes ids and constants; a text from a request does not compile | the compiler |
 | No redirect is followed | `Transport/URLSessionTransport.swift` | `aRedirectIsTheAnswer` |
-| A 401 is the answer, and the request went out once. Its body is lost on Apple's systems if it has a `WWW-Authenticate`, so never rely on it | the same | `aQuestionForAPasswordIsTheAnswer` |
+| A 401 is the answer, and the request went out once. Its body is lost where Apple's `URLSession` takes the `WWW-Authenticate` for a question for a password, so never rely on it, whatever the header says | the same | `aQuestionForAPasswordIsTheAnswer` |
 | What is not HTTP is a failure, also where `URLSession` takes it for HTTP/0.9 and makes up headers | the same | `aConnectionThatBreaks`, `anAnswerThatIsNoHTTPIsNoSuccess`, `whatTheSystemMakesOfNoHTTP` |
 | No cookies, stored credentials or cache | the same | `nothingIsRememberedFromOneRequestToTheNext`, `noStoredPasswordIsSent` |
 | Lists ask for the fields of a row only | `rowFields` in `PaperlessClient+Documents.swift` | |
@@ -126,9 +126,9 @@ file slots and the dropping of a browser that does not read. Where they live, in
   (`asksOnceAndWithoutAToken`). It follows no redirect: another address of the same server is offered, and the user decides
   (`anotherAddressOfTheServerIsOffered`, `anAddressThatIsNoServerIsNotOffered`). Paperless-ngx is what answers with a JSON object,
   a 401 included (`jsonIsPaperless`, `otherBodiesAreNot`). A 401 in JSON with a `WWW-Authenticate` may also be empty, because the
-  transport loses its body on Apple's systems: without this, no server that asks for Basic could be added there
-  (`aQuestionForAPasswordNeedsNoBody`, `otherQuestionsForAPasswordAreNot`). The value of the header is not compared, since
-  Paperless-ngx has changed it before.
+  transport loses its body where Apple's `URLSession` takes the header for a question for a password: without this, such a server could
+  not be added there (`aQuestionForAPasswordNeedsNoBody`, `otherQuestionsForAPasswordAreNot`). The value of the header is not
+  compared, since Paperless-ngx has changed it before (`Basic realm="api"`, since 2.20.12 `Token`).
 - **Another server ends the session and removes everything the page has stored**, which belongs to a user of the server before
   (`testAnotherServerStartsWithNothingOfTheOneBefore`). The old `ServerSessions` is retired first: a sign-in that is still under
   way could otherwise store its token after that (`aRetiredStoreTakesNothingAnyMore`).
@@ -298,11 +298,11 @@ The page reaches the app through one WebKit message handler, `simplePaperless`. 
 | Tests | Run on | Against |
 | --- | --- | --- |
 | `swift test` in `apple/Gateway` | Linux and Mac | The recorded cases, a server inside the tests, and the fake if `FAKE_PAPERLESS_URL` is set |
-| `swift test` in `apple/Shell` | Linux and Mac | Nothing outside; one upload goes to the fake if `FAKE_PAPERLESS_URL` is set |
+| `swift test` in `apple/Shell` | Linux and Mac | A stub inside the tests, and for one upload the fake if `FAKE_PAPERLESS_URL` is set |
 | `apple/Tests/`, scheme `SimplePaperless` | Mac and iPhone simulator, inside the app | The fake on port 8010 (`make dev-fake`), or at `TEST_RUNNER_FAKE_PAPERLESS_URL` for `xcodebuild` |
 | `apple/UITests/`, scheme `SimplePaperlessUITests` | iPhone simulator | The same fake |
 
-- **The job *Apple gateway*** (Linux) runs the two packages; ***Apple app*** (a Mac) runs them once more, then the tests in the app on
+- **The job *Apple gateway*** (Linux) runs the two packages, both with the fake; ***Apple app*** (a Mac) runs them once more, then the tests in the app on
   the Mac and in the simulator, the UI test, and a release build for a device.
 - **`URLSession` on Linux is another program than Apple's.** It does not hold up a server whose answer is read slowly, and does not keep to the number
   of connections. Those checks in `URLSessionTransportTests` run on Apple's systems only, and so does `theDelegateIsCalled`. A green
@@ -319,8 +319,8 @@ The page reaches the app through one WebKit message handler, `simplePaperless`. 
 - **No single sign-on.** A server that people can only sign in to through an identity provider takes an API token here.
 - **A long PDF is loaded whole.** pdf.js asks for parts only at `http` and `https` addresses. The gateway and the scheme handler
   do answer a `Range` (`testThumbnailsAndPartsOfFiles`), but pdf.js does not send one at `app://`.
-- **The progress of an upload is not known.** The app takes the file from the page at once (see "Uploads of the page") and then sends it
-  itself, so the page shows "Uploading…" without a percentage.
+- **The progress of an upload is not shown.** The page hands the file over to the app in pieces (see "Uploads of the page"), which is quick, and
+  the app then sends it to the server without a word about how far it is. So the page shows "Uploading…" without a percentage.
 - **An upload is on the disk up to twice for a moment**: as the body that the page has staged, and as the form for Paperless-ngx.
 - **The native screens and the share extension are in English only.**
 - **`RESCAN_TAG` is empty, and the limits of documents and uploads and the timeout are the defaults**: there is no place to set them. So *Analyse again* is
