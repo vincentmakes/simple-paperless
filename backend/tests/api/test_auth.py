@@ -208,6 +208,14 @@ async def test_a_revoked_token_ends_the_session(client, store):
     assert response.headers["clear-site-data"] == '"cache"'
 
 
+async def test_the_question_for_a_password_stays_here(client, store):
+    """Paperless-ngx asks for credentials with its 401. A browser may open its own dialog then."""
+    store.trouble = "revoked"
+    response = await client.get(BOOTSTRAP)
+    assert_error(response, 401, "not_authenticated")
+    assert "www-authenticate" not in response.headers
+
+
 async def test_users_do_not_share_upstream_cookies(anonymous, upstream):
     """All users share one connection pool, so it must not remember anybody's cookies."""
 

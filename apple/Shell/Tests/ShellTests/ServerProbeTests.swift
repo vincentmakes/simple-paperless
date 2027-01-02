@@ -44,6 +44,31 @@ import Testing
         #expect(try await ask(response) == .notPaperless)
     }
 
+    /// As the transport hands it over on Apple's systems, where the body of such a 401 is lost.
+    @Test(arguments: ["Basic realm=\"api\"", "Token"])
+    func aQuestionForAPasswordNeedsNoBody(challenge: String) async throws {
+        let headers: HeaderList = ["WWW-Authenticate": challenge]
+        #expect(try await ask(.json("", status: 401, headers: headers)) == .ok)
+    }
+
+    @Test(arguments: [
+        // Without the question, nothing has taken the body away.
+        (401, "application/json", nil, ""),
+        // The sign-in of a proxy or a router.
+        (401, "text/html", "Basic realm=\"router\"", ""), (401, "", "Basic realm=\"router\"", ""),
+        // A body that is there has to be the right one.
+        (401, "application/json", "Token", "[]"), (401, "application/json", "Token", "<html>"),
+        // Only a 401 loses its body.
+        (200, "application/json", "Token", ""), (403, "application/json", "Token", ""),
+    ] as [(Int, String, String?, String)])
+    func otherQuestionsForAPasswordAreNot(
+        status: Int, type: String, challenge: String?, text: String
+    ) async throws {
+        var headers: HeaderList = ["Content-Type": type]
+        headers["WWW-Authenticate"] = challenge
+        #expect(try await ask(.json(text, status: status, headers: headers)) == .notPaperless)
+    }
+
     @Test func anEndlessBodyIsNotReadToItsEnd() async throws {
         let released = Box(0)
         let endless = BodyStream(

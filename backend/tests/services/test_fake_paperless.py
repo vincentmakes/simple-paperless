@@ -534,3 +534,12 @@ async def test_stored_settings_replace_the_ones_before(fake):
     assert await settings("mfa") == own
     assert await store("reader", {"settings": {"a": 1}}) == 403
     assert await settings("reader") == own
+
+
+@pytest.mark.parametrize("headers", [{}, {"Authorization": "Token wrong"}])
+async def test_a_401_asks_for_a_token(fake, headers):
+    """As in the source of 3.6.3. Apple's network code may lose the body of a 401 that asks."""
+    response = await fake().get("/api/ui_settings/", headers=headers)
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Token"
+    assert set(response.json()) == {"detail"}

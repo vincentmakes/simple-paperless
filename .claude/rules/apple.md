@@ -124,7 +124,11 @@ file slots and the dropping of a browser that does not read. Where they live, in
   without a reason. Never add `NSAllowsArbitraryLoads`.
 - **`ServerProbe` asks before an address is stored, without a token**, since whoever answers has not been trusted yet
   (`asksOnceAndWithoutAToken`). It follows no redirect: another address of the same server is offered, and the user decides
-  (`anotherAddressOfTheServerIsOffered`, `anAddressThatIsNoServerIsNotOffered`).
+  (`anotherAddressOfTheServerIsOffered`, `anAddressThatIsNoServerIsNotOffered`). Paperless-ngx is what answers with a JSON object,
+  a 401 included (`jsonIsPaperless`, `otherBodiesAreNot`). A 401 in JSON with a `WWW-Authenticate` may also be empty, because the
+  transport loses its body on Apple's systems: without this, no server that asks for Basic could be added there
+  (`aQuestionForAPasswordNeedsNoBody`, `otherQuestionsForAPasswordAreNot`). The value of the header is not compared, since
+  Paperless-ngx has changed it before.
 - **Another server ends the session and removes everything the page has stored**, which belongs to a user of the server before
   (`testAnotherServerStartsWithNothingOfTheOneBefore`). The old `ServerSessions` is retired first: a sign-in that is still under
   way could otherwise store its token after that (`aRetiredStoreTakesNothingAnyMore`).

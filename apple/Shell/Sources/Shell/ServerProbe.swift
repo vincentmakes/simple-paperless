@@ -40,7 +40,7 @@ public struct ServerProbe: Sendable {
             defer { response.body.release() }
             switch response.status {
             case 200..<300, 401, 403:
-                return try await isJSON(response) ? .ok : .notPaperless
+                return try await isPaperless(response) ? .ok : .notPaperless
             case 300..<400:
                 return .redirects(to: target(of: response, from: address, url: url))
             default:
@@ -53,7 +53,7 @@ public struct ServerProbe: Sendable {
         }
     }
 
-    private func isJSON(_ response: UpstreamResponse) async throws -> Bool {
+    private func isPaperless(_ response: UpstreamResponse) async throws -> Bool {
         let type = response.headers["Content-Type"]?.lowercased() ?? ""
         guard type.hasPrefix("application/json") || type.contains("+json") else { return false }
         var data = Data()
@@ -61,6 +61,11 @@ public struct ServerProbe: Sendable {
             data.append(chunk)
             guard data.count <= Self.maxBytes else { return false }
         }
+        // On Apple's systems, `URLSessionTransport` loses the body of a 401 whose `WWW-Authenticate` the system takes
+        // for a question for a password (`Exchange.end`). Then the headers have to do. What the header asks for is
+        // not looked at: Paperless-ngx has changed it before (`Basic realm="api"`, since 2.20.12 `Token`), and its
+        // version is in no answer to somebody who is not signed in.
+        if data.isEmpty, response.status == 401, response.headers["WWW-Authenticate"] != nil { return true }
         return (try? JSONSerialization.jsonObject(with: data)) is [String: Any]
     }
 

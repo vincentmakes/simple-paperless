@@ -55,8 +55,8 @@ def create_app(store: Store | None = None) -> FastAPI:
     @app.exception_handler(UpstreamError)
     async def handle_error(_: Request, exc: UpstreamError) -> Response:
         if isinstance(exc.body, str):
-            return PlainTextResponse(exc.body, exc.status_code)
-        return JSONResponse(exc.body, exc.status_code)
+            return PlainTextResponse(exc.body, exc.status_code, exc.headers)
+        return JSONResponse(exc.body, exc.status_code, exc.headers)
 
     @app.exception_handler(StarletteHTTPException)
     async def handle_http(_: Request, exc: StarletteHTTPException) -> Response:
@@ -165,7 +165,10 @@ def _get_user(request: Request) -> User:
     for user in USERS:
         if header == f"Token {user.token}" and not revoked:
             return user
-    raise UpstreamError(401, {"detail": "Invalid token."})
+    # `PaperlessBasicAuthentication.authenticate_header` in 3.6.3. It names Basic only to a request
+    # that came with Basic, which this fake does not know. The 401s of the single sign-on have no
+    # such header.
+    raise UpstreamError(401, {"detail": "Invalid token."}, {"WWW-Authenticate": "Token"})
 
 
 UserDep = Annotated[User, Depends(_get_user)]
