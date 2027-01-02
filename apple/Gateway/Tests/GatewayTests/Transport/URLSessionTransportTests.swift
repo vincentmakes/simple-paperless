@@ -103,7 +103,17 @@ import Testing
                 server, method: method, headers: ["Authorization": "Token abc"],
                 body: method == "POST" ? .data(Data("{}".utf8)) : .none))
         #expect(response.status == 401)
-        #expect(try await response.body.collect() == Data("no".utf8))
+        #expect(response.headers["WWW-Authenticate"] == challenge)
+        let body = try await response.body.collect()
+        #if canImport(FoundationNetworking)
+            #expect(body == Data("no".utf8))
+        #else
+            // Lost where the system takes the header for a question; "Token" is none that it knows.
+            #expect(body.isEmpty || body == Data("no".utf8))
+            // The answer is there before the system has been told to send nothing more. A second request came
+            // at once when there was one.
+            try await Task.sleep(for: .milliseconds(500))
+        #endif
         #expect(asked.all.count == 1, "asked: \(asked.all)")
         #expect(asked.all.allSatisfy { $0.lowercased().contains("authorization: token abc") })
     }
@@ -467,6 +477,38 @@ import Testing
         }
     }
 
+    /// The headers that Apple's `URLSession` makes up, as they were seen, and real ones that come close.
+    @Test func whatIsMadeUp() {
+        #expect(URLSessionTransport.isMadeUp(["Max-Age": "0", "Date": "02 Jan 2027 15:12:06 +0000"]))
+        #expect(URLSessionTransport.isMadeUp(["max-age": "0"]))
+        #expect(!URLSessionTransport.isMadeUp([:]))
+        #expect(!URLSessionTransport.isMadeUp(["Date": "Sat, 02 Jan 2027 15:12:06 GMT"]))
+        #expect(!URLSessionTransport.isMadeUp(["Max-Age": "0", "Date": "x", "Content-Length": "0"]))
+    }
+
+    #if !canImport(FoundationNetworking)
+        /// What `isMadeUp` relies on, asked of the system without the transport. If this fails, the system makes up
+        /// something else now. The protocol is printed in any case: it would be the better sign, if it says something.
+        @Test func whatTheSystemMakesOfNoHTTP() async throws {
+            let server = try LoopbackServer { _, connection in connection.send("nonsense\r\n\r\n") }
+            let session = URLSession(configuration: .ephemeral)
+            defer { session.invalidateAndCancel() }
+            let metrics = Metrics()
+            let (_, response) = try await session.data(
+                from: try #require(URL(string: server.url)), delegate: metrics)
+            _ = await eventually { metrics.protocols != nil }
+            let answer = try #require(response as? HTTPURLResponse)
+            let seen =
+                "\(answer.statusCode) \(answer.allHeaderFields), protocols: \(metrics.protocols ?? ["no metrics"])"
+            print("An answer that is no HTTP: \(seen)")
+            let headers = HeaderList(
+                answer.allHeaderFields.map { name, value in
+                    .init(String(describing: name), String(describing: value))
+                })
+            #expect(URLSessionTransport.isMadeUp(headers), "\(seen)")
+        }
+    #endif
+
     /// Whatever the transport makes of it, nobody is told that something worked.
     @Test(arguments: [HTTPMethod.get, .delete])
     func anAnswerThatIsNoHTTPIsNoSuccess(method: HTTPMethod) async throws {
@@ -505,6 +547,23 @@ import Testing
         #endif
     }
 }
+
+#if !canImport(FoundationNetworking)
+    /// The names of the protocols that a task has used. `@unchecked`: everything is touched inside of `lock`.
+    private final class Metrics: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+        private let lock = NSLock()
+        private var names: [String]?
+
+        /// `nil` until the system has reported them.
+        var protocols: [String]? { lock.withLock { names } }
+
+        func urlSession(
+            _ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics
+        ) {
+            lock.withLock { names = metrics.transactionMetrics.map { $0.networkProtocolName ?? "nil" } }
+        }
+    }
+#endif
 
 /// The heads of the requests that a server got. `@unchecked`: everything is touched inside of `lock`.
 private final class Heads: @unchecked Sendable {

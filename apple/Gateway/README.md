@@ -76,8 +76,12 @@ No case of the contract shows them.
 - If the message of a task is no text, it is passed on as JSON and not in Python's notation.
 - Upper and lower case of rare letters follow the Unicode version of the system, for the order of a list.
 - The proxy settings of the system apply (`URLSession`), while Python ignores those of its environment.
-- An answer without a single header counts as no answer on Apple's systems. `URLSession` takes anything that is not HTTP for
-  HTTP/0.9, with the status 200, and the missing headers give it away.
+- An answer whose only headers are `Max-Age` and perhaps `Date` counts as no answer on Apple's systems. `URLSession` takes
+  anything that is not HTTP for HTTP/0.9, with the status 200, and makes up these two. A real server that sends nothing else
+  would be refused; none is known, since `Max-Age` is a part of `Cache-Control` and no header.
+- A 401 that asks for a password (`WWW-Authenticate`), as Paperless-ngx answers a token that it does not accept, has no body on
+  Apple's systems, and no `Content-Length`. `URLSession` keeps the body to itself unless it may send the request again. The
+  gateway maps a 401 by its status alone. Whoever else uses the transport must not rely on the body.
 - Apple's `URLSession` holds the headers of an answer back until the first byte of its body. Up to there the timeout counts from
   the request, not from the headers.
 

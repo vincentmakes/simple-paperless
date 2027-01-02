@@ -27,6 +27,18 @@ public final class URLSessionTransport: UpstreamTransport {
     public func send(_ request: UpstreamRequest) async throws -> UpstreamResponse {
         try await pool(for: request.kind).send(request)
     }
+
+    /// Whether Apple's `URLSession` has made this answer up. It takes anything that is not HTTP for an answer of HTTP/0.9,
+    /// which has neither a status nor headers: all of it is the body, the status is 200, and a DELETE would seem to have
+    /// worked. What it puts in for the headers was seen on macOS 15: `Max-Age: 0` and `Date: 02 Jan 2027 15:12:06 +0000`.
+    ///
+    /// No server sends that. `Max-Age` is a part of `Cache-Control` and no header of its own, and one that says
+    /// it nevertheless has at least a `Content-Type` or a `Content-Length` beside it. The `Date` is not in the format
+    /// of HTTP either, but that is not looked at: its format is the most likely thing to change.
+    static func isMadeUp(_ headers: HeaderList) -> Bool {
+        headers["Max-Age"] != nil
+            && headers.fields.allSatisfy { ["max-age", "date"].contains($0.name.lowercased()) }
+    }
 }
 
 /// One `URLSession` and its delegate. Not one delegate for both sessions: it knows a task by its number, which only
@@ -139,8 +151,8 @@ private final class SessionDelegate: NSObject, URLSessionDataDelegate, @unchecke
         _ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge,
         completionHandler: @escaping ChallengeReply
     ) {
-        // The certificate is for the system to judge. Any other question is one for a password, and the token in
-        // the request is the only thing that says who asks: the 401 is the answer, to a request that went out once.
+        // The token in the request is the only thing that says who asks. So the 401 is the answer to a question for a
+        // password, and the request goes out once. Paperless-ngx asks that way whenever it does not accept a token.
         //
         // There is no method for the challenges of the whole session: without one, they come here as well.
         #if canImport(FoundationNetworking)
@@ -148,13 +160,24 @@ private final class SessionDelegate: NSObject, URLSessionDataDelegate, @unchecke
             exchange(of: task)?.complete(nil)
             completionHandler(.rejectProtectionSpace, nil)
         #else
-            let isAboutTheServer =
-                challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust
-            // No password, and go on. Each of the others is wrong:
-            // - `.rejectProtectionSpace` sends the request a second time, which for a POST is a second change.
-            // - `.performDefaultHandling` may answer `Negotiate` with the Kerberos ticket of whoever uses the Mac.
-            // - `.cancelAuthenticationChallenge` makes an error of the 401.
-            completionHandler(isAboutTheServer ? .performDefaultHandling : .useCredential, nil)
+            switch challenge.protectionSpace.authenticationMethod {
+            case NSURLAuthenticationMethodServerTrust:
+                // The certificate is for the system to judge.
+                completionHandler(.performDefaultHandling, nil)
+            case NSURLAuthenticationMethodClientCertificate:
+                // Comes while the connection is made: there is no answer yet, and no request that could go out twice. Many
+                // servers ask for a certificate and do without. We have none, and go on.
+                completionHandler(.useCredential, nil)
+            default:
+                // Nothing that lets the request go on will do:
+                // - `.useCredential` without one and `.rejectProtectionSpace` both send it a second time (seen with
+                //   Basic, Digest, NTLM and Negotiate), which for a POST is a second change.
+                // - `.performDefaultHandling` may answer `Negotiate` with the Kerberos ticket of whoever uses the Mac.
+                // So the answer is taken from the question, and the task ends here. In this order: what
+                // `didCompleteWithError` says about the cancelling must find the exchange ended.
+                exchange(of: task)?.end(with: challenge.failureResponse)
+                completionHandler(.cancelAuthenticationChallenge, nil)
+            }
         #endif
     }
 
@@ -182,8 +205,9 @@ private final class SessionDelegate: NSObject, URLSessionDataDelegate, @unchecke
         func urlSession(
             _ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics
         ) {
-            // See `Exchange.receive(_:)`. The protocol is known only now, at the end of the body: late for a file,
-            // but in time to call it broken, and in time for a call, whose answer is read to its end.
+            // A second look for what `URLSessionTransport.isMadeUp` is there for, in case the system makes up other
+            // headers one day. It has never been seen to fire: on macOS 15 an answer that was no HTTP got past it.
+            // `whatTheSystemMakesOfNoHTTP` prints what the protocol is called there.
             if metrics.transactionMetrics.last?.networkProtocolName?.lowercased() == "http/0.9" {
                 exchange(of: task)?.complete(UpstreamFailure.interrupted)
             }
@@ -302,25 +326,48 @@ private final class Exchange: @unchecked Sendable {
             return
         }
         #if !canImport(FoundationNetworking)
-            // Apple's `URLSession` takes anything that is not HTTP for an answer of HTTP/0.9: all of it is the body, and
-            // the status is 200. A DELETE would seem to have worked. Such an answer has no headers, and every real one
-            // of Paperless-ngx has some. In case the system makes one up, the protocol is looked at in the end.
-            if response.allHeaderFields.isEmpty {
+            if URLSessionTransport.isMadeUp(Self.headers(of: response)) {
                 finish(.failure(UpstreamFailure.interrupted))
                 task.cancel()
                 return
             }
         #endif
-        let answer = UpstreamResponse(
-            status: response.statusCode, headers: Self.headers(of: response),
-            body: BodyStream(next: { try await self.nextChunk() }, release: { self.cancel() }))
+        hand(over: response, with: Self.headers(of: response))
+    }
+
+    /// Nothing happens if the reader has an answer already, or has gone. In the latter case the task is cancelled too.
+    private func hand(over response: HTTPURLResponse, with headers: HeaderList) {
         let reader = lock.withLock {
             state.lastActivity = .now
             defer { state.responseReader = nil }
             return state.responseReader
         }
-        // Without a reader, `answer` goes away here and releases the task.
-        reader?.resume(returning: answer)
+        reader?.resume(
+            returning: UpstreamResponse(
+                status: response.statusCode, headers: headers,
+                body: BodyStream(next: { try await self.nextChunk() }, release: { self.cancel() })))
+    }
+
+    /// Ends the exchange with the 401 that asked for a password. Only for Apple's `URLSession`, which asks before it
+    /// reports the answer, and has to be told to cancel.
+    ///
+    /// **The body of that 401 is lost**: the system keeps it to itself. The gateway does not miss it, because
+    /// `UpstreamErrors` and `PaperlessClient.obtainToken` go by the status alone. Whoever does read it has to
+    /// expect it empty.
+    ///
+    /// Should the system have reported the answer before it asks, the reader has it already, and its body ends here
+    /// with what has come of it. In both cases the error that follows the cancelling finds `state.end` set, and so
+    /// changes nothing.
+    func end(with response: URLResponse?) {
+        guard let response = response as? HTTPURLResponse else {
+            return finish(.failure(UpstreamFailure.interrupted))
+        }
+        var headers = Self.headers(of: response)
+        // They describe the body that is not there.
+        headers["Content-Length"] = nil
+        headers["Content-Encoding"] = nil
+        hand(over: response, with: headers)
+        finish(.success(()))
     }
 
     func receive(_ data: Data) {

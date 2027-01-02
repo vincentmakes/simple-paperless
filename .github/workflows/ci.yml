@@ -443,6 +443,7 @@ jobs:
           swift build
           swift test
       - name: Mac
+        id: mac
         if: ${{ !cancelled() && steps.project.outcome == 'success' }}
         # Signed ad hoc: a Mac with an Apple chip starts nothing that is not signed at all.
         run: |
@@ -462,17 +463,59 @@ jobs:
           echo "SIMULATOR=$id" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$id" -b
       - name: iPhone
+        id: iphone
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         run: |
           xcodebuild test -project apple/SimplePaperless.xcodeproj -scheme SimplePaperless \
             -destination "id=$SIMULATOR" -derivedDataPath "$RUNNER_TEMP/derived" \
             -resultBundlePath "$RUNNER_TEMP/apple/iphone.xcresult" CODE_SIGNING_ALLOWED=NO
       - name: iPhone, by hand so to speak
+        id: iphone-ui
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         run: |
           xcodebuild test -project apple/SimplePaperless.xcodeproj -scheme SimplePaperlessUITests \
             -destination "id=$SIMULATOR" -derivedDataPath "$RUNNER_TEMP/derived" \
             -resultBundlePath "$RUNNER_TEMP/apple/iphone-ui.xcresult" CODE_SIGNING_ALLOWED=NO
+      - name: Did the app crash?
+        # A test only says that it has lost the app. Nothing secret is in here: the server and its accounts are invented.
+        if: >-
+          ${{ !cancelled() && (steps.mac.outcome == 'failure' || steps.iphone.outcome == 'failure'
+          || steps.iphone-ui.outcome == 'failure') }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          set +e
+          # Apps in the simulator leave theirs here too. The first line of a report is a header, and the rest is JSON.
+          reports="$(ls -t "$HOME/Library/Logs/DiagnosticReports/"SimplePaperless*.ips 2>/dev/null | head -n 4)"
+          test -n "$reports" || echo "No crash report of the app."
+          while IFS= read -r report; do
+            test -n "$report" || continue
+            echo "::group::$(basename "$report")"
+            tail -n +2 "$report" | jq '
+              .usedImages as $images
+              | def line: "\($images[.imageIndex // 0].name // "?")  \(.symbol // "?") + \(.symbolLocation // .imageOffset)";
+              {procName, captureTime, osVersion, exception, termination, asi,
+               lastException: [(.lastExceptionBacktrace // [])[:60][] | line],
+               crashedThread: [(.threads[.faultingThread // 0].frames // [])[:60][] | line]}' | head -n 200
+            # As it is, in case the format is another one.
+            test "${PIPESTATUS[1]}" -eq 0 || head -n 200 "$report" | cut -c 1-500
+            echo "::endgroup::"
+          done <<< "$reports"
+          if [ -n "$SIMULATOR" ]; then
+            echo "::group::The simulator"
+            xcrun simctl list devices | grep -e '^--' -e "$SIMULATOR" | grep -B 1 "$SIMULATOR"
+            echo "::endgroup::"
+            echo "::group::What the app has logged last"
+            xcrun simctl spawn "$SIMULATOR" log show --last 15m --style compact \
+              --predicate 'process == "SimplePaperless"' | tail -n 300 | cut -c 1-500
+            echo "::endgroup::"
+            echo "::group::What the system says about its end"
+            xcrun simctl spawn "$SIMULATOR" log show --last 15m --style compact \
+              --predicate 'process IN {"runningboardd", "SpringBoard", "ReportCrash"} AND eventMessage CONTAINS[c] "simplepaperless" AND eventMessage MATCHES[c] ".*(terminat|exited|crash|kill|watchdog).*"' \
+              | tail -n 60 | cut -c 1-500
+            echo "::endgroup::"
+          fi
+          exit 0
       - name: The release builds too
         if: ${{ !cancelled() && steps.project.outcome == 'success' }}
         # Without what is only there for the tests, and for a real device.

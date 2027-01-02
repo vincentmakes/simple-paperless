@@ -93,8 +93,8 @@ file slots and the dropping of a browser that does not read. Where they live, in
 | The user's own token in every request | `PaperlessClient.send`; a route gets its client from `.signedIn` and in no other way | `everyRouteThatNeedsASessionOrTheCustomHeaderRefusesWithout` |
 | Paths written out in one place | The extensions `Paperless/PaperlessClient+….swift`. `UpstreamPath` takes ids and constants; a text from a request does not compile | the compiler |
 | No redirect is followed | `Transport/URLSessionTransport.swift` | `aRedirectIsTheAnswer` |
-| A 401 is the answer, and the request went out once | the same | `aQuestionForAPasswordIsTheAnswer` |
-| What is not HTTP is a failure, also where `URLSession` takes it for HTTP/0.9 | the same | `aConnectionThatBreaks`, `anAnswerThatIsNoHTTPIsNoSuccess` |
+| A 401 is the answer, and the request went out once. Its body is lost on Apple's systems if it has a `WWW-Authenticate`, so never rely on it | the same | `aQuestionForAPasswordIsTheAnswer` |
+| What is not HTTP is a failure, also where `URLSession` takes it for HTTP/0.9 and makes up headers | the same | `aConnectionThatBreaks`, `anAnswerThatIsNoHTTPIsNoSuccess`, `whatTheSystemMakesOfNoHTTP` |
 | No cookies, stored credentials or cache | the same | `nothingIsRememberedFromOneRequestToTheNext`, `noStoredPasswordIsSent` |
 | Lists ask for the fields of a row only | `rowFields` in `PaperlessClient+Documents.swift` | |
 | `next` is never followed | `listItems` in `PaperlessClient+Collections.swift` | |
