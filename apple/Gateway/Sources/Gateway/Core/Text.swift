@@ -3,16 +3,26 @@ import Foundation
 // Python counts and trims code points, Swift grapheme clusters: for Swift a family emoji is one character
 // and "\r\n" as well. Lengths and trimming therefore go through the scalars, as everywhere in here.
 
+extension BidirectionalCollection {
+    /// Without the elements at both ends for which `isEdge` is true.
+    func trimming(while isEdge: (Element) -> Bool) -> SubSequence {
+        guard let first = firstIndex(where: { !isEdge($0) }), let last = lastIndex(where: { !isEdge($0) })
+        else { return self[endIndex...] }
+        return self[first...last]
+    }
+}
+
 extension String {
     /// Without white space at both ends, as Pydantic's `strip_whitespace` does it. Zero-width characters are
     /// none.
     func trimmingWhitespace() -> String {
-        let isSpace = { (scalar: Unicode.Scalar) in scalar.properties.isWhitespace }
-        let scalars = unicodeScalars
-        guard let first = scalars.firstIndex(where: { !isSpace($0) }),
-            let last = scalars.lastIndex(where: { !isSpace($0) })
-        else { return "" }
-        return String(scalars[first...last])
+        String(unicodeScalars.trimming { $0.properties.isWhitespace })
+    }
+
+    /// As `str.strip()`, which takes four separators (U+001C to U+001F) for white space that Pydantic does not.
+    func strippedAsInPython() -> String {
+        String(
+            unicodeScalars.trimming { $0.properties.isWhitespace || (0x1C...0x1F).contains($0.value) })
     }
 
     /// Undoes percent-encoding. What is no valid escape stays, and what is no UTF-8 becomes U+FFFD, as in

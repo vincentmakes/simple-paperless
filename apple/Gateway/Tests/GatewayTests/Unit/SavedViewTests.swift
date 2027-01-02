@@ -53,7 +53,7 @@ import Testing
 
         let cleared = await gateway(paperless).handle(
             put("/api/v1/saved-views/default", #"{"view":null}"#))
-        #expect(cleared.status == 200 && cleared.json == ["view": nil])
+        #expect(cleared.status == 200 && cleared.json == ["view": .null])
         #expect(
             try await stored(paperless) == #"{"settings":"# + before
                 + #""simple_paperless":{"views":{"9":{"x":1.0},"1":{}},"other":{"z":1,"a":2}}"# + after

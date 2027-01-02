@@ -6,9 +6,9 @@ import Testing
 /// The cases of `backend/tests/services/test_mappers.py` about documents, and what no recorded case reaches.
 @Suite struct DocumentTests {
     private let document: JSONObject = [
-        "id": 5, "title": "Bill", "correspondent": nil, "document_type": 2, "tags": [1],
+        "id": 5, "title": "Bill", "correspondent": .null, "document_type": 2, "tags": [1],
         "created": "2026-03-04", "added": "2026-03-06T09:12:44+00:00",
-        "modified": "2026-03-06T09:13:02+00:00", "archive_serial_number": nil,
+        "modified": "2026-03-06T09:13:02+00:00", "archive_serial_number": .null,
         "original_file_name": "scan.pdf", "page_count": 2, "mime_type": "application/pdf",
         "user_can_change": false, "__search_hit__": ["score": 1],
     ]
@@ -28,11 +28,12 @@ import Testing
     @Test func aRowDropsWhatTheContractDoesNotName() throws {
         #expect(
             try row() == [
-                "id": 5, "title": "Bill", "correspondent": nil, "document_type": 2, "storage_path": nil,
+                "id": 5, "title": "Bill", "correspondent": .null, "document_type": 2, "storage_path": .null,
                 "tags": [1], "created": "2026-03-04", "added": "2026-03-06T09:12:44Z",
-                "modified": "2026-03-06T09:13:02Z", "archive_serial_number": nil,
-                "original_file_name": "scan.pdf", "archived_file_name": nil, "page_count": 2,
-                "mime_type": "application/pdf", "file_version": nil, "owner": nil, "user_can_change": false,
+                "modified": "2026-03-06T09:13:02Z", "archive_serial_number": .null,
+                "original_file_name": "scan.pdf", "archived_file_name": .null, "page_count": 2,
+                "mime_type": "application/pdf", "file_version": .null, "owner": .null,
+                "user_can_change": false,
             ])
     }
 
@@ -55,14 +56,14 @@ import Testing
     }
 
     @Test func emptyOrMissing() throws {
-        let row = try row(["title": nil, "tags": nil, "created": "", "added": nil])
+        let row = try row(["title": .null, "tags": .null, "created": "", "added": .null])
         #expect(row["title"] == "" && row["tags"] == [] && row["created"] == .null && row["added"] == .null)
     }
 
     @Test func aRowThatCannotBeRead() {
         let bad: [JSONObject] = [
-            ["id": nil], ["id": "x"], ["title": 3], ["tags": ["x"]], ["tags": 3], ["created": "4.3.2026"],
-            ["added": "yesterday"], ["user_can_change": nil], ["owner": "demo"], ["mime_type": 1],
+            ["id": .null], ["id": "x"], ["title": 3], ["tags": ["x"]], ["tags": 3], ["created": "4.3.2026"],
+            ["added": "yesterday"], ["user_can_change": .null], ["owner": "demo"], ["mime_type": 1],
         ]
         for changes in bad {
             #expect(throws: ValidationFailure.self, "\(changes)") { try row(changes) }
@@ -74,8 +75,8 @@ import Testing
         let cases: [(JSONValue, JSONValue)] = [
             ([["id": 9, "is_root": false], ["id": 7], ["id": 5, "is_root": true]], 9),
             ([["id": 5, "is_root": true]], 5),
-            (nil, nil), ([], nil), ([:], nil), (["9"], nil), ([[:]], nil), ([["id": "9"]], nil),
-            ([["id": true]], nil),
+            (.null, .null), ([], .null), ([:], .null), (["9"], .null), ([[:]], .null), ([["id": "9"]], .null),
+            ([["id": true]], .null),
         ]
         for (versions, expected) in cases {
             #expect(try row(["versions": versions])["file_version"] == expected, "\(versions)")
@@ -83,7 +84,9 @@ import Testing
     }
 
     @Test func aNotesAuthorIsANameOrNothing() throws {
-        let users: [JSONValue] = [["id": 3, "username": "alex", "first_name": "", "last_name": ""], nil, 3]
+        let users: [JSONValue] = [
+            ["id": 3, "username": "alex", "first_name": "", "last_name": ""], .null, 3,
+        ]
         let notes = users.map { user -> JSONValue in
             ["id": 1, "note": "Hi", "created": "2026-03-04T10:00:00Z", "user": user]
         }
@@ -98,9 +101,9 @@ import Testing
         let raw: JSONValue = [
             "selected_tags": [
                 ["id": 1, "document_count": 3, "new": "field"], ["id": 2, "document_count": 0], ["id": 3],
-                ["id": 4, "document_count": nil], ["id": "5", "document_count": 1],
+                ["id": 4, "document_count": .null], ["id": "5", "document_count": 1],
                 ["id": 6, "document_count": true], ["id": 7, "document_count": -1], ["document_count": 1],
-                nil, 8,
+                .null, 8,
             ],
             "selected_correspondents": [],
             "selected_document_types": [["id": 9, "document_count": 1]],
@@ -168,7 +171,7 @@ import Testing
         ("query=%1C%1F", "200 -"), ("page=x&page=1", "200 -"),
     ])
     func emptyAndRepeatedParameters(query: String, expected: String) async {
-        let paperless = FakePaperless(.json(200, ["count": 0, "next": nil, "results": []]))
+        let paperless = FakePaperless(.json(200, ["count": 0, "next": .null, "results": []]))
         let response = await answer(get("/api/v1/documents?\(query)"), paperless)
         #expect(response.outcome == expected)
         let sent = await paperless.requests.first?.url.absoluteString ?? ""

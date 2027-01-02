@@ -15,7 +15,9 @@ public enum RequestBody: Sendable, Equatable {
         case .none: return 0
         case .data(let data): return data.count
         case .file(let url):
-            let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+            // Of a link, these would be about the link.
+            let path = url.resolvingSymlinksInPath().path
+            let attributes = try FileManager.default.attributesOfItem(atPath: path)
             return (attributes[.size] as? NSNumber)?.intValue ?? 0
         }
     }

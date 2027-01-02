@@ -2,6 +2,9 @@ import Foundation
 
 /// A server on this computer that does what the test says, byte by byte: also what no proper server does. One
 /// request for each connection, each on a thread of its own.
+///
+/// Whoever sends an answer in pieces says `Content-Type: application/json`: Apple's `URLSession` holds back the
+/// first 512 bytes of an answer whose type is missing or vague, to guess what it is.
 final class LoopbackServer: Sendable {
     struct Failed: Error {
         let step: String
@@ -34,13 +37,7 @@ final class LoopbackServer: Sendable {
             data.withUnsafeBytes { bytes in
                 var offset = 0
                 while offset < bytes.count {
-                    #if canImport(Darwin)
-                        let flags: Int32 = 0
-                    #else
-                        let flags = Int32(MSG_NOSIGNAL)
-                    #endif
-                    let count = systemSend(
-                        descriptor, bytes.baseAddress! + offset, bytes.count - offset, flags)
+                    let count = systemSend(descriptor, bytes.baseAddress! + offset, bytes.count - offset)
                     if count <= 0 { return false }
                     offset += count
                 }
@@ -63,7 +60,13 @@ final class LoopbackServer: Sendable {
 
     var url: String { "http://127.0.0.1:\(port)" }
 
-    init(_ answer: @escaping @Sendable (Request, Connection) -> Void) throws {
+    /// To write to a connection that the other side has closed would end the process. With `MSG_NOSIGNAL` on Linux and
+    /// `SO_NOSIGPIPE` on Darwin it would take two ways to prevent it, and the latter fails on a closed connection.
+    private static let brokenPipesAreNoSignal: Void = { _ = signal(SIGPIPE, SIG_IGN) }()
+
+    /// - Parameter pause: After each megabyte of a body, in seconds: a server that reads slowly.
+    init(pause: Double = 0, _ answer: @escaping @Sendable (Request, Connection) -> Void) throws {
+        Self.brokenPipesAreNoSignal
         #if canImport(Darwin)
             let stream = SOCK_STREAM
         #else
@@ -72,6 +75,9 @@ final class LoopbackServer: Sendable {
         let listener = socket(AF_INET, stream, 0)
         guard listener >= 0 else { throw Failed(step: "socket") }
         var address = sockaddr_in()
+        #if canImport(Darwin)
+            address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        #endif
         address.sin_family = sa_family_t(AF_INET)
         address.sin_addr.s_addr = UInt32(0x7F00_0001).bigEndian
         var length = socklen_t(MemoryLayout<sockaddr_in>.size)
@@ -91,13 +97,9 @@ final class LoopbackServer: Sendable {
             while true {
                 let client = accept(listener, nil, nil)
                 guard client >= 0 else { return }
-                #if canImport(Darwin)
-                    var yes: Int32 = 1
-                    setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout<Int32>.size))
-                #endif
                 Thread.detachNewThread {
                     let connection = Connection(descriptor: client)
-                    if let request = Self.read(connection) { answer(request, connection) }
+                    if let request = Self.read(connection, pause: pause) { answer(request, connection) }
                     shutdown(client, Int32(SHUT_RDWR))
                     close(client)
                 }
@@ -111,7 +113,7 @@ final class LoopbackServer: Sendable {
         close(descriptor)
     }
 
-    private static func read(_ connection: Connection) -> Request? {
+    private static func read(_ connection: Connection, pause: Double) -> Request? {
         var data = Data()
         var headEnd: Range<Data.Index>?
         while headEnd == nil {
@@ -127,7 +129,9 @@ final class LoopbackServer: Sendable {
         }
         while body.count < length {
             guard let more = connection.receive() else { return nil }
+            let megabytes = body.count >> 20
             body += more
+            if pause > 0, body.count >> 20 > megabytes { Thread.sleep(forTimeInterval: pause) }
         }
         return Request(head: head, body: body)
     }
@@ -135,7 +139,7 @@ final class LoopbackServer: Sendable {
 
 /// `send`, which inside of `Connection` is the method.
 private func systemSend(
-    _ descriptor: Int32, _ bytes: UnsafeRawPointer, _ count: Int, _ flags: Int32
+    _ descriptor: Int32, _ bytes: UnsafeRawPointer, _ count: Int
 ) -> Int {
-    send(descriptor, bytes, count, flags)
+    send(descriptor, bytes, count, 0)
 }

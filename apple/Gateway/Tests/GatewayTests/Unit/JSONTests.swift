@@ -11,7 +11,7 @@ import Testing
             #" {"a": [1, -0, 2.5, 1e2, true, false, null], "b": "\u00e9\ud83d\ude00\n\"\\\/", "c": {}} "#
         #expect(
             try parse(text) == [
-                "a": [1, 0, .double(2.5), .double(100), true, false, nil], "b": "é😀\n\"\\/", "c": [:],
+                "a": [1, 0, .double(2.5), .double(100), true, false, .null], "b": "é😀\n\"\\/", "c": [:],
             ])
     }
 
@@ -67,7 +67,9 @@ import Testing
     }
 
     @Test func truthIsPythons() {
-        for value: JSONValue in [nil, false, 0, .double(0), "", [], [:]] { #expect(!value.isTruthy) }
-        for value: JSONValue in [true, -1, .double(0.1), "0", [nil], ["a": nil]] { #expect(value.isTruthy) }
+        for value: JSONValue in [.null, false, 0, .double(0), "", [], [:]] { #expect(!value.isTruthy) }
+        for value: JSONValue in [true, -1, .double(0.1), "0", [.null], ["a": .null]] {
+            #expect(value.isTruthy)
+        }
     }
 }

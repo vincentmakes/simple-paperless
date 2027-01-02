@@ -23,12 +23,24 @@ import Foundation
 /// - **It throws `UpstreamFailure`** when there is no answer, and the stream does when it breaks off.
 ///   Anything else counts as a mistake in the program. When the task is cancelled, it throws
 ///   `CancellationError`.
+/// - **Files never use up the connections**: whatever number of them (`UpstreamRequest.kind`) is open and not read,
+///   a call finds a connection (`test_files_leave_connections_for_everything_else`).
 /// - **It logs nothing** of the request but method, path and status.
 public protocol UpstreamTransport: Sendable {
     func send(_ request: UpstreamRequest) async throws -> UpstreamResponse
 }
 
 public struct UpstreamRequest: Sendable {
+    /// How long the answer may keep its connection.
+    public enum Kind: Sendable, CaseIterable {
+        /// The gateway reads the answer itself, at once and to its end. An upload is one too: its body may take a
+        /// while, but it only waits for Paperless-ngx, and among the files it would wait for the web client as well.
+        case call
+        /// The body goes on to the web client, which may take it slowly or not at all.
+        case file
+    }
+
+    public let kind: Kind
     public let method: String
     /// Always at the address of the configuration.
     public let url: URL
@@ -36,6 +48,18 @@ public struct UpstreamRequest: Sendable {
     public let body: RequestBody
     /// In seconds.
     public let timeout: Double
+
+    init(
+        kind: Kind = .call, method: String, url: URL, headers: HeaderList, body: RequestBody,
+        timeout: Double
+    ) {
+        self.kind = kind
+        self.method = method
+        self.url = url
+        self.headers = headers
+        self.body = body
+        self.timeout = timeout
+    }
 }
 
 public struct UpstreamResponse: Sendable {

@@ -2,37 +2,44 @@ import Foundation
 
 /// `backend/app/api/v1/uploads.py`.
 enum UploadRoutes {
-    static let all = routes(temporaryDirectory: FileManager.default.temporaryDirectory)
+    static let all: [Route] = [
+        // Pass a file to Paperless-ngx for consumption.
+        .signedIn(.post, "/documents/upload", body: .upload) { call, paperless in
+            try await Upload(call).send(call.context, paperless)
+        },
+        // How far Paperless-ngx is with an uploaded file or a queued bulk edit. It may not know the task yet, so
+        // this can be a 404 for a moment; the client keeps asking.
+        .signedIn(.get, "/tasks/{task_id}") { call, paperless in
+            .json(try await paperless.task(call.path("task_id", .uuid)))
+        },
+    ]
 
-    /// - Parameter temporaryDirectory: Where the form for Paperless-ngx lies while it is sent.
-    static func routes(temporaryDirectory: URL) -> [Route] {
-        [
-            // Pass a file to Paperless-ngx for consumption.
-            .signedIn(.post, "/documents/upload", body: .upload) { call, paperless in
-                let upload = try Upload(call)
-                let id = try await paperless.uploadDocument(
-                    fileName: upload.fileName, content: upload.content, fields: upload.metadata.fields,
-                    directory: temporaryDirectory)
-                return .json(["task_id": .string(id.text)], status: 202)
-            },
-            // How far Paperless-ngx is with an uploaded file or a queued bulk edit. It may not know the task yet, so
-            // this can be a 404 for a moment; the client keeps asking.
-            .signedIn(.get, "/tasks/{task_id}") { call, paperless in
-                .json(try await paperless.task(call.path("task_id", .uuid)))
-            },
-        ]
+    /// The same for a file without a form around it; see `Gateway.upload(fileAt:named:)`.
+    static func upload(
+        fileAt file: URL, named name: String, _ context: GatewayContext, _ paperless: PaperlessClient
+    ) async throws -> GatewayResponse {
+        try await Upload(.file(file), named: name, context.configuration).send(context, paperless)
     }
 }
 
-/// What the web client sent: one file, and what it says about it.
+/// One file, and what is said about it.
 private struct Upload {
     let fileName: String
     let content: Data
-    let metadata: UploadMetadata
+    var fields: [(name: StaticString, value: String)] = []
 
-    /// The checks are in the order of the Python gateway.
+    /// - Parameter name: As it came.
+    init(_ content: RequestBody, named name: String, _ configuration: Configuration) throws {
+        // Before it is mapped: nobody knows how large it is, unlike that of a request.
+        guard try content.size() <= configuration.maxUploadBytes else {
+            throw ApiError.fileTooLarge(maxUploadMB: configuration.maxUploadMB)
+        }
+        self.content = try content.mapped()
+        fileName = FileProxy.sanitizeFileName(name, fallback: "document")
+    }
+
+    /// Out of the form of the web client. The checks are in the order of the Python gateway.
     init(_ call: Call) throws {
-        let configuration = call.context.configuration
         let type = call.request.headers["Content-Type"] ?? ""
         guard type.lowercased().hasPrefix("multipart/form-data") else {
             throw ApiError.invalidRequest("The body must be multipart/form-data.")
@@ -47,16 +54,18 @@ private struct Upload {
         guard let file = parts.last(where: { $0.name == "file" }), let name = file.fileName else {
             throw ApiError.invalidRequest("file: Field required")
         }
-        guard file.content.count <= configuration.maxUploadBytes else {
-            throw ApiError.fileTooLarge(maxUploadMB: configuration.maxUploadMB)
-        }
+        try self.init(.data(file.content), named: name, call.context.configuration)
         do {
-            metadata = try Rule<UploadMetadata>.model.read(.object(Self.texts(in: parts)))
+            fields = try Rule<UploadMetadata>.model.read(.object(Self.texts(in: parts))).fields
         } catch let failure as ValidationFailure {
             throw failure.apiError
         }
-        fileName = FileProxy.sanitizeFileName(name, fallback: "document")
-        content = file.content
+    }
+
+    func send(_ context: GatewayContext, _ paperless: PaperlessClient) async throws -> GatewayResponse {
+        let id = try await paperless.uploadDocument(
+            fileName: fileName, content: content, fields: fields, directory: context.temporaryDirectory)
+        return .json(["task_id": .string(id.text)], status: 202)
     }
 
     /// The text fields of the form. An empty one means "not set", as in any HTML form

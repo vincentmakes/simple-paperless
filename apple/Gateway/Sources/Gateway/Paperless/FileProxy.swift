@@ -37,8 +37,7 @@ enum FileProxy {
     static func response(
         _ upstream: UpstreamResponse, _ disposition: Disposition, fallbackName: String, maxAge: Int
     ) -> GatewayResponse {
-        let type = (upstream.headers["Content-Type"] ?? "").prefix { $0 != ";" }
-            .lowercased().trimmingWhitespace()
+        let type = upstream.headers.mediaType
         let fileExtension = inlineExtensions[type]
 
         // No `Vary: Cookie` as in Python: the app has no cookie that could tell two users apart. What the web
@@ -125,11 +124,7 @@ enum FileProxy {
     }
 
     private static func trimmed(_ scalars: [Unicode.Scalar]) -> [Unicode.Scalar] {
-        let isEdge = { (scalar: Unicode.Scalar) in scalar == " " || scalar == "." }
-        guard let first = scalars.firstIndex(where: { !isEdge($0) }),
-            let last = scalars.lastIndex(where: { !isEdge($0) })
-        else { return [] }
-        return Array(scalars[first...last])
+        Array(scalars.trimming { $0 == " " || $0 == "." })
     }
 
     private static func text(_ scalars: [Unicode.Scalar]) -> String {

@@ -22,7 +22,7 @@ import Testing
         let bad: [JSONValue] = [
             .double(1.5), .double(1e20), .bigInt("1180591620717411303424"), "1.5", "1.", ".0", "1__0", "_1",
             "1_", "1e2", "0x1", "", "  ", "٣", "１", "+", "- 1", "1 2", "--1", "+-1", "1.0_0",
-            "9999999999999999999999", nil, [], [:],
+            "9999999999999999999999", .null, [], [:],
         ]
         for json in bad { #expect(failure(.int, json) != nil, "\(json)") }
     }
@@ -40,11 +40,11 @@ import Testing
         for json: JSONValue in [false, 0, .double(0), "false", "0", "off", "f", "n", "no", "NO"] {
             #expect(read(.bool, json) == false, "\(json)")
         }
-        for json: JSONValue in [2, .double(0.5), " true", "", "2", "1.0", nil, []] {
+        for json: JSONValue in [2, .double(0.5), " true", "", "2", "1.0", .null, []] {
             #expect(failure(.bool, json) != nil, "\(json)")
         }
         #expect(read(.strictBool, true) == true)
-        for json: JSONValue in [1, "true", nil] { #expect(failure(.strictBool, json) != nil) }
+        for json: JSONValue in [1, "true", .null] { #expect(failure(.strictBool, json) != nil) }
     }
 
     @Test func dates() {
@@ -53,7 +53,8 @@ import Testing
             ("2024-02-29T00:00:00Z", "2024-02-29"), ("2024-02-29 00:00", "2024-02-29"),
             ("2024-02-29T00:00:00+02:00", "2024-02-29"), ("2024-02-29t00:00:00z", "2024-02-29"),
             ("2024-02-29_00:00:00", "2024-02-29"), ("2024-02-29T00:00:00.000", "2024-02-29"),
-            ("2024-02-29T00:00:00-0000", "2024-02-29"), ("0001-01-01", "0001-01-01"),
+            ("2024-02-29T00:00:00-0000", "2024-02-29"), ("2024-02-29T00:00:00\u{2212}01:00", "2024-02-29"),
+            ("2024-02-29T00:00:00.0000001", "2024-02-29"), ("0001-01-01", "0001-01-01"),
             ("9999-12-31", "9999-12-31"), ("1699920000", "2023-11-14"), (1_699_920_000, "2023-11-14"),
             (1_699_920_000_000, "2023-11-14"), ("86400000000000", "4707-11-29"), ("0", "1970-01-01"),
             (.double(86400), "1970-01-02"), ("-86400", "1969-12-31"), ("+86400", "1970-01-02"),
@@ -62,7 +63,7 @@ import Testing
         for (json, text) in good { #expect(read(.date, json)?.description == text, "\(json)") }
         let bad: [JSONValue] = [
             "2023-02-29", "2024-2-9", "2024-02-29T01:00:00", "", "x", "20240229", "1700000000",
-            1_700_000_000, .double(1.5), true, nil, " 2024-02-29", "2024-02-29 ", "0000-01-01",
+            1_700_000_000, .double(1.5), true, .null, " 2024-02-29", "2024-02-29 ", "0000-01-01",
             "10000-01-01", "2024/02/29", "2024-02-29T00:00:00.1", "2024-13-01", "2024-00-01",
             "2024-01-00", "2024-01-32", "2024-04-31", "1900-02-29", "12", "2024-02-29T00", "2024-02-29T0000",
             "2024-02-29T00:00:00+24:00", "2024-02-29T24:00:00", "inf", "1e5", "٢٠٢٤-01-01",
@@ -145,9 +146,9 @@ import Testing
     @Test func nullIsNotTheSameAsNotSent() throws {
         let rule = Rule<Patch>.model
         #expect(try rule.read([:]).parent == .none)
-        #expect(try rule.read(["parent": nil]).parent == .some(.none))
+        #expect(try rule.read(["parent": .null]).parent == .some(.none))
         #expect(try rule.read(["parent": 3]).parent == .some(.some(3)))
-        #expect(failure(rule, ["name": nil])?.location == ["name"])
+        #expect(failure(rule, ["name": .null])?.location == ["name"])
     }
 
     @Test func theFirstFailureSaysWhereItIs() {

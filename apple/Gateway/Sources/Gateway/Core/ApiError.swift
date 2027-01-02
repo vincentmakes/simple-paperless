@@ -29,7 +29,7 @@ struct ApiError: Error, Equatable {
         if !fields.isEmpty {
             detail["fields"] = .object(
                 JSONObject(
-                    fields.sorted { $0.key < $1.key }.map { ($0.key, .array($0.value.map(JSONValue.string))) }
+                    fields.sorted { $0.key < $1.key }.map { ($0.key, JSONValue($0.value)) }
                 ))
         }
         if !params.isEmpty {

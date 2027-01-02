@@ -27,11 +27,13 @@ public final class Gateway: Sendable {
 
     init(
         configuration: Configuration, transport: any UpstreamTransport, sessions: any SessionStore,
-        logger: (any GatewayLogger)?, router: Router
+        logger: (any GatewayLogger)?, router: Router,
+        temporaryDirectory: URL = FileManager.default.temporaryDirectory
     ) {
         context = GatewayContext(
             configuration: configuration, sessions: sessions,
-            upstream: Upstream(configuration: configuration, transport: transport, logger: logger))
+            upstream: Upstream(configuration: configuration, transport: transport, logger: logger),
+            temporaryDirectory: temporaryDirectory)
         self.router = router
         self.logger = logger
     }
@@ -41,9 +43,34 @@ public final class Gateway: Sendable {
     /// When the task is cancelled, the request to Paperless-ngx is given up, and the answer is of no use to
     /// anybody.
     public func handle(_ request: GatewayRequest) async -> GatewayResponse {
+        await respond(to: request) { try await answer(request) }
+    }
+
+    /// Passes a file on the disk to Paperless-ngx, for the share extension of the app, which has no web client that
+    /// could make a form of it. The checks and the answer are those of `POST /documents/upload`: a 202 with the
+    /// `task_id`, or an error in the gateway's one shape.
+    ///
+    /// - Parameters:
+    ///   - file: Stays where it is. It must not change or go away until this returns, nor be on a disk that can be
+    ///     pulled out: it is read while it is sent. A file of another app needs a copy first.
+    ///   - name: As the user knows the file. It is cleaned like that of any other upload.
+    public func upload(fileAt file: URL, named name: String) async -> GatewayResponse {
+        // What the same upload would be as a request, for the log and the headers of the answer.
+        let request = GatewayRequest(method: "POST", path: Router.prefix + "/documents/upload")
+        return await respond(to: request) {
+            try await signedIn(request) { paperless in
+                try await UploadRoutes.upload(fileAt: file, named: name, context, paperless)
+            }
+        }
+    }
+
+    /// Makes an answer of whatever happens, with the headers that every answer has.
+    private func respond(
+        to request: GatewayRequest, _ answer: () async throws -> GatewayResponse
+    ) async -> GatewayResponse {
         var response: GatewayResponse
         do {
-            response = try await answer(request)
+            response = try await answer()
         } catch let error as ApiError {
             response = .error(error)
         } catch {
@@ -69,14 +96,20 @@ public final class Gateway: Sendable {
         case .open(let handler):
             return try await handler(call)
         case .signedIn(let handler):
-            guard let session = try context.sessions.load() else { throw ApiError.notAuthenticated() }
-            do {
-                return try await handler(
-                    call, PaperlessClient(context.upstream, token: session.token))
-            } catch let error as ApiError where error.code == "not_authenticated" {
-                forget(session, in: request)
-                throw error
-            }
+            return try await signedIn(request) { try await handler(call, $0) }
+        }
+    }
+
+    /// Does something as the user who is signed in.
+    private func signedIn(
+        _ request: GatewayRequest, _ work: (PaperlessClient) async throws -> GatewayResponse
+    ) async throws -> GatewayResponse {
+        guard let session = try context.sessions.load() else { throw ApiError.notAuthenticated() }
+        do {
+            return try await work(PaperlessClient(context.upstream, token: session.token))
+        } catch let error as ApiError where error.code == "not_authenticated" {
+            forget(session, in: request)
+            throw error
         }
     }
 
@@ -118,8 +151,4 @@ public final class Gateway: Sendable {
         logger?.log(
             .internalError(method: request.method, path: request.path, errorType: typeName(error)))
     }
-}
-
-extension Configuration {
-    var maxUploadBytes: Int { maxUploadMB * 1024 * 1024 }
 }

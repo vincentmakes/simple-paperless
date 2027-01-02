@@ -13,7 +13,7 @@ struct DocumentPatch: RequestModel {
         for name in ["correspondent", "document_type", "storage_path"] {
             changes[name] = try fields.optional(name, .nullable(.id)).map { JSONValue($0) }
         }
-        changes["tags"] = try fields.optional("tags", .list(of: .id, max: maxTags)).map(JSONValue.init(ids:))
+        changes["tags"] = try fields.optional("tags", .list(of: .id, max: maxTags)).map { JSONValue($0) }
         changes["created"] = try fields.optional("created", .date).map { .string($0.description) }
         changes["archive_serial_number"] = try fields.optional(
             "archive_serial_number", .nullable(.int(0...0xFFFF_FFFF))
@@ -41,7 +41,7 @@ struct BulkEdit: Sendable {
                 BulkEdit(
                     documents: $0.documents, method: "modify_tags",
                     parameters: [
-                        "add_tags": JSONValue(ids: $0.addTags), "remove_tags": JSONValue(ids: $0.removeTags),
+                        "add_tags": JSONValue($0.addTags), "remove_tags": JSONValue($0.removeTags),
                     ])
             },
             "set_correspondent": Rule<SetCorrespondent>.model.map {
@@ -126,8 +126,4 @@ extension FieldReader {
     fileprivate mutating func documents() throws -> [Int] {
         try required("documents", .list(of: .id, min: 1, max: 1000))
     }
-}
-
-extension JSONValue {
-    fileprivate init(ids: [Int]) { self = .array(ids.map(JSONValue.int)) }
 }

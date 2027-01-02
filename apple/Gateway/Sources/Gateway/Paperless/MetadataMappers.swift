@@ -98,7 +98,7 @@ enum MetadataMappers {
     /// `children` is left out: the list has every child as an entry of its own, so reading both would double
     /// them (`test_every_tag_is_listed_once_with_its_parent`).
     static func tag(_ raw: JSONValue) throws -> Tag {
-        var fields = try fields(of: raw)
+        var fields = try FieldReader(of: raw)
         return Tag(
             id: try fields.required("id", .int),
             name: try fields.required("name", .string()),
@@ -106,42 +106,37 @@ enum MetadataMappers {
             textColor: color(raw["text_color"], default: "#000000"),
             isInboxTag: raw["is_inbox_tag"]?.isTruthy ?? false,
             parent: try fields.optionalOrNull("parent", .int),
-            documentCount: try fields.documentCount(),
+            documentCount: try fields.valueOr(0, "document_count", .int),
             userCanChange: try fields.userCanChange())
     }
 
     static func correspondent(_ raw: JSONValue) throws -> Correspondent {
-        var fields = try fields(of: raw)
+        var fields = try FieldReader(of: raw)
         return Correspondent(
             id: try fields.required("id", .int),
             name: try fields.required("name", .string()),
-            documentCount: try fields.documentCount(),
-            lastCorrespondence: try day(raw["last_correspondence"]),
+            documentCount: try fields.valueOr(0, "document_count", .int),
+            lastCorrespondence: try fields.day("last_correspondence"),
             userCanChange: try fields.userCanChange())
     }
 
     static func documentType(_ raw: JSONValue) throws -> DocumentType {
-        var fields = try fields(of: raw)
+        var fields = try FieldReader(of: raw)
         return DocumentType(
             id: try fields.required("id", .int),
             name: try fields.required("name", .string()),
-            documentCount: try fields.documentCount(),
+            documentCount: try fields.valueOr(0, "document_count", .int),
             userCanChange: try fields.userCanChange())
     }
 
     static func storagePath(_ raw: JSONValue) throws -> StoragePath {
-        var fields = try fields(of: raw)
+        var fields = try FieldReader(of: raw)
         return StoragePath(
             id: try fields.required("id", .int),
             name: try fields.required("name", .string()),
-            path: try fields.optional("path", .emptyIfFalsy("", .string())) ?? "",
-            documentCount: try fields.documentCount(),
+            path: try fields.valueOr("", "path", .string()),
+            documentCount: try fields.valueOr(0, "document_count", .int),
             userCanChange: try fields.userCanChange())
-    }
-
-    private static func fields(of raw: JSONValue) throws -> FieldReader {
-        guard let object = raw.object else { throw ValidationFailure("Input should be an object") }
-        return FieldReader(object)
     }
 
     /// A hex colour. The client puts it into a style sheet, so nothing else may pass
@@ -149,40 +144,5 @@ enum MetadataMappers {
     private static func color(_ value: JSONValue?, default: String) -> String {
         guard let text = value?.string, Pattern.isHexColor(text, digits: [3, 6]) else { return `default` }
         return text
-    }
-
-    /// From `YYYY-MM-DD` or from an ISO timestamp, of which only the date counts.
-    private static func day(_ value: JSONValue?) throws -> Day? {
-        guard let text = value?.string, !text.isEmpty else { return nil }
-        guard let day = Day(String(text.unicodeScalars.prefix(10))) else {
-            throw ValidationFailure("Input should be a valid date", at: ["last_correspondence"])
-        }
-        return day
-    }
-}
-
-extension FieldReader {
-    fileprivate mutating func documentCount() throws -> Int {
-        try optional("document_count", .emptyIfFalsy(0, .int)) ?? 0
-    }
-
-    /// Absent on servers that do not compute it; Paperless-ngx still decides on every write.
-    fileprivate mutating func userCanChange() throws -> Bool {
-        try optional("user_can_change", .bool) ?? true
-    }
-}
-
-extension Rule where Value: Sendable {
-    /// `raw.get(…) or empty` in Python.
-    fileprivate static func emptyIfFalsy(_ empty: Value, _ rule: Rule<Value>) -> Rule<Value> {
-        Rule { $0.isTruthy ? try rule.read($0) : empty }
-    }
-}
-
-extension Pattern {
-    static func isHexColor(_ text: String, digits: [Int]) -> Bool {
-        let bytes = text.utf8
-        return bytes.first == UInt8(ascii: "#") && digits.contains(bytes.count - 1)
-            && bytes.dropFirst().allSatisfy { $0.hexValue != nil }
     }
 }

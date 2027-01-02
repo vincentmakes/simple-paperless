@@ -19,7 +19,7 @@ import Testing
             (["sort_field": ["Too long."]], ["ordering": ["Too long."]]),
             (["parent": ["Too deep."]], ["parent": ["Too deep."]]),
             (["non_field_errors": ["Nope."]], [:]),
-            (["Nope."], [:]), ("Nope.", [:]), ([:], [:]), (nil, [:]),
+            (["Nope."], [:]), ("Nope.", [:]), ([:], [:]), (.null, [:]),
         ]
         for (body, fields) in cases {
             let error = error(body)

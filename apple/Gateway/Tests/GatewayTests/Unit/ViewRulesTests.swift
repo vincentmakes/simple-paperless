@@ -43,9 +43,9 @@ import Testing
         (["correspondents": [7, 2]], [(26, "7"), (26, "2")]),
         (["document_types": [7]], [(28, "7")]),
         (["storage_paths": [7]], [(30, "7")]),
-        (["no_correspondent": true], [(3, nil)]),
-        (["no_document_type": true], [(4, nil)]),
-        (["no_storage_path": true], [(25, nil)]),
+        (["no_correspondent": true], [(3, .null)]),
+        (["no_document_type": true], [(4, .null)]),
+        (["no_storage_path": true], [(25, .null)]),
         (["created_from": "2026-01-01"], [(44, "2026-01-01")]),
         (["created_to": "2026-01-31"], [(43, "2026-01-31")]),
         (["added_from": "2026-01-01"], [(46, "2026-01-01")]),
@@ -94,7 +94,7 @@ import Testing
             ([(3, "")], ["no_correspondent": true]),
             ([(4, "")], ["no_document_type": true]),
             ([(25, "")], ["no_storage_path": true]),
-            ([(3, nil), (3, "7")], ["correspondents": [7], "no_correspondent": true]),
+            ([(3, .null), (3, "7")], ["correspondents": [7], "no_correspondent": true]),
             ([(7, "0")], ["untagged": true]),
             ([(5, "true")], ["inbox": true]),
             ([(20, " rent ")], ["query": "rent"]),
@@ -119,9 +119,9 @@ import Testing
         let known: Set = [3, 4, 5, 6, 7, 8, 9, 13, 14, 17, 20, 22, 25, 26, 28, 30, 43, 44, 45, 46]
         for number in Set(0...51).subtracting(known).sorted() + [999] {
             let kind = JSONValue.int(number)
-            let result = try read([(kind, "1"), (6, "3"), (kind, nil)])
+            let result = try read([(kind, "1"), (6, "3"), (kind, .null)])
             #expect(result.filters == ["tags_all": [3]], "\(kind)")
-            #expect(result.carried == rules([(kind, "1"), (kind, nil)]), "\(kind)")
+            #expect(result.carried == rules([(kind, "1"), (kind, .null)]), "\(kind)")
         }
     }
 
@@ -131,17 +131,17 @@ import Testing
             ([3, 4, 25], ["-1", "x", "0", "1,2", "4294967296"]),
             (
                 [6, 17, 22, 26, 28, 30],
-                [nil, "", "x", "3,x", "3,", "-1", "0", " 3", "٣", "2147483648"]
+                [.null, "", "x", "3,x", "3,", "-1", "0", " 3", "٣", "2147483648"]
             ),
-            ([7], ["true", "1", nil, ""]),
-            ([5], ["false", "1", nil, ""]),
+            ([7], ["true", "1", .null, ""]),
+            ([5], ["false", "1", .null, ""]),
             (
                 [8, 9, 13, 14, 43, 44, 45, 46],
-                [nil, "", "x", "2026-02-30", "20260101", "2026-01-01T00:00:00Z"]
+                [.null, "", "x", "2026-02-30", "20260101", "2026-01-01T00:00:00Z"]
             ),
             ([8], ["0001-01-01"]),
             ([9], ["9999-12-31"]),
-            ([20], [nil, "", "  ", long]),
+            ([20], [.null, "", "  ", long]),
         ]
         for (kinds, values) in table {
             for kind in kinds {
@@ -177,10 +177,10 @@ import Testing
             ([(44, "2025-01-01"), (44, "2024-01-01")], ["created_from": "2024-01-01"], []),
             ([(3, "5"), (3, "6")], ["correspondents": [6]], []),
             ([(7, "true"), (7, "false")], ["untagged": true], []),
-            ([(3, "-1"), (3, nil)], ["no_correspondent": true], []),
+            ([(3, "-1"), (3, .null)], ["no_correspondent": true], []),
             ([(44, "x"), (44, "2024-01-01")], ["created_from": "2024-01-01"], []),
             // The last one also wins when it is the one that cannot be shown.
-            ([(3, nil), (3, "-1")], [:], [(3, "-1")]),
+            ([(3, .null), (3, "-1")], [:], [(3, "-1")]),
             ([(5, "true"), (5, "false")], [:], [(5, "false")]),
         ]
         for (pairs, filters, carried) in table {
@@ -191,7 +191,7 @@ import Testing
 
     @Test func carriedRulesAreWrittenBackUntouched() throws {
         let kept: [Pair] = [
-            (0, "Rent"), (42, #"["AND", [[1, "exists", true]]]"#), (3, "-1"), (18, nil), (36, ""),
+            (0, "Rent"), (42, #"["AND", [[1, "exists", true]]]"#), (3, "-1"), (18, .null), (36, ""),
             (999, " odd "), (17, "3,x"),
         ]
         var before = kept
@@ -207,7 +207,7 @@ import Testing
     @Test func aNewFilterWinsOverACarriedRuleOfItsType() throws {
         let carried = try ViewRules.read(rules([(3, "-1")])).carried
         let written = try write(["no_correspondent": true], carried: carried)
-        #expect(written == rules([(3, "-1"), (3, nil)]))
+        #expect(written == rules([(3, "-1"), (3, .null)]))
         #expect(try ViewRules.read(written).filters.noCorrespondent == true)
     }
 
@@ -255,7 +255,7 @@ import Testing
         #expect([Int]().fitsIntoAnIDList)
     }
 
-    @Test(arguments: ViewOrdering.sortFields)
+    @Test(arguments: DocumentOrdering.fields)
     func orderingInBothDirections(field: String) {
         for (ordering, reverse) in [(field, false), ("-\(field)", true)] {
             #expect(
@@ -272,7 +272,7 @@ import Testing
             #expect(ViewOrdering.read(field: field, reverse: true) == nil)
         }
         for text: JSONValue in ["score", "--created", "created,title", "created\n", "", "-", 7] {
-            #expect(throws: ValidationFailure.self) { try ViewOrdering.rule.read(text) }
+            #expect(throws: ValidationFailure.self) { try Rule.documentOrdering.read(text) }
         }
     }
 
@@ -287,7 +287,7 @@ import Testing
         ]
         for (pair, filters) in table { #expect(try read([pair]).filters == filters, "\(pair)") }
         let carried: [Pair] = [
-            ("6", "3"), (nil, "3"), (20, "\u{1c}"), (3, 7), (3, false), (6, ["3"]), (true, "x"),
+            ("6", "3"), (.null, "3"), (20, "\u{1c}"), (3, 7), (3, false), (6, ["3"]), (true, "x"),
             (.bigInt("99999999999999999999"), "3"), (6, ["a": 1]),
         ]
         for pair in carried {
@@ -299,8 +299,8 @@ import Testing
     @Test func whatIsNoListOfRules() throws {
         for json: JSONValue in [[:], "", []] { #expect(try ViewRules.read(json).carried.isEmpty) }
         for json: JSONValue in [
-            nil, 5, "x", ["a": 1], ["x"], [["rule_type": 6]], [["value": "3"]],
-            [["rule_type": [6], "value": nil]],
+            .null, 5, "x", ["a": 1], ["x"], [["rule_type": 6]], [["value": "3"]],
+            [["rule_type": [6], "value": .null]],
         ] {
             #expect(throws: ValidationFailure.self, "\(json)") { try ViewRules.read(json) }
         }

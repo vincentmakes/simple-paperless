@@ -33,17 +33,17 @@ import Testing
             (.object(look), look),
             (with(["later": 1]), look),
             // Not grouped is something that was chosen, nothing said about it is not.
-            (["group_by": nil], ["group_by": nil]),
+            (["group_by": .null], ["group_by": .null]),
             (["group_by": 3, "nested_tags": true], ["nested_tags": true]),
             (["group_by": "Tags"], nil),
-            (["storage_path_folders": 1, "nested_tags": nil], nil),
-            (["column_order": ["b", 1, "a", "b", nil, "x-y"]], ["column_order": ["b", "a"]]),
+            (["storage_path_folders": 1, "nested_tags": .null], nil),
+            (["column_order": ["b", 1, "a", "b", .null, "x-y"]], ["column_order": ["b", "a"]]),
             (["column_order": columns(50)], ["column_order": columns(40)]),
             (["hidden_columns": []], ["hidden_columns": []]),
             // Everything visible is not what this meant.
             (["hidden_columns": [1]], nil),
             (["hidden_columns": "added"], nil),
-            ([:], nil), (nil, nil), ("x", nil), ([.object(look)], nil),
+            ([:], nil), (.null, nil), ("x", nil), ([.object(look)], nil),
         ]
         for (entry, expected) in table {
             #expect(
@@ -87,7 +87,7 @@ import Testing
 
     @Test func aDefaultThatIsNotValidIsNone() {
         let table: [(value: JSONValue, expected: Int?)] = [
-            (7, 7), (1, 1), (2_147_483_647, 2_147_483_647), (true, nil), (false, nil), (nil, nil),
+            (7, 7), (1, 1), (2_147_483_647, 2_147_483_647), (true, nil), (false, nil), (.null, nil),
             ("7", nil), (.double(7), nil), ([7], nil), (["id": 7], nil), (0, nil), (-7, nil),
             (2_147_483_648, nil),
         ]
@@ -98,7 +98,7 @@ import Testing
 
     @Test func settingsWithoutADefault() {
         for settings: JSONObject in [
-            [:], ["default_view": 7], stored([:]), stored(nil), stored(7), stored("x"), stored([7]),
+            [:], ["default_view": 7], stored([:]), stored(.null), stored(7), stored("x"), stored([7]),
         ] {
             #expect(ViewDisplays.readDefault(settings) == nil)
         }
@@ -112,14 +112,14 @@ import Testing
                 var ours = others
                 ours["default_view"] = before
                 let settings: JSONObject = [
-                    "default_view": "theirs", "simple_paperless": .object(ours), "last": nil,
+                    "default_view": "theirs", "simple_paperless": .object(ours), "last": .null,
                 ]
                 var expected = others
                 expected["default_view"] = id.map(JSONValue.int)
                 let result = ViewDisplays.settings(settings, withDefault: id)
                 #expect(
                     result == [
-                        "default_view": "theirs", "simple_paperless": .object(expected), "last": nil,
+                        "default_view": "theirs", "simple_paperless": .object(expected), "last": .null,
                     ])
                 #expect(result.map(\.key) == settings.map(\.key))
             }
@@ -127,7 +127,7 @@ import Testing
     }
 
     @Test func aDefaultReplacesWhatIsNoObject() {
-        for ours: JSONValue in [nil, 7, "x", [7]] {
+        for ours: JSONValue in [.null, 7, "x", [7]] {
             let result = ViewDisplays.settings(
                 ["theme": 1, "simple_paperless": ours], withDefault: 7)
             #expect(result == ["theme": 1, "simple_paperless": ["default_view": 7]])

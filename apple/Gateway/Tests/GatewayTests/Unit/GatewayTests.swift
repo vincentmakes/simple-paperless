@@ -153,7 +153,7 @@ import Testing
 
     @Test func singleSignOnIsSwitchedOff() async {
         let gateway = gateway(FakePaperless(.json(200, user)))
-        #expect(await gateway.handle(get("/api/v1/auth/sso")).json == ["provider": nil])
+        #expect(await gateway.handle(get("/api/v1/auth/sso")).json == ["provider": .null])
         let start = await gateway.handle(post("/api/v1/auth/sso/start", #"{"next":"/a"}"#))
         #expect(start.outcome == "404 not_found" && start.message == "Single sign-on is not switched on.")
         for (body, place) in [(#"{"next":3}"#, "next"), (#"{"x":3}"#, "x")] {
@@ -266,7 +266,7 @@ import Testing
     }
 
     @Test func redirectsAreAnError() async {
-        let paperless = FakePaperless(.json(302, nil, ["Location": "http://elsewhere/"]))
+        let paperless = FakePaperless(.json(302, .null, ["Location": "http://elsewhere/"]))
         let response = await gateway(paperless).handle(get("/api/v1/bootstrap"))
         #expect(response.outcome == "502 paperless_error" && response.message.contains("redirect"))
         #expect(await paperless.requests.count == 1)

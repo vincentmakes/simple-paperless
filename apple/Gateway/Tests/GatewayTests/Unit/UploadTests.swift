@@ -35,7 +35,8 @@ import Testing
         Gateway(
             configuration: configuration(maxUploadMB: 2), transport: transport,
             sessions: MemorySessionStore(Session(token: "t", username: "x")), logger: nil,
-            router: Router(UploadRoutes.routes(temporaryDirectory: directory)))
+            router: Router(),
+            temporaryDirectory: directory)
     }
 
     private func form(_ content: Data, _ more: String = "") -> Data {
@@ -139,6 +140,95 @@ import Testing
         #expect(await transport.forms.isEmpty)
     }
 
+    // ── Without a form ───────────────────────────────────────────────────────
+
+    /// A file as the share extension has it, in a directory that is not looked at.
+    private func withFile(_ content: Data, _ body: (URL) async throws -> Void) async throws {
+        try await withDirectory { directory in
+            let file = directory.appendingPathComponent("shared")
+            try content.write(to: file)
+            try await body(file)
+            #expect(try Data(contentsOf: file) == content)
+        }
+    }
+
+    @Test func aFileWithoutAForm() async throws {
+        try await withDirectory { directory in
+            // Exactly as large as it may be.
+            let content = Data((0..<2 * 1024 * 1024).map { UInt8(truncatingIfNeeded: $0 / 3) })
+            try await withFile(content) { file in
+                let transport = Transport {
+                    UpstreamResponse(status: 200, headers: [:], body: BodyStream([Self.taskID.encoded()]))
+                }
+                let response = await gateway(transport, directory).upload(
+                    fileAt: file, named: "../März\r\n.pdf")
+                #expect(response.status == 202)
+                #expect(response.json == ["task_id": "395a384e-fbff-5f99-a7b5-79b37d71c1ee"])
+                #expect(response.headers["Cache-Control"] == "no-store")
+                let sent = try #require(await transport.forms.first)
+                #expect(
+                    Comparison.parts(of: sent.data, type: sent.type) == [
+                        .init(
+                            name: "document", fileName: "_März.pdf", type: "application/octet-stream",
+                            data: content)
+                    ])
+            }
+            #expect(left(in: directory).isEmpty)
+        }
+    }
+
+    @Test func aFileWithoutAFormThatIsRefused() async throws {
+        try await withDirectory { directory in
+            let transport = Transport {
+                UpstreamResponse(
+                    status: 400, headers: [:], body: BodyStream([Data(#"{"document": ["Bad type."]}"#.utf8)]))
+            }
+            let gateway = gateway(transport, directory)
+            try await withFile(Data("x".utf8)) { file in
+                let refused = await gateway.upload(fileAt: file, named: "a.pdf")
+                #expect(refused.outcome == "400 validation_error")
+                #expect(refused.json["detail"]?["fields"] == ["file": ["Bad type."]])
+            }
+            #expect(await transport.forms.count == 1)
+            try await withFile(Data(count: 2 * 1024 * 1024 + 1)) { file in
+                let link = file.deletingLastPathComponent().appendingPathComponent("link")
+                try FileManager.default.createSymbolicLink(at: link, withDestinationURL: file)
+                for source in [file, link] {
+                    let tooLarge = await gateway.upload(fileAt: source, named: "a.pdf")
+                    #expect(tooLarge.outcome == "413 file_too_large")
+                    #expect(tooLarge.message == "The file is larger than 2 MB.")
+                }
+            }
+            let missing = await gateway.upload(fileAt: directory.appendingPathComponent("x"), named: "a.pdf")
+            #expect(missing.outcome == "500 internal_error")
+            #expect(await transport.forms.count == 1)
+            #expect(left(in: directory).isEmpty)
+        }
+    }
+
+    @Test func aFileWithoutAFormNeedsASession() async throws {
+        try await withDirectory { directory in
+            try await withFile(Data("x".utf8)) { file in
+                let transport = Transport {
+                    UpstreamResponse(status: 401, headers: [:], body: BodyStream([]))
+                }
+                let sessions = MemorySessionStore()
+                let gateway = Gateway(
+                    configuration: configuration(), transport: transport, sessions: sessions, logger: nil,
+                    router: Router(), temporaryDirectory: directory)
+                let nobody = await gateway.upload(fileAt: file, named: "a.pdf")
+                #expect(nobody.outcome == "401 not_authenticated" && nobody.message == "Please sign in.")
+                #expect(await transport.forms.isEmpty)
+
+                // A token that is no longer accepted ends the session here as well.
+                sessions.save(Session(token: "old", username: "x"))
+                let revoked = await gateway.upload(fileAt: file, named: "a.pdf")
+                #expect(revoked.outcome == "401 not_authenticated" && sessions.load() == nil)
+            }
+            #expect(left(in: directory).isEmpty)
+        }
+    }
+
     /// Several mistakes at once: the one that Python reports comes first.
     @Test func theOrderOfTheChecks() async throws {
         try await withDirectory { directory in
@@ -175,18 +265,21 @@ import Testing
                     "result_data": ["reason": "", "error_message": "Bad"],
                     "related_document_ids": [], "input_data": ["filename": "f"],
                 ],
-                ["task_id": "a", "status": "failure", "message": "Bad", "document_id": nil, "file_name": "f"]
+                [
+                    "task_id": "a", "status": "failure", "message": "Bad", "document_id": .null,
+                    "file_name": "f",
+                ]
             ),
             (
                 ["task_id": "a", "status": "revoked", "related_document_ids": [3, 4]],
-                ["task_id": "a", "status": "failure", "message": nil, "document_id": 3, "file_name": nil]
+                ["task_id": "a", "status": "failure", "message": .null, "document_id": 3, "file_name": .null]
             ),
             (
                 [
                     "task_id": "a", "status": "NEW", "result_data": ["document_id": 5],
-                    "related_document": nil,
+                    "related_document": .null,
                 ],
-                ["task_id": "a", "status": "pending", "message": nil, "document_id": 5, "file_name": nil]
+                ["task_id": "a", "status": "pending", "message": .null, "document_id": 5, "file_name": .null]
             ),
         ] as [(JSONValue, JSONValue)])
     func tasksOfBothGenerations(raw: JSONValue, task: JSONValue) async throws {
@@ -199,7 +292,7 @@ import Testing
     @Test(
         arguments: [
             ([], "404 not_found"), (["results": []], "404 not_found"), ([:], "404 not_found"),
-            (nil, "502 paperless_error"), ("x", "502 paperless_error"), ([1], "502 paperless_error"),
+            (.null, "502 paperless_error"), ("x", "502 paperless_error"), ([1], "502 paperless_error"),
             ([["status": "SUCCESS"]], "502 paperless_error"),
         ] as [(JSONValue, String)])
     func answersWithoutATask(answer: JSONValue, outcome: String) async {
@@ -212,8 +305,7 @@ import Testing
     }
 
     @Test func aVersionThatIsOnlyInTheHeader() async {
-        // `nil` in the wrong place is the JSON value `null`, and then the header would not be looked at.
-        for version: JSONValue in ["", nil] {
+        for version: JSONValue in ["", .null] {
             let answer: JSONValue = ["user": ["id": 1, "username": "x"], "settings": ["version": version]]
             let gateway = Gateway(
                 configuration: configuration(),

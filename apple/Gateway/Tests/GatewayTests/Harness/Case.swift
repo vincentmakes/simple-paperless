@@ -51,7 +51,8 @@ struct Case: Sendable {
     let flags: [String]
     let steps: [Step]
 
-    var module: String { String(name.prefix { $0 != ":" }) }
+    /// The name without the parameters.
+    var test: String { String(name.prefix { $0 != "[" }) }
 
     init(_ json: JSONValue) throws {
         let fullName = try Self.need(json["name"]?.string, "name")

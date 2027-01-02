@@ -113,7 +113,7 @@ struct StoragePathPatch: ItemValues {
 
 extension Rule where Value == String {
     fileprivate static var color: Rule<String> {
-        .string(pattern: Pattern("^#[0-9a-fA-F]{6}$") { Pattern.isHexColor($0, digits: [6]) })
+        .string(pattern: .hexColor)
     }
 
     /// Paperless-ngx alone knows whether a template is valid, and says so at `fields.path`; it has no limit

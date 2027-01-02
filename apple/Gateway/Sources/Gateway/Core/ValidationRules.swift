@@ -3,7 +3,7 @@ import Foundation
 /// The limits of `backend/app/schemas/common.py`.
 enum Limits {
     /// Paperless-ngx keys are 32-bit; a larger number would be a database error upstream.
-    static let maxID = 2_147_483_647
+    static let ids = 1...2_147_483_647
     /// The length of these columns in Paperless-ngx.
     static let maxNameLength = 128
     static let maxIDListLength = 4000
@@ -14,7 +14,7 @@ enum Limits {
 // ── Numbers ──────────────────────────────────────────────────────────────────
 
 extension Rule where Value == Int {
-    static var id: Rule<Int> { .int(1...Limits.maxID) }
+    static var id: Rule<Int> { .int(Limits.ids) }
 
     static func int(_ range: ClosedRange<Int>) -> Rule<Int> {
         Rule { json in
@@ -152,6 +152,15 @@ struct Pattern: Sendable {
         }
     }
 
+    /// `#1f3a5f`.
+    static let hexColor = Pattern("^#[0-9a-fA-F]{6}$") { isHexColor($0, digits: [6]) }
+
+    static func isHexColor(_ text: String, digits: [Int]) -> Bool {
+        let bytes = text.utf8
+        return bytes.first == UInt8(ascii: "#") && digits.contains(bytes.count - 1)
+            && bytes.dropFirst().allSatisfy { $0.hexValue != nil }
+    }
+
     /// It keeps line breaks and other header syntax out of `Authorization`.
     static let apiToken = Pattern("^[A-Za-z0-9._~+/=-]+$") { text in
         !text.isEmpty
@@ -236,130 +245,7 @@ extension Rule {
     }
 }
 
-// ── Dates and task ids ───────────────────────────────────────────────────────
-
-/// A day without a time and a time zone, which `Date` would bring in.
-struct Day: Sendable, Equatable, CustomStringConvertible {
-    let year: Int
-    let month: Int
-    let day: Int
-
-    /// `nil` when there is no such day.
-    init?(year: Int, month: Int, day: Int) {
-        guard (1...9999).contains(year), (1...12).contains(month), day >= 1 else { return nil }
-        let isLeap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
-        let lengths = [31, isLeap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-        guard day <= lengths[month - 1] else { return nil }
-        self.year = year
-        self.month = month
-        self.day = day
-    }
-
-    /// Exactly `YYYY-MM-DD`.
-    init?(_ text: some StringProtocol) {
-        let parts = text.utf8.split(separator: UInt8(ascii: "-"), omittingEmptySubsequences: false)
-        guard parts.map(\.count) == [4, 2, 2], parts.allSatisfy({ $0.allSatisfy(\.isASCIIDigit) })
-        else { return nil }
-        let numbers = parts.compactMap { Int(String(decoding: $0, as: UTF8.self)) }
-        self.init(year: numbers[0], month: numbers[1], day: numbers[2])
-    }
-
-    /// Counted from 1970-01-01.
-    init?(daysSince1970 days: Int) {
-        // Years begin in March here, so that the leap day is the last one. An era has 400 years.
-        guard abs(days) < 10_000_000 else { return nil }
-        let shifted = days + 719_468
-        let era = (shifted >= 0 ? shifted : shifted - 146_096) / 146_097
-        let dayOfEra = shifted - era * 146_097
-        let yearOfEra = (dayOfEra - dayOfEra / 1460 + dayOfEra / 36524 - dayOfEra / 146_096) / 365
-        let dayOfYear = dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100)
-        let shiftedMonth = (5 * dayOfYear + 2) / 153
-        let month = shiftedMonth < 10 ? shiftedMonth + 3 : shiftedMonth - 9
-        self.init(
-            year: yearOfEra + era * 400 + (month <= 2 ? 1 : 0), month: month,
-            day: dayOfYear - (153 * shiftedMonth + 2) / 5 + 1)
-    }
-
-    var description: String {
-        let digits = { (number: Int, length: Int) in
-            String(repeating: "0", count: max(0, length - String(number).count)) + String(number)
-        }
-        return "\(digits(year, 4))-\(digits(month, 2))-\(digits(day, 2))"
-    }
-}
-
-extension Rule where Value == Day {
-    /// `YYYY-MM-DD`. Like Pydantic it also takes a time stamp at midnight, and a whole number of days as
-    /// seconds or milliseconds since 1970.
-    static var date: Rule<Day> {
-        Rule { json in
-            let day: Day? =
-                switch json {
-                case .string(let text): Day(text) ?? midnight(text) ?? Double(number: text).flatMap(day(of:))
-                case .int(let value): day(of: Double(value))
-                case .double(let value): day(of: value)
-                default: nil
-                }
-            guard let day else { throw ValidationFailure("Input should be a valid date") }
-            return day
-        }
-    }
-}
-
-/// The day of `2024-02-29T00:00:00.000+02:00` and the like.
-private func midnight(_ text: String) -> Day? {
-    let bytes = Array(text.utf8)
-    guard bytes.count >= 16, "Tt _".utf8.contains(bytes[10]),
-        let day = Day(String(decoding: bytes[..<10], as: UTF8.self)),
-        bytes[11..<16].elementsEqual("00:00".utf8)
-    else { return nil }
-    var rest = bytes[16...]
-    if rest.starts(with: ":00".utf8) {
-        rest = rest.dropFirst(3)
-        if let mark = rest.first, ".,".utf8.contains(mark) {
-            let fraction = rest.dropFirst().prefix(while: \.isASCIIDigit)
-            // What comes after the microseconds is cut off.
-            guard !fraction.isEmpty, fraction.prefix(6).allSatisfy({ $0 == UInt8(ascii: "0") })
-            else { return nil }
-            rest = rest.dropFirst(1 + fraction.count)
-        }
-    }
-    return isTimeZone(rest) ? day : nil
-}
-
-private func isTimeZone(_ zone: ArraySlice<UInt8>) -> Bool {
-    guard let sign = zone.first else { return true }
-    if sign == UInt8(ascii: "Z") || sign == UInt8(ascii: "z") { return zone.count == 1 }
-    guard sign == UInt8(ascii: "+") || sign == UInt8(ascii: "-") else { return false }
-    var digits = Array(zone.dropFirst())
-    if digits.count == 5, digits[2] == UInt8(ascii: ":") { digits.remove(at: 2) }
-    guard digits.count == 4, digits.allSatisfy(\.isASCIIDigit),
-        let number = Int(String(decoding: digits, as: UTF8.self))
-    else { return false }
-    return number / 100 < 24 && number % 100 < 60
-}
-
-private func day(of time: Double) -> Day? {
-    // The same border between seconds and milliseconds as Pydantic's.
-    let seconds = abs(time) > 20_000_000_000 ? time / 1000 : time
-    guard seconds.isFinite, seconds.truncatingRemainder(dividingBy: 86400) == 0,
-        let days = Int(exactly: seconds / 86400)
-    else { return nil }
-    return Day(daysSince1970: days)
-}
-
-extension Double {
-    /// Digits with a sign and a fraction; not `0x1`, `1e3` or `inf`, which `Double` reads as well.
-    fileprivate init?(number text: String) {
-        let unsigned =
-            text.utf8.first.map { "+-".utf8.contains($0) } == true ? text.utf8.dropFirst() : text.utf8[...]
-        let parts = unsigned.split(
-            separator: UInt8(ascii: "."), maxSplits: 1, omittingEmptySubsequences: false)
-        guard !parts.isEmpty, parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isASCIIDigit) })
-        else { return nil }
-        self.init(text)
-    }
-}
+// ── Ids of tasks ─────────────────────────────────────────────────────────────
 
 extension Rule where Value == UUID {
     /// With hyphens or without, in braces or as a `urn:uuid:`.

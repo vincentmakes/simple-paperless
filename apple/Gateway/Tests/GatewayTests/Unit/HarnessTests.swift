@@ -18,12 +18,12 @@ import Testing
                     userAgent,
                     ["authorization", "Token abc"], ["accept", "application/json; version=9"],
                 ],
-                "body": nil,
+                "body": .null,
             ],
             "response": [
                 "status": 200, "headers": [["content-type", "application/json"], ["x-version", "3.6.3"]],
                 "body": [
-                    "json": ["user": ["id": 1, "username": "demo"], "settings": nil, "permissions": []]
+                    "json": ["user": ["id": 1, "username": "demo"], "settings": .null, "permissions": []]
                 ],
             ],
         ]
@@ -67,7 +67,7 @@ import Testing
             "request": [
                 "method": .string(method), "url": .string(url),
                 "headers": [["x-requested-with", "SimplePaperless"], ["content-type", "application/json"]],
-                "body": body.map { ["json": $0] } ?? nil,
+                "body": body.map { ["json": $0] } ?? .null,
             ],
             "upstream": .array(upstream),
             "response": ["status": .int(status), "headers": .array(headers), "body": ["json": answer]],
@@ -81,7 +81,7 @@ import Testing
     @Test func aRecordingThatIsRight() async throws {
         #expect(try await replay(Self.signIn()) == [])
         #expect(try Case(Self.signIn()).name == "test_x.py::test_y[1]")
-        #expect(try Case(Self.signIn()).module == "test_x.py")
+        #expect(try Case(Self.signIn()).test == "test_x.py::test_y")
     }
 
     private static let asked: [JSONValue.Step] = ["steps", 1, "upstream", 0]
@@ -119,7 +119,7 @@ import Testing
                 ["steps", 0, "upstream"],
                 [
                     [
-                        "request": ["method": "GET", "url": "/x", "headers": [], "body": nil],
+                        "request": ["method": "GET", "url": "/x", "headers": [], "body": .null],
                         "error": "ReadTimeout",
                     ]
                 ],
@@ -129,7 +129,7 @@ import Testing
             (answered + ["status"], 201, "status: recorded 201, got 200"),
             (answered + ["body", "json", "user", "id"], 2, "body.user.id: recorded 2, got 1"),
             (answered + ["body", "json", "user", "id"], true, "body.user.id: recorded true, got 1"),
-            (answered + ["body", "json", "user", "more"], nil, "body.user.more is missing"),
+            (answered + ["body", "json", "user", "more"], .null, "body.user.more is missing"),
             (
                 answered + ["body", "json", "limits"], [:],
                 "body.limits.max_upload_mb is there, which the recording does not have"
@@ -206,7 +206,7 @@ import Testing
         for (error, hasResponse) in [("ConnectError", false), ("ReadTimeout", false), ("ReadError", true)] {
             var json = Self.signIn()
             json.set(["steps", 2, "upstream", 0, "error"], to: .string(error))
-            if !hasResponse { json.set(["steps", 2, "upstream", 0, "response"], to: nil, removing: true) }
+            if !hasResponse { json.set(["steps", 2, "upstream", 0, "response"], to: .null, removing: true) }
             json.set(["steps", 2, "response", "status"], to: 502)
             json.set(["steps", 2, "response", "body", "json"], to: answer)
             #expect(try await replay(json) == [], "\(error)")
@@ -457,7 +457,7 @@ extension JSONValue {
             if removing, path.count == 1 {
                 object[key] = nil
             } else {
-                var inner = object[key] ?? nil
+                var inner = object[key] ?? .null
                 inner.set(path.dropFirst(), to: value, removing: removing)
                 object[key] = .some(inner)
             }

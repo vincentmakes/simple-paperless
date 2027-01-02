@@ -4,16 +4,13 @@ import Foundation
 
 /// What is replayed of the recorded cases, and what is not and why.
 enum Contract {
-    /// Modules of `backend/tests/api/` whose routes are not ported yet, or single tests of a ported
-    /// module that need such a route (`module::test`, without parameters). Their cases are skipped.
-    ///
-    /// This list must be empty when stage 2 ends. Whoever ports a route takes its entries out; an entry that
-    /// fits no case fails `theListsFitTheCases`.
-    static let pendingModules = [
-        // Needs no route. The list and the settings are asked for side by side, and the recording lacks the
-        // second request: its server answers without a pause, so Python cancels that request before it begins.
-        // Over a network it sends both, as here; `aRefusedListIsAnError` in SavedViewTests.swift has the rest.
-        "test_saved_views.py::test_the_list_may_be_refused",
+    /// Tests whose recording depends on something that is only so while it is recorded, each with the reason and with
+    /// the test here that takes its place. Not for anything that the Swift gateway does differently. The names are
+    /// without parameters; one that fits no case fails `theListsFitTheCases`.
+    static let notReplayable = [
+        "test_saved_views.py::test_the_list_may_be_refused":
+            "the fake answers without a pause, so Python drops the second of two requests side by side before it "
+            + "begins; over a network it sends both, as here. Instead: SavedViewTests.aRefusedListIsAnError"
     ]
 
     /// Flags of cases that do not say everything, or that depend on a browser's cookies.
@@ -100,12 +97,7 @@ enum Contract {
     static var all: [Case] { (try? loaded.get()) ?? [] }
 
     static var replayed: [Case] {
-        all.filter { pendingEntry(for: $0) == nil && $0.flags.allSatisfy { !flagsNotReplayed.contains($0) } }
-    }
-
-    static func pendingEntry(for one: Case) -> String? {
-        let test = String(one.name.prefix { $0 != "[" })
-        return pendingModules.first { $0 == one.module || $0 == test }
+        all.filter { notReplayable[$0.test] == nil && $0.flags.allSatisfy { !flagsNotReplayed.contains($0) } }
     }
 
     static var summary: String {
@@ -113,8 +105,8 @@ enum Contract {
         for flag in flagsNotReplayed.sorted() {
             lines.append("  not replayed, flag \(flag): \(all.filter { $0.flags.contains(flag) }.count)")
         }
-        for entry in pendingModules {
-            lines.append("  pending, \(entry): \(all.filter { pendingEntry(for: $0) == entry }.count)")
+        for (test, reason) in notReplayable.sorted(by: { $0.key < $1.key }) {
+            lines.append("  not replayed, \(test): \(reason)")
         }
         return lines.joined(separator: "\n")
     }

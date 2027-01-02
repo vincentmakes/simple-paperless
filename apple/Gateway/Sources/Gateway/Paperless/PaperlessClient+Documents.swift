@@ -58,7 +58,7 @@ extension PaperlessClient {
         _ documents: [Int], method: String, parameters: JSONObject
     ) async throws -> UUID? {
         let body: JSONValue = [
-            "documents": .array(documents.map(JSONValue.int)), "method": .string(method),
+            "documents": JSONValue(documents), "method": .string(method),
             "parameters": .object(parameters),
         ]
         return try queuedTask(await request(.post, "/api/documents/bulk_edit/", json: body))
@@ -73,28 +73,5 @@ extension PaperlessClient {
     func rotateDocument(_ id: Int, degrees: Int) async throws -> UUID? {
         let body: JSONValue = ["documents": [.int(id)], "degrees": .int(degrees)]
         return try queuedTask(await request(.post, "/api/documents/rotate/", json: body))
-    }
-
-    /// The task of a change that was accepted.
-    ///
-    /// A success without a readable task id is still a success: calling it a failure would invite a second
-    /// attempt at a change that is made (`test_bulk_edit_that_succeeded_is_never_an_error`).
-    private func queuedTask(_ answer: Answer) throws -> UUID? {
-        guard let id = answer.jsonIfReadable?["task_id"], id != .null else { return nil }
-        return try taskID(id)
-    }
-
-    /// The id of a task in an answer. Read as Python's `UUID()` does, which cares about the digits and
-    /// hardly about what is between them; the rule `.uuid` is for what comes from the client.
-    func taskID(_ value: JSONValue) throws -> UUID {
-        let digits = value.string.map { text in
-            text.replacingOccurrences(of: "urn:", with: "").replacingOccurrences(of: "uuid:", with: "")
-                .trimmingCharacters(in: CharacterSet(charactersIn: "{}"))
-                .replacingOccurrences(of: "-", with: "")
-        }
-        // Without hyphens the rule wants exactly 32 hex digits.
-        guard let digits, digits.utf8.count == 32, let id = try? Rule<UUID>.uuid.read(.string(digits))
-        else { throw ApiError.paperless("Paperless-ngx did not return a task id.") }
-        return id
     }
 }

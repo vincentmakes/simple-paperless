@@ -50,6 +50,27 @@ import Testing
         #expect(FileProxy.upstreamFileName(header) == name)
     }
 
+    // ── Its connection ───────────────────────────────────────────────────────
+
+    @Test func onlyAFileIsMarkedAsOne() async {
+        let paperless = FakePaperless(.text(200, "[]"))
+        let gateway = Gateway(
+            configuration: configuration(), transport: paperless,
+            sessions: MemorySessionStore(Session(token: "t", username: "x")))
+        for target in ["thumb", "preview", "download"] {
+            _ = await gateway.handle(get("/api/v1/documents/1/\(target)"))
+        }
+        #expect(await paperless.requests.map(\.kind) == [.file, .file, .file])
+        let form =
+            "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\n\r\nx\r\n--b--\r\n"
+        _ = await gateway.handle(
+            post(
+                "/api/v1/documents/upload", form,
+                ["X-Requested-With": "SimplePaperless", "Content-Type": "multipart/form-data; boundary=b"]))
+        _ = await gateway.handle(get("/api/v1/documents/1"))
+        #expect(await paperless.requests.dropFirst(3).map(\.kind) == [.call, .call])
+    }
+
     // ── The stream ───────────────────────────────────────────────────────────
 
     private func gateway(

@@ -19,11 +19,11 @@ enum JSONValue: Sendable, Equatable {
     case object(JSONObject)
 }
 
-extension JSONValue: ExpressibleByNilLiteral, ExpressibleByBooleanLiteral,
-    ExpressibleByIntegerLiteral, ExpressibleByStringLiteral, ExpressibleByArrayLiteral,
-    ExpressibleByDictionaryLiteral
+/// Not `ExpressibleByNilLiteral`: then `condition ? value : nil` could be the JSON value `null` where an empty
+/// optional is meant, and nobody would notice. Write `.null`.
+extension JSONValue: ExpressibleByBooleanLiteral, ExpressibleByIntegerLiteral, ExpressibleByStringLiteral,
+    ExpressibleByArrayLiteral, ExpressibleByDictionaryLiteral
 {
-    init(nilLiteral: ()) { self = .null }
     init(booleanLiteral value: Bool) { self = .bool(value) }
     init(integerLiteral value: Int) { self = .int(value) }
     init(stringLiteral value: String) { self = .string(value) }
@@ -33,6 +33,8 @@ extension JSONValue: ExpressibleByNilLiteral, ExpressibleByBooleanLiteral,
     /// `null` for a missing value: a field of an answer that has nothing in it is there all the same.
     init(_ value: Int?) { self = value.map(JSONValue.int) ?? .null }
     init(_ value: String?) { self = value.map(JSONValue.string) ?? .null }
+    init(_ values: [Int]) { self = .array(values.map(JSONValue.int)) }
+    init(_ values: [String]) { self = .array(values.map(JSONValue.string)) }
 }
 
 // Reading without an error: each is `nil` when the value has another type. A `true` is no number here,
@@ -59,6 +61,9 @@ extension JSONValue {
         case .object(let value): !value.isEmpty
         }
     }
+
+    /// For `value or something` itself: `value?.ifTruthy ?? something`.
+    var ifTruthy: JSONValue? { isTruthy ? self : nil }
 }
 
 /// An object that keeps the order of its keys. Setting a key that is there leaves it in its place.

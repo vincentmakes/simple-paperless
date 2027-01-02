@@ -50,11 +50,14 @@ struct PaperlessClient: Sendable {
     /// The caller has to read the body to its end or release it. If the status is none of those it can deal with,
     /// `failure(of:_:_:)` reads it and makes the error.
     ///
-    /// - Parameter headers: `Authorization` and `User-Agent` are added. `Accept-Encoding` is
-    ///   `gzip, deflate` unless it is given; a file needs `identity`, because ranges and lengths must be
-    ///   about the bytes that the web client gets.
+    /// - Parameters:
+    ///   - kind: `.file` if the body is handed on instead of read here.
+    ///   - headers: `Authorization` and `User-Agent` are added. `Accept-Encoding` is `gzip, deflate` unless it is
+    ///     given; a file needs `identity`, because ranges and lengths must be about the bytes that the web client
+    ///     gets.
     func send(
-        _ method: HTTPMethod, _ path: UpstreamPath, query: [(String, String)] = [],
+        _ method: HTTPMethod, _ path: UpstreamPath, kind: UpstreamRequest.Kind = .call,
+        query: [(String, String)] = [],
         headers: HeaderList, body: RequestBody = .none
     ) async throws -> UpstreamResponse {
         var sent: HeaderList = ["User-Agent": "simple-paperless"]
@@ -62,7 +65,7 @@ struct PaperlessClient: Sendable {
         sent.fill(from: headers)
         sent.fill(from: ["Accept-Encoding": "gzip, deflate"])
         let request = UpstreamRequest(
-            method: method.rawValue, url: try url(path, query), headers: sent, body: body,
+            kind: kind, method: method.rawValue, url: try url(path, query), headers: sent, body: body,
             timeout: upstream.configuration.timeoutSeconds)
         do {
             return try await upstream.transport.send(request)

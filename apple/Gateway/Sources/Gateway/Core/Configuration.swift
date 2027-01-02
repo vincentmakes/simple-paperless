@@ -51,6 +51,8 @@ public struct Configuration: Sendable, Equatable {
         self.appVersion = appVersion
     }
 
+    var maxUploadBytes: Int { maxUploadMB * 1024 * 1024 }
+
     /// Host and port of the public address.
     var publicHost: String {
         let rest = publicURL.drop { $0 != ":" }.dropFirst("://".count)

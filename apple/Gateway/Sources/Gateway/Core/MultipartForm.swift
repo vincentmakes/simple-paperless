@@ -125,11 +125,7 @@ struct MultipartForm {
     }
 
     private static func trimmed(_ bytes: ArraySlice<UInt8>) -> ArraySlice<UInt8> {
-        let isSpace = { (byte: UInt8) in byte == .space || byte == .tab }
-        guard let first = bytes.firstIndex(where: { !isSpace($0) }),
-            let last = bytes.lastIndex(where: { !isSpace($0) })
-        else { return [] }
-        return bytes[first...last]
+        bytes.trimming { $0 == .space || $0 == .tab }
     }
 
     private static func replacing(_ pair: String, with byte: UInt8, in bytes: [UInt8]) -> [UInt8] {

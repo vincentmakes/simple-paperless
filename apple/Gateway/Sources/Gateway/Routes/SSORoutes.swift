@@ -2,7 +2,7 @@
 /// (`backend/app/api/v1/sso.py`), so that the web client offers no button for it.
 enum SSORoutes {
     static let all: [Route] = [
-        .open(.get, "/auth/sso") { _ in .json(["provider": nil]) },
+        .open(.get, "/auth/sso") { _ in .json(["provider": .null]) },
         .open(.post, "/auth/sso/start", body: .json) { call in
             _ = try call.body(as: SSOStart.self)
             throw ApiError.notFound("Single sign-on is not switched on.")

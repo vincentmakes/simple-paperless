@@ -7,15 +7,46 @@ import Foundation
 /// The way to Paperless-ngx on `URLSession`. What it has to keep to, and why, is said at `UpstreamTransport`.
 ///
 /// One of these serves the whole app. It remembers nothing between two requests but open connections.
+///
+/// Files and calls have a `URLSession` each, and so connections of their own. A file keeps its connection until the
+/// web client has the last byte: with one session for everything, a few downloads that do not move would stop every
+/// call (`test_files_leave_connections_for_everything_else`).
 public final class URLSessionTransport: UpstreamTransport {
+    private let calls = Pool()
+    private let files = Pool()
+
+    public init() {}
+
+    func pool(for kind: UpstreamRequest.Kind) -> Pool {
+        switch kind {
+        case .call: calls
+        case .file: files
+        }
+    }
+
+    public func send(_ request: UpstreamRequest) async throws -> UpstreamResponse {
+        try await pool(for: request.kind).send(request)
+    }
+}
+
+/// One `URLSession` and its delegate. Not one delegate for both sessions: it knows a task by its number, which only
+/// its own session gives to no other.
+final class Pool: Sendable {
     /// So that a grid of thumbnails does not open a hundred connections. A request above it waits for one, and the
     /// waiting counts for its timeout.
-    private static let maxConnections = 8
+    static let maxConnections = 6
+    /// Longer than any request. `Exchange` watches the time, and `URLSession` must not come first.
+    private static let never = 24.0 * 60 * 60
 
-    private let session: URLSession
+    let session: URLSession
     private let delegate = SessionDelegate()
 
-    public init() {
+    init() {
+        session = URLSession(
+            configuration: Self.configuration(), delegate: delegate, delegateQueue: nil)
+    }
+
+    private static func configuration() -> URLSessionConfiguration {
         let configuration = URLSessionConfiguration.ephemeral
         // Ephemeral keeps all of these in memory, which is too long: one user's cookies would go out with the
         // request of the next one (`test_users_do_not_share_upstream_cookies`).
@@ -25,8 +56,10 @@ public final class URLSessionTransport: UpstreamTransport {
         configuration.urlCredentialStorage = nil
         // No cache at all. A cache policy in the requests would do it as well, but may add headers to them.
         configuration.urlCache = nil
-        configuration.httpMaximumConnectionsPerHost = Self.maxConnections
-        session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
+        configuration.httpMaximumConnectionsPerHost = maxConnections
+        // In the requests as well: which of the two counts is not the same everywhere.
+        configuration.timeoutIntervalForRequest = never
+        return configuration
     }
 
     deinit {
@@ -34,13 +67,12 @@ public final class URLSessionTransport: UpstreamTransport {
         session.finishTasksAndInvalidate()
     }
 
-    public func send(_ request: UpstreamRequest) async throws -> UpstreamResponse {
+    func send(_ request: UpstreamRequest) async throws -> UpstreamResponse {
         try Task.checkCancellation()
         var urlRequest = URLRequest(url: request.url)
         urlRequest.httpMethod = request.method
         urlRequest.httpShouldHandleCookies = false
-        // `Exchange` watches the time. This one must not come first.
-        urlRequest.timeoutInterval = max(24 * 60 * 60, request.timeout * 2)
+        urlRequest.timeoutInterval = max(Self.never, request.timeout * 2)
         for field in request.headers.fields {
             urlRequest.addValue(field.value, forHTTPHeaderField: field.name)
         }

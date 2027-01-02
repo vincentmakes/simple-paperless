@@ -30,9 +30,7 @@ extension PaperlessClient {
         // Settings of another shape are no reason not to start
         // (`test_settings_of_another_shape_are_no_reason_not_to_start`).
         let stored = body["settings"]?.object ?? [:]
-        // `Optional`, because a bare `nil` beside a JSON value is the value `null`.
-        let reported = stored["version"].flatMap { $0.isTruthy ? Optional($0) : nil }
-        let version = reported.map(\.string) ?? answer.headers["X-Version"]
+        let version = (stored["version"]?.ifTruthy).map(\.string) ?? answer.headers["X-Version"]
         try Self.checkVersion(version)
         return UISettings(
             user: user,

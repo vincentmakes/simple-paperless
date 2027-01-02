@@ -4,7 +4,7 @@ extension PaperlessClient {
     func listSavedViews() async throws -> [SavedView] {
         // Side by side. If the views fail, leaving this function cancels the other request.
         async let reading = settingsIfReadable()
-        var views = try await savedViews()
+        var views = try await listItems(.savedViews)
         let stored = try await reading
         let first = ViewDisplays.readDefault(stored)
         for index in views.indices {
@@ -24,7 +24,7 @@ extension PaperlessClient {
     /// The views are listed first, and this order matters: see `ViewDisplays.settings(_:with:for:existing:)`
     /// and `test_a_look_that_another_device_stores_meanwhile_stays`.
     func storeDisplay(_ display: ViewDisplay, ofView id: Int) async throws {
-        let ids = try await savedViews().map(\.id)
+        let ids = try await listItems(.savedViews).map(\.id)
         guard ids.contains(id) else { throw ApiError.notFound() }
         let settings = ViewDisplays.settings(
             try await storedSettings(), with: display, for: id, existing: ids)
@@ -37,7 +37,7 @@ extension PaperlessClient {
     /// (`test_storing_a_default_changes_nothing_else_in_the_settings`). To clear it, no view has to be there.
     func storeDefaultView(_ id: Int?) async throws {
         if let id {
-            guard try await savedViews().contains(where: { $0.id == id }) else {
+            guard try await listItems(.savedViews).contains(where: { $0.id == id }) else {
                 throw ApiError.notFound()
             }
         }
@@ -58,11 +58,10 @@ extension PaperlessClient {
         ]
         // Always an order: without one, the web interface of Paperless-ngx trips over its own error handling
         // when a request of the view fails, and shows no message (`test_create_without_an_order`).
-        for (key, value) in ViewOrdering.write(ordering ?? ViewOrdering.standard) { values[key] = value }
+        for (key, value) in ViewOrdering.write(ordering ?? DocumentOrdering.standard) { values[key] = value }
         let rules = try ViewRules.write(filters, inboxTags: await inboxTags(for: filters))
         values["filter_rules"] = .array(rules.map(\.json))
-        let answer = try await request(.post, "/api/saved_views/", json: .object(values))
-        return try mapped(answer.json(), SavedViewMapper.savedView)
+        return try await createItem(.savedViews, values)
     }
 
     /// Changes what is not `nil`.
@@ -86,12 +85,7 @@ extension PaperlessClient {
                 filters, carried: current.carried, inboxTags: await inboxTags(for: filters))
             values["filter_rules"] = .array(rules.map(\.json))
         }
-        let answer = try await request(.patch, "/api/saved_views/\(id)/", json: .object(values))
-        return try mapped(answer.json(), SavedViewMapper.savedView)
-    }
-
-    func deleteSavedView(_ id: Int) async throws {
-        _ = try await request(.delete, "/api/saved_views/\(id)/")
+        return try await updateItem(.savedViews, id, values)
     }
 
     // ── The settings of the user ─────────────────────────────────────────────
@@ -118,54 +112,11 @@ extension PaperlessClient {
         _ = try await requestUISettings(.post, json: ["settings": .object(settings)])
     }
 
-    // ── Lists ────────────────────────────────────────────────────────────────
-
-    /// In the order of the server.
-    private func savedViews() async throws -> [SavedView] {
-        try await temporaryListing("saved_views", SavedViewMapper.savedView)
-    }
+    // ── The inbox ────────────────────────────────────────────────────────────
 
     /// The inbox tags, when the filters need them.
     private func inboxTags(for filters: ViewFilters) async throws -> [Int] {
         guard filters.inbox == true else { return [] }
-        // MERGE: replace by Collection/listItems of the metadata port. This reads three fields of a tag, and
-        // sorts with `lowercased()` in place of Python's `casefold()`.
-        let tags = try await temporaryListing("tags") { raw in
-            var fields = FieldReader(raw.object ?? [:])
-            return (
-                id: try fields.required("id", .int),
-                name: try fields.required("name", .string()).lowercased(),
-                isInbox: raw["is_inbox_tag"]?.isTruthy ?? false
-            )
-        }
-        return tags.filter(\.isInbox).sorted { one, other in
-            one.name.utf8.elementsEqual(other.name.utf8)
-                ? one.id < other.id : one.name.utf8.lexicographicallyPrecedes(other.name.utf8)
-        }.map(\.id)
-    }
-
-    // MERGE: replace by Collection/listItems of the metadata port.
-    /// A whole collection, page by page. Never with `full_perms`: older servers then leave out
-    /// `user_can_change` (`test_list`).
-    ///
-    /// `next` only tells whether there is another page and is never followed: the server builds it from a host
-    /// name that need not be the configured one (`test_the_whole_list_in_the_order_of_the_server`).
-    private func temporaryListing<Item>(
-        _ collection: StaticString, _ mapper: (JSONValue) throws -> Item
-    ) async throws -> [Item] {
-        var items: [Item] = []
-        for page in 1...1000 {
-            let answer = try await request(
-                .get, "/api/\(collection)/", query: [("page", String(page)), ("page_size", "1000")])
-            let hasNext = try mapped(answer.json()) { raw in
-                guard let results = raw["results"]?.array else {
-                    throw ValidationFailure("Field required", at: ["results"])
-                }
-                items += try results.map(mapper)
-                return raw["next"]?.isTruthy ?? false
-            }
-            if !hasNext { break }
-        }
-        return items
+        return try await listItems(.tags).filter(\.isInboxTag).map(\.id)
     }
 }

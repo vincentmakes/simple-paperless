@@ -5,6 +5,8 @@ struct GatewayContext: Sendable {
     let configuration: Configuration
     let sessions: any SessionStore
     let upstream: Upstream
+    /// Where the form for Paperless-ngx lies while it is sent.
+    let temporaryDirectory: URL
 }
 
 /// One request, as a route sees it: everything from outside goes through a rule.
@@ -74,7 +76,7 @@ extension Call.JSONBody {
         let data = try request.body.read()
         if data.isEmpty {
             self = .empty
-        } else if Self.isJSON(request.headers["Content-Type"]) {
+        } else if Self.isJSON(request.headers.mediaType) {
             do {
                 self = .value(try JSONValue(parsing: data))
             } catch JSONError.syntax(let position) {
@@ -87,8 +89,7 @@ extension Call.JSONBody {
         }
     }
 
-    private static func isJSON(_ contentType: String?) -> Bool {
-        let type = (contentType ?? "").prefix { $0 != ";" }.lowercased().trimmingWhitespace()
-        return type == "application/json" || type.hasPrefix("application/") && type.hasSuffix("+json")
+    private static func isJSON(_ type: String) -> Bool {
+        type == "application/json" || type.hasPrefix("application/") && type.hasSuffix("+json")
     }
 }

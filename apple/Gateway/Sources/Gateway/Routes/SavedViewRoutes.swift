@@ -36,7 +36,7 @@ enum SavedViewRoutes {
             return .json(display.json)
         },
         .signedIn(.delete, "/saved-views/{item_id}") { call, paperless in
-            try await paperless.deleteSavedView(call.path("item_id", .id))
+            try await paperless.deleteItem(.savedViews, call.path("item_id", .id))
             return .noContent()
         },
     ]
@@ -50,7 +50,7 @@ struct SavedViewCreate: RequestModel {
     init(reading fields: inout FieldReader) throws {
         name = try fields.required("name", .name)
         filters = try fields.required("filters", .model)
-        ordering = try fields.optionalOrNull("ordering", ViewOrdering.rule)
+        ordering = try fields.optionalOrNull("ordering", .documentOrdering)
     }
 }
 
@@ -63,7 +63,7 @@ struct SavedViewPatch: RequestModel {
     init(reading fields: inout FieldReader) throws {
         name = try fields.optional("name", .name)
         filters = try fields.optional("filters", .model)
-        ordering = try fields.optionalOrNull("ordering", ViewOrdering.rule)
+        ordering = try fields.optionalOrNull("ordering", .documentOrdering)
     }
 }
 

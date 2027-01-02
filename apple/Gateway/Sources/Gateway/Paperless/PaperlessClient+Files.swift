@@ -28,7 +28,7 @@ extension PaperlessClient {
         ]
         sent.fill(from: headers)
         let response = try await send(
-            .get, path, query: original ? [("original", "true")] : [], headers: sent)
+            .get, path, kind: .file, query: original ? [("original", "true")] : [], headers: sent)
         guard (200..<300).contains(response.status) || [304, 416].contains(response.status) else {
             throw try await failure(of: response, .get, path)
         }

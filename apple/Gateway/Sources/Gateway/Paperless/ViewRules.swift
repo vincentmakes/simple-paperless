@@ -113,7 +113,7 @@ enum ViewRules {
         ]
     }
 
-    private static let isEmpty: [JSONValue] = [nil, ""]
+    private static let isEmpty: [JSONValue] = [.null, ""]
     /// "Is set, whatever it is."
     private static let anyValue: JSONValue = "-1"
 
@@ -233,7 +233,7 @@ enum ViewRules {
             filters[keyPath: field] = day
             return true
         }
-        if kind == .query, let query = rule.value.string?.strippedAsPythonDoes(), !query.isEmpty,
+        if kind == .query, let query = rule.value.string?.strippedAsInPython(), !query.isEmpty,
             query.unicodeScalars.count <= Limits.maxQueryLength
         {
             filters.query = query
@@ -248,7 +248,7 @@ enum ViewRules {
         let ids = text.utf8.split(separator: UInt8(ascii: ",")).compactMap {
             Int(String(decoding: $0, as: UTF8.self))
         }
-        return ids.allSatisfy { (1...Limits.maxID).contains($0) } ? ids : nil
+        return ids.allSatisfy { Limits.ids.contains($0) } ? ids : nil
     }
 
     // ── Writing ──────────────────────────────────────────────────────────────
@@ -305,24 +305,9 @@ enum ViewRules {
 
 /// The order of a view, which is two fields in Paperless-ngx and one text here.
 enum ViewOrdering {
-    /// What the document list can be sorted by; a leading "-" means descending.
-    // MERGE: replace by the sort fields of the document list, if its port defines them.
-    static let sortFields = [
-        "created", "added", "modified", "title", "archive_serial_number", "correspondent__name",
-        "document_type__name", "page_count",
-    ]
-    /// What the web interface of Paperless-ngx starts with, and what its server does without an order.
-    static let standard = "-created"
-
-    // MERGE: replace by the rule of the document list, if its port defines one.
-    static let rule = Rule.string(
-        pattern: Pattern("^-?(\(sortFields.joined(separator: "|")))$") { text in
-            sortFields.contains(text.hasPrefix("-") ? String(text.dropFirst()) : text)
-        })
-
     /// `nil` for the server's default order and for one that is not offered here.
     static func read(field: JSONValue?, reverse: Bool) -> String? {
-        guard let field = field?.string, sortFields.contains(field) else { return nil }
+        guard let field = field?.string, DocumentOrdering.fields.contains(field) else { return nil }
         return reverse ? "-\(field)" : field
     }
 
@@ -332,36 +317,5 @@ enum ViewOrdering {
             "sort_field": .string(isReverse ? String(ordering.dropFirst()) : ordering),
             "sort_reverse": .bool(isReverse),
         ]
-    }
-}
-
-extension Day: Comparable {
-    static func < (one: Day, other: Day) -> Bool {
-        (one.year, one.month, one.day) < (other.year, other.month, other.day)
-    }
-
-    /// `nil` after the last day there is, 9999-12-31.
-    fileprivate var next: Day? {
-        Day(year: year, month: month, day: day + 1) ?? Day(year: year, month: month + 1, day: 1)
-            ?? Day(year: year + 1, month: 1, day: 1)
-    }
-
-    /// `nil` before the first day there is, 0001-01-01.
-    fileprivate var previous: Day? {
-        if day > 1 { return Day(year: year, month: month, day: day - 1) }
-        if month == 1 { return Day(year: year - 1, month: 12, day: 31) }
-        return (28...31).reversed().lazy.compactMap { Day(year: year, month: month - 1, day: $0) }.first
-    }
-}
-
-extension String {
-    /// Python's `str.strip()`, which takes four separators (U+001C to U+001F) for white space that Pydantic's
-    /// `strip_whitespace` does not.
-    fileprivate func strippedAsPythonDoes() -> String {
-        let isSpace = { (scalar: Unicode.Scalar) in
-            scalar.properties.isWhitespace || (0x1C...0x1F).contains(scalar.value)
-        }
-        let rest = unicodeScalars.drop(while: isSpace)
-        return rest.lastIndex { !isSpace($0) }.map { String(rest[...$0]) } ?? ""
     }
 }

@@ -9,7 +9,7 @@ enum DocumentMappers {
     /// address made by the server, and would choose where the token goes
     /// (`test_the_whole_list_is_collected_page_by_page`).
     static func page(_ raw: JSONValue, page: Int, pageSize: Int) throws -> JSONValue {
-        var fields = try reader(raw)
+        var fields = try FieldReader(of: raw)
         return [
             "count": .int(try fields.required("count", .int)),
             "page": .int(page),
@@ -22,7 +22,7 @@ enum DocumentMappers {
     static func row(_ raw: JSONValue) throws -> JSONValue { .object(try rowFields(raw)) }
 
     static func detail(_ raw: JSONValue) throws -> JSONValue {
-        var fields = try reader(raw)
+        var fields = try FieldReader(of: raw)
         var detail = try rowFields(raw)
         detail["content"] = .string(try fields.valueOr("", "content", .string()))
         detail["notes"] = .array(try fields.valueOr([], "notes", .list(of: Rule(note))))
@@ -30,7 +30,7 @@ enum DocumentMappers {
     }
 
     private static func rowFields(_ raw: JSONValue) throws -> JSONObject {
-        var fields = try reader(raw)
+        var fields = try FieldReader(of: raw)
         var row: JSONObject = [:]
         row["id"] = .int(try fields.required("id", .int))
         row["title"] = .string(try fields.valueOr("", "title", .string()))
@@ -39,8 +39,8 @@ enum DocumentMappers {
         // May be one that the user cannot see. Turned into null, it would look like "not filed"
         // (`test_a_storage_path_the_reader_may_not_see_stays_on_the_document`).
         row["storage_path"] = JSONValue(try fields.optionalOrNull("storage_path", .int))
-        row["tags"] = .array(try fields.valueOr([], "tags", .list(of: .int)).map(JSONValue.int))
-        row["created"] = JSONValue(try date(raw["created"])?.description)
+        row["tags"] = JSONValue(try fields.valueOr([], "tags", .list(of: .int)))
+        row["created"] = JSONValue(try fields.day("created")?.description)
         row["added"] = JSONValue(try fields.optionalOrNull("added", .timestamp)?.description)
         row["modified"] = JSONValue(try fields.optionalOrNull("modified", .timestamp)?.description)
         row["archive_serial_number"] = JSONValue(
@@ -53,18 +53,8 @@ enum DocumentMappers {
         row["mime_type"] = JSONValue(try fields.optionalOrNull("mime_type", .string()))
         row["file_version"] = JSONValue(fileVersion(raw["versions"]))
         row["owner"] = JSONValue(try fields.optionalOrNull("owner", .int))
-        // Absent on servers that do not compute it; Paperless-ngx still decides on every write.
-        row["user_can_change"] = .bool(try fields.optional("user_can_change", .bool) ?? true)
+        row["user_can_change"] = .bool(try fields.userCanChange())
         return row
-    }
-
-    /// A day from `YYYY-MM-DD` or from a time stamp, as older servers send.
-    private static func date(_ value: JSONValue?) throws -> Day? {
-        guard let text = value?.string, !text.isEmpty else { return nil }
-        guard let day = Day(String(text.unicodeScalars.prefix(10))) else {
-            throw ValidationFailure("Input should be a valid date")
-        }
-        return day
     }
 
     /// The newest version, whose file the server sends. They come newest first, and the document itself is one
@@ -75,7 +65,7 @@ enum DocumentMappers {
     }
 
     private static func note(_ raw: JSONValue) throws -> JSONValue {
-        var fields = try reader(raw)
+        var fields = try FieldReader(of: raw)
         var user: String?
         // Older servers send the bare user id, which means nothing to a reader.
         if let author = raw["user"]?.object {
@@ -95,7 +85,7 @@ enum DocumentMappers {
     /// A kind that is missing or is no list is an error on purpose: without its counts, every item of it would
     /// look unused (`test_counts_from_a_server_that_does_not_send_them`).
     static func counts(_ raw: JSONValue) throws -> JSONValue {
-        var fields = try reader(raw)
+        var fields = try FieldReader(of: raw)
         var counts: JSONObject = [:]
         for kind in ["tags", "correspondents", "document_types", "storage_paths"] {
             let entries = try fields.required("selected_\(kind)", .list(of: .any))
@@ -110,22 +100,8 @@ enum DocumentMappers {
         }
         return .object(counts)
     }
-
-    private static func reader(_ raw: JSONValue) throws -> FieldReader {
-        guard let object = raw.object else { throw ValidationFailure("Input should be an object") }
-        return FieldReader(object)
-    }
 }
 
 extension Rule where Value == JSONValue {
     fileprivate static var any: Rule<JSONValue> { Rule { $0 } }
-}
-
-extension FieldReader {
-    /// `raw.get(name) or default` in Python: anything empty counts as missing, not only `null`.
-    fileprivate mutating func valueOr<Value: Sendable>(
-        _ default: Value, _ name: String, _ rule: Rule<Value>
-    ) throws -> Value {
-        try optional(name, Rule<Value> { $0.isTruthy ? try rule.read($0) : `default` }) ?? `default`
-    }
 }

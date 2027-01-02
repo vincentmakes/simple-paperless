@@ -3,16 +3,21 @@ import Testing
 
 @testable import Gateway
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// What `UpstreamTransport` demands, against a server on this computer.
 @Suite(.timeLimit(.minutes(1))) struct URLSessionTransportTests {
     private let transport = URLSessionTransport()
 
     private func request(
         _ server: LoopbackServer, _ target: String = "/", method: String = "GET",
-        headers: HeaderList = [:], body: RequestBody = .none, timeout: Double = 20
+        kind: UpstreamRequest.Kind = .call, headers: HeaderList = [:], body: RequestBody = .none,
+        timeout: Double = 20
     ) -> UpstreamRequest {
         UpstreamRequest(
-            method: method, url: URL(string: server.url + target)!, headers: headers, body: body,
+            kind: kind, method: method, url: URL(string: server.url + target)!, headers: headers, body: body,
             timeout: timeout)
     }
 
@@ -97,9 +102,34 @@ import Testing
         #expect(asked.value == 1)
     }
 
+    /// Nor does it take one that the rest of the process has stored.
+    @Test func noStoredPasswordIsSent() async throws {
+        let withPassword = Counter()
+        let server = try LoopbackServer { request, connection in
+            if request.header("Authorization")?.hasPrefix("Basic") == true { withPassword.increase() }
+            connection.send(
+                "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"api\"\r\n"
+                    + "Content-Length: 2\r\nConnection: close\r\n\r\nno")
+        }
+        let space = URLProtectionSpace(
+            host: "127.0.0.1", port: Int(server.port), protocol: "http", realm: "api",
+            authenticationMethod: NSURLAuthenticationMethodHTTPBasic)
+        let credential = URLCredential(user: "x", password: "y", persistence: .forSession)
+        URLCredentialStorage.shared.setDefaultCredential(credential, for: space)
+        defer { URLCredentialStorage.shared.remove(credential, for: space) }
+        for _ in 0..<2 {
+            let response = try await transport.send(request(server))
+            #expect(response.status == 401)
+            _ = try await response.body.collect()
+        }
+        #expect(withPassword.value == 0)
+    }
+
+    private static let packed = Data(base64Encoded: "H4sIAAAAAAAC/6uoGAWjYBQMdwAA5slBO+gDAAA=")!
+
     @Test func aCompressedAnswerIsDecodedAndItsHeadersFit() async throws {
         // gzip of 1000 times "x".
-        let packed = Data(base64Encoded: "H4sIAAAAAAAC/6uoGAWjYBQMdwAA5slBO+gDAAA=")!
+        let packed = Self.packed
         let server = try LoopbackServer { _, connection in
             connection.send(
                 "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: \(packed.count)\r\n"
@@ -126,6 +156,21 @@ import Testing
         #expect(response.headers["Content-Range"] == "bytes 0-2/9")
     }
 
+    /// A document that is a gzip file itself is not an encoded one.
+    @Test func aFileThatIsPackedStaysPacked() async throws {
+        let packed = Self.packed
+        let server = try LoopbackServer { _, connection in
+            connection.send(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/gzip\r\nContent-Length: \(packed.count)\r\n"
+                    + "Connection: close\r\n\r\n")
+            _ = connection.send(packed)
+        }
+        let response = try await transport.send(
+            request(server, kind: .file, headers: ["Accept-Encoding": "identity"]))
+        #expect(response.headers["Content-Length"] == String(packed.count))
+        #expect(try await response.body.collect() == packed)
+    }
+
     @Test(arguments: [204, 304]) func anAnswerWithoutABody(status: Int) async throws {
         let server = try LoopbackServer { _, connection in
             connection.send("HTTP/1.1 \(status) X\r\nETag: \"1\"\r\nConnection: close\r\n\r\n")
@@ -139,7 +184,8 @@ import Testing
     @Test func theBodyIsStreamedAndReleased() async throws {
         let ended = Counter()
         let server = try LoopbackServer { _, connection in
-            connection.send("HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\nfirst")
+            connection.send(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 1000000\r\n\r\nfirst")
             connection.waitForTheEnd()
             ended.increase()
         }
@@ -155,7 +201,8 @@ import Testing
     @Test func anAnswerThatNobodyReadsIsReleased() async throws {
         let ended = Counter()
         let server = try LoopbackServer { _, connection in
-            connection.send("HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\nfirst")
+            connection.send(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 1000000\r\n\r\nfirst")
             connection.waitForTheEnd()
             ended.increase()
         }
@@ -183,7 +230,8 @@ import Testing
     @Test func aReaderThatIsCancelledWhileItWaits() async throws {
         let ended = Counter()
         let server = try LoopbackServer { _, connection in
-            connection.send("HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\n")
+            connection.send(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 1000000\r\n\r\n")
             connection.waitForTheEnd()
             ended.increase()
         }
@@ -248,6 +296,87 @@ import Testing
         }
     }
 
+    /// The time counts from the last piece that was sent, not from the beginning.
+    @Test func anUploadMayTakeLongerThanTheTimeout() async throws {
+        let server = try LoopbackServer(pause: 0.1) { request, connection in
+            let text = String(request.body.count)
+            connection.send(
+                "HTTP/1.1 200 OK\r\nContent-Length: \(text.utf8.count)\r\nConnection: close\r\n\r\n\(text)")
+        }
+        let size = 40 * 1024 * 1024
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try Data(count: size).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let start = ContinuousClock.now
+        let response = try await transport.send(
+            request(server, method: "POST", body: .file(file), timeout: 2))
+        #expect(try await response.body.collect() == Data(String(size).utf8))
+        #expect(.now - start > .seconds(2), "too fast to show anything")
+    }
+
+    // ── Two pools ────────────────────────────────────────────────────────────
+
+    /// On Linux, which does not keep to the number of connections, only the first half can fail.
+    @Test func filesThatNobodyReadsLeaveConnectionsForCalls() async throws {
+        #expect(transport.pool(for: .file).session !== transport.pool(for: .call).session)
+        for kind in UpstreamRequest.Kind.allCases {
+            let configuration = transport.pool(for: kind).session.configuration
+            #expect(configuration.httpMaximumConnectionsPerHost == Pool.maxConnections)
+            #expect(configuration.httpCookieStorage == nil && configuration.urlCache == nil)
+            #expect(configuration.urlCredentialStorage == nil)
+        }
+
+        let filesAsked = Counter()
+        let server = try LoopbackServer { request, connection in
+            guard request.target == "/file" else {
+                connection.send("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+                return
+            }
+            filesAsked.increase()
+            connection.send(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 1000000\r\n\r\nfirst")
+            connection.waitForTheEnd()
+        }
+        var open: [UpstreamResponse] = []
+        for _ in 0..<Pool.maxConnections {
+            open.append(try await transport.send(request(server, "/file", kind: .file)))
+        }
+        let transport = transport
+        let oneMore = request(server, "/file", kind: .file)
+        let waiting = Task { try await transport.send(oneMore) }
+        for _ in 0..<3 {
+            let call = try await transport.send(request(server, "/call", timeout: 5))
+            #expect(try await call.body.collect() == Data("ok".utf8))
+        }
+        #if !canImport(FoundationNetworking)
+            #expect(filesAsked.value == Pool.maxConnections, "the pool of the files is not full")
+        #endif
+        // The one that waits comes as soon as another has gone.
+        open.removeFirst().body.release()
+        #expect(try await waiting.value.status == 200)
+        #expect(filesAsked.value == Pool.maxConnections + 1)
+        for response in open { response.body.release() }
+    }
+
+    #if canImport(ObjectiveC)
+        /// A method of the delegate whose signature is not exactly that of the protocol compiles, perhaps with a
+        /// warning, and is never called. Most of them would be missed by another test here, but not each.
+        @Test(arguments: [
+            "URLSession:task:willPerformHTTPRedirection:newRequest:completionHandler:",
+            "URLSession:task:didReceiveChallenge:completionHandler:",
+            "URLSession:task:didSendBodyData:totalBytesSent:totalBytesExpectedToSend:",
+            "URLSession:dataTask:didReceiveResponse:completionHandler:",
+            "URLSession:dataTask:didReceiveData:",
+            "URLSession:task:didCompleteWithError:",
+        ])
+        func theDelegateIsCalled(selector: String) throws {
+            for kind in UpstreamRequest.Kind.allCases {
+                let delegate = try #require(transport.pool(for: kind).session.delegate)
+                #expect(delegate.responds(to: NSSelectorFromString(selector)))
+            }
+        }
+    #endif
+
     // ── What goes wrong ──────────────────────────────────────────────────────
 
     @Test func nobodyListens() async throws {
@@ -272,16 +401,18 @@ import Testing
     /// The timeout is for the next bytes, not for the whole answer.
     @Test func aServerThatIsSlowAndOneThatStops() async throws {
         let server = try LoopbackServer { request, connection in
-            connection.send("HTTP/1.1 200 OK\r\nContent-Length: 8\r\nConnection: close\r\n\r\n")
-            for _ in 0..<(request.target == "/slow" ? 8 : 4) {
+            connection.send(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 12\r\n"
+                    + "Connection: close\r\n\r\n")
+            for _ in 0..<(request.target == "/slow" ? 12 : 4) {
                 Thread.sleep(forTimeInterval: 0.2)
                 connection.send("x")
             }
             connection.waitForTheEnd()
         }
-        let slow = try await transport.send(request(server, "/slow", timeout: 0.8))
-        #expect(try await slow.body.collect().count == 8)
-        let stops = try await transport.send(request(server, "/stops", timeout: 0.8))
+        let slow = try await transport.send(request(server, "/slow", timeout: 1.5))
+        #expect(try await slow.body.collect().count == 12)
+        let stops = try await transport.send(request(server, "/stops", timeout: 1.5))
         await #expect(throws: UpstreamFailure.timeout) { try await stops.body.collect() }
     }
 
@@ -312,7 +443,7 @@ import Testing
         #expect(count == 60)
         #if !canImport(FoundationNetworking)
             // The `URLSession` of Linux does not keep to `httpMaximumConnectionsPerHost`.
-            #expect(open.highest <= 8, "\(open.highest) at once")
+            #expect(open.highest <= Pool.maxConnections, "\(open.highest) at once")
         #endif
     }
 }

@@ -23,7 +23,7 @@ enum ViewDisplays {
             let names = entries.filter(isIdentifier).compactMap(\.string).withoutRepetition()
             // An empty list says something only if it was stored as one.
             if !names.isEmpty || entries.isEmpty {
-                valid[key] = .array(names.prefix(ViewDisplay.maxIdentifiers).map(JSONValue.string))
+                valid[key] = JSONValue(Array(names.prefix(ViewDisplay.maxIdentifiers)))
             }
         }
         return valid.isEmpty ? nil : valid
@@ -31,9 +31,7 @@ enum ViewDisplays {
 
     /// The view that opens when the app starts. It may be one that is gone.
     static func readDefault(_ settings: JSONObject) -> Int? {
-        settings[settingsKey]?[defaultKey]?.int.flatMap {
-            (1...Limits.maxID).contains($0) ? $0 : nil
-        }
+        settings[settingsKey]?[defaultKey]?.int.flatMap { Limits.ids.contains($0) ? $0 : nil }
     }
 
     /// The complete settings with this view as the default, or with none. Nothing else changes, not even what is

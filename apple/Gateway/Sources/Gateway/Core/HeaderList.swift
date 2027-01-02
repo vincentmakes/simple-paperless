@@ -40,6 +40,11 @@ public struct HeaderList: Sendable, Equatable, ExpressibleByDictionaryLiteral {
         for field in others.fields where self[field.name] == nil { fields.append(field) }
     }
 
+    /// The type in `Content-Type`, without its parameters and in lower case; empty if there is none.
+    var mediaType: String {
+        (self["Content-Type"] ?? "").prefix { $0 != ";" }.lowercased().trimmingWhitespace()
+    }
+
     private static func same(_ one: String, _ other: String) -> Bool {
         one.lowercased() == other.lowercased()
     }

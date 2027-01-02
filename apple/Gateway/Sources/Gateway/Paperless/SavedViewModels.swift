@@ -25,7 +25,7 @@ struct ViewFilters: Sendable, Equatable {
 
     /// Every filter with its name. A filter that is missing here would be missing in the answers.
     var json: JSONObject {
-        let ids = { (ids: [Int]?) in ids.map { JSONValue.array($0.map(JSONValue.int)) } }
+        let ids = { (ids: [Int]?) in ids.map { JSONValue($0) } }
         let day = { (day: Day?) in day.map { JSONValue.string($0.description) } }
         var object = JSONObject()
         object["query"] = query.map(JSONValue.string)
@@ -133,8 +133,8 @@ struct ViewDisplay: RequestModel, Equatable {
             "group_by": JSONValue(groupBy),
             "storage_path_folders": .bool(storagePathFolders),
             "nested_tags": .bool(nestedTags),
-            "column_order": .array(columnOrder.map(JSONValue.string)),
-            "hidden_columns": .array(hiddenColumns.map(JSONValue.string)),
+            "column_order": JSONValue(columnOrder),
+            "hidden_columns": JSONValue(hiddenColumns),
         ]
     }
 }

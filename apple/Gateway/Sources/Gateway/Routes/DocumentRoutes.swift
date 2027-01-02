@@ -108,6 +108,6 @@ private struct DocumentList {
     /// The search index understands a single sort key only, so a search gets exactly what was asked for, and
     /// without an order the results stay ranked by relevance (`test_ordering`).
     private static func upstreamOrdering(_ ordering: String?, hasSearch: Bool) -> String? {
-        hasSearch ? ordering : "\(ordering ?? "-created"),-id"
+        hasSearch ? ordering : "\(ordering ?? DocumentOrdering.standard),-id"
     }
 }

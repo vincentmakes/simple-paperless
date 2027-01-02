@@ -22,7 +22,7 @@ import Testing
     }
 
     @Test func aDateThatIsNone() throws {
-        for nothing: JSONValue in [nil, "", 5] {
+        for nothing: JSONValue in [.null, "", 5] {
             let result = try MetadataMappers.correspondent(item(["last_correspondence": nothing]))
             #expect(result.json["last_correspondence"] == .null)
         }
@@ -35,7 +35,7 @@ import Testing
 
     @Test(
         arguments: [
-            ("#1F3a5f", true), ("#abc", true), ("red", false), ("#12345", false), ("", false), (nil, false),
+            ("#1F3a5f", true), ("#abc", true), ("red", false), ("#12345", false), ("", false), (.null, false),
             (7, false), ("#1f3a5f\n", false), ("url(https://evil.example/x)", false),
         ] as [(JSONValue, Bool)])
     func onlyHexColoursPass(sent: JSONValue, passes: Bool) throws {
@@ -57,7 +57,7 @@ import Testing
             ])
     }
 
-    @Test(arguments: [[:], ["path": nil, "document_count": nil]] as [JSONObject])
+    @Test(arguments: [[:], ["path": .null, "document_count": .null]] as [JSONObject])
     func storagePathWithMissingOrNullFields(extra: JSONObject) throws {
         let path = try MetadataMappers.storagePath(item(extra))
         #expect(path.path == "" && path.documentCount == 0 && path.userCanChange)
@@ -65,7 +65,7 @@ import Testing
 
     @Test(
         arguments: [
-            ([:], nil), (["parent": nil, "children": []], nil),
+            ([:], .null), (["parent": .null, "children": []], .null),
             (["parent": 7, "children": [["id": 3, "name": "z", "parent": 1, "children": []]]], 7),
         ] as [(JSONObject, JSONValue)])
     func tagParent(extra: JSONObject, parent: JSONValue) throws {
@@ -77,7 +77,7 @@ import Testing
     /// As Python reads the same objects.
     @Test func whatCannotBeReadIsAnError() throws {
         for extra: JSONObject in [
-            ["name": nil], ["id": "x"], ["user_can_change": nil], ["document_count": "many"], ["path": 5],
+            ["name": .null], ["id": "x"], ["user_can_change": .null], ["document_count": "many"], ["path": 5],
         ] {
             #expect(throws: ValidationFailure.self) { try MetadataMappers.storagePath(item(extra)) }
         }
@@ -98,7 +98,7 @@ import Testing
     }
 
     private func names(of collection: Collection<DocumentType>, _ sent: [JSONValue]) async throws -> [Int] {
-        let paperless = FakePaperless(.json(200, ["next": nil, "results": .array(sent)]))
+        let paperless = FakePaperless(.json(200, ["next": .null, "results": .array(sent)]))
         let upstream = Upstream(configuration: configuration(), transport: paperless, logger: nil)
         return try await PaperlessClient(upstream, token: "t").listItems(collection).map(\.id)
     }
@@ -125,12 +125,13 @@ import Testing
         #expect(try values(TagPatch.self, [:]).isEmpty)
         #expect(try values(NamePatch.self, [:]).isEmpty)
         #expect(try values(StoragePathPatch.self, [:]).isEmpty)
-        #expect(try values(TagPatch.self, ["parent": nil]) == ["parent": nil])
-        #expect(try values(TagCreate.self, ["name": " a ", "parent": nil]) == ["name": "a", "parent": nil])
+        #expect(try values(TagPatch.self, ["parent": .null]) == ["parent": .null])
+        #expect(
+            try values(TagCreate.self, ["name": " a ", "parent": .null]) == ["name": "a", "parent": .null])
         #expect(
             try values(TagCreate.self, ["parent": "3", "is_inbox_tag": "yes", "name": "a"])
                 == ["name": "a", "is_inbox_tag": true, "parent": 3])
-        #expect(throws: ValidationFailure.self) { try values(TagPatch.self, ["is_inbox_tag": nil]) }
+        #expect(throws: ValidationFailure.self) { try values(TagPatch.self, ["is_inbox_tag": .null]) }
     }
 
     @Test func anIdThatIsNoneStopsARequest() async {
