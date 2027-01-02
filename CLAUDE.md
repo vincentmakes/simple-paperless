@@ -170,6 +170,9 @@ Detail → `.claude/rules/gateway.md`; for the gateway in Swift, `.claude/rules/
   every state change after an `await` with `isCurrent()`: without it, the slower answer to an older
   filter overwrites the newer one.
 - TypeScript types of the gateway's API live in `frontend/src/types/index.ts` and nowhere else.
+- **No two files in a folder have names that differ only in case or extension** (`Foo.tsx` beside `foo.ts`), because
+  the Apple app and every build on a Mac run on a file system without case, where an import of `./Foo` finds
+  `foo.ts`; `frontend/src/test/fileNames.test.ts` fails on such a pair.
 - **MUI 6 is the only component library.** Icons come from `MaterialSymbol`, whose names are typed;
   `@mui/icons-material` is refused by ESLint. To add an icon, put its Material Symbols name in
   `frontend/scripts/icon-names.json` (`-fill` suffix for the filled form), run

@@ -23,7 +23,7 @@ interface Props extends RowActions {
 }
 
 /** The entries on a phone: two lines each, three for a storage path, with one menu. */
-export default function ReferenceRows({ kind, rows, linkDocuments, onAddInside, onEdit, onDelete }: Props) {
+export default function ReferenceList({ kind, rows, linkDocuments, onAddInside, onEdit, onDelete }: Props) {
   const { t } = useTranslation("manage");
   const [menu, setMenu] = useState<{ anchor: HTMLElement; row: ReferenceRow } | null>(null);
   const [open, setOpen] = useState(false);

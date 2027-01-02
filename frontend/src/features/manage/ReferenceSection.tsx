@@ -27,7 +27,7 @@ import { iconSize } from "@/theme";
 import type { ReferenceKind } from "@/types";
 import FolderDialog from "./FolderDialog";
 import ReferenceDialog from "./ReferenceDialog";
-import ReferenceRows from "./ReferenceRows";
+import ReferenceList from "./ReferenceList";
 import {
   canRenameInside,
   DEFAULT_SORT,
@@ -260,7 +260,7 @@ export default function ReferenceSection({ kind }: { kind: ReferenceKind }) {
         {rows.length === 0 ? (
           <EmptyState icon="search_off" title={t("search.empty", { query: search.trim() })} />
         ) : isPhone ? (
-          <ReferenceRows {...list} />
+          <ReferenceList {...list} />
         ) : (
           <ReferenceTable
             {...list}

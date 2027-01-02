@@ -49,7 +49,8 @@ expect "backend e2e demo image gateway" backend/requirements.txt
 expect "frontend unit" frontend/src/features/documents/DocumentsPage.test.tsx
 expect "frontend unit" frontend/src/lib/dates.test.ts frontend/src/test/render.tsx
 expect "frontend unit" frontend/vitest.config.ts
-expect "frontend e2e" frontend/e2e/documents.spec.ts frontend/playwright.config.ts
+expect "frontend unit e2e" frontend/e2e/documents.spec.ts
+expect "frontend e2e" frontend/playwright.config.ts frontend/tsconfig.e2e.json
 expect "frontend unit e2e" frontend/e2e/fixtures.ts frontend/src/api/client.test.ts
 expect "frontend unit e2e demo image apple" frontend/src/features/documents/DocumentsPage.tsx
 expect "frontend unit e2e demo image apple" frontend/package-lock.json

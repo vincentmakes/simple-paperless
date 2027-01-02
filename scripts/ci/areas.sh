@@ -92,7 +92,9 @@ while IFS= read -r path || [[ -n "$path" ]]; do
     frontend/src/i18n/* | frontend/scripts/i18n*) want frontend unit e2e demo image i18n apple ;;
 
     # ESLint and the type check of "Frontend lint and build" cover the tests of both kinds.
-    frontend/e2e/* | frontend/playwright.config.ts | frontend/tsconfig.e2e.json) want frontend e2e ;;
+    # fileNames.test.ts compares the names of the files in e2e/ too.
+    frontend/e2e/*) want frontend unit e2e ;;
+    frontend/playwright.config.ts | frontend/tsconfig.e2e.json) want frontend e2e ;;
     frontend/src/test/* | frontend/src/*.test.ts | frontend/src/*.test.tsx | \
       frontend/vitest.config.ts | frontend/tsconfig.test.json) want frontend unit ;;
     # ShellMessagesTests.swift compares the name of the bridge with the one in here.
