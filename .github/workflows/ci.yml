@@ -383,7 +383,7 @@ jobs:
     name: Apple app
     needs: changes
     if: needs.changes.outputs.apple == 'true'
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 60
     env:
       # xcodebuild hands this to the tests, without the prefix.
