@@ -7,6 +7,8 @@
     "choose": "Choose files",
     "chooseMore": "Add files",
     "photo": "Take a photo",
+    "scan": "Scan",
+    "scanFailed": "The document could not be scanned. Try again.",
     "overlayTitle": "Drop to upload",
     "overlayHint": "Your files go to Paperless-ngx"
   },

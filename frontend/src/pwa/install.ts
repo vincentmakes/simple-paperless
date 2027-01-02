@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { isNativeShell } from "@/lib/nativeShell";
 
 /** Not in TypeScript's DOM types: only Chromium browsers have it. */
 interface BeforeInstallPromptEvent extends Event {
@@ -53,7 +54,8 @@ function isIos(): boolean {
 }
 
 function getState(): InstallState {
-  if (isInstalled()) return "none";
+  // In the native app, an iPhone would otherwise be told to use a Share menu that is not there.
+  if (isNativeShell() || isInstalled()) return "none";
   if (offer) return "offered";
   return isIos() ? "ios" : "none";
 }

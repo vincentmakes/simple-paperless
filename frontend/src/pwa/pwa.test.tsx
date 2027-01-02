@@ -174,4 +174,12 @@ describe("installing", () => {
     expect(heading()).not.toBeInTheDocument();
     delete (navigator as { standalone?: boolean }).standalone;
   });
+
+  it("says nothing in the native app on an iPhone", () => {
+    userAgent("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", 5);
+    window.webkit = { messageHandlers: { simplePaperless: { postMessage: async () => ({}) } } };
+    renderWithProviders(<SettingsPage />);
+    expect(heading()).not.toBeInTheDocument();
+    delete window.webkit;
+  });
 });

@@ -2,11 +2,15 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import { alpha } from "@mui/material/styles";
-import { useRef, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import MaterialSymbol from "@/components/MaterialSymbol";
+import { useLatestRequest } from "@/hooks/useLatestRequest";
+import { useNativeCapabilities } from "@/hooks/useNativeCapabilities";
+import { useNotify } from "@/hooks/useNotify";
 import { useIsPhone } from "@/hooks/useViewport";
 import { formatBytes } from "@/lib/formatBytes";
+import { scanDocument } from "@/lib/nativeShell";
 import { iconSize, radius } from "@/theme";
 
 interface Props {
@@ -17,12 +21,17 @@ interface Props {
 }
 
 /**
- * Where files come from: the picker, or the camera on a phone. Dropping is
- * handled by the whole window, so this zone only says that it is possible.
+ * Where files come from: the picker, the camera on a phone, or the document
+ * scanner of the native app. Dropping is handled by the whole window, so this
+ * zone only says that it is possible.
  */
 export default function FileChooser({ maxBytes, compact, onFiles }: Props) {
   const { t } = useTranslation("upload");
   const isPhone = useIsPhone();
+  const notify = useNotify();
+  const { scan: canScan } = useNativeCapabilities();
+  const { run } = useLatestRequest();
+  const [scanning, setScanning] = useState(false);
   const files = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
 
@@ -31,6 +40,18 @@ export default function FileChooser({ maxBytes, compact, onFiles }: Props) {
     // The same file can be chosen again after it was removed.
     event.target.value = "";
     if (chosen.length > 0) onFiles(chosen);
+  };
+  const scan = async () => {
+    setScanning(true);
+    try {
+      await run(async ({ signal, isCurrent }) => {
+        const file = await scanDocument({ signal });
+        if (file && isCurrent()) onFiles([file]);
+      });
+    } catch {
+      notify.error(t("drop.scanFailed"));
+    }
+    setScanning(false);
   };
   const size = formatBytes(maxBytes);
 
@@ -93,6 +114,17 @@ export default function FileChooser({ maxBytes, compact, onFiles }: Props) {
         >
           {compact ? t("drop.chooseMore") : t("drop.choose")}
         </Button>
+        {canScan && (
+          <Button
+            variant="outlined"
+            onClick={() => void scan()}
+            loading={scanning}
+            loadingPosition="start"
+            startIcon={<MaterialSymbol icon="document_scanner" size={iconSize.sm} />}
+          >
+            {t("drop.scan")}
+          </Button>
+        )}
         {isPhone && (
           <Button
             variant="outlined"
