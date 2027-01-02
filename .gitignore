@@ -20,6 +20,10 @@ website/_site/
 # Recorded by "make contract"
 apple/contract/cases/
 
+# What SwiftPM builds and keeps
+apple/Gateway/.build/
+apple/Gateway/.swiftpm/
+
 # Log of the demo
 .demo/
 

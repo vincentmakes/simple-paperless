@@ -32,6 +32,8 @@ EXCLUDED = {
     "test_sso.py": "the app has no single sign-on",
     "test_static.py": "the shell of the app serves the files of the client, not the gateway",
     "test_security.py": "cookies, origins and headers of a deployment on the web",
+    "test_auth.py::test_login_is_rate_limited_*": "the app does not limit sign-in",
+    "test_auth.py::test_a_forged_request_uses_up_no_attempt": "Origin check, rate limit and SSO",
 }
 
 # What is drawn at random or depends on the time is replaced by something of the same length, so
