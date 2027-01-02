@@ -17,7 +17,7 @@ import Foundation
 ///   header and `Content-Length` away. The answer to a request that accepts `gzip, deflate` has to be
 ///   decoded, by the transport.
 /// - **It returns as soon as the headers are there.** The body is pulled from the stream, and releasing the
-///   stream ends the connection.
+///   stream ends the connection. (Apple's `URLSession` holds the headers back until the first byte of the body.)
 /// - **It keeps to `timeout`**: so long may it take to connect, and to wait for the next bytes. It is not
 ///   the time for the whole answer, which for a large file may be long.
 /// - **It throws `UpstreamFailure`** when there is no answer, and the stream does when it breaks off.

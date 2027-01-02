@@ -85,21 +85,27 @@ import Testing
         }
     }
 
-    /// Paperless-ngx asks for a password when it does not like the token.
-    @Test(arguments: ["Basic realm=\"api\"", "Token", "Digest realm=\"x\", nonce=\"y\"", "Negotiate"])
-    func aQuestionForAPasswordIsTheAnswer(challenge: String) async throws {
-        let asked = Counter()
-        let server = try LoopbackServer { _, connection in
-            asked.increase()
+    /// Paperless-ngx asks for a password when it does not like the token. The request goes out once, whatever it is,
+    /// and nothing but the token says who asks.
+    @Test(
+        arguments: ["Basic realm=\"api\"", "Token", "Digest realm=\"x\", nonce=\"y\"", "Negotiate", "NTLM"],
+        ["GET", "POST"])
+    func aQuestionForAPasswordIsTheAnswer(challenge: String, method: String) async throws {
+        let asked = Heads()
+        let server = try LoopbackServer { request, connection in
+            asked.add(request.head)
             connection.send(
                 "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: \(challenge)\r\nContent-Length: 2\r\n"
                     + "Connection: close\r\n\r\nno")
         }
         let response = try await transport.send(
-            request(server, headers: ["Authorization": "Token abc"]))
+            request(
+                server, method: method, headers: ["Authorization": "Token abc"],
+                body: method == "POST" ? .data(Data("{}".utf8)) : .none))
         #expect(response.status == 401)
         #expect(try await response.body.collect() == Data("no".utf8))
-        #expect(asked.value == 1)
+        #expect(asked.all.count == 1, "asked: \(asked.all)")
+        #expect(asked.all.allSatisfy { $0.lowercased().contains("authorization: token abc") })
     }
 
     /// Nor does it take one that the rest of the process has stored.
@@ -227,21 +233,53 @@ import Testing
         #expect(await eventually { ended.value == 1 })
     }
 
-    @Test func aReaderThatIsCancelledWhileItWaits() async throws {
+    /// Without a first piece, the reader waits for the body on Linux, and on Apple's systems still for the answer.
+    @Test(arguments: ["", "first"]) func aReaderThatIsCancelledWhileItWaits(piece: String) async throws {
+        let answered = Counter()
+        let received = Counter()
         let ended = Counter()
         let server = try LoopbackServer { _, connection in
             connection.send(
-                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 1000000\r\n\r\n")
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 1000000\r\n\r\n"
+                    + piece)
+            answered.increase()
             connection.waitForTheEnd()
             ended.increase()
         }
-        let body = try await transport.send(request(server)).body
-        let reading = Task { _ = try await body.collect() }
+        let request = request(server)
+        let transport = transport
+        let reading = Task {
+            for try await _ in try await transport.send(request).body { received.increase() }
+        }
+        #expect(await eventually { answered.value == 1 && (piece.isEmpty || received.value == 1) })
+        // So that it has begun to wait. If it has not, the result has to be the same.
         try await Task.sleep(for: .milliseconds(100))
+        let start = ContinuousClock.now
         reading.cancel()
         await #expect(throws: CancellationError.self) { try await reading.value }
+        #expect(.now - start < .seconds(10), "it ended with the timeout")
         #expect(await eventually { ended.value == 1 })
     }
+
+    #if !canImport(FoundationNetworking)
+        /// Letting go also ends a task that is suspended because its reader is slow. On Linux none ever is.
+        @Test func anAnswerThatIsHeldUpIsReleased() async throws {
+            let sent = Counter()
+            let ended = Counter()
+            let server = try LoopbackServer { _, connection in
+                connection.send(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(1 << 40)\r\n\r\n")
+                while connection.send(Data(count: 1 << 20)) { sent.increase() }
+                ended.increase()
+            }
+            let body = try await transport.send(request(server)).body
+            #expect(await eventually { sent.value >= 2 })
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(ended.value == 0)
+            body.release()
+            #expect(await eventually { ended.value == 1 })
+        }
+    #endif
 
     /// 64 MB do not pile up because the reader takes its time.
     @Test func aSlowReaderHoldsUpTheServer() async throws {
@@ -367,6 +405,7 @@ import Testing
             "URLSession:task:didSendBodyData:totalBytesSent:totalBytesExpectedToSend:",
             "URLSession:dataTask:didReceiveResponse:completionHandler:",
             "URLSession:dataTask:didReceiveData:",
+            "URLSession:task:didFinishCollectingMetrics:",
             "URLSession:task:didCompleteWithError:",
         ])
         func theDelegateIsCalled(selector: String) throws {
@@ -420,8 +459,27 @@ import Testing
     func aConnectionThatBreaks(answer: String) async throws {
         let server = try LoopbackServer { _, connection in connection.send(answer) }
         await #expect(throws: UpstreamFailure.interrupted) {
-            _ = try await transport.send(request(server)).body.collect()
+            let response = try await transport.send(request(server))
+            let body = try await response.body.collect()
+            // Only seen if it fails.
+            let text = String(decoding: body, as: UTF8.self)
+            Issue.record("\(response.status) \(response.headers.fields) \(text)")
         }
+    }
+
+    /// Whatever the transport makes of it, nobody is told that something worked.
+    @Test(arguments: [HTTPMethod.get, .delete])
+    func anAnswerThatIsNoHTTPIsNoSuccess(method: HTTPMethod) async throws {
+        let server = try LoopbackServer { _, connection in connection.send("nonsense\r\n\r\n") }
+        let paperless = PaperlessClient(
+            Upstream(configuration: configuration(server.url), transport: transport, logger: nil),
+            token: "abc")
+        let error = await #expect(throws: ApiError.self) {
+            let answer = try await paperless.request(method, "/api/tags/")
+            // As every route does that gives an answer of Paperless-ngx to the web client.
+            if method == .get { _ = try answer.json() }
+        }
+        #expect(error?.status == 502)
     }
 
     @Test func aCrowdGetsThroughFewConnections() async throws {
@@ -446,4 +504,13 @@ import Testing
             #expect(open.highest <= Pool.maxConnections, "\(open.highest) at once")
         #endif
     }
+}
+
+/// The heads of the requests that a server got. `@unchecked`: everything is touched inside of `lock`.
+private final class Heads: @unchecked Sendable {
+    private let lock = NSLock()
+    private var heads: [String] = []
+
+    func add(_ head: String) { lock.withLock { heads.append(head) } }
+    var all: [String] { lock.withLock { heads } }
 }

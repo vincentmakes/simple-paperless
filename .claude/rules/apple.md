@@ -92,6 +92,8 @@ file slots and the dropping of a browser that does not read. Where they live, in
 | The user's own token in every request | `PaperlessClient.send`; a route gets its client from `.signedIn` and in no other way | `everyRouteThatNeedsASessionOrTheCustomHeaderRefusesWithout` |
 | Paths written out in one place | The extensions `Paperless/PaperlessClient+….swift`. `UpstreamPath` takes ids and constants; a text from a request does not compile | the compiler |
 | No redirect is followed | `Transport/URLSessionTransport.swift` | `aRedirectIsTheAnswer` |
+| A 401 is the answer, and the request went out once | the same | `aQuestionForAPasswordIsTheAnswer` |
+| What is not HTTP is a failure, also where `URLSession` takes it for HTTP/0.9 | the same | `aConnectionThatBreaks`, `anAnswerThatIsNoHTTPIsNoSuccess` |
 | No cookies, stored credentials or cache | the same | `nothingIsRememberedFromOneRequestToTheNext`, `noStoredPasswordIsSent` |
 | Lists ask for the fields of a row only | `rowFields` in `PaperlessClient+Documents.swift` | |
 | `next` is never followed | `listItems` in `PaperlessClient+Collections.swift` | |
@@ -263,6 +265,8 @@ The page reaches the app through one WebKit message handler, `simplePaperless`. 
 - **`URLSession` on Linux is another program than Apple's.** It does not hold up a server whose answer is read slowly, and does not keep to the number
   of connections. Those checks in `URLSessionTransportTests` run on Apple's systems only, and so does `theDelegateIsCalled`. A green
   Linux run says little about a change to the transport.
+- **In *Apple app*, everything is built first and then tested**, and each test step runs also if one before it failed, so that one
+  slow run shows every problem. A new test step gets the same `if`.
 - **What was not compiled on a Mac is said to be so in the pull request**, under *Not verified*. On Linux, nothing in `App/`, `Share/`, `Common/`, `Tests/` or
   `UITests/` is compiled; a parser that finds no error proves nothing. The result of *Apple app* is what counts.
 - **Wait with `eventually` or `Page.wait`, never for a fixed time**: a runner is slow, and a desk is not.

@@ -76,6 +76,10 @@ No case of the contract shows them.
 - If the message of a task is no text, it is passed on as JSON and not in Python's notation.
 - Upper and lower case of rare letters follow the Unicode version of the system, for the order of a list.
 - The proxy settings of the system apply (`URLSession`), while Python ignores those of its environment.
+- An answer without a single header counts as no answer on Apple's systems. `URLSession` takes anything that is not HTTP for
+  HTTP/0.9, with the status 200, and the missing headers give it away.
+- Apple's `URLSession` holds the headers of an answer back until the first byte of its body. Up to there the timeout counts from
+  the request, not from the headers.
 
 ## `URLSession` on Linux
 

@@ -140,7 +140,9 @@ private final class SessionDelegate: NSObject, URLSessionDataDelegate, @unchecke
         completionHandler: @escaping ChallengeReply
     ) {
         // The certificate is for the system to judge. Any other question is one for a password, and the token in
-        // the request is the only thing that says who asks: the 401 is the answer.
+        // the request is the only thing that says who asks: the 401 is the answer, to a request that went out once.
+        //
+        // There is no method for the challenges of the whole session: without one, they come here as well.
         #if canImport(FoundationNetworking)
             // Here this comes after the whole answer, and every reply but a password makes an error of it.
             exchange(of: task)?.complete(nil)
@@ -148,7 +150,11 @@ private final class SessionDelegate: NSObject, URLSessionDataDelegate, @unchecke
         #else
             let isAboutTheServer =
                 challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust
-            completionHandler(isAboutTheServer ? .performDefaultHandling : .rejectProtectionSpace, nil)
+            // No password, and go on. Each of the others is wrong:
+            // - `.rejectProtectionSpace` sends the request a second time, which for a POST is a second change.
+            // - `.performDefaultHandling` may answer `Negotiate` with the Kerberos ticket of whoever uses the Mac.
+            // - `.cancelAuthenticationChallenge` makes an error of the 401.
+            completionHandler(isAboutTheServer ? .performDefaultHandling : .useCredential, nil)
         #endif
     }
 
@@ -170,6 +176,19 @@ private final class SessionDelegate: NSObject, URLSessionDataDelegate, @unchecke
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         exchange(of: dataTask)?.receive(data)
     }
+
+    #if !canImport(FoundationNetworking)
+        /// Comes before `didCompleteWithError`.
+        func urlSession(
+            _ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics
+        ) {
+            // See `Exchange.receive(_:)`. The protocol is known only now, at the end of the body: late for a file,
+            // but in time to call it broken, and in time for a call, whose answer is read to its end.
+            if metrics.transactionMetrics.last?.networkProtocolName?.lowercased() == "http/0.9" {
+                exchange(of: task)?.complete(UpstreamFailure.interrupted)
+            }
+        }
+    #endif
 
     func urlSession(
         _ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?
@@ -222,6 +241,9 @@ private final class Exchange: @unchecked Sendable {
     // ── For the reader ───────────────────────────────────────────────────────
 
     /// Starts the request and waits until the answer begins.
+    ///
+    /// Apple's `URLSession` reports an answer with a body only when the first byte of the body is there, and has no
+    /// way to ask for the headers alone. Until then the reader waits here, and the timeout goes on counting.
     func response() async throws -> UpstreamResponse {
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
@@ -279,6 +301,16 @@ private final class Exchange: @unchecked Sendable {
             finish(.failure(UpstreamFailure.interrupted))
             return
         }
+        #if !canImport(FoundationNetworking)
+            // Apple's `URLSession` takes anything that is not HTTP for an answer of HTTP/0.9: all of it is the body, and
+            // the status is 200. A DELETE would seem to have worked. Such an answer has no headers, and every real one
+            // of Paperless-ngx has some. In case the system makes one up, the protocol is looked at in the end.
+            if response.allHeaderFields.isEmpty {
+                finish(.failure(UpstreamFailure.interrupted))
+                task.cancel()
+                return
+            }
+        #endif
         let answer = UpstreamResponse(
             status: response.statusCode, headers: Self.headers(of: response),
             body: BodyStream(next: { try await self.nextChunk() }, release: { self.cancel() }))
@@ -317,9 +349,11 @@ private final class Exchange: @unchecked Sendable {
 
     private func finish(_ end: Result<Void, any Error>, dropping: Bool = false) {
         let (responseReader, bodyReader, watchdog) = lock.withLock {
-            if dropping {
+            if dropping, !state.chunks.isEmpty {
                 state.chunks = []
                 state.byteCount = 0
+                // Also if everything had arrived: a reader that is just asking must not take a part for the whole.
+                if state.end != nil { state.end = end }
             }
             guard state.end == nil else {
                 return (State().responseReader, State().bodyReader, State().watchdog)
@@ -379,7 +413,8 @@ private final class Exchange: @unchecked Sendable {
     }
 
     private static func failure(of error: any Error) -> UpstreamFailure {
-        switch (error as? URLError)?.code {
+        if let failure = error as? UpstreamFailure { return failure }
+        return switch (error as? URLError)?.code {
         case .timedOut: .timeout
         case .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost, .notConnectedToInternet,
             .internationalRoamingOff, .callIsActive, .dataNotAllowed, .secureConnectionFailed,

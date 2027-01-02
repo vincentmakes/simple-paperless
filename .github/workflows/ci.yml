@@ -415,6 +415,14 @@ jobs:
           curl --silent --show-error --output /dev/null --retry 30 --retry-delay 1 --retry-connrefused \
             http://127.0.0.1:8010/api/ui_settings/
       - run: xcodebuild -version
+      - run: npm ci
+        working-directory: frontend
+      - run: brew install xcodegen
+      # With the build of the web client.
+      - run: make apple
+        id: project
+      # A run is slow, so it has to show everything that is wrong: what follows runs also if a test before it failed.
+      # It does need what was prepared above, all of which succeeded if the last step of it did, "project".
       # As in "Apple gateway", because the packages are not the same on a Mac: URLSession is another program
       # there. Redirects, cookies, gzip, slow readers and the number of connections are only really tested here.
       - name: Gateway
@@ -424,12 +432,8 @@ jobs:
         run: |
           swift build
           swift test
-      - run: npm ci
-        working-directory: frontend
-      - run: brew install xcodegen
-      # With the build of the web client.
-      - run: make apple
       - name: Shell
+        if: ${{ !cancelled() && steps.project.outcome == 'success' }}
         # After the web client is built, because some of its tests check those files. They skip themselves
         # without them, which nobody would notice here, so the variable makes them fail instead.
         working-directory: apple/Shell
@@ -439,6 +443,7 @@ jobs:
           swift build
           swift test
       - name: Mac
+        if: ${{ !cancelled() && steps.project.outcome == 'success' }}
         # Signed ad hoc: a Mac with an Apple chip starts nothing that is not signed at all.
         run: |
           xcodebuild test -project apple/SimplePaperless.xcodeproj -scheme SimplePaperless \
@@ -446,6 +451,8 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/apple/mac.xcresult" \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-
       - name: Choose an iPhone simulator
+        id: simulator
+        if: ${{ !cancelled() && steps.project.outcome == 'success' }}
         # Whichever the image has: their names change with every Xcode.
         run: |
           id="$(xcrun simctl list devices available --json |
@@ -455,16 +462,19 @@ jobs:
           echo "SIMULATOR=$id" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$id" -b
       - name: iPhone
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         run: |
           xcodebuild test -project apple/SimplePaperless.xcodeproj -scheme SimplePaperless \
             -destination "id=$SIMULATOR" -derivedDataPath "$RUNNER_TEMP/derived" \
             -resultBundlePath "$RUNNER_TEMP/apple/iphone.xcresult" CODE_SIGNING_ALLOWED=NO
       - name: iPhone, by hand so to speak
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         run: |
           xcodebuild test -project apple/SimplePaperless.xcodeproj -scheme SimplePaperlessUITests \
             -destination "id=$SIMULATOR" -derivedDataPath "$RUNNER_TEMP/derived" \
             -resultBundlePath "$RUNNER_TEMP/apple/iphone-ui.xcresult" CODE_SIGNING_ALLOWED=NO
       - name: The release builds too
+        if: ${{ !cancelled() && steps.project.outcome == 'success' }}
         # Without what is only there for the tests, and for a real device.
         run: |
           xcodebuild build -project apple/SimplePaperless.xcodeproj -scheme SimplePaperless \
