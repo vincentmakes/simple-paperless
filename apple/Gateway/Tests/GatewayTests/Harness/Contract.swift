@@ -12,14 +12,17 @@ enum Contract {
     static let pendingModules = [
         "test_documents.py",
         "test_files.py",
-        "test_metadata.py",
-        "test_nested_tags.py",
         "test_saved_views.py",
-        "test_storage_paths.py",
         "test_uploads.py",
         // Both ask for GET /documents.
         "test_auth.py::test_a_revoked_token_ends_the_session",
         "test_auth.py::test_secrets_stay_out_of_the_log",
+        // GET /documents and PATCH /documents/{id}.
+        "test_nested_tags.py::test_the_tags_of_a_document_follow_the_tree",
+        // POST /documents/bulk-edit.
+        "test_nested_tags.py::test_a_bulk_edit_follows_the_tree",
+        // POST /documents/upload, GET /tasks/{id} and GET /documents/{id}.
+        "test_nested_tags.py::test_an_uploaded_document_gets_the_parents_too",
     ]
 
     /// Flags of cases that do not say everything, or that depend on a browser's cookies.

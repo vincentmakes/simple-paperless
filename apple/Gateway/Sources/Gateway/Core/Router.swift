@@ -74,6 +74,7 @@ struct Router: Sendable {
     /// before `/documents/{document_id}`, which would take its name for an id.
     static let routes: [Route] =
         HealthRoutes.all + AuthRoutes.all + SSORoutes.all + BootstrapRoutes.all
+        + MetadataRoutes.all
 
     static let prefix = "/api/v1"
 
