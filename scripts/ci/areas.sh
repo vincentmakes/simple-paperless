@@ -15,6 +15,8 @@
 #   image      Docker image
 #   site       Website
 #   i18n       Translations
+#   gateway    Apple gateway
+#   apple      Apple app
 #
 # A path that no rule below knows concerns all of them: a new file may cost time, but it can never
 # hide a failure. For the same reason a rule is only ever narrowed on purpose. A test that reads a
@@ -23,7 +25,7 @@
 # scripts/ci/areas.test.sh holds the examples; CI runs it before it trusts an answer from here.
 set -euo pipefail
 
-all=(backend frontend unit e2e demo image site i18n)
+all=(backend frontend unit e2e demo image site i18n gateway apple)
 wanted=" "
 
 want() {
@@ -61,10 +63,15 @@ while IFS= read -r path || [[ -n "$path" ]]; do
     website/* | mkdocs.yml | docs/* | scripts/docs/* | README.md | CHANGELOG.md | \
       TRANSLATING.md) want site ;;
 
-    backend/tests/*) want backend ;;
+    # The gateway of the Apple app answers the API tests too, recorded as cases ("make contract"). So
+    # a change of the Python gateway has to show there. The app itself only needs the fake.
+    backend/tests/*) want backend gateway ;;
     # The fake is never in the image.
-    backend/fake_paperless/*) want backend e2e demo ;;
-    backend/*) want backend e2e demo image ;;
+    backend/fake_paperless/*) want backend e2e demo gateway apple ;;
+    backend/*) want backend e2e demo image gateway ;;
+
+    # The packages are in the app, and their tests read its texts and its Info.plist.
+    apple/*) want gateway apple ;;
 
     # Read by people only.
     frontend/UI_GUIDELINES.md) ;;
@@ -72,30 +79,34 @@ while IFS= read -r path || [[ -n "$path" ]]; do
     # The texts of the website, English ones included: its build reads them, and the client does not.
     frontend/src/i18n/locales/*/website.json) want site i18n ;;
     # The names of the languages are in the menu of the website too.
-    frontend/src/i18n/locales/en/language.json) want frontend unit e2e demo image site i18n ;;
+    frontend/src/i18n/locales/en/language.json) want frontend unit e2e demo image site i18n apple ;;
     frontend/src/i18n/locales/*/language.json) want site i18n ;;
     # The English texts are in the client, and every translation is compared with them.
-    frontend/src/i18n/locales/en/*) want frontend unit e2e demo image i18n ;;
+    frontend/src/i18n/locales/en/*) want frontend unit e2e demo image i18n apple ;;
     # Every other language: narrowed on purpose. These files are data that the client loads when the
     # language is chosen, no other test reads them, and "Translations" checks all that can be wrong
     # with them.
     frontend/src/i18n/locales/*) want i18n ;;
     # The rules for translations and their tests, before the general rules below.
     frontend/src/i18n/*.test.ts) want frontend unit i18n ;;
-    frontend/src/i18n/* | frontend/scripts/i18n*) want frontend unit e2e demo image i18n ;;
+    frontend/src/i18n/* | frontend/scripts/i18n*) want frontend unit e2e demo image i18n apple ;;
 
     # ESLint and the type check of "Frontend lint and build" cover the tests of both kinds.
     frontend/e2e/* | frontend/playwright.config.ts | frontend/tsconfig.e2e.json) want frontend e2e ;;
     frontend/src/test/* | frontend/src/*.test.ts | frontend/src/*.test.tsx | \
       frontend/vitest.config.ts | frontend/tsconfig.test.json) want frontend unit ;;
-    frontend/*) want frontend unit e2e demo image ;;
+    # ShellMessagesTests.swift compares the name of the bridge with the one in here.
+    frontend/src/lib/nativeShell.ts) want frontend unit e2e demo image gateway apple ;;
+    frontend/*) want frontend unit e2e demo image apple ;;
 
     # What the image is built from besides the two folders above; see .dockerignore.
     Dockerfile | .dockerignore | docker-compose.yml | .env.example | LICENSE | THIRD_PARTY_NOTICES.md)
       want image ;;
 
     # The demo job runs the dev container's commands and checks every script with shellcheck.
-    .devcontainer/* | Makefile | scripts/*) want demo ;;
+    .devcontainer/* | scripts/*) want demo ;;
+    # "Apple app" makes its project with "make apple".
+    Makefile) want demo apple ;;
 
     # Other documents, instructions for assistants, and what GitHub reads besides the workflow above.
     *.md | .claude/* | .github/* | .gitignore) ;;

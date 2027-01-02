@@ -21,8 +21,14 @@ website/_site/
 apple/contract/cases/
 
 # What SwiftPM builds and keeps
-apple/Gateway/.build/
-apple/Gateway/.swiftpm/
+apple/*/.build/
+apple/*/.swiftpm/
+
+# The Xcode project and what "make apple" writes for it, and one's own signing team
+apple/*.xcodeproj/
+apple/Version.xcconfig
+apple/Local.xcconfig
+apple/DerivedData/
 
 # Log of the demo
 .demo/

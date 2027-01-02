@@ -6,7 +6,7 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-everything="backend frontend unit e2e demo image site i18n"
+everything="backend frontend unit e2e demo image site i18n gateway apple"
 failed=0
 
 # expect "<jobs in the order above, or none>" <path>...
@@ -39,11 +39,11 @@ expect "$everything" README.md new-folder/file.py
 expect "$everything" '"docs/caf\303\251.png"'
 
 # Backend.
-expect "backend" backend/tests/api/test_documents.py
-expect "backend e2e demo" backend/fake_paperless/archive.py
-expect "backend e2e demo image" backend/app/api/v1/documents.py
-expect "backend e2e demo image" backend/pyproject.toml
-expect "backend e2e demo image" backend/requirements.txt
+expect "backend gateway" backend/tests/api/test_documents.py
+expect "backend e2e demo gateway apple" backend/fake_paperless/archive.py
+expect "backend e2e demo image gateway" backend/app/api/v1/documents.py
+expect "backend e2e demo image gateway" backend/pyproject.toml
+expect "backend e2e demo image gateway" backend/requirements.txt
 
 # Frontend: its tests do not go into the client, and each kind has a runner of its own.
 expect "frontend unit" frontend/src/features/documents/DocumentsPage.test.tsx
@@ -51,25 +51,25 @@ expect "frontend unit" frontend/src/lib/dates.test.ts frontend/src/test/render.t
 expect "frontend unit" frontend/vitest.config.ts
 expect "frontend e2e" frontend/e2e/documents.spec.ts frontend/playwright.config.ts
 expect "frontend unit e2e" frontend/e2e/fixtures.ts frontend/src/api/client.test.ts
-expect "frontend unit e2e demo image" frontend/src/features/documents/DocumentsPage.tsx
-expect "frontend unit e2e demo image" frontend/package-lock.json
-expect "frontend unit e2e demo image" frontend/README.md
+expect "frontend unit e2e demo image apple" frontend/src/features/documents/DocumentsPage.tsx
+expect "frontend unit e2e demo image apple" frontend/package-lock.json
+expect "frontend unit e2e demo image apple" frontend/README.md
 
 # Translations: a language other than English concerns its own job only.
 expect "i18n" frontend/src/i18n/locales/de/common.json
 expect "i18n" frontend/src/i18n/locales/zh-CN/common.json
 expect "i18n" frontend/src/i18n/locales/de/common.json CLAUDE.md
 expect "site i18n" frontend/src/i18n/locales/de/common.json README.md
-expect "frontend unit e2e demo image i18n" frontend/src/i18n/locales/de/common.json frontend/src/routes.tsx
-expect "frontend unit e2e demo image i18n" frontend/src/i18n/locales/en/common.json
+expect "frontend unit e2e demo image i18n apple" frontend/src/i18n/locales/de/common.json frontend/src/routes.tsx
+expect "frontend unit e2e demo image i18n apple" frontend/src/i18n/locales/en/common.json
 # The website has texts and names of the languages from there.
 expect "site i18n" frontend/src/i18n/locales/de/website.json
 expect "site i18n" frontend/src/i18n/locales/en/website.json
 expect "site i18n" frontend/src/i18n/locales/zh-CN/language.json
-expect "frontend unit e2e demo image site i18n" frontend/src/i18n/locales/en/language.json
-expect "frontend unit e2e demo image i18n" frontend/src/i18n/index.ts
-expect "frontend unit e2e demo image i18n" frontend/src/i18n/tools.ts
-expect "frontend unit e2e demo image i18n" frontend/scripts/i18n.mjs
+expect "frontend unit e2e demo image site i18n apple" frontend/src/i18n/locales/en/language.json
+expect "frontend unit e2e demo image i18n apple" frontend/src/i18n/index.ts
+expect "frontend unit e2e demo image i18n apple" frontend/src/i18n/tools.ts
+expect "frontend unit e2e demo image i18n apple" frontend/scripts/i18n.mjs
 expect "frontend unit i18n" frontend/src/i18n/locales.test.ts
 expect "frontend unit i18n" frontend/src/i18n/keys.test.ts frontend/src/i18n/tools.test.ts
 
@@ -88,18 +88,26 @@ expect "site" README.md
 expect "site" CHANGELOG.md
 expect "site" TRANSLATING.md
 # Their build reads what the generator wrote, not the generator or the tokens.
-expect "frontend unit e2e demo image" frontend/src/theme/tokens.ts
-expect "frontend unit e2e demo image" frontend/scripts/gen-website.mjs frontend/scripts/website-tokens.ts
+expect "frontend unit e2e demo image apple" frontend/src/theme/tokens.ts
+expect "frontend unit e2e demo image apple" frontend/scripts/gen-website.mjs frontend/scripts/website-tokens.ts
+
+# The Apple app: two packages that are tested on Linux, and the app around the built client.
+expect "gateway apple" apple/Gateway/Sources/Gateway/Core/Gateway.swift apple/Shell/Package.swift
+expect "gateway apple" apple/App/Sources/AppModel.swift apple/App/Resources/Localizable.xcstrings
+expect "gateway apple" apple/project.yml apple/scripts/copy-client.sh apple/README.md
+# A test of the shell reads the name of the bridge.
+expect "frontend unit e2e demo image gateway apple" frontend/src/lib/nativeShell.ts
 
 # The image and the demo.
 expect "image" Dockerfile
 expect "image" .dockerignore docker-compose.yml .env.example LICENSE THIRD_PARTY_NOTICES.md
 expect "demo" .devcontainer/devcontainer.json
-expect "demo" Makefile scripts/demo.sh scripts/security/code-scanning-report.sh
+expect "demo apple" Makefile
+expect "demo" scripts/demo.sh scripts/security/code-scanning-report.sh
 
 # Several areas at once add up, in whatever order they come.
-expect "backend frontend unit" frontend/src/lib/dates.test.ts backend/tests/conftest.py
-expect "backend demo image site" Dockerfile Makefile backend/tests/conftest.py README.md
+expect "backend frontend unit gateway" frontend/src/lib/dates.test.ts backend/tests/conftest.py
+expect "backend demo image site gateway apple" Dockerfile Makefile backend/tests/conftest.py README.md
 
 # No change at all, and a last line without its line end.
 expect none ""
@@ -111,8 +119,8 @@ fi
 
 # On main, and for a run by hand.
 actual="$(bash "$here/areas.sh" --all </dev/null | grep -c '=true$' || true)"
-if [[ "$actual" != 8 ]]; then
-  echo "FAIL: --all gives $actual jobs, not all eight" >&2
+if [[ "$actual" != 10 ]]; then
+  echo "FAIL: --all gives $actual jobs, not all ten" >&2
   failed=1
 fi
 

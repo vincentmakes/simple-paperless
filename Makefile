@@ -1,4 +1,4 @@
-.PHONY: help install lock dev-fake dev-backend dev-frontend demo lint format test contract coverage test-e2e site site-serve
+.PHONY: help install lock dev-fake dev-backend dev-frontend demo lint format test contract apple coverage test-e2e site site-serve
 
 PYTHON ?= python3
 VENV := $(CURDIR)/backend/.venv
@@ -70,6 +70,18 @@ test: $(VENV) ## Backend and frontend tests
 # The cases are not in the repository: the tests they are recorded from are.
 contract: $(VENV) ## Record the API tests as cases for the gateway of the Apple app
 	cd backend && $(BIN)/python -m pytest -q tests/api --contract-dir=$(CURDIR)/apple/contract/cases
+
+# The Xcode project is made here and not committed. Everything else that it needs is in apple/project.yml.
+apple: ## Build the client and write the Xcode project of the Apple app (on a Mac, needs XcodeGen)
+	cd frontend && npm run build
+	bash apple/scripts/write-version.sh
+	@if command -v xcodegen >/dev/null; then \
+		cd apple && xcodegen generate && \
+		echo "Next: open apple/SimplePaperless.xcodeproj. To sign the app, copy apple/Local.xcconfig.example to apple/Local.xcconfig first and put in your team."; \
+	else \
+		echo "The Xcode project needs XcodeGen: run 'brew install xcodegen' on a Mac with Xcode 16 or later, then 'make apple' again." >&2; \
+		exit 1; \
+	fi
 
 coverage: $(VENV) ## Both test suites again, with how much of the code they reach
 	cd backend && $(BIN)/python -m pytest -q --cov

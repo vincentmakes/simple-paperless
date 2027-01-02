@@ -1,6 +1,6 @@
 /**
- * Draws the browser tab icon, the icons of the installed app and the header of
- * the README from the logo (src/components/logo.ts) in the brand colours
+ * Draws the browser tab icon, the icons of the installed app, the icon of the
+ * Apple app and the header of the README from the logo (src/components/logo.ts) in the brand colours
  * (src/theme/tokens.ts).
  *
  * Run `npm run gen:app-icons` after changing either, and commit the result.
@@ -30,6 +30,26 @@ ${mark({ sheet: logo.sheet.onBrand })}  </g>
   );
 };
 
+/**
+ * For macOS, which cuts nothing: the square has round corners and a margin of its
+ * own, 824 of 1024 px as in Apple's template. `size` in px chooses the form of the mark.
+ */
+const macTile = (size) => {
+  const side = (48 * 824) / 1024;
+  const margin = (48 - side) / 2;
+  const scale = (0.7 * side) / 48;
+  const shift = 24 * (1 - scale);
+  return svg(
+    `  <rect fill="${brand.primary}" x="${margin}" y="${margin}" width="${side}" height="${side}" rx="${side * 0.225}"/>
+  <g transform="translate(${shift} ${shift}) scale(${scale})">
+${mark({ sheet: logo.sheet.onBrand, size: size * scale })}  </g>
+`,
+  );
+};
+
+/** The path of an icon of the Apple app, from `out`. `Contents.json` beside it names them all. */
+const appIcon = (name) => `../../apple/App/Resources/Assets.xcassets/AppIcon.appiconset/${name}.png`;
+
 fs.mkdirSync(path.join(out, "icons"), { recursive: true });
 fs.writeFileSync(path.join(out, "favicon.svg"), favicon);
 fs.writeFileSync(path.join(root, "docs/logo.svg"), lockupOnLight);
@@ -42,6 +62,9 @@ for (const [file, size, source] of [
   ["icons/icon-512.png", 512, plainLogo],
   ["icons/maskable-512.png", 512, tile(0.62)],
   ["apple-touch-icon.png", 180, tile(0.7)],
+  // Without transparency, which the App Store refuses; iOS cuts the corners itself.
+  [appIcon("ios-1024"), 1024, tile(0.7)],
+  ...[16, 32, 64, 128, 256, 512, 1024].map((size) => [appIcon(`mac-${size}`), size, macTile(size)]),
 ]) {
   await page.setViewportSize({ width: size, height: size });
   await page.setContent(

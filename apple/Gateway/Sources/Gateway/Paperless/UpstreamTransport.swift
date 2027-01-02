@@ -49,7 +49,9 @@ public struct UpstreamRequest: Sendable {
     /// In seconds.
     public let timeout: Double
 
-    init(
+    /// The gateway makes its own requests. This is public for what the app asks before there is a gateway: whether a
+    /// server is at the address that somebody typed.
+    public init(
         kind: Kind = .call, method: String, url: URL, headers: HeaderList, body: RequestBody,
         timeout: Double
     ) {
