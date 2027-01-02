@@ -10,18 +10,19 @@ enum Contract {
     /// This list must be empty when stage 2 ends. Whoever ports a route takes its entries out; an entry that
     /// fits no case fails `theListsFitTheCases`.
     static let pendingModules = [
-        "test_documents.py",
+        // GET /tasks/{task_id}; the one about rotating wants GET /documents/{document_id}/preview as well.
+        "test_documents.py::test_a_queued_bulk_edit_is_done_when_its_task_is",
+        "test_documents.py::test_rotate_is_done_when_the_document_has_a_new_version",
+        // GET /documents/{document_id}/thumb and /preview.
+        "test_documents.py::test_paperless_answers_with_an_error",
+        "test_documents.py::test_paperless_does_not_answer",
+        "test_documents.py::test_unknown_document",
+        // POST /documents/upload.
+        "test_documents.py::test_a_reader_cannot_write",
         "test_files.py",
         "test_saved_views.py",
         "test_uploads.py",
-        // Both ask for GET /documents.
-        "test_auth.py::test_a_revoked_token_ends_the_session",
-        "test_auth.py::test_secrets_stay_out_of_the_log",
-        // GET /documents and PATCH /documents/{id}.
-        "test_nested_tags.py::test_the_tags_of_a_document_follow_the_tree",
-        // POST /documents/bulk-edit.
-        "test_nested_tags.py::test_a_bulk_edit_follows_the_tree",
-        // POST /documents/upload, GET /tasks/{id} and GET /documents/{id}.
+        // POST /documents/upload and GET /tasks/{id}.
         "test_nested_tags.py::test_an_uploaded_document_gets_the_parents_too",
     ]
 

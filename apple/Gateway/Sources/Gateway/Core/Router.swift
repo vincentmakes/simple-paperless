@@ -75,6 +75,7 @@ struct Router: Sendable {
     static let routes: [Route] =
         HealthRoutes.all + AuthRoutes.all + SSORoutes.all + BootstrapRoutes.all
         + MetadataRoutes.all
+        + DocumentRoutes.all
 
     static let prefix = "/api/v1"
 
