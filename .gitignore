@@ -17,6 +17,9 @@ coverage/
 # The website and the documentation, built
 website/_site/
 
+# Recorded by "make contract"
+apple/contract/cases/
+
 # Log of the demo
 .demo/
 

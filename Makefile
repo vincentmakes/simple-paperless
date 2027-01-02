@@ -1,4 +1,4 @@
-.PHONY: help install lock dev-fake dev-backend dev-frontend demo lint format test coverage test-e2e site site-serve
+.PHONY: help install lock dev-fake dev-backend dev-frontend demo lint format test contract coverage test-e2e site site-serve
 
 PYTHON ?= python3
 VENV := $(CURDIR)/backend/.venv
@@ -66,6 +66,10 @@ format: $(VENV) ## Format the backend
 test: $(VENV) ## Backend and frontend tests
 	cd backend && $(BIN)/python -m pytest -q
 	cd frontend && npm run test:run
+
+# The cases are not in the repository: the tests they are recorded from are.
+contract: $(VENV) ## Record the API tests as cases for the gateway of the Apple app
+	cd backend && $(BIN)/python -m pytest -q tests/api --contract-dir=$(CURDIR)/apple/contract/cases
 
 coverage: $(VENV) ## Both test suites again, with how much of the code they reach
 	cd backend && $(BIN)/python -m pytest -q --cov

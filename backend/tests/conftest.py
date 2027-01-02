@@ -15,10 +15,26 @@ from app.config import Settings
 from app.main import create_app
 from fake_paperless.app import create_app as create_fake
 from fake_paperless.store import Store
+from tests import contract
 
 PAPERLESS_URL = "http://paperless.internal:8000"
 SECRET_KEY = "test-secret-key-test-secret-key-0123456789"
 CSRF = {"X-Requested-With": "SimplePaperless"}
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--contract-dir",
+        type=Path,
+        metavar="PATH",
+        help="record the tests in tests/api/ as cases for the gateway of the Apple app; "
+        "empties PATH of *.json first",
+    )
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    if directory := config.getoption("--contract-dir"):
+        config.pluginmanager.register(contract.Plugin(directory), "contract")
 
 
 class Clock:
@@ -48,6 +64,9 @@ class Upstream(httpx.AsyncBaseTransport):
         self.override: Callable[[httpx.Request], httpx.Response | None] | None = None
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        return await contract.upstream_exchange(request, self._answer)
+
+    async def _answer(self, request: httpx.Request) -> httpx.Response:
         await request.aread()
         self.requests.append(request)
         if self.override and (response := self.override(request)) is not None:
@@ -100,6 +119,7 @@ async def running_app(
 ) -> AsyncIterator[FastAPI]:
     app = create_app(make_settings(**settings), transport=upstream)
     async with app.router.lifespan_context(app):
+        contract.gateway_started(app, settings, PAPERLESS_URL)
         yield app
 
 
@@ -108,7 +128,9 @@ def browser(
 ) -> httpx.AsyncClient:
     """A browser with cookies of its own. Several can use one gateway."""
     transport = httpx.ASGITransport(app, client=(address, 123))
-    return httpx.AsyncClient(transport=transport, base_url=base_url, headers=CSRF)
+    return httpx.AsyncClient(
+        transport=contract.browser_transport(transport, app), base_url=base_url, headers=CSRF
+    )
 
 
 @asynccontextmanager
